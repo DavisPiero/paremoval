@@ -1,6 +1,7 @@
 // Smoke test: starts the dev server, opens the game in headless Chromium
 // (no window, muted), walks and jumps, checks for errors, saves a screenshot.
 //   node tools/smoke.mjs            -> review/smoke.png
+//   node tools/smoke.mjs https://davispiero.github.io/paremoval/   (checks the live site)
 // Exits 1 on any failure. Leaves no server or browser running.
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
@@ -9,9 +10,13 @@ import { mkdirSync } from 'node:fs';
 const fails = [];
 const ok = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) fails.push(msg); };
 
-const server = await createServer({ server: { port: 8796, strictPort: false }, logLevel: 'error' });
-await server.listen();
-const url = server.resolvedUrls.local[0];
+const liveUrl = process.argv[2];
+let server = null;
+if (!liveUrl) {
+  server = await createServer({ server: { port: 8796, strictPort: false }, logLevel: 'error' });
+  await server.listen();
+}
+const url = liveUrl || server.resolvedUrls.local[0];
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] });
 
 try {
@@ -54,7 +59,7 @@ try {
   ok(false, `test crashed: ${e.message}`);
 } finally {
   await browser.close();
-  await server.close();
+  await server?.close();
 }
 console.log(fails.length ? `\n${fails.length} failed` : '\nsmoke test passed (screenshot: review/smoke.png)');
 process.exit(fails.length ? 1 : 0);

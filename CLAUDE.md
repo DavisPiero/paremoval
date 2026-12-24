@@ -40,7 +40,9 @@ technical plan.
   `shared/constants/game.js`, `shared/sim/` or the test level.
 - Smoke test (headless Chromium, no window, about 15 s): `npm run smoke`. It loads the game,
   walks, jumps, checks the console for errors and saves `review/smoke.png`.
-- Build for Pages: `npm run build` puts the files in `dist/`.
+- Build for Pages: `npm run build` puts the files in `dist/`. Pushing to main publishes to
+  https://davispiero.github.io/paremoval/ (`.github/workflows/pages.yml`). Check the live
+  site with `node tools/smoke.mjs https://davispiero.github.io/paremoval/`.
 
 ## Code map
 - `client/src/main.js`: start-up. Loads physics and the level, wires the loop.
@@ -57,5 +59,5 @@ technical plan.
 
 ## Out of scope (unless David asks)
 Open world, driving, rendered outdoor scenery from the truck, cosmetics beyond colour,
-mobile and touch, gamepads, accounts and a database (until progression needs them),
+mobile and touch, gamepads, paid hosting or services, accounts and a database (until progression needs them),
 storing or recording voice.
