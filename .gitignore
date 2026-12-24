@@ -1,0 +1,6 @@
+node_modules/
+dist/
+review/
+Reference/
+.env
+.DS_Store
