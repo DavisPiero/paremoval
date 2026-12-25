@@ -35,6 +35,6 @@ export const MONSTER_IDS = Object.keys(MONSTERS);
 // Your look. Numbers so they are cheap to send.
 export const OUTFIT = {
   hat: ['Bare head', 'Hazmat helmet', 'Hard hat', 'Traffic cone', 'Bucket', 'Miner\'s lamp'],
-  eyes: ['Two goggles', 'One goggle'],
-  hair: ['Sprigs', 'Bald', 'Mop', 'Mohawk'],
+  face: ['Bare', 'Respirator', 'Moustache'],
+  hair: ['Comb-over', 'Bald', 'Mop', 'Mohawk'],
 };

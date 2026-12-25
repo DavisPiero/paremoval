@@ -22,7 +22,7 @@ export function levelFor(stage) {
 }
 
 const whole = (v, most) => (Number.isInteger(v) && v >= 0 && v < most ? v : 0);
-export const cleanOutfit = (o) => ({ color: whole(o?.color, COLORS.length), hat: whole(o?.hat ?? 1, OUTFIT.hat.length), eyes: whole(o?.eyes, OUTFIT.eyes.length), hair: whole(o?.hair, OUTFIT.hair.length) });
+export const cleanOutfit = (o) => ({ color: whole(o?.color, COLORS.length), hat: whole(o?.hat ?? 1, OUTFIT.hat.length), face: whole(o?.face, OUTFIT.face.length), hair: whole(o?.hair, OUTFIT.hair.length) });
 const DANGER = [1, 1.4, 1.9];
 
 export class Job {

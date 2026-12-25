@@ -64,7 +64,7 @@ put(0, 'sofa', 2, -4.6, 5.3); put(0, 'crateStack', 0, 7.1, 5.2); put(0, 'crate',
 box(0, 'ledge', 6.2, 7.9, 2.55, 2.8, 2, 4.4);
 
 // The changing room. Each open locker changes one thing; you stand on the plinth.
-['hat', 'eyes', 'hair', 'color'].forEach((id, i) => {
+['hat', 'face', 'hair', 'color'].forEach((id, i) => {
   const z = -2.7 + i * 1.8;
   box(1, 'metal', 14.3, 14.88, 0, 2.1, z - 0.6, z + 0.6);
   box(1, 'enamel', 14.24, 14.3, 0.1, 2, z - 0.55, z + 0.55);

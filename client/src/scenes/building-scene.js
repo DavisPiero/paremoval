@@ -6,29 +6,12 @@
 import * as THREE from 'three';
 import { seededRandom } from '../../../shared/sim/math.js';
 import { createDoors, leafBoxes } from './doors.js';
+import { FALLBACK, KINDS, PLACES } from './looks.js';
 import { getTextures } from './textures.js';
 import { createVisibility } from './visibility.js';
 
-// How each kind of box looks.
-//   mat: texture. color: paint. tint: how much of the room's colour it takes (0..1).
-//   edge: worn pale edges, 0 = none. Structure has none, or wall joins would show.
-//   own: true = the texture is shifted per box, so two crates never match.
-const KINDS = {
-  floor: { mat: 'tile', color: 0x9a948c, tint: 0.5, edge: 0 },
-  wall: { mat: 'plaster', color: 0xb4aea2, tint: 1, edge: 0 },
-  ceiling: { mat: 'plaster', color: 0x6c6868, tint: 0.7, edge: 0 },
-  trim: { mat: 'wood', color: 0x77685c, tint: 0.45, edge: 0.25 },
-  wood: { mat: 'wood', color: 0xa87a52, tint: 0.15, edge: 0.45, own: true },
-  crate: { mat: 'wood', color: 0xb8925a, tint: 0.1, edge: 0.6, own: true },
-  metal: { mat: 'metal', color: 0x7f9290, tint: 0.2, edge: 0.5, own: true },
-  fabric: { mat: 'fabric', color: 0x8d5560, tint: 0.2, edge: 0.15, own: true },
-  door: { mat: 'wood', color: 0x9a6a48, tint: 0.3, edge: 0.7, own: true },
-  // Things to climb: the palest, most worn edges in the building, so they read in the dark.
-  ledge: { mat: 'wood', color: 0xc0a468, tint: 0.1, edge: 1, own: true },
-  step: { mat: 'metal', color: 0x8a9690, tint: 0.2, edge: 0.7, own: true },
-  ramp: { mat: 'metal', color: 0x8a9690, tint: 0.2, edge: 0.7, own: true },
-};
-const FALLBACK = { mat: 'plaster', color: 0x8c8880, tint: 0.3, edge: 0.4, own: true };
+let looks = KINDS; // of the place being built
+const lookOf = (box) => looks[box.kind] || FALLBACK;
 
 // Metres covered by one repeat of each texture, and how it takes light.
 const SURFACES = {
@@ -37,6 +20,11 @@ const SURFACES = {
   wood: { metres: 1.3, roughness: 0.8, metalness: 0, bump: 1.2 },
   metal: { metres: 1.5, roughness: 0.48, metalness: 0.35, bump: 0.8 },
   fabric: { metres: 0.9, roughness: 1, metalness: 0, bump: 1.5 },
+  brick: { metres: 1.8, roughness: 0.9, metalness: 0, bump: 1.6 },
+  concrete: { metres: 3, roughness: 0.92, metalness: 0, bump: 1 },
+  earth: { metres: 2.2, roughness: 1, metalness: 0, bump: 1.8 },
+  hedge: { metres: 1.6, roughness: 1, metalness: 0, bump: 2.2 },
+  ward: { metres: 2.4, roughness: 0.55, metalness: 0, bump: 0.8 },
 };
 
 // Room colour casts (linear multipliers around 1).
@@ -49,14 +37,14 @@ const TINTS = [
   [0.72, 0.84, 1.24], // cold blue
 ];
 const FOG = 0x030205;
-const AMBIENT = 0.2;  // light with no source at all. Low, so the torch decides what you see.
-const LAMP = 7;       // brightness of a working lamp
+// How dark a place is, and how strong its lamps, are in looks.js (ambient, lamp).
 const LAMP_COLORS = [0xffc46b, 0xd9ff8a, 0xffa25c, 0xb8ffd0];
 
 // ---- Room colours ----
 
 // Neighbouring rooms (joined by a door) never share a colour. The entrance is always amber.
 function pickTints(level) {
+  const choice = (PLACES[level.site] || PLACES.house).tints;
   const rnd = seededRandom((level.seed ?? 0) ^ 0x51ed27);
   const rooms = level.rooms || [], index = new Map(), out = new Map();
   for (const r of rooms) {
@@ -65,8 +53,8 @@ function pickTints(level) {
       if (d.a === r.id) near.add(index.get(d.b));
       if (d.b === r.id) near.add(index.get(d.a));
     }
-    let free = TINTS.map((_, i) => i).filter((i) => !near.has(i));
-    if (!free.length) free = [0, 1, 2, 3, 4, 5];
+    let free = choice.filter((i) => !near.has(i));
+    if (!free.length) free = choice;
     const i = r.type === 'entrance' ? 2 : free[(rnd() * free.length) | 0];
     index.set(r.id, i);
     const k = 0.92 + rnd() * 0.16;
@@ -126,7 +114,7 @@ function buildGeometry(boxes, metres, grain, origin, skip = () => false) {
   let v = 0, t = 0;
 
   for (const box of boxes) {
-    const kind = KINDS[box.kind] || FALLBACK, s = [...box.size];
+    const kind = lookOf(box), s = [...box.size];
     // Walls overlap their neighbours by 2 mm, drawing only, so no hairline shows at the join.
     if (box.kind === 'wall') s[s[0] > s[2] ? 0 : 2] += 0.004;
     const turned = !!box.rot && box.rot.some((a) => Math.abs(a) > 1e-6);
@@ -179,6 +167,7 @@ function buildGeometry(boxes, metres, grain, origin, skip = () => false) {
 function splitByRoom(level) {
   const rooms = level.rooms, sets = new Map(rooms.map((r) => [r.id, []]));
   for (const b of level.boxes) {
+    if (b.kind === 'sky') continue; // solid, but nothing to see
     if (b.kind !== 'wall' && b.kind !== 'trim') { sets.get(b.room).push(b); continue; }
     for (const r of rooms) {
       const near = Math.abs(b.pos[0] - (r.x + r.w / 2)) < (b.size[0] + r.w) / 2 + 0.15 && Math.abs(b.pos[2] - (r.z + r.d / 2)) < (b.size[2] + r.d) / 2 + 0.15;
@@ -283,13 +272,14 @@ function litRooms(level, lamp, range) {
   return out;
 }
 
-function buildLamps(level, preset, scene, uniforms) {
+function buildLamps(level, preset, scene, uniforms, place) {
+  const colors = place.lampColors || LAMP_COLORS;
   const lamps = (level.lamps || []).map((l, i) => {
     const rnd = seededRandom(((level.seed ?? 0) * 31 + i * 977) | 0);
     const kind = rnd();
     return {
       pos: new THREE.Vector3(...l.pos), room: l.room, on: l.on !== false,
-      color: new THREE.Color(LAMP_COLORS[(rnd() * LAMP_COLORS.length) | 0]),
+      color: new THREE.Color(colors[(rnd() * colors.length) | 0]),
       flicker: kind < 0.25 ? 'failing' : kind < 0.55 ? 'nervous' : 'steady',
       phase: rnd() * 100, level: 1,
     };
@@ -385,17 +375,42 @@ function buildLamps(level, preset, scene, uniforms) {
       // Nothing this lamp can reach is in view: switch it off and save its shadow lookups.
       if (s.lamp && (!s.reach || s.reach.lamp !== s.lamp)) s.reach = { lamp: s.lamp, rooms: litRooms(level, s.lamp, 11) };
       const wanted = s.lamp && [...s.reach.rooms].some((id) => seen.has(id));
-      s.light.intensity = wanted ? LAMP * s.fade * s.lamp.level : 0;
+      s.light.intensity = wanted ? place.lamp * s.fade * s.lamp.level : 0;
     }
   };
 }
 
 // ---- The scene ----
 
+// Night over the places with no roof: a low moon, thin cloud and a few stars.
+function addSky(scene) {
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(150, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); }',
+    fragmentShader: `varying vec3 vDir;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+      void main() {
+        vec3 d = normalize(vDir); vec2 p = d.xz / max(d.y, 0.08);
+        float cloud = noise(p * 1.4) * 0.6 + noise(p * 3.7) * 0.4, moon = dot(d, normalize(vec3(0.45, 0.62, -0.62)));
+        vec3 c = mix(vec3(0.010, 0.016, 0.018), vec3(0.030, 0.045, 0.040), cloud);
+        c += vec3(0.9, 0.95, 0.7) * smoothstep(0.9965, 0.9975, moon) * (0.35 + 0.65 * (1.0 - cloud)) + vec3(0.10, 0.12, 0.08) * pow(max(moon, 0.0), 40.0);
+        c += vec3(0.5) * step(0.9985, hash(floor(d.xz / max(d.y, 0.2) * 90.0))) * (1.0 - cloud);
+        gl_FragColor = vec4(c * smoothstep(-0.02, 0.2, d.y), 1.0);
+      }`,
+  }));
+  dome.frustumCulled = false;
+  dome.renderOrder = -2;
+  scene.add(dome);
+}
+
 export function buildBuildingScene(level, preset, leaves) {
+  const place = PLACES[level.site] || PLACES.house, fog = place.fogColor ?? FOG;
+  looks = { ...KINDS, ...place.kinds };
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(FOG);
-  scene.fog = new THREE.FogExp2(FOG, 0.05);
+  scene.background = new THREE.Color(fog);
+  scene.fog = new THREE.FogExp2(fog, place.fog);
+  if (place.sky) addSky(scene);
 
   const textures = getTextures(preset);
   const plan = roomMap(level);
@@ -412,7 +427,9 @@ export function buildBuildingScene(level, preset, leaves) {
   const origin = Math.floor(seededRandom((level.seed ?? 0) + 5)() * 40) * 0.6; // whole floor tiles
 
   const materials = {};
+  const used = new Set([...level.boxes.map((b) => lookOf(b).mat), 'wood', lookOf({ kind: 'door' }).mat]);
   for (const [name, s] of Object.entries(SURFACES)) {
+    if (!used.has(name)) continue;
     const map = textures[name];
     materials[name] = grimy(preset.rich === false
       ? new THREE.MeshLambertMaterial({ map, vertexColors: true })
@@ -421,7 +438,7 @@ export function buildBuildingScene(level, preset, leaves) {
   }
 
   // The whole building as bare shapes: depth and shadows.
-  const whole = buildGeometry(level.boxes, 1, false, 0);
+  const whole = buildGeometry(level.boxes.filter((b) => b.kind !== 'sky'), 1, false, 0);
   for (const name of ['normal', 'uv', 'color', 'aFace', 'aLook']) whole.deleteAttribute(name);
   const solid = new THREE.Mesh(whole, new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2, fog: false, shadowSide: THREE.DoubleSide }));
   solid.name = 'solid';
@@ -432,7 +449,7 @@ export function buildBuildingScene(level, preset, leaves) {
 
   const rooms = splitByRoom(level).map(({ room, boxes, skip }) => {
     const group = new THREE.Group(), groups = {};
-    for (const box of boxes) (groups[(KINDS[box.kind] || FALLBACK).mat] ||= []).push(box);
+    for (const box of boxes) (groups[lookOf(box).mat] ||= []).push(box);
     for (const [name, list] of Object.entries(groups)) {
       const mesh = new THREE.Mesh(buildGeometry(list, SURFACES[name].metres, name === 'wood', origin, skip), materials[name]);
       mesh.name = `room-${room.id}-${name}`;
@@ -443,19 +460,21 @@ export function buildBuildingScene(level, preset, leaves) {
     scene.add(group);
     return { id: room.id, group };
   });
-  const doors = createDoors(scene, leaves, buildGeometry(leafBoxes, SURFACES.wood.metres, true, 0), materials.wood);
+  const doors = createDoors(scene, leaves, buildGeometry(leafBoxes, SURFACES.wood.metres, true, 0), materials[lookOf({ kind: 'door' }).mat]);
 
   // Just enough that a doorway a few steps away is a darker shape, not nothing.
-  scene.add(new THREE.HemisphereLight(0x9a90c8, 0x66744e, AMBIENT));
+  scene.add(new THREE.HemisphereLight(0x9a90c8, 0x66744e, place.ambient));
 
   const visibleRooms = createVisibility(level);
-  const updateLamps = buildLamps(level, preset, scene, shared);
+  // Under open sky you can see the tower over the walls.
+  const towers = place.sky ? level.rooms.filter((r) => r.type === 'shaft').map((r) => r.id) : [];
+  const updateLamps = buildLamps(level, preset, scene, shared, place);
   return {
     scene,
     update(dt, camera) {
       const moving = doors.update(dt);
       const seen = visibleRooms(camera);
-      for (const r of rooms) r.group.visible = seen.has(r.id);
+      for (const r of rooms) r.group.visible = seen.has(r.id) || towers.includes(r.id);
       updateLamps(dt, camera, moving, seen);
       return seen;
     },
