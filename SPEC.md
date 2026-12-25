@@ -31,6 +31,7 @@ DECISIONS.md says why.
 ## Not building
 - An open world, or any outdoor scenery seen from the truck.
 - Driving, or vehicle physics.
+- Anything that needs paid hosting or paid services.
 - Cosmetics beyond character colour (for the first version).
 - Mobile, touch or gamepad (desktop browser first).
 - Accounts or a database until progression needs them.

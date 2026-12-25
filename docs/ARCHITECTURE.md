@@ -6,7 +6,7 @@ technical words are in brackets for whoever builds it.
 ## 1. The shape of the thing
 
 ```
- GitHub Pages (free, static)              Game server (Node.js, paid host, ~$5/month)
+ GitHub Pages (free, static)              Game server (Node.js, free host that sleeps)
  ┌─────────────────────────┐   wss://     ┌──────────────────────────────────┐
  │ client: Three.js page   │◄────────────►│ Socket.IO: lobbies, room codes   │
  │  - draws everything     │  inputs up,  │ runs the SAME simulation code    │
@@ -35,9 +35,12 @@ so the game is playable even when the server is asleep or down.
 - GitHub Pages serves only files: HTML, JavaScript, models, sounds. It cannot run
   a server. The built client (`npm run build` → `dist/`) goes there.
 - The multiplayer server is a separate Node.js program on a host that runs
-  programs (recommendation: **Fly.io or Render, the ~$5/month always-on plan**).
-  Free tiers sleep after ~15 minutes and take 30–60 s to wake, which feels broken
-  to a player joining a friend.
+  programs. **Decision (David, 2026-12-25): free hosting only; the server going to
+  sleep is fine.** Recommendation: Render's free web service (supports Socket.IO).
+  It sleeps after about 15 minutes with nobody connected and takes up to a minute
+  to wake, so the client must say "Waking the server, this can take a minute"
+  instead of looking broken. Single-player never needs the server, so it is
+  never affected.
 - The client finds the server through one setting, `VITE_SERVER_URL`, set per
   build in a `.env` file (see `.env.example`). No server address is written
   anywhere in the code.
@@ -47,11 +50,10 @@ so the game is playable even when the server is asleep or down.
 - Microphones only work on `https://` pages or `localhost`, so voice works on
   Pages and in local testing, not from a plain IP address.
 
-**Catch: GitHub Pages on a private repository needs a paid GitHub plan** (Pro,
-$4/month). On the free plan a private repo can't publish Pages. Options when we
-want a public build: make the repo public, pay for Pro, or host the client on
-the game server's host as well. Nothing needs deciding until there's something to
-put in front of a playtester.
+The repo is public (David, 2026-12-25), and the game is live at
+https://davispiero.github.io/paremoval/. `.github/workflows/pages.yml` builds and
+publishes it on every push to main; the build's server address comes from the
+repository variable `SERVER_URL` (Settings → Secrets and variables → Actions → Variables).
 
 ## 3. Technical problems I can see coming
 
@@ -77,10 +79,11 @@ Ranked by how much they could hurt.
 4. **Voice through Web Audio has a known Chrome quirk.** Remote WebRTC audio only
    flows into Web Audio if it's also attached to a muted `<audio>` element.
    Known fix, but it's the kind of thing that costs a day if you don't know it.
-5. **TURN relays cost money.** About 1 in 5 home connections can't connect
-   player-to-player and need a relay. Use a hosted TURN service (Cloudflare or
-   metered.ca have free tiers); the server hands out short-lived logins so they
-   never sit in the client code.
+5. **TURN relays.** About 1 in 5 home connections can't connect player-to-player
+   and need a relay. Free only: a hosted free tier (metered.ca or Cloudflare's
+   free allowance); the server hands out short-lived logins so they never sit in
+   the client code. If a free tier runs out, those players lose voice but can
+   still play.
 6. **"Behind a wall" muffling.** Casting rays through the level for every pair of
    players every frame is wasteful. Plan: use the room graph the generator
    already knows (same room = clear, next room = muffled, further = quiet), plus

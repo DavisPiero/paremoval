@@ -6,6 +6,8 @@ haunted buildings.
 
 Early development: Phase 1 (moving around a test space). See STATE.md.
 
+Play it: https://davispiero.github.io/paremoval/
+
 ## Run it
 Needs Node.js 20 or newer.
 

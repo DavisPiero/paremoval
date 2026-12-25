@@ -1,0 +1,28 @@
+// One player's input for one simulation tick. This is the exact shape the
+// client will send to the server in Phase 3, so the server can replay it.
+import { LOOK } from '../constants/game.js';
+
+export function emptyInput() {
+  return { seq: 0, forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, sprint: false };
+}
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+
+// Never trust input from the network: clamp everything to legal values.
+export function sanitizeInput(raw) {
+  const r = raw || {};
+  let forward = clamp(num(r.forward), -1, 1);
+  let right = clamp(num(r.right), -1, 1);
+  const len = Math.hypot(forward, right);
+  if (len > 1) { forward /= len; right /= len; } // diagonals are not faster
+  return {
+    seq: Math.max(0, Math.floor(num(r.seq))),
+    forward,
+    right,
+    yaw: num(r.yaw) % (Math.PI * 2),
+    pitch: clamp(num(r.pitch), -LOOK.maxPitch, LOOK.maxPitch),
+    jump: r.jump === true,
+    sprint: r.sprint === true,
+  };
+}
