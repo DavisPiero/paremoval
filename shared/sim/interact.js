@@ -1,12 +1,13 @@
 // What pressing E would do right now. The game rules use it to act, and the screen uses it
 // for the prompt, so the words always match what happens.
-import { JOB, PLAYER } from '../constants/game.js';
-import { GOODS, MONSTERS, OUTFIT, SHOP, priceOf } from '../constants/goods.js';
+import { CART, JOB } from '../constants/game.js';
+import { GOODS } from '../constants/goods.js';
 import { SITES } from '../levels/sites.js';
+import { slotAt } from './cart.js';
 import { rayLeaves } from './doors.js';
+import { eyeOf, gazeOf } from './math.js';
 
-export const eyeOf = (p) => ({ x: p.pos.x, y: p.pos.y + (p.crouched ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight), z: p.pos.z });
-export const gazeOf = (p) => { const c = Math.cos(p.pitch); return { x: -Math.sin(p.yaw) * c, y: Math.sin(p.pitch), z: -Math.cos(p.yaw) * c }; };
+export { eyeOf, gazeOf };
 
 // Nothing solid between two points (door leaves count). short: stop this far before the end.
 export function clearLine(sim, a, b, short = 0) {
@@ -19,15 +20,36 @@ export function clearLine(sim, a, b, short = 0) {
 }
 
 const money = (n) => `$${n.toLocaleString('en-US')}`;
-export const loadOf = (view, id) => view.items.reduce((n, i) => n + (i.by === id ? GOODS[i.kind].weight : 0), 0);
-export const pocketsOf = (view) => JOB.pockets + (view.up.pockets || 0);
+export const heldBy = (view, id) => view.items.find((i) => i.by === id);
+export const inLift = (lift, x, z) => !!lift && x > lift.x0 && x < lift.x1 && z > lift.z0 && z < lift.z1;
 
-// view: the job as everyone sees it. monsters: the live list. Returns { id, label, able } or null.
+// What the crew has gathered: aboard counts towards leaving, all is what the screen shows.
+// Things in somebody's beam count for neither, until they are put down.
+export function haul(view, level) {
+  let aboard = 0, all = 0;
+  const cartIn = view.cart && inLift(level.lift, view.cart.x, view.cart.z);
+  for (const i of view.items) {
+    if (i.by || !i.value) continue;
+    const there = i.slot >= 0 ? cartIn : inLift(level.lift, i.x, i.z);
+    if (there) aboard += i.value;
+    if (there || i.slot >= 0) all += i.value;
+  }
+  return { aboard, all };
+}
+
+const STATIONS = { board: 'Look at the contracts', shop: 'Shop', locker: 'Open your locker' };
+
+// view: the job as everyone sees it. monsters: the live list. Returns { id, key, label, able } or null.
 export function findTarget(sim, view, monsters, id) {
-  const p = sim.players.get(id), { level } = sim;
+  const p = sim.players.get(id), { level } = sim, site = view.site;
   if (!p || p.out > 0) return null;
+  if (view.ride) return { id: 'ready', label: view.ride.ready.includes(id) ? 'Waiting for the others' : 'Skip the drive', able: !view.ride.ready.includes(id) };
   if (p.hide >= 0) return { id: 'unhide', label: 'Climb out', able: true };
-  const eye = eyeOf(p), dir = gazeOf(p), load = loadOf(view, id), room = pocketsOf(view) - load;
+  // A stunned monster close by comes before anything else: there isn't long.
+  const down = monsters.find((m) => m.state === 'dazed' && Math.hypot(m.x - p.pos.x, m.z - p.pos.z) < JOB.trapReach);
+  if (down) { const cans = view.crew[id]?.cans || 0; return { id: `trap:${down.id}`, key: 'Q', label: cans ? 'Trap it!' : 'No catalysts left', able: cans > 0 }; }
+  if (p.push) return { id: 'leavecart', label: 'Let go of the cart', able: true };
+  const eye = eyeOf(p), dir = gazeOf(p), held = heldBy(view, id);
   let best = null, bestScore = 0.8;
   // Close to where you look wins; near things are forgiving about aim.
   const offer = (pos, short, make, reach = JOB.reach) => {
@@ -38,40 +60,29 @@ export function findTarget(sim, view, monsters, id) {
     bestScore = score; best = make();
   };
 
-  for (const m of monsters) if (m.state === 'dazed') offer([m.x, m.y + 0.5, m.z], 0.3, () => {
-    const has = view.items.some((i) => i.by === id && i.kind === 'catalyst');
-    return { id: `trap:${m.id}`, label: has ? `Trap ${MONSTERS[m.kind].name}` : 'You need an empty catalyst', able: has };
-  }, 3);
-  for (const i of view.items) if (!i.by && !i.gone) offer([i.x, i.y + 0.15, i.z], 0.35, () => {
-    const g = GOODS[i.kind], fits = g.weight <= room;
-    return { id: `item:${i.id}`, label: fits ? `Pick up ${i.name || g.name}${i.value ? ` ${money(i.value)}` : ''}` : `${i.name || g.name}: hands full`, able: fits };
-  });
+  const cart = view.cart, room = cart && view.items.filter((i) => i.slot >= 0).length < CART.slots;
+  if (!held) {
+    for (const i of view.items) {
+      if (i.by) continue;
+      const at = i.slot >= 0 ? slotAt(cart, i.slot) : [i.x, i.y, i.z];
+      offer([at[0], at[1] + 0.15, at[2]], 0.35, () => ({ id: `item:${i.id}`, label: `${i.name || GOODS[i.kind].name}${i.value ? ` ${money(i.value)}` : ''}`, able: true }));
+    }
+    if (cart && !cart.by) for (const k of [-1, 1]) offer([cart.x + Math.sin(cart.yaw) * k * 0.45, 0.95, cart.z + Math.cos(cart.yaw) * k * 0.45], 0.2, () => ({ id: 'cart', label: 'Push the cart', able: true }));
+  } else if (cart) offer([cart.x, 0.7, cart.z], 0.2, () => (room ? { id: 'load', label: 'Put it in the cart', able: true } : { id: 'load', label: 'The cart is full', able: false }), 2.9);
   level.lockers.forEach((l, k) => offer([l.pos[0] + l.face[0] * 0.3, 1.3, l.pos[2] + l.face[1] * 0.3], 0.45, () => {
     const taken = view.hiding.includes(k);
     return { id: `hide:${k}`, label: taken ? 'Somebody is in there' : 'Hide inside', able: !taken };
   }, 2));
 
-  if (level.van) {
-    const s = view.site, v = level.van, goods = view.items.filter((i) => i.by === id && i.value);
-    offer(v.hopper, 0.6, () => ({ id: 'bank', label: goods.length ? `Load the van ${money(goods.reduce((n, i) => n + i.value, 0))}` : 'The van: bring goods here', able: goods.length > 0 }));
-    offer(v.catalyst, 0.4, () => ({ id: 'catalyst', label: s.catalysts < 1 ? 'No catalysts left' : room < 1 ? 'Hands full' : `Take an empty catalyst (${s.catalysts} left)`, able: s.catalysts > 0 && room >= 1 }));
-    offer(v.aid, 0.4, () => ({ id: 'aid', label: s.aid > 0 ? `Patch yourself up (${s.aid} left)` : 'First aid box is empty', able: s.aid > 0 }));
-    offer(v.lever, 0.4, () => ({
-      id: 'leave', able: true,
-      label: s.banked >= s.quota ? `Drive home with ${money(s.banked)}` : s.sure > 0 ? 'Sure? Quota not met: you get nothing' : `Leave early (quota ${money(s.banked)} of ${money(s.quota)})`,
-    }));
-  }
+  if (level.lift && site) offer(level.lift.lever, 0.3, () => {
+    const { aboard } = haul(view, level), ok = aboard >= site.quota;
+    if (site.lift.phase !== 'open') return { id: 'leave', label: 'Going up. Get in!', able: false };
+    return { id: 'leave', able: ok, label: ok ? `Go up with ${money(aboard)}` : `Quota not aboard yet: ${money(aboard)} of ${money(site.quota)}` };
+  });
   for (const spot of level.spots || []) offer(spot.pos, 0.5, () => {
     const [what, arg] = spot.id.split(':');
-    if (what === 'contract') { const c = view.contracts[arg]; return { id: spot.id, label: view.chosen === Number(arg) ? `${SITES[c.site].name}: taken` : `Take contract: ${SITES[c.site].name}`, able: view.chosen !== Number(arg) }; }
-    if (what === 'van') return { id: 'go', label: view.chosen < 0 ? 'Pick a contract on the board first' : `Drive to: ${SITES[view.contracts[view.chosen].site].name}`, able: view.chosen >= 0 };
-    if (what === 'shop') {
-      const owned = view.up[arg] || 0, g = SHOP[arg], price = priceOf(arg, owned);
-      return owned >= g.most ? { id: spot.id, label: `${g.name}: you have the best`, able: false }
-        : { id: spot.id, label: `${view.money < price ? 'Too dear' : 'Buy'}: ${g.name} (${g.what}) ${money(price)}`, able: view.money >= price };
-    }
-    const o = view.crew[id]?.outfit;
-    return { id: spot.id, label: `Change ${arg === 'color' ? 'suit colour' : `${arg}${OUTFIT[arg] && o ? `: ${OUTFIT[arg][o[arg]]}` : ''}`}`, able: true };
-  });
-  return best;
+    if (what === 'open') return { id: spot.id, label: STATIONS[arg], able: true };
+    return { id: 'go', label: view.chosen < 0 ? 'Pick a contract on the board first' : `Drive to: ${SITES[view.contracts[view.chosen].site].name}`, able: view.chosen >= 0 };
+  }, 2.7);
+  return best || (held ? { id: 'letgo', label: '', able: true } : null);
 }

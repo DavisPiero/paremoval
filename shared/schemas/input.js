@@ -1,10 +1,10 @@
 // One player's input for one simulation tick. This is the exact shape the
-// client will send to the server in Phase 3, so the server can replay it.
+// client sends to the server, so the server can replay it.
 import { LOOK } from '../constants/game.js';
 
 export function emptyInput() {
   return { seq: 0, forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, light: false,
-    hold: false, use: false, drop: false, fire: false };
+    hold: false, use: false, drop: false, fire: false, trap: false, heal: false };
 }
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -31,5 +31,7 @@ export function sanitizeInput(raw) {
     use: r.use === true,     // pressed this tick: E
     drop: r.drop === true,   // pressed this tick: G
     fire: r.fire === true,   // left mouse button held
+    trap: r.trap === true,   // pressed this tick: Q, put a stunned monster in a catalyst
+    heal: r.heal === true,   // pressed this tick: H, use a first aid kit
   };
 }

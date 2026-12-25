@@ -1,14 +1,20 @@
 // The whole job: headquarters, contracts, money, loot, carrying, monsters, going home.
 // Owns the simulation of wherever the crew is now. Runs in your browser when you play alone
 // and on the server for a crew. `view` is everything the screen needs to know.
-import { JOB, PLAYER, TICK_DT } from '../constants/game.js';
-import { LOOT, MONSTER_IDS, OUTFIT, SHOP, priceOf } from '../constants/goods.js';
+//
+// A trip: headquarters -> van -> building (the elevator goes down, opens, and later goes up
+// again) -> van -> headquarters.
+import { BEAM, CART, JOB, PLAYER, RIDE, TICK_DT } from '../constants/game.js';
+import { GOODS, HATS, LOOT, MONSTER_IDS, SHOP, SUITS, ownedOf, priceOf } from '../constants/goods.js';
 import { generateLevel } from '../levels/generate.js';
 import { HQ } from '../levels/hq.js';
 import { SITES, SITE_IDS } from '../levels/sites.js';
 import { TEST_YARD } from '../levels/test-yard.js';
-import { COLORS } from '../net/protocol.js';
-import { clearLine, eyeOf, findTarget, gazeOf, loadOf } from './interact.js';
+import { VAN } from '../levels/van.js';
+import { newBody, sizeOf, stepHeld, stepLoose } from './carry.js';
+import { grabCart, overCart, slotAt } from './cart.js';
+import { Director } from './director.js';
+import { clearLine, eyeOf, findTarget, gazeOf, haul, heldBy, inLift } from './interact.js';
 import { seededRandom } from './math.js';
 import { Monster, WalkGrid, stepMonster, zap } from './monsters.js';
 import { fits } from './player-move.js';
@@ -17,28 +23,33 @@ import { Sim } from './sim.js';
 // Same stage, same level, on every computer.
 export function levelFor(stage) {
   if (stage.kind === 'hq') return HQ;
+  if (stage.kind === 'van') return VAN;
   if (stage.kind === 'yard') return { lockers: [], ...TEST_YARD };
   return generateLevel(stage.seed, stage.site);
 }
 
 const whole = (v, most) => (Number.isInteger(v) && v >= 0 && v < most ? v : 0);
-export const cleanOutfit = (o) => ({ color: whole(o?.color, COLORS.length), hat: whole(o?.hat ?? 1, OUTFIT.hat.length), face: whole(o?.face, OUTFIT.face.length), hair: whole(o?.hair, OUTFIT.hair.length) });
-const DANGER = [1, 1.4, 1.9];
+export const cleanOutfit = (o) => ({ color: whole(o?.color, SUITS.length), hat: whole(o?.hat, HATS.length) });
+const DANGER = [1, 1.25, 1.5];
+const cash = (n) => `$${n.toLocaleString('en-US')}`;
 
 export class Job {
-  // start: { kind: 'hq' | 'site' | 'yard', site, seed, danger }. saved: { money, up, day } from last time.
-  constructor(R, { seed = 1, start = { kind: 'hq' }, saved } = {}) {
+  // start: { kind: 'hq' | 'site' | 'yard' | 'van', site, seed, danger }. saved: what `save` gave last time.
+  // quick: no waiting about in vans and elevators (tests).
+  constructor(R, { seed = 1, start = { kind: 'hq' }, saved, quick = false } = {}) {
     this.R = R;
     this.seed = seed;
+    this.quick = quick;
     this.rng = seededRandom((seed ^ 0x6a0b) >>> 0);
     const n = (v, most) => (Number.isFinite(v) ? Math.max(0, Math.min(most, Math.floor(v))) : 0);
     this.view = {
-      no: 0, stage: null, money: n(saved?.money, 1e7), day: Math.max(1, n(saved?.day, 9999)), up: {}, contracts: [], chosen: -1,
-      crew: {}, items: [], hiding: [], site: null, note: { n: 0, text: '' }, last: null,
+      no: 0, stage: null, money: n(saved?.money, 1e7), day: Math.max(1, n(saved?.day, 9999)), up: {}, kits: n(saved?.kits, JOB.kitsMost), contracts: [], chosen: -1,
+      crew: {}, items: [], cart: null, hiding: [], site: null, ride: null, note: { n: 0, text: '' }, last: null,
     };
-    for (const id of Object.keys(SHOP)) this.view.up[id] = Math.min(SHOP[id].most, n(saved?.up?.[id], 9));
+    for (const id of Object.keys(SHOP)) if (!SHOP[id].kit) this.view.up[id] = Math.min(SHOP[id].most, n(saved?.up?.[id] ?? (id === 'beam' ? saved?.up?.pockets : 0), 9)); // the beam used to be deeper pockets
     this.monsters = [];
-    this.changed = 1;       // goes up whenever the view changes
+    this.bodies = new Map(); // things in the air: item id -> body
+    this.changed = 1;        // goes up whenever the view changes
     this.onStage = () => {};
     this.offerContracts();
     this.open(start);
@@ -46,6 +57,7 @@ export class Job {
 
   touch() { this.changed++; }
   say(text) { this.view.note = { n: this.view.note.n + 1, text }; this.touch(); }
+  time(s) { return this.quick ? Math.min(s, RIDE.quick) : s; }
 
   // ---- Places ----
 
@@ -53,7 +65,7 @@ export class Job {
     const pool = [...SITE_IDS];
     this.view.contracts = [0, 1, 2].map((i) => {
       const site = pool.splice(Math.floor(this.rng() * pool.length), 1)[0], danger = Math.min(3, i + 1);
-      return { site, seed: 1 + Math.floor(this.rng() * 99999), danger, bonus: Math.round((150 * DANGER[danger - 1] ** 2) / 10) * 10 };
+      return { site, seed: 1 + Math.floor(this.rng() * 99999), danger, bonus: Math.round((50 * DANGER[danger - 1] ** 2) / 10) * 10 };
     });
     this.view.chosen = -1;
   }
@@ -62,8 +74,10 @@ export class Job {
     const { view } = this, old = this.sim;
     view.no++;
     view.stage = { kind: stage.kind, site: stage.site, seed: stage.seed, danger: stage.danger || 1 };
-    view.items = []; view.hiding = []; view.site = null;
-    this.monsters = []; this.grid = null;
+    view.items = []; view.hiding = []; view.site = null; view.cart = null;
+    view.ride = stage.kind === 'van' ? { left: this.time(stage.home ? RIDE.home : RIDE.van), home: !!stage.home, ready: [] } : null;
+    this.next = stage.next;
+    this.monsters = []; this.grid = null; this.mood = null; this.bodies.clear();
     this.sim = new Sim(this.R, levelFor(view.stage));
     if (old) for (const [id, was] of old.players) this.seat(id, was);
     if (stage.kind === 'site') this.stock(view.stage);
@@ -74,36 +88,38 @@ export class Job {
 
   // Puts a player at the start of this stage, side by side with the others.
   seat(id, was) {
-    const [x, y, z] = this.sim.level.spawn, k = this.sim.players.size;
-    const p = this.sim.addPlayer(id, [x + [0, 1, -1, 2][k % 4], y, z]);
+    const { level } = this.sim, [x, y, z] = level.spawn, k = this.sim.players.size % 4, [u, v] = level.seats?.[k] || [[0, 1, -1, 2][k], 0];
+    const p = this.sim.addPlayer(id, [x + u, y, z + v]);
     if (was) { p.lastSeq = was.lastSeq; p.light = was.light; }
     p.health = this.healthMost(); p.battery = this.batteryMost();
+    if (this.view.crew[id]) this.view.crew[id].cans = JOB.catalysts + this.view.up.catalyst;
     this.pace(id);
     return p;
   }
 
   stock({ site, seed, danger }) {
-    const { level } = this.sim, rng = this.rng = seededRandom((seed ^ 0x10e7) >>> 0), worth = DANGER[danger - 1];
+    const { level } = this.sim, rng = this.rng = seededRandom((seed ^ 0x10e7) >>> 0), worth = DANGER[danger - 1], { lift } = level;
     this.grid = new WalkGrid(level);
-    // Loot stands on tables and shelves, and lies under things. Never by the van.
+    this.mood = new Director(this, danger);
+    // Loot stands on tables and shelves, and lies under things. Never by the elevator.
     const spots = [...level.climbs.map((c) => c.pos), ...level.hides.map((h) => h.pos)].filter((p, i, all) => {
       const room = i < level.climbs.length ? level.climbs[i].room : level.hides[i - level.climbs.length].room;
       return room !== 0 && p[1] < 2.3 && all.findIndex((o) => Math.hypot(o[0] - p[0], o[2] - p[2]) < 1.2) === i && this.reachable(p);
     });
-    const table = LOOT[site], count = Math.min(spots.length, 13 + danger * 2);
-    const add = (pos, [kind, , , least, most], extra = 1) => this.view.items.push({
-      id: this.view.items.length + 1, kind, x: pos[0], y: pos[1], z: pos[2], by: 0, value: Math.round(((least + rng() * (most - least)) * worth * extra) / 10) * 10,
-    });
-    for (let i = 0; i < count; i++) add(spots.splice(Math.floor(rng() * spots.length), 1)[0], table[Math.floor(rng() * table.length)]);
+    const table = LOOT[site], take = () => spots.splice(Math.floor(rng() * spots.length), 1)[0];
+    const add = (pos, kind, value) => this.view.items.push({ id: this.view.items.length + 1, kind, x: pos[0], y: pos[1], z: pos[2], by: 0, slot: -1, value });
+    const price = ([, , , least, most], extra = 1) => Math.round(((least + rng() * (most - least)) * worth * extra) / 10) * 10;
+    const kit = rng() < JOB.kitChance && spots.length > 14 ? take() : null;
+    for (let i = Math.min(spots.length, 13 + danger * 2); i > 0; i--) { const pos = take(), t = table[Math.floor(rng() * table.length)]; add(pos, t[0], price(t)); }
     // The prize for climbing the shaft.
-    for (const r of level.routes) add(r.steps.at(-1), table[3], 1.6);
+    for (const r of level.routes) add(r.steps.at(-1), table[3][0], price(table[3], 1.6));
     const total = this.view.items.reduce((n, i) => n + i.value, 0);
-    this.view.site = {
-      quota: Math.round((total * (0.34 + danger * 0.04)) / 50) * 50, banked: 0, strikes: 0,
-      catalysts: JOB.catalysts + this.view.up.catalyst, aid: JOB.aid, sure: 0,
-    };
-    // Monsters start as far from the van as they can. The place decides the first one.
-    const door = level.doors.find((d) => d.a === 0 || d.b === 0);
+    if (kit) add(kit, 'medkit', 0);
+    this.view.cart = { x: lift.cart[0], z: lift.cart[1], yaw: 0, by: 0 };
+    this.view.site = { quota: Math.round((total * (0.34 + danger * 0.03)) / 10) * 10, strikes: 0, lift: null };
+    this.lift('down', RIDE.down);
+    // Monsters start as far from the elevator as they can. The place decides the first one.
+    const door = level.doors.find((d) => (d.a === 0 || d.b === 0) && d.b !== lift.room);
     const field = this.grid.field(this.grid.near(door.pos[0], door.pos[2] - 1.5));
     this.cells = [];
     for (let c = 0; c < field.length; c++) if (field[c] >= 0) this.cells.push(c);
@@ -127,20 +143,30 @@ export class Job {
     return false;
   }
   somewhere() { return this.grid.at(this.cells[Math.floor(this.rng() * this.cells.length)]); }
+  woke() { this.view.site.awake = true; this.touch(); }
+
+  // The elevator: down (arriving) -> open -> leaving (doors about to shut) -> up.
+  lift(phase, seconds = 0) {
+    this.view.site.lift = { phase, left: this.time(seconds), of: this.time(seconds) };
+    this.sim.gate.shut = phase === 'down' || phase === 'up';
+    this.touch();
+  }
 
   // ---- Players ----
 
   healthMost() { return JOB.health + 25 * this.view.up.suit; }
   batteryMost() { return JOB.battery * (1 + 0.5 * this.view.up.battery); }
   pace(id) {
-    const p = this.sim.players.get(id);
-    p.pace = (1 + 0.04 * this.view.up.boots) * (1 - JOB.loadSlow * loadOf(this.view, id));
+    const p = this.sim.players.get(id), held = heldBy(this.view, id), { up, items } = this.view;
+    p.pace = (1 + 0.04 * up.boots) * (1 - (held ? (JOB.loadSlow * GOODS[held.kind].weight) / (1 + BEAM.upgrade * 2 * up.beam) : 0));
+    if (p.push) p.push.load = items.reduce((n, i) => n + (i.slot >= 0 ? GOODS[i.kind].weight : 0), 0);
   }
-  addPlayer(id, outfit) { this.view.crew[id] = { outfit: cleanOutfit(outfit) }; this.touch(); return this.seat(id); }
+  paceAll() { for (const id of this.sim.players.keys()) this.pace(id); }
+  addPlayer(id, outfit) { this.view.crew[id] = { outfit: cleanOutfit(outfit), cans: 0 }; this.touch(); return this.seat(id); }
   removePlayer(id) {
     const p = this.sim.players.get(id);
     if (!p) return;
-    while (this.drop(id));
+    this.letGo(id);
     this.unhide(p);
     this.sim.removePlayer(id);
     delete this.view.crew[id];
@@ -149,9 +175,9 @@ export class Job {
 
   // One player, one input: moving, then hands.
   play(id, input) {
-    const { sim } = this, p = sim.players.get(id);
+    const { sim, view } = this, p = sim.players.get(id);
     sim.stepOne(id, input);
-    p.zapping = !!input.fire && p.battery > 0 && p.hide < 0 && p.out <= 0 && p.mode !== 'climb' && !p.flat;
+    p.zapping = !!input.fire && p.battery > 0 && p.hide < 0 && p.out <= 0 && p.mode !== 'climb' && !p.flat && view.stage.kind !== 'van';
     if (p.zapping) {
       p.battery = Math.max(0, p.battery - JOB.zapDrain * TICK_DT);
       if (!p.battery) p.flat = true; // let go of the button before it fires again
@@ -160,76 +186,124 @@ export class Job {
       if (!input.fire) p.flat = false;
       p.battery = Math.min(this.batteryMost(), p.battery + JOB.zapFill * TICK_DT);
     }
-    if (input.drop && p.out <= 0 && p.hide < 0) this.drop(id);
-    if (input.use) {
-      const stage = this.view.no;
-      this.use(id, p);
-      if (this.view.no !== stage) return; // somewhere else now
+    if (p.push && view.cart) { view.cart.x = p.push.x; view.cart.z = p.push.z; view.cart.yaw = p.push.yaw; }
+    const held = heldBy(view, id);
+    if (held && !stepHeld(sim, p, this.bodies.get(held.id), GOODS[held.kind].weight, view.up.beam)) this.letGo(id);
+    if (p.out > 0) return;
+    if (input.heal && view.kits > 0 && p.health < this.healthMost() && view.stage.kind === 'site') { view.kits--; p.health = Math.min(this.healthMost(), p.health + JOB.kitHeals); this.touch(); }
+    if (input.trap) this.trap(id, p);
+    if (input.drop) this.letGo(id);
+    if (input.use) this.use(id, p);
+  }
+
+  // Things only headquarters does, asked for by the station screens. Never trust what comes in.
+  order(id, o) {
+    const { view, sim } = this;
+    if (view.stage.kind !== 'hq' || !view.crew[id] || !o || typeof o !== 'object') return;
+    if (o.do === 'contract' && Number.isInteger(o.n) && view.contracts[o.n]) { view.chosen = view.chosen === o.n ? -1 : o.n; this.touch(); } else if (o.do === 'dress') { view.crew[id].outfit = cleanOutfit(o.outfit); this.touch(); } else if (o.do === 'buy' && Object.hasOwn(SHOP, o.what)) {
+      const g = SHOP[o.what], owned = ownedOf(view, o.what), price = priceOf(o.what, owned);
+      if (owned >= g.most || view.money < price) return;
+      view.money -= price;
+      if (g.kit) view.kits++; else view.up[o.what]++;
+      this.paceAll();
+      for (const p of sim.players.values()) { p.health = this.healthMost(); p.battery = this.batteryMost(); }
+      this.touch();
     }
   }
 
   use(id, p) {
     const { view, sim } = this, t = findTarget(sim, view, this.monsters, id);
-    if (!t) return;
-    const [what, arg] = t.id.split(':'), s = view.site;
-    if (!t.able) return this.touch();
-    if (what === 'unhide') this.unhide(p);
-    else if (what === 'hide') {
+    if (!t || !t.able) return;
+    const [what, arg] = t.id.split(':');
+    if (what === 'trap' || what === 'open') return; // Q does that; screens do that
+    if (what === 'ready') { view.ride.ready.push(id); return this.touch(); }
+    if (what === 'unhide') {
+      // Bursting out while something is reaching for you knocks it over backwards.
+      for (const m of this.monsters) if (m.state === 'reach' && m.locker === p.hide) { m.be('reel'); m.target = id; }
+      this.unhide(p);
+    } else if (what === 'hide') {
+      this.letGo(id);
       const l = sim.level.lockers[arg];
       p.hide = Number(arg); p.hidAt = sim.tick; p.light = false; p.crouched = false;
       p.pos = { x: l.pos[0], y: 0, z: l.pos[2] };
       p.vel.x = p.vel.y = p.vel.z = 0;
       view.hiding.push(p.hide);
-    } else if (what === 'item') { view.items.find((i) => i.id === Number(arg)).by = id; this.pace(id); }
-    else if (what === 'trap') {
-      const m = this.monsters.find((o) => o.id === Number(arg)), can = view.items.find((i) => i.by === id && i.kind === 'catalyst');
-      this.monsters.splice(this.monsters.indexOf(m), 1);
-      Object.assign(can, { kind: 'caught', by: 0, name: `${m.is.name} (trapped)`, value: Math.round((m.is.value * DANGER[view.stage.danger - 1]) / 10) * 10, x: m.x, y: 0, z: m.z });
+    } else if (what === 'item') {
+      const i = view.items.find((o) => o.id === Number(arg)), at = i.slot >= 0 ? slotAt(view.cart, i.slot) : [i.x, i.y, i.z];
+      if (i.kind === 'medkit') {
+        if (view.kits >= JOB.kitsMost) return this.say('The bag is full of first aid kits.');
+        view.items.splice(view.items.indexOf(i), 1); view.kits++;
+        return this.say('First aid kit. Press H to use it.');
+      }
+      Object.assign(i, { by: id, slot: -1 });
+      this.bodies.set(i.id, newBody(...at, GOODS[i.kind].weight));
+      this.paceAll();
+    } else if (what === 'load') this.stow(heldBy(view, id));
+    else if (what === 'letgo' || what === 'leavecart') this.letGo(id);
+    else if (what === 'cart') {
+      const push = grabCart(p, view.cart, (x, z) => fits(sim, x, 0.02, z, PLAYER.halfHeight));
+      if (!push) return this.say('No room to stand behind it.');
+      p.push = push; view.cart.by = id;
       this.pace(id);
-      this.say(`${m.is.name} is in the can. Get it to the van!`);
-    } else if (what === 'bank') {
-      const goods = view.items.filter((i) => i.by === id && i.value), sum = goods.reduce((n, i) => n + i.value, 0), before = s.banked;
-      view.items = view.items.filter((i) => !goods.includes(i));
-      s.banked += sum;
-      this.pace(id);
-      this.say(before < s.quota && s.banked >= s.quota ? 'Quota met. Leave now, or get greedy.' : `Loaded $${sum.toLocaleString('en-US')}`);
-    } else if (what === 'catalyst') { s.catalysts--; this.give(id, 'catalyst'); }
-    else if (what === 'aid') { if (p.health >= this.healthMost()) return this.say('You are fine. Get back in there.'); s.aid--; p.health = this.healthMost(); }
-    else if (what === 'leave') {
-      if (s.banked >= s.quota) return this.finish(true);
-      if (s.sure > 0) return this.finish(false, 'You left with the quota unmet. The company keeps it all.');
-      s.sure = 4;
-    } else if (what === 'contract') { view.chosen = Number(arg); this.say(`${SITES[view.contracts[arg].site].name} it is. Get in the van.`); }
-    else if (what === 'go') return this.open({ kind: 'site', ...view.contracts[view.chosen] });
-    else if (what === 'shop') {
-      view.money -= priceOf(arg, view.up[arg]);
-      view.up[arg]++;
-      for (const [other, o] of sim.players) { this.pace(other); o.health = this.healthMost(); o.battery = this.batteryMost(); }
-      this.say(`Bought: ${SHOP[arg].name}`);
-    } else if (what === 'dress') {
-      const o = view.crew[id].outfit;
-      o[arg] = (o[arg] + 1) % (arg === 'color' ? COLORS.length : OUTFIT[arg].length);
-    }
+    } else if (what === 'leave') { this.lift('leaving', RIDE.leaving); this.loud = 0; this.say('Going up. Get in!'); } else if (what === 'go') this.open({ kind: 'van', next: { kind: 'site', ...view.contracts[view.chosen] } });
     this.touch();
   }
 
-  give(id, kind) { this.view.items.push({ id: Math.max(0, ...this.view.items.map((i) => i.id)) + 1, kind, x: 0, y: 0, z: 0, by: id, value: 0 }); this.pace(id); }
+  // Q: the nearest stunned monster goes into one of your catalysts.
+  trap(id, p) {
+    const { view } = this, me = view.crew[id];
+    const m = this.monsters.find((o) => o.state === 'dazed' && Math.hypot(o.x - p.pos.x, o.z - p.pos.z) < JOB.trapReach);
+    if (!m || !me.cans || p.hide >= 0) return;
+    me.cans--;
+    this.monsters.splice(this.monsters.indexOf(m), 1);
+    const [x, z] = this.grid.near(m.x, m.z) < 0 ? [p.pos.x, p.pos.z] : this.grid.at(this.grid.near(m.x, m.z)); // a ghost may lie in a wall
+    view.items.push({ id: Math.max(0, ...view.items.map((i) => i.id)) + 1, kind: 'caught', name: `${m.is.name}, trapped`, x, y: 0, z, by: 0, slot: -1, value: Math.round((m.is.value * DANGER[view.stage.danger - 1]) / 10) * 10 });
+    this.say(`Got it. ${m.is.name} is in the can.`);
+  }
 
-  // Puts down the last thing picked up, on whatever is in front of you.
-  drop(id) {
-    const { sim, view } = this, p = sim.players.get(id), item = view.items.findLast((i) => i.by === id);
+  // Into the first free place in the cart.
+  stow(item) {
+    const taken = new Set(this.view.items.map((i) => i.slot));
+    let k = 0; while (taken.has(k)) k++;
+    Object.assign(item, { by: 0, slot: k });
+    this.bodies.delete(item.id);
+    this.paceAll();
+    this.touch();
+  }
+
+  // Lets go of whatever you hold: the thing in the beam flies on, or the cart stays put.
+  letGo(id) {
+    const { sim, view } = this, p = sim.players.get(id), item = heldBy(view, id);
+    if (p.push) { Object.assign(view.cart, { x: p.push.x, z: p.push.z, yaw: p.push.yaw, by: 0 }); p.push = null; this.touch(); }
     if (!item) return false;
-    const eye = eyeOf(p), g = gazeOf(p), len = Math.hypot(g.x, g.z) || 1, { R } = sim;
-    let far = 1;
-    const to = { x: eye.x + (g.x / len) * (far + 0.25), y: eye.y, z: eye.z + (g.z / len) * (far + 0.25) };
-    if (!clearLine(sim, eye, to)) far = 0;
-    const x = eye.x + (g.x / len) * far, z = eye.z + (g.z / len) * far;
-    const hit = sim.world.castRay(new R.Ray({ x, y: eye.y, z }, { x: 0, y: -1, z: 0 }), 40, true, R.QueryFilterFlags.ONLY_FIXED);
-    Object.assign(item, { by: 0, x, y: hit ? eye.y - hit.timeOfImpact : p.pos.y, z });
-    view.items.splice(view.items.indexOf(item), 1); view.items.push(item);
+    const b = this.bodies.get(item.id), r = sizeOf(GOODS[item.kind].weight);
+    Object.assign(item, { by: 0, x: b.x, y: b.y - r, z: b.z });
+    b.loose = true;
     this.pace(id);
     this.touch();
     return true;
+  }
+
+  // Things in the air. What lands in the cart stays in it.
+  fall() {
+    const { sim, view } = this, { R } = sim;
+    for (const [id, b] of this.bodies) {
+      const item = view.items.find((i) => i.id === id);
+      if (!item) { this.bodies.delete(id); continue; }
+      const weight = GOODS[item.kind].weight, r = sizeOf(weight);
+      if (b.loose) {
+        const still = stepLoose(sim, b, weight);
+        if (view.cart && b.vy <= 0 && b.y - r < 0.95 && b.y > 0.4 && overCart(view.cart, b.x, b.z) && view.items.filter((i) => i.slot >= 0).length < CART.slots) { this.stow(item); continue; }
+        if (still) {
+          if (b.y < -1) { [b.x, , b.z] = sim.level.spawn; b.y = r; } // should never happen: back to the elevator
+          const hit = sim.world.castRay(new R.Ray({ x: b.x, y: b.y, z: b.z }, { x: 0, y: -1, z: 0 }), 4, true, R.QueryFilterFlags.ONLY_FIXED);
+          b.y = (hit ? b.y - hit.timeOfImpact : b.y - r) + r;
+          this.bodies.delete(id);
+          this.touch();
+        }
+      }
+      item.x = b.x; item.y = b.y - r; item.z = b.z;
+    }
   }
 
   unhide(p) {
@@ -246,56 +320,84 @@ export class Job {
   hit(id, damage, m) {
     const p = this.sim.players.get(id);
     if (!p || p.out > 0) return;
-    p.health -= damage;
+    p.health -= damage; p.hitBy = m.id;
     const dx = p.pos.x - m.x, dz = p.pos.z - m.z, d = Math.hypot(dx, dz) || 1;
+    this.letGo(id);
     p.vel.x = (dx / d) * 6; p.vel.z = (dz / d) * 6; p.vel.y = 3.5;
     p.mode = 'walk'; p.climb = null; p.grounded = false; p.sinceGrounded = 99;
-    this.drop(id);
     if (p.health > 0) return this.touch();
-    while (this.drop(id));
     p.health = 0; p.out = JOB.outTime; p.crouched = false;
     const s = this.view.site;
     s.strikes++;
     this.view.money = Math.max(0, this.view.money - JOB.outFee);
-    this.say(s.strikes >= JOB.strikes ? `${m.is.name} finished the crew off.` : `${m.is.name} got someone. Medical bill: $${JOB.outFee}. ${JOB.strikes - s.strikes} left.`);
+    this.say(s.strikes >= JOB.strikes ? `${m.is.name} finished the crew off.` : `${m.is.name} got someone. Medical bill: ${cash(JOB.outFee)}.`);
   }
 
-  // Back to headquarters, paid or not.
-  finish(paid, why = '') {
-    const { view } = this, s = view.site, bonus = view.contracts[view.chosen]?.bonus || 0, sum = paid ? s.banked + bonus : 0;
-    view.money += sum;
+  // Into the van home, paid or not.
+  finish(paid) {
+    const { view } = this, s = view.site, bonus = view.contracts[view.chosen]?.bonus || 0;
+    let sum = 0, left = 0;
+    if (paid) {
+      // Things still in somebody's beam count if they are inside.
+      sum = haul(view, this.sim.level).aboard + view.items.reduce((n, i) => n + (i.by && inLift(this.sim.level.lift, i.x, i.z) ? i.value : 0), 0);
+      for (const p of this.sim.players.values()) if (!inLift(this.sim.level.lift, p.pos.x, p.pos.z)) left++;
+    }
+    view.money = Math.max(0, view.money + (paid ? sum + bonus - left * JOB.outFee : 0));
     view.day++;
-    view.last = { paid, sum, banked: s.banked, quota: s.quota, site: view.stage.site };
+    view.last = { paid, goods: sum, bonus: paid ? bonus : 0, left, bill: left * JOB.outFee, quota: s.quota, site: view.stage.site };
     this.rng = seededRandom((this.seed + view.day * 7919) >>> 0);
     this.offerContracts();
-    this.open({ kind: 'hq' });
-    this.say(paid ? `Paid $${sum.toLocaleString('en-US')}. New contracts are up.` : why);
+    this.open({ kind: 'van', home: true, next: { kind: 'hq' } });
   }
 
   // Everything that isn't a player's own move. Call once per tick, after the inputs.
   step() {
-    const { sim, view } = this;
+    const { sim, view } = this, no = view.no;
     sim.stepDoors();
+    if (view.ride) {
+      view.ride.left -= TICK_DT;
+      if (view.ride.left <= 0 || [...sim.players.keys()].every((id) => view.ride.ready.includes(id))) if (sim.players.size) this.open(this.next);
+      return;
+    }
     for (const [id, p] of sim.players) {
       if (p.out <= 0) continue;
       p.out -= TICK_DT;
       if (p.out > 0) continue;
-      if (view.site?.strikes >= JOB.strikes) return this.finish(false, 'Contract lost. The company is disappointed.');
+      if (view.site?.strikes >= JOB.strikes) return this.finish(false);
       const [x, y, z] = sim.level.spawn;
       p.out = 0; p.health = this.healthMost(); p.pos = { x, y, z }; p.yaw = 0;
       this.pace(id);
       this.touch();
     }
-    if (view.site?.sure > 0 && (view.site.sure -= TICK_DT) <= 0) { view.site.sure = 0; this.touch(); }
+    if (this.bodies.size) this.fall();
+    if (view.site) this.stepLift();
+    if (view.no !== no || !this.mood) return;
+    if (view.site.lift.phase !== 'down') this.mood.step();
     for (const m of this.monsters) stepMonster(m, this);
   }
 
+  stepLift() {
+    const { lift, quota } = this.view.site;
+    if (lift.phase === 'open') return;
+    lift.left -= TICK_DT;
+    if (lift.phase === 'leaving' && (this.loud -= TICK_DT) <= 0) { // the whole building hears it
+      this.loud = 3;
+      const door = this.sim.level.doors.find((d) => d.a === 0), [x, z] = [door.pos[0], door.pos[2] - 1.5];
+      this.mood.wake();
+      for (const m of this.monsters) if (m.state === 'roam' || m.state === 'search') { m.be('roam'); m.goal = [x, z]; m.field = null; m.rest = 0; m.curious = true; }
+    }
+    if (lift.left > 0) return;
+    if (lift.phase === 'down') this.lift('open');
+    else if (lift.phase === 'up') this.finish(true);
+    else if (haul(this.view, this.sim.level).aboard < quota) { this.lift('open'); this.say('The doors stay open: the quota is not aboard.'); } else this.lift('up', RIDE.up);
+  }
+
   // What to keep for next time.
-  get save() { const { money, up, day } = this.view; return { money, up, day }; }
+  get save() { const { money, up, day, kits } = this.view; return { money, up, day, kits }; }
   dispose() { this.sim.dispose(); }
 }
 
-const STATES = ['roam', 'notice', 'hunt', 'gloat', 'flee', 'dazed'];
+const STATES = ['roam', 'notice', 'hunt', 'gloat', 'flee', 'dazed', 'search', 'lurk', 'reach', 'stalk', 'reel'];
 const r2 = (v) => Math.round(v * 100) / 100;
 export const packMonster = (m) => [m.id, MONSTER_IDS.indexOf(m.kind), r2(m.x), r2(m.y), r2(m.z), r2(m.yaw), STATES.indexOf(m.state), r2(m.strength / m.most), m.zapped > 0 ? 1 : 0, r2(m.speed)];
 export const unpackMonster = ([id, kind, x, y, z, yaw, state, left, zapped, speed]) => ({ id, kind: MONSTER_IDS[kind], x, y, z, yaw, state: STATES[state], left, zapped: !!zapped, speed });

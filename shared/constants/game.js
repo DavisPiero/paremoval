@@ -68,14 +68,16 @@ export const DOOR = {
   playerMass: 90,        // kg: a fat man in a hazmat suit
 };
 
-// The job: health, carrying, the zapper, lockers.
+// The job: health, carrying, the zapper, the elevator.
 export const JOB = {
   health: 100,
-  pockets: 3,            // how much weight you can carry (small things weigh 1, big ones 3)
-  loadSlow: 0.055,       // share of your speed lost per unit of weight
+  kitHeals: 50,          // health one first aid kit gives back
+  kitChance: 0.5,        // chance that a building has one lying about
+  kitsMost: 5,
+  loadSlow: 0.05,        // share of your speed lost per unit of weight on the beam (big things weigh 3)
   reach: 2.4,            // m: how far E works
-  outTime: 4,            // s on the floor before the company drags you to the van
-  outFee: 150,           // dollars each time
+  outTime: 4,            // s on the floor before the company drags you to the elevator
+  outFee: 50,            // dollars each time, and for each person the elevator leaves behind
   strikes: 3,            // this many knock-outs and the contract is lost
   battery: 100,
   zapDrain: 25,          // battery a second while firing
@@ -83,8 +85,47 @@ export const JOB = {
   zapRange: 9,           // m
   zapPower: 22,          // monster strength a second
   dazeTime: 9,           // s a beaten monster lies still
-  catalysts: 1,          // empty ones in the van each job
-  aid: 2,                // first aid uses in the van each job
+  catalysts: 2,          // empty ones each person takes on a job
+  trapReach: 3.6,        // m: how close to a stunned monster Q works
+};
+
+// How long the trips take (s). quick: for tests.
+export const RIDE = { van: 26, home: 10, down: 7, leaving: 10, up: 4, quick: 0.3 };
+
+// The beam that holds things in front of you: a spring, so they lag and swing.
+export const BEAM = {
+  far: 1.45,             // m from your eye
+  drop: 0.3,             // m below where you look, so you can see past it
+  pull: [10.5, 7.6, 5],  // how briskly it follows, by weight 1, 2, 3
+  damp: 0.36,            // 1 would not swing at all
+  upgrade: 0.22,         // each stronger beam adds this share
+  size: [0.15, 0.2, 0.26], // m: radius of what bumps into things, by weight
+  maxSpeed: 9,           // m/s
+  snap: 3.6,             // m: further from you than this and it slips off
+};
+
+export const CART = {
+  width: 0.7, length: 0.95, low: 0.35, high: 0.95, // m
+  hold: 0.98,            // m from your middle to the cart's
+  bed: 0.5,              // m: height things stand at
+  slots: 18,
+  walk: 3.9, fast: 5.6,  // m/s empty
+  drag: 0.028,           // share of speed lost per unit of weight in it
+  turn: 3.4,             // radians a second it can swing round, empty
+};
+
+// How monsters behave as a whole. See shared/sim/director.js.
+export const HUNT = {
+  calm: [150, 120, 90],  // s they leave you alone, by danger
+  keepAway: 9,           // m they keep from you until then
+  knows: 0.6,            // s it still guesses right after losing sight of you
+  searchTime: 20,        // s it looks around where it lost you
+  hintEvery: 24,         // s without contact before one is told roughly where you are
+  hintOff: [5, 11],      // m: how wrong that is
+  tension: 30,           // s of being hunted before they back off
+  relief: 28,            // s they then stay away
+  reach: 1.7,            // s from the Lodger touching your locker to its hand closing
+  reel: 1.8,             // s it staggers if you burst out in its face
 };
 
 export const LOOK = {

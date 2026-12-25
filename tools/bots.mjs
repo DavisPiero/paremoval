@@ -1,5 +1,6 @@
 // Bots that play like a person pressing keys. Used by the benches.
 import { PLAYER } from '../shared/constants/game.js';
+import { cartFits } from '../shared/sim/cart.js';
 import { fits } from '../shared/sim/player-move.js';
 
 const idle = { forward: 0, right: 0, pitch: 0, jump: false, sprint: false, crouch: false, light: false };
@@ -54,4 +55,68 @@ export function masher(random) {
     cmd = { ...cmd, yaw: cmd.yaw + turn, jump: random() < 0.06 };
     return cmd;
   };
+}
+
+// Pushes the cart home the way a person would: from the farthest rooms, following a route wide
+// enough for it, backing off when it catches. Returns { ok, seconds, room }.
+export function pushHome(job, p, tick, rooms = 3) {
+  const { sim } = job, { level } = sim, { lift } = level, G = 0.15;
+  const x0 = Math.min(...level.rooms.map((r) => r.x)), z0 = Math.min(...level.rooms.map((r) => r.z)), w = Math.ceil((Math.max(...level.rooms.map((r) => r.x + r.w)) - x0) / G) + 1, d = Math.ceil((lift.z1 - z0) / G) + 1;
+  // How much room there is round every spot, then the shortest way that prefers room.
+  const gap = new Float32Array(w * d).fill(9), at = (x, z) => Math.round((z - z0) / G) * w + Math.round((x - x0) / G);
+  for (const b of level.boxes) {
+    if (b.pos[1] + b.size[1] / 2 < 0.36 || b.pos[1] - b.size[1] / 2 > 1.5) continue;
+    for (let j = Math.max(0, Math.floor((b.pos[2] - b.size[2] / 2 - 1 - z0) / G)); j <= Math.min(d - 1, Math.ceil((b.pos[2] + b.size[2] / 2 + 1 - z0) / G)); j++) for (let i = Math.max(0, Math.floor((b.pos[0] - b.size[0] / 2 - 1 - x0) / G)); i <= Math.min(w - 1, Math.ceil((b.pos[0] + b.size[0] / 2 + 1 - x0) / G)); i++) {
+      const dx = Math.max(0, Math.abs(x0 + i * G - b.pos[0]) - b.size[0] / 2), dz = Math.max(0, Math.abs(z0 + j * G - b.pos[2]) - b.size[2] / 2), c = j * w + i;
+      gap[c] = Math.min(gap[c], Math.hypot(dx, dz));
+    }
+  }
+  const goal = at((lift.x0 + lift.x1) / 2, lift.z0 + 1.1);
+  const plan = (shut) => { // shut: spots an open door stands on
+  const cost = new Float32Array(w * d).fill(1e9), buckets = [[goal]];
+  cost[goal] = 0;
+  for (let k = 0; k < buckets.length; k++) for (const c of buckets[k] || []) {
+    if (Math.floor(cost[c]) !== k) continue;
+    for (const n of [c - 1, c + 1, c - w, c + w]) {
+      if (n < 0 || n >= gap.length || gap[n] < 0.42 || shut?.has(n)) continue;
+      const next = cost[c] + 1 + Math.max(0, 0.85 - gap[n]) * 9;
+      if (next < cost[n] - 1e-3) { cost[n] = next; (buckets[Math.floor(next)] ||= []).push(n); }
+    }
+  }
+  return cost;
+  };
+  const doorsNow = () => { // spots within a cart's half width of a door that stands open at its stop
+    const out = new Set();
+    for (const l of sim.leaves) if (Math.abs(l.angle) > 1.2) for (let k = 0.2; k <= l.len; k += 0.1) {
+      const c = Math.cos(l.angle), q = Math.sin(l.angle), x = l.hx + (l.ux * c + l.uz * q) * k, z = l.hz + (-l.ux * q + l.uz * c) * k;
+      for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (Math.hypot(i, j) * G < 0.45) out.add(at(x, z) + j * w + i);
+    }
+    return out;
+  };
+  let cost = plan();
+  const far = level.rooms.slice(1, -1).filter((r) => r.type !== 'shaft').map((r) => { let best = -1; for (let z = r.z + 0.6; z < r.z + r.d - 0.5; z += 0.3) for (let x = r.x + 0.6; x < r.x + r.w - 0.5; x += 0.3) { const c = at(x, z); if (cost[c] < 1e8 && (best < 0 || gap[c] > gap[best])) best = c; } return { r, best }; }).filter((o) => o.best >= 0).sort((a, b) => cost[b.best] - cost[a.best]).slice(0, rooms);
+  let worst = 0;
+  for (const { r, best } of far) {
+    const x = x0 + (best % w) * G, z = z0 + Math.floor(best / w) * G;
+    p.push = null; job.view.cart.by = 0;
+    let set = null;
+    for (let a = 0; a < 16 && !set; a++) { const yaw = (a / 16) * 6.283; if (cartFits(sim, x, z, yaw) && fits(sim, x + Math.sin(yaw) * 0.98, 0.02, z + Math.cos(yaw) * 0.98, PLAYER.halfHeight)) set = yaw; }
+    if (set === null) continue;
+    p.pos = { x: x + Math.sin(set) * 0.98, y: 0.02, z: z + Math.cos(set) * 0.98 }; p.push = { x, z, yaw: set, load: 12 };
+    cost = plan();
+    let t = 0, wasX = 0, wasZ = 0, back = 0, side = 1;
+    const inside = () => p.push.x > lift.x0 && p.push.x < lift.x1 && p.push.z > lift.z0 + 0.4;
+    for (; t < 60 * 90 && !inside(); t++) {
+      let c = at(p.push.x, p.push.z);
+      if (cost[c] > 1e8) for (let q = 1; q < 7 && cost[c] > 1e8; q++) for (let j = -q; j <= q; j++) for (let i = -q; i <= q; i++) { const n = at(p.push.x, p.push.z) + j * w + i; if (cost[n] < cost[c]) c = n; }
+      for (let k = 0; k < 7; k++) for (const n of [c - 1, c + 1, c - w, c + w]) if (cost[n] < cost[c]) c = n;
+      const yaw = Math.atan2(-(x0 + (c % w) * G - p.pos.x), -(z0 + Math.floor(c / w) * G - p.pos.z));
+      if (t % 50 === 0) { if (t && Math.hypot(p.pos.x - wasX, p.pos.z - wasZ) < 0.25) { back = 45; side = -side; const round = plan(doorsNow()); cost = round[at(p.push.x, p.push.z)] < 1e8 ? round : plan(); } wasX = p.pos.x; wasZ = p.pos.z; }
+      let turn = (yaw - p.push.yaw) % 6.2832; if (turn > Math.PI) turn -= 6.2832; if (turn < -Math.PI) turn += 6.2832;
+      tick(job, back-- > 0 ? { yaw, forward: -1, right: side * 0.6 } : { yaw, forward: Math.abs(turn) > 0.6 ? 0 : 1 });
+    }
+    if (!inside()) return { ok: false, room: `${r.id} ${r.theme}, at ${p.push.x.toFixed(1)}, ${p.push.z.toFixed(1)}`, seconds: t / 60 };
+    worst = Math.max(worst, t / 60);
+  }
+  return { ok: true, seconds: worst };
 }

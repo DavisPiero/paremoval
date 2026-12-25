@@ -3,6 +3,7 @@
 // The same code runs on the client (prediction) and the server (authority), so a player
 // is plain data: no physics objects inside, and copying one copies everything.
 import { PLAYER, TICK_DT } from '../constants/game.js';
+import { stepPush } from './cart.js';
 import { pushLeaves } from './doors.js';
 
 const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 };
@@ -22,8 +23,9 @@ export function createPlayer(spawn, yaw = 0) {
     slideTime: 0,          // seconds into this slide
     sinceLanded: NEVER,
     climb: null,           // the ledge being climbed
-    light: true,           // flashlight
+    light: true,           // the lamp on your suit
     pace: 1,               // speed multiplier: what you carry, what boots you bought
+    push: null,            // the cart, while you push it (cart.js)
     hide: -1,              // which locker you are in
     out: 0,                // seconds left on the floor
     health: 100, battery: 100, zapping: false,
@@ -222,6 +224,7 @@ export function stepPlayer(sim, p, input) {
 
   // In a locker or on the floor you can only look.
   if (p.hide >= 0 || p.out > 0) { p.vel.x = p.vel.y = p.vel.z = 0; p.mode = 'walk'; p.climb = null; p.grounded = true; return; }
+  if (p.push) { stepPush(sim, p, input); return; }
   if (p.mode === 'climb') { stepClimb(p); return; }
 
   // Wanted horizontal direction from input, turned by where the player looks.
@@ -342,9 +345,18 @@ export function stepPlayer(sim, p, input) {
   // Rapier's snap-to-ground can, very rarely, pull you a few cm into the floor.
   const drop = moved.y < desired.y - 0.01 && !fits(sim, p.pos.x + moved.x, p.pos.y + moved.y, p.pos.z + moved.z, halfOf(p)) ? Math.max(moved.y, desired.y, -0.01) : moved.y;
   p.pos.x += moved.x; p.pos.y += drop; p.pos.z += moved.z;
+  // Nor may starting a slide along a wall sink you a few cm into it.
+  if (!fits(sim, p.pos.x, p.pos.y, p.pos.z, halfOf(p))) {
+    if (fits(sim, fromX, p.pos.y, p.pos.z, halfOf(p))) p.pos.x = fromX; else if (fits(sim, p.pos.x, p.pos.y, fromZ, halfOf(p))) p.pos.z = fromZ;
+  }
   if (bumped && !slipRound(sim, p)) p.vel.y = 0;
   pushLeaves(sim.leaves, p, fromX, fromZ, (x, z) => {
     const got = sim.sweep(p, { x, y: 0, z });
     p.pos.x += got.x; p.pos.z += got.z;
   });
+  // The elevator's doors, while they are shut: you stay on the side you were on.
+  const gate = sim.gate;
+  if (gate?.shut && Math.abs(p.pos.x - gate.x) < 1.3 && Math.abs(p.pos.z - gate.z) < PLAYER.radius + 0.1) {
+    p.pos.z = gate.z + (fromZ > gate.z ? 1 : -1) * (PLAYER.radius + 0.1); p.vel.z = 0;
+  }
 }

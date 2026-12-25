@@ -4,10 +4,12 @@
 import { loadPhysics } from '../shared/sim/physics.js';
 import { Job } from '../shared/sim/job.js';
 import { SITE_IDS, SITES } from '../shared/levels/sites.js';
-import { MONSTERS } from '../shared/constants/goods.js';
+import { MONSTERS, MONSTER_IDS } from '../shared/constants/goods.js';
+import { Monster } from '../shared/sim/monsters.js';
+import { pushHome } from './bots.mjs';
 import { JOB } from '../shared/constants/game.js';
 import { sanitizeInput } from '../shared/schemas/input.js';
-import { eyeOf } from '../shared/sim/interact.js';
+import { eyeOf, findTarget, haul } from '../shared/sim/interact.js';
 import { fits } from '../shared/sim/player-move.js';
 import { PLAYER } from '../shared/constants/game.js';
 
@@ -33,31 +35,43 @@ const use = (job, at, done = () => true) => {
 
 // Headquarters: take a contract, shop, dress, drive.
 {
-  const job = new Job(R, { seed: 5, saved: { money: 5000 } });
-  job.addPlayer('me', {});
+  const job = new Job(R, { seed: 5, quick: true, saved: { money: 5000, up: { pockets: 1 } } }), v = job.view, p = job.addPlayer('me', {});
   const spot = (id) => job.sim.level.spots.find((s) => s.id === id).pos;
-  use(job, spot('van')); check('no contract, no van', job.view.stage.kind === 'hq');
-  use(job, spot('shop:pockets')); check('shop sells', job.view.up.pockets === 1 && job.view.money === 4300, job.view.money);
-  const hat = job.view.crew.me.outfit.hat; use(job, spot('dress:hat')); check('lockers change your hat', job.view.crew.me.outfit.hat !== hat);
-  use(job, spot('contract:1')); check('contract taken', job.view.chosen === 1);
-  use(job, spot('van')); check('van drives to the site', job.view.stage.kind === 'site' && job.view.stage.site === job.view.contracts[1].site);
+  use(job, spot('van')); check('no contract, no van', v.stage.kind === 'hq');
+  check('old pockets became a stronger beam', v.up.beam === 1);
+  job.order('me', { do: 'buy', what: 'suit' }); check('shop sells', v.up.suit === 1 && v.money === 4500 && p.health === 125, v.money);
+  job.order('me', { do: 'buy', what: 'medkit' }); check('and first aid kits', v.kits === 1);
+  for (const bad of [null, 5, {}, { do: 'buy', what: '__proto__' }, { do: 'buy' }, { do: 'contract', n: 9 }, { do: 'dress', outfit: { hat: 1e9 } }]) job.order('me', bad);
+  check('nonsense orders do nothing', v.money === 4420 && v.chosen === -1);
+  job.order('me', { do: 'dress', outfit: { color: 3, hat: 2 } }); check('the locker changes your look', v.crew.me.outfit.hat === 2 && v.crew.me.outfit.color === 3);
+  for (const id of ['open:board', 'open:shop', 'open:locker']) { aim(p, spot(id)); p.pos = { x: spot(id)[0] + (id === 'open:shop' ? 1 : id === 'open:locker' ? -1 : 0), y: 0.02, z: spot(id)[2] + (id === 'open:board' ? 1 : 0) }; aim(p, spot(id)); check(`E finds ${id}`, findTarget(job.sim, v, [], 'me')?.id === id); }
+  job.order('me', { do: 'contract', n: 1 }); check('contract taken', v.chosen === 1);
+  use(job, spot('van')); check('the van sets off', v.stage.kind === 'van');
+  for (let i = 0; i < 60; i++) tick(job); check('and arrives at the site', v.stage.kind === 'site' && v.stage.site === v.contracts[1].site);
+  check('two catalysts each', v.crew.me.cans === 2);
   job.dispose();
 }
 
 for (const site of SITE_IDS) {
-  let reached = 0, items = 0, met = 0, hid = 0, chased = 0, caughtYou = 0, cost = 0, steps = 0, outside = 0, runs = 0, quota = 0, total = 0;
+  let reached = 0, items = 0, met = 0, hid = 0, chased = 0, caughtYou = 0, cost = 0, steps = 0, outside = 0, runs = 0, quota = 0, total = 0, early = 0, dollars = 0;
   for (let seed = 1; seed <= 6; seed++) {
-    const job = new Job(R, { seed, start: { kind: 'site', site, seed, danger: 1 } }), v = job.view;
+    const job = new Job(R, { seed, quick: true, start: { kind: 'site', site, seed, danger: 1 } }), v = job.view;
     const p = job.addPlayer('me', {});
-    runs++; quota += v.site.quota; total += v.items.reduce((n, i) => n + i.value, 0);
+    runs++; quota += v.site.quota; dollars += v.site.quota; total += v.items.reduce((n, i) => n + i.value, 0);
+    const lift = job.sim.level.lift;
+    for (let i = 0; i < 40; i++) tick(job); // the elevator arrives
     // Left alone for a minute, monsters roam without leaving the building or breaking.
     p.hide = -2; p.pos.y = 0;
     const t0 = performance.now();
     for (let t = 0; t < 3600; t++) { tick(job); steps++; for (const m of job.monsters) if (!Number.isFinite(m.x + m.z) || !(m.is.ghost ? Math.abs(m.x) < 60 && Math.abs(m.z) < 60 : job.sim.level.rooms.some((r) => m.x > r.x && m.x < r.x + r.w && m.z > r.z && m.z < r.z + r.d))) outside++; /* walls do not stop a ghost */ }
     cost += performance.now() - t0;
     p.hide = -1;
+    // In the first minutes, standing right next to one gets you nothing worse than a fright.
+    const beside = job.grid.at(job.cells[Math.floor(job.cells.length / 2)]);
+    p.pos = { x: beside[0], y: 0.02, z: beside[1] }; { const m = job.monsters[0]; m.x = p.pos.x + 1; m.z = p.pos.z; const full = p.health; for (let t = 0; t < 600; t++) tick(job, { forward: Math.sin(t / 9) > 0 ? 1 : -1 }); if (p.health < full) early++; }
+    job.mood.calm = 0;
     // Standing in the open near it: it notices, chases, and gets you.
-    const m = job.monsters[0]; m.be('roam'); m.goal = null; m.rest = 5;
+    const m = job.monsters[0]; m.be('roam'); m.goal = null; m.rest = 5; m.lit = 0;
     const spot = job.grid.at(job.cells.reduce((b, c) => { const [x, z] = job.grid.at(c), d = Math.abs(Math.hypot(x - m.x, z - m.z) - 4) + (job.grid.open(m.x, m.z, x, z) ? 0 : 50); return d < b[1] ? [c, d] : b; }, [0, 1e9])[0]);
     p.pos = { x: spot[0], y: 0.02, z: spot[1] }; p.light = false;
     m.yaw = Math.atan2(-(p.pos.x - m.x), -(p.pos.z - m.z));
@@ -69,15 +83,17 @@ for (const site of SITE_IDS) {
     const l = job.sim.level.lockers[0];
     if (use(job, [l.pos[0] + l.face[0] * 0.3, 1.3, l.pos[2] + l.face[1] * 0.3]) && p.hide >= 0) { tick(job, { forward: 1 }); tick(job, { use: true }); if (p.hide < 0 && fits(job.sim, p.pos.x, p.pos.y + 0.02, p.pos.z, PLAYER.halfHeight)) hid++; }
     // Every item can be picked up and banked, and home we go.
-    for (const it of [...v.items]) { items++; if (use(job, [it.x, it.y + 0.15, it.z], () => it.by === 'me')) { reached++; use(job, job.sim.level.van.hopper); } }
-    if (v.site.banked >= v.site.quota) met++;
-    use(job, job.sim.level.van.lever);
-    if (v.stage.kind !== 'hq' || v.money <= 0) met--;
+    for (const it of [...v.items]) { items++; if (it.kind === 'medkit') { if (use(job, [it.x, it.y + 0.15, it.z], () => !v.items.includes(it))) reached++; continue; } if (use(job, [it.x, it.y + 0.15, it.z], () => it.by === 'me')) { reached++; job.stow(it); } }
+    const sum = haul(v, job.sim.level).aboard;
+    use(job, lift.lever);
+    for (let i = 0; i < 90 && v.stage.kind !== 'hq'; i++) tick(job);
+    if (v.stage.kind === 'hq' && v.last.paid && v.last.goods === sum && v.money > 0) met++;
     job.dispose();
   }
   const n = SITES[site].name;
   check(`${n}: loot can be picked up`, reached === items, `${reached} of ${items}`);
-  check(`${n}: quota met, drives home paid`, met === runs, `${met} of ${runs}, quota ${Math.round((quota / total) * 100)}% of the loot`);
+  check(`${n}: quota met, drives home paid`, met === runs, `${met} of ${runs}, quota ${Math.round((quota / total) * 100)}% of the loot, about $${Math.round(dollars / runs)}`);
+  check(`${n}: left alone in the first minutes`, early === 0, early);
   check(`${n}: lockers let you in and out`, hid === runs, `${hid} of ${runs}`);
   check(`${n}: ${MONSTERS[SITES[site].monster].name} hunts and hits`, chased === runs && caughtYou === runs, `${chased}, ${caughtYou} of ${runs}`);
   check(`${n}: monsters stay inside`, outside === 0, outside);
@@ -86,19 +102,86 @@ for (const site of SITE_IDS) {
 
 // Fighting back: zap, daze, trap, haul.
 {
-  const job = new Job(R, { seed: 3, start: { kind: 'site', site: 'house', seed: 3 } }), v = job.view, p = job.addPlayer('me', {});
-  use(job, job.sim.level.van.catalyst); check('takes a catalyst', v.items.some((i) => i.by === 'me' && i.kind === 'catalyst'));
+  const job = new Job(R, { seed: 3, quick: true, start: { kind: 'site', site: 'house', seed: 3 } }), v = job.view, p = job.addPlayer('me', {});
+  for (let i = 0; i < 40; i++) tick(job);
   const m = job.monsters[0], c = job.grid.at(job.cells.find((k) => { const [x, z] = job.grid.at(k), d = Math.hypot(x - m.x, z - m.z); return d > 2 && d < 3 && job.grid.open(m.x, m.z, x, z); }));
-  p.pos = { x: c[0], y: 0.02, z: c[1] };
+  const hold = () => { p.health = 100; p.battery = 100; p.pos = { x: c[0], y: 0.02, z: c[1] }; };
+  hold();
   let t = 0; const x = m.x, z = m.z;
-  for (; t < 60 * 30 && m.state !== 'dazed'; t++) { m.x = x; m.z = z; p.health = 100; p.battery = 100; p.pos = { x: c[0], y: 0.02, z: c[1] }; aim(p, [m.x, m.y + 1.2, m.z]); tick(job, { fire: true }); }
+  for (; t < 60 * 30 && m.state !== 'dazed'; t++) { m.x = x; m.z = z; hold(); aim(p, [m.x, m.y + 1.2, m.z]); tick(job, { fire: true }); }
   check('the zapper wears a monster down', m.state === 'dazed', `${(t / 60).toFixed(1)} s of zapping`);
-  use(job, [m.x, 0.5, m.z]); const can = v.items.find((i) => i.kind === 'caught');
-  check('a dazed monster goes in the catalyst', can && !job.monsters.length, can?.value);
-  if (can) { use(job, [can.x, can.y + 0.15, can.z]); check('a full one is heavy', can.by === 'me' && p.pace < 0.9, p.pace.toFixed(2)); use(job, job.sim.level.van.hopper); check('and pays', v.site.banked >= 2000, v.site.banked); }
+  check('shooting one ends the quiet start', job.mood.calm <= 0);
+  p.pos = { x: m.x + 1.2, y: 0.02, z: m.z }; tick(job, { trap: true });
+  const can = v.items.find((i) => i.kind === 'caught');
+  check('Q traps a stunned monster', can && !job.monsters.length && v.crew.me.cans === 1, can?.value);
+  if (can) {
+    use(job, [can.x, can.y + 0.15, can.z], () => can.by === 'me'); check('a full one is heavy', can.by === 'me' && p.pace < 0.9, p.pace.toFixed(2));
+    const b = job.bodies.get(can.id), yaw = p.yaw; let most = 0;
+    for (let i = 0; i < 90; i++) tick(job, { yaw, pitch: 0 });
+    for (let i = 0; i < 120; i++) { tick(job, { yaw: yaw + 0.5, pitch: 0 }); most = Math.max(most, Math.atan2(-(b.x - p.pos.x), -(b.z - p.pos.z)) - yaw); }
+    check('it lags and swings in the beam', most > 0.52, `overshoots by ${((most - 0.5) * 57.3).toFixed(0)} degrees`);
+    tick(job, { fire: true, yaw: p.yaw }); check('you can zap while carrying', p.zapping && can.by === 'me');
+    job.stow(can); check('into the cart', can.slot === 0 && haul(v, job.sim.level).all === can.value);
+  }
+  p.health = 40; v.kits = 1; tick(job, { heal: true }); check('H uses a first aid kit', p.health === 90 && v.kits === 0);
   for (let k = 0; k < JOB.strikes; k++) { job.hit('me', 999, { x: 0, z: 0, is: MONSTERS.lodger }); for (let i = 0; i < 60 * (JOB.outTime + 0.2); i++) tick(job); }
+  for (let i = 0; i < 40; i++) tick(job);
   check('three knock-outs lose the contract', v.stage.kind === 'hq' && v.last && !v.last.paid);
   job.dispose();
+}
+
+// Lockers: everyone else gives up, the Lodger reaches in, and bursting out saves you.
+for (const kind of MONSTER_IDS) {
+  const run = (burst) => {
+    const job = new Job(R, { seed: 2, quick: true, start: { kind: 'site', site: 'house', seed: 2 } }), p = job.addPlayer('me', {});
+    for (let i = 0; i < 40; i++) tick(job);
+    job.monsters = [new Monster(1, kind, 0, 0, job.rng)]; job.mood.calm = 0;
+    const m = job.monsters[0], k = 0, l = job.sim.level.lockers[k], [x, z] = job.mood.around(l.front[0], l.front[2], 3, 5);
+    Object.assign(m, { x, z }); m.be('hunt'); m.target = 'me'; m.sees = true; m.sawAt = job.sim.tick; m.last = [l.front[0], l.front[2]]; m.lost = 0;
+    p.hide = k; p.hidAt = job.sim.tick; p.light = false; p.pos = { x: l.pos[0], y: 0, z: l.pos[2] }; job.view.hiding.push(k);
+    let state = '';
+    for (let t = 0; t < 60 * 14 && p.health === 100; t++) {
+      const out = burst && m.state === 'reach' && m.time > 0.6;
+      tick(job, { use: out }); state += state.endsWith(m.state) ? '' : ` ${m.state}`;
+      if (out) break;
+    }
+    const got = { health: p.health, state, now: m.state }; job.dispose(); return got;
+  };
+  const a = run(false), name = MONSTERS[kind].name;
+  if (MONSTERS[kind].reaches) { check(`${name} reaches into your locker`, a.health < 100, a.state); const b = run(true); check('unless you burst out', b.health === 100 && b.now === 'reel', b.state); } else check(`${name} can't get you in a locker`, a.health === 100, a.state);
+}
+
+// Losing them: run out of sight and it goes where you were, not where you are.
+{
+  let fooled = 0, tries = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const job = new Job(R, { seed, quick: true, start: { kind: 'site', site: 'house', seed } }), p = job.addPlayer('me', {});
+    for (let i = 0; i < 40; i++) tick(job);
+    const m = job.monsters[0]; job.mood.calm = 0; job.mood.hint = 99; p.light = false;
+    const last = job.mood.around(m.x, m.z, 5, 8);
+    let away; do away = job.mood.around(last[0], last[1], 16, 25); while (Math.hypot(away[0] - m.x, away[1] - m.z) < 14); // really gone, not standing behind it
+    m.be('hunt'); m.target = 'me'; m.sees = true; m.last = last; m.lost = 0; m.sawAt = job.sim.tick;
+    p.pos = { x: away[0], y: 0.02, z: away[1] };
+    let near = 1e9; for (let t = 0; t < 480; t++) { m.sees = t === 0; if (t === 1) m.last = last; tick(job); near = Math.min(near, Math.hypot(m.x - last[0], m.z - last[1])); }
+    tries++; if (near < 2 && p.health === 100) fooled++;
+    job.dispose();
+  }
+  check('out of sight, it goes to where it last saw you', fooled >= tries - 1, `${fooled} of ${tries}`);
+}
+
+// The cart: a bot pushes it from the far side of the building to the elevator.
+for (const site of SITE_IDS) {
+  let home = 0, slow = 0, stuck = '';
+  const runs = 8;
+  for (let seed = 1; seed <= runs; seed++) {
+    const job = new Job(R, { seed, quick: true, start: { kind: 'site', site, seed } }), p = job.addPlayer('me', {}), { level } = job.sim, { lift } = level;
+    for (let i = 0; i < 40; i++) tick(job);
+    job.monsters.length = 0;
+    const got = pushHome(job, p, tick);
+    if (got.ok) { home++; slow = Math.max(slow, got.seconds); } else stuck ||= `seed ${seed} from room ${got.room}`;
+    job.dispose();
+  }
+  check(`${SITES[site].name}: the cart gets home from the far rooms`, home === runs, `${home} of ${runs}, slowest ${slow.toFixed(0)} s ${stuck}`);
 }
 const w = Math.max(...results.map((r) => r.name.length));
 for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name.padEnd(w)}  ${r.value}`);

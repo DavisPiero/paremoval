@@ -47,17 +47,16 @@ function attempt(seed, site, rng) {
   const decks = {};
   const rooms = plan.rooms.map((r, id) => describeRoom(r, id, plan, decks, rng, S));
   const doors = buildShell(plan, rooms, links, out, rng, S);
-  const van = addVan(rooms[0], out);
   for (const room of rooms) furnish(room, doors.filter((d) => d.a === room.id || d.b === room.id), out, rng);
   if (out.routes.length !== rooms.filter((r) => r.type === 'shaft').length) return null;
   if (out.hides.length < MIN.hides || out.climbs.length < MIN.climbs || out.lockers.length < MIN.lockers) return null;
   if (new Set(out.hides.map((h) => h.room)).size < MIN.hideRooms) return null;
   placeLamps(rooms, out, rng);
+  const lift = addLift(rooms, doors, out);
 
-  const e = rooms[0];
   return {
-    id: `${site}-${seed}`, seed, site, van, lockers: out.lockers,
-    spawn: [r4(e.x + e.w / 2), 0, r4(e.z + e.d - 1.6)], spawnYaw: 0,
+    id: `${site}-${seed}`, seed, site, lift, lockers: out.lockers,
+    spawn: lift.spawn, seats: [[-1, 0.7], [1, 0.7], [-1, -0.4], [1, -0.4]], spawnYaw: 0,
     boxes: out.boxes,
     rooms: rooms.map(({ id, type, theme, x, z, w, d, h, sky }) => ({ id, type, theme, x, z, w, d, h, sky })),
     doors, hides: out.hides, climbs: out.climbs, routes: out.routes, lamps: out.lamps,
@@ -351,7 +350,7 @@ function furnish(room, doors, out, rng) {
   const clear = [];   // doorways and the space in front of furniture
   const goals = [];   // points that must all be joined by a 1 m wide route
   const overhead = []; // ledges people may walk under: { rect, y } so climbs below keep headroom
-  if (room.id === 0) clear.push({ x0: cx - 2.2, x1: cx + 2.2, z0: inner.z1 - 1.8, z1: inner.z1 }); // the back of the van
+  if (room.id === 0) clear.push({ x0: cx - 1.7, x1: cx + 1.7, z0: inner.z1 - 3, z1: inner.z1 }); // room to turn a cart out of the elevator
   const inside = (r) => r.x0 >= inner.x0 - 1e-6 && r.x1 <= inner.x1 + 1e-6 && r.z0 >= inner.z0 - 1e-6 && r.z1 <= inner.z1 + 1e-6;
 
   for (const door of doors) {
@@ -435,7 +434,7 @@ function furnish(room, doors, out, rng) {
   if (room.type === 'hall') addLedges({ room, inner, iw, id, cx, cz, solid, clear, overhead, out, rng, addClimb, tryPut });
   if (room.type === 'shaft') addShaft({ room, inner, iw, id, cx, cz, overhead, out, rng, addClimb, tryPut });
 
-  const wallSides = room.type === 'entrance' ? [1, 3] : [0, 1, 2, 3]; // the van side stays bare
+  const wallSides = room.type === 'entrance' ? [1, 3] : [0, 1, 2, 3]; // the elevator side stays bare
   const againstWall = (make) => {
     for (let n = 0; n < 24; n++) {
       const piece = make(rng), q = wallSides[Math.floor(rng() * wallSides.length)];
@@ -479,17 +478,35 @@ function furnish(room, doors, out, rng) {
   }
 }
 
-// The back of the van, against the bare south wall of the entrance: a hopper for what you
-// bring back, a rack of catalysts, a first aid box and the lever that takes you home.
-function addVan(e, out) {
-  const cx = e.x + e.w / 2, wall = e.z + e.d - T / 2, room = e.id;
-  const put = (kind, x, y0, y1, w, d) => out.boxes.push({ kind, pos: [r4(cx + x), r4((y0 + y1) / 2), r4(wall - d / 2)], size: [w, r4(y1 - y0), d], room });
-  put('hazard', -1.55, 0, 0.75, 1.2, 0.7);
-  put('metal', -0.3, 0, 1, 0.9, 0.4);
-  put('metal', 0.8, 0.9, 1.4, 0.5, 0.2);
-  put('metal', 1.8, 0.8, 1.6, 0.6, 0.25);
-  const at = (x, y, d) => [r4(cx + x), y, r4(wall - d)];
-  return { hopper: at(-1.55, 0.8, 0.45), catalyst: at(-0.3, 1.1, 0.3), aid: at(0.8, 1.15, 0.25), lever: at(1.8, 1.2, 0.3) };
+// The elevator: a steel car behind the entrance's south wall. You arrive in it and leave in
+// it. Its doors are only a line nobody can cross while they are shut (sim.gate).
+function addLift(rooms, doors, out) {
+  const e = rooms[0], cx = r4(e.x + e.w / 2), z0 = r4(e.z + e.d), id = rooms.length, W = 3.2, H = 2.7, half = 1, h = T / 2;
+  const box = (kind, x0, x1, y0, y1, a, b) => out.boxes.push({ kind, pos: [r4(cx + (x0 + x1) / 2), r4((y0 + y1) / 2), r4(z0 + (a + b) / 2)], size: [r4(x1 - x0), r4(y1 - y0), r4(b - a)], room: id });
+  // Cut the doorway out of the wall that is there.
+  const at = out.boxes.findIndex((b) => b.kind === 'wall' && Math.abs(b.pos[2] - z0) < 0.01 && Math.abs(b.pos[0] - cx) < b.size[0] / 2 - 1 && b.size[0] > b.size[2]);
+  const [wall] = out.boxes.splice(at, 1), l = wall.pos[0] - wall.size[0] / 2 - cx, r = wall.pos[0] + wall.size[0] / 2 - cx, top = wall.pos[1] + wall.size[1] / 2;
+  box('wall', l, -half - FRAME, -h, top, -h, h); box('wall', half + FRAME, r, -h, top, -h, h);
+  box('wall', -half - FRAME, half + FRAME, DOOR_H + FRAME, top, -h, h);
+  for (const b of out.boxes.slice(-3)) b.room = e.id;
+  const f = h + 0.03;
+  box('trim', -half - FRAME, -half, 0, DOOR_H, -f, f); box('trim', half, half + FRAME, 0, DOOR_H, -f, f);
+  box('trim', -half - FRAME, half + FRAME, DOOR_H, DOOR_H + FRAME, -f, f);
+  box('floor', -W / 2, W / 2, -SLAB, 0, 0, W); box('ceiling', -W / 2, W / 2, H, H + SLAB, 0, W);
+  for (const k of [-1, 1]) {
+    box('wall', k * W / 2 - h, k * W / 2 + h, -h, H + h, h, W - h);
+    const side = k * (W / 2 - h - 0.02);
+    box('metal', side - 0.02, side + 0.02, 0.1, H - 0.05, h + 0.06, W - h - 0.05);
+  }
+  box('wall', -W / 2 - h, W / 2 + h, -h, H + h, W - h, W + h);
+  box('metal', -W / 2 + h + 0.05, W / 2 - h - 0.05, 0.1, H - 0.05, W - h - 0.04, W - h);
+  rooms.push({ id, type: 'lift', theme: 'lift', x: r4(cx - W / 2), z: z0, w: W, d: W, h: H });
+  doors.push({ a: 0, b: id, pos: [cx, 0, z0], axis: 'z', width: half * 2, height: DOOR_H, leaves: [] });
+  out.lamps.push({ pos: [cx, r4(H - 0.06), r4(z0 + W / 2)], room: id, on: true });
+  return {
+    room: id, spawn: [cx, 0, r4(z0 + 1.9)], cart: [cx, r4(z0 + 1.1)], lever: [r4(cx + W / 2 - 0.25), 1.3, r4(z0 + 0.75)],
+    x0: r4(cx - W / 2), x1: r4(cx + W / 2), z0, z1: r4(z0 + W),
+  };
 }
 
 // Halls get a walkway on posts along one wall, a crate to climb up from, and a higher
