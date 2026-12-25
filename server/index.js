@@ -8,6 +8,7 @@ import { Server } from 'socket.io';
 import { loadPhysics } from '../shared/sim/physics.js';
 import { TICK_RATE } from '../shared/constants/game.js';
 import { CODE_LENGTH, CODE_LETTERS, PROTOCOL, cleanCode } from '../shared/net/protocol.js';
+import { SITE_IDS } from '../shared/levels/sites.js';
 import { Room } from './room.js';
 
 const MAX_ROOMS = 40;
@@ -62,7 +63,9 @@ export async function startServer({ port = 8790, origins = ['https://davispiero.
     socket.on('host', guard((hello, reply) => {
       if (rooms.size >= MAX_ROOMS) return reply({ error: 'The server is full. Try again in a few minutes.' });
       const seed = Number.isInteger(hello.seed) && hello.seed > 0 && hello.seed < 1e9 ? hello.seed : randomInt(1, 100000);
-      const made = new Room(R, newCode(), seed);
+      // Tests can ask to start inside a building instead of at headquarters.
+      const start = SITE_IDS.includes(hello.site) ? { kind: 'site', site: hello.site, seed } : { kind: 'hq' };
+      const made = new Room(R, newCode(), seed, start);
       rooms.set(made.code, made);
       enter(made, hello, reply);
     }));

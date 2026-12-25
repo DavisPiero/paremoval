@@ -3,7 +3,8 @@
 // and smoothed away. Friends are drawn a tenth of a second in the past, between updates.
 import { io } from 'socket.io-client';
 import { Sim } from '../../../shared/sim/sim.js';
-import { generateLevel } from '../../../shared/levels/generate.js';
+import { levelFor, unpackMonster } from '../../../shared/sim/job.js';
+import { emptyInput } from '../../../shared/schemas/input.js';
 import { TICK_RATE } from '../../../shared/constants/game.js';
 import { PROTOCOL, SEND_EVERY, packInput, unpackPlayer } from '../../../shared/net/protocol.js';
 
@@ -19,8 +20,8 @@ function token() {
 }
 
 // Connects, then hosts (no code) or joins. onStatus(text) says what is happening.
-export function connect(url, { name, color, code, seed, lag = 0, as = token() }, onStatus = () => {}) {
-  const hello = { protocol: PROTOCOL, token: as, name, color, code, seed };
+export function connect(url, { name, outfit, code, seed, site, lag = 0, as = token() }, onStatus = () => {}) {
+  const hello = { protocol: PROTOCOL, token: as, name, outfit, code, seed, site };
   const socket = io(url, { transports: ['websocket'], reconnectionDelayMax: 3000, timeout: 20000 });
   const began = Date.now();
   onStatus('Calling the server…');
@@ -50,26 +51,31 @@ class NetSession {
     this.lag = lag; // extra one-way delay in ms, for testing
     this.online = true;
     this.code = welcome.code;
-    this.sim = new Sim(R, generateLevel(welcome.seed));
-    this.sim.addPlayer(ME);
+    this.R = R;
     this.me = ME;
+    this.seqBase = 0;
     this.shift = { x: 0, y: 0, z: 0 }; // correction still being smoothed away
     this.jump = null;                  // correction made since the last step
     this.corrections = { count: 0, worst: 0, replays: 0 };
     this.friends = new Map();
     this.onCrew = () => {};
     this.onLink = () => {};
+    this.onStage = () => {};
     this.outbox = [];
     this.enter(welcome);
 
     const later = (work) => (data) => (this.lag ? setTimeout(() => work(data), this.lag) : work(data));
     socket.on('s', later((s) => this.snapshot(s)));
+    socket.on('stage', later((w) => { this.enter(w); this.onStage(); }));
+    socket.on('job', later((view) => { if (view.no === this.view.no) this.view = this.mine(view); }));
     socket.on('crew', (crew) => this.setCrew(crew));
     socket.on('disconnect', (why) => { this.online = false; this.onLink(why === 'io server disconnect' ? 'You joined from another tab.' : 'Lost the server. Trying to get back in…'); });
     socket.on('connect', () => {
       socket.emit('join', { ...this.hello, code: this.code }, (reply) => {
         if (reply.error) { this.onLink(reply.error); socket.disconnect(); return; }
+        const no = this.view.no;
         this.enter(reply);
+        if (this.view.no !== no) this.onStage();
         this.online = true;
         this.onLink('');
       });
@@ -78,13 +84,29 @@ class NetSession {
 
   enter(w) {
     this.you = w.you;
+    if (!this.sim || w.view.no !== this.view.no) { // a new place
+      this.sim?.dispose();
+      this.sim = new Sim(this.R, levelFor(w.view.stage));
+      this.friends.clear();
+      this.monsterLog = [];
+      this.shift.x = this.shift.y = this.shift.z = 0;
+    }
+    this.view = this.mine(w.view);
     this.pending = [];
     this.auth = w.doors.map((d) => [...d]); // doors as the server last told us
     this.sim.leaves.forEach((l, i) => { [l.angle, l.vel] = w.doors[i]; });
     this.sim.players.set(ME, structuredClone(w.me));
-    this.seqBase = w.me.lastSeq;
+    this.sim.inputs.set(ME, emptyInput());
+    this.seqBase = Math.max(this.seqBase, w.me.lastSeq);
     this.clock = null;
     this.setCrew(w.crew);
+  }
+
+  // The server calls you by a number; the rest of the game calls you 'me'.
+  mine(view) {
+    for (const i of view.items) if (i.by === this.you) i.by = ME;
+    view.crew[ME] = view.crew[this.you];
+    return view;
   }
 
   setCrew(crew) {
@@ -112,10 +134,13 @@ class NetSession {
 
   brief() {
     const p = this.sim.players.get(ME);
-    return { x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z, mode: p.mode };
+    return { x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z, mode: p.mode, hide: p.hide, pace: p.pace, out: p.out };
   }
 
-  snapshot({ t, me, p, d }) {
+  snapshot({ n, t, me, p, d, m }) {
+    if (n !== this.view.no) return; // about somewhere we have left
+    this.monsterLog.push({ t, list: m.map(unpackMonster) });
+    while (this.monsterLog.length > 30) this.monsterLog.shift();
     const now = performance.now() / 1000 * TICK_RATE;
     // Where the server's clock is, following the earliest arrivals and drifting slowly.
     const guess = t - now;
@@ -134,7 +159,9 @@ class NetSession {
     while (this.pending.length && this.pending[0].cmd.seq <= me.lastSeq) was = this.pending.shift();
     if (!was || was.cmd.seq !== me.lastSeq) { if (this.pending.length) return; }
     const off = was ? Math.hypot(was.after.x - me.pos.x, was.after.y - me.pos.y, was.after.z - me.pos.z) : 1;
-    const wrong = off > 0.002 || was.after.mode !== me.mode || Math.hypot(was.after.vx - me.vel.x, was.after.vy - me.vel.y, was.after.vz - me.vel.z) > 0.02;
+    const wrong = off > 0.002 || was.after.mode !== me.mode || was.after.hide !== me.hide || was.after.pace !== me.pace || (was.after.out > 0) !== (me.out > 0) || Math.hypot(was.after.vx - me.vel.x, was.after.vy - me.vel.y, was.after.vz - me.vel.z) > 0.02;
+    const now_ = this.sim.players.get(ME);
+    now_.health = me.health; now_.battery = me.battery; now_.out = me.out; now_.zapping = me.zapping;
     if (!wrong && !this.auth.some((a, i) => Math.abs(a[0] - was.doors[i]) > 0.01)) return;
 
     // Start again from the server's truth and replay the inputs it hasn't seen.
@@ -156,6 +183,20 @@ class NetSession {
     if (size < 2) { this.shift.x -= jump.x; this.shift.y -= jump.y; this.shift.z -= jump.z; }
   }
 
+  get monsters() {
+    const t = performance.now() / 1000 * TICK_RATE + (this.clock ?? 0) - BEHIND, log = this.monsterLog;
+    let i = log.length - 1;
+    if (i < 0) return [];
+    while (i > 0 && log[i].t > t) i--;
+    const a = log[i], b = log[i + 1] || a, k = b === a ? 0 : Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t)));
+    return a.list.map((m) => {
+      const n = b.list.find((o) => o.id === m.id) || m;
+      let turn = (n.yaw - m.yaw) % (Math.PI * 2);
+      if (turn > Math.PI) turn -= Math.PI * 2; else if (turn < -Math.PI) turn += Math.PI * 2;
+      return { ...m, x: m.x + (n.x - m.x) * k, y: m.y + (n.y - m.y) * k, z: m.z + (n.z - m.z) * k, yaw: m.yaw + turn * k };
+    });
+  }
+
   // Everyone else, as they were a tenth of a second ago.
   others() {
     const t = performance.now() / 1000 * TICK_RATE + (this.clock ?? 0) - BEHIND, out = [];
@@ -170,7 +211,7 @@ class NetSession {
       let turn = (b.s.yaw - a.s.yaw) % (Math.PI * 2);
       if (turn > Math.PI) turn -= Math.PI * 2; else if (turn < -Math.PI) turn += Math.PI * 2;
       s.yaw += turn * k;
-      out.push({ id: c.id, name: c.name, color: c.color, state: s });
+      out.push({ id: c.id, name: c.name, outfit: this.view.crew[c.id]?.outfit, state: s });
     }
     return out;
   }

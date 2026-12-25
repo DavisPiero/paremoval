@@ -146,6 +146,20 @@ s = arena([{ kind: 'step', pos: [0, 1, -7], size: [20, 2, 6] }], twoPresses(-4, 
 check('no second press, no mantle', s.climbs, 0, 0);
 s = arena([{ kind: 'step', pos: [0, 0.95, -7], size: [20, 1.9, 6] }], twoPresses(-4, 1.2, 0.2, { sprint: true }), { seconds: 1.6 });
 check('leaves the top still running', s.exit, 5.5, 7.7, ' m/s');
+{ // running at a 1 m crate and pressing Space once: over it, without losing the run
+  let slow = 99, y = 0;
+  s = arena([{ kind: 'crate', pos: [0, 0.5, -5], size: [4, 1, 1] }], (t, p) => { if (t > 0.3 && p.pos.z < -3 && p.pos.z > -6) { slow = Math.min(slow, p.climb ? 99 : Math.hypot(p.vel.x, p.vel.z)); y = Math.max(y, p.pos.y); } return { forward: 1, sprint: true, jump: p.pos.z < -3 && p.pos.z > -3.12 }; }, { seconds: 1.4 });
+  check('vaults a 1 m crate at a run', s.climbs, 1, 1);
+  check('and keeps the run', slow, 6, 8, ' m/s');
+}
+s = arena([{ kind: 'step', pos: [0, 1, -7], size: [20, 2, 6] }], (t) => ({ forward: 1, sprint: true, jump: Math.abs(t - 0.35) < 1 / 120, hold: t > 0.35 }), { seconds: 1.8 });
+check('holding Space catches a 2 m ledge', s.y, 1.98, 2.06, ' m');
+{ // jumping out of a slide with C held: tucked all the way, lands sliding
+  let popped = 0;
+  const hop = run([13, 0, 15], 0, (t, p) => { if (t > 0.9 && t < 1.4 && !p.crouched) popped++; return { forward: 1, sprint: true, crouch: t > 0.6, jump: t > 0.88 && t < 0.9 }; }, 1.75);
+  check('slide jump: never pops upright', popped, 0, 0);
+  check('slide jump: lands back in the slide', hop.mode === 'slide' ? 1 : 0, 1, 1);
+}
 s = arena([{ kind: 'wall', pos: [0, 2, -4.1], size: [20, 4, 0.2] }], (t) => ({ forward: 1, jump: Math.floor(t * 60) % 9 === 0 }), { seconds: 6 });
 check('hammering jump on a bare 4 m wall: no climb', s.climbs, 0, 0);
 s = arena([{ kind: 'wall', pos: [0, 2, -4.1], size: [20, 4, 0.2] }, { kind: 'step', pos: [0, 0.95, -5.2], size: [20, 1.9, 2] }], (t) => ({ forward: 1, jump: Math.floor(t * 60) % 9 === 0 }), { seconds: 5 });
