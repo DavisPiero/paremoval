@@ -31,7 +31,8 @@ export const FALLBACK = { mat: 'plaster', color: 0x8c8880, tint: 0.3, edge: 0.4,
 
 // tints: which room colours are used (see TINTS in building-scene.js). fog: how thick.
 export const PLACES = {
-  hq: { ambient: 2.6, lamp: 24, fog: 0.012, tints: [0, 2], kinds: { floor: { mat: 'concrete', color: 0x8c8f7c, tint: 0.3, edge: 0 }, wall: { mat: 'brick', color: 0xa9ad8c, tint: 0.6, edge: 0 } } },
+  hq: { ambient: 2.3, lamp: 22, fog: 0.012, tints: [0, 2], kinds: { floor: { mat: 'concrete', color: 0x8c8f7c, tint: 0.3, edge: 0 }, wall: { mat: 'brick', color: 0xa9ad8c, tint: 0.6, edge: 0 } } },
+  van: { ambient: 1.1, lamp: 7, fog: 0.01, tints: [2], lampColors: [0xffc070], kinds: { floor: { mat: 'metal', color: 0x4c5250, tint: 0.2, edge: 0 }, wall: { mat: 'metal', color: 0x8d9488, tint: 0.3, edge: 0 }, ceiling: { mat: 'metal', color: 0x747a70, tint: 0.3, edge: 0 }, crate: { mat: 'wood', color: 0x9a7648, tint: 0.1, edge: 0.6, own } } },
   house: { ambient: 0.2, lamp: 7, fog: 0.05, tints: [0, 1, 2, 3, 4, 5], kinds: {} },
   hospital: {
     ambient: 0.24, lamp: 9, fog: 0.045, tints: [0, 3, 5, 0], lampColors: [0xd9ffe8, 0xc4f0ff],

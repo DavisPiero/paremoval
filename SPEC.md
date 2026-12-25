@@ -18,14 +18,22 @@ beating a monster and trapping it.
 6. **Every building is new.** Unlimited, generated, never learned by heart.
 
 ## A mission
-1. **Headquarters:** contract board (pick a randomly made mission), lockers (customise your
-   character), shop (weapons, upgrades, medkits).
-2. **Van ride, 30 seconds:** nobody drives, you can't see out much. Mess about while the
-   building loads.
-3. **The site:** find valuables, meet the quota, survive, extract.
-4. **Monsters (optional, big money):** wear one down with weapons, trap it in a
-   **catalyst**, then haul the heavy catalyst out.
-5. **Back to headquarters** to spend it.
+1. **Headquarters:** three stations, each with its own screen: contract board, shop, and your
+   locker in a side room (suits and hats). The van waits behind the garage door.
+2. **Van ride:** you stand in the back while it bumps along. Skip it with E when everyone is ready.
+3. **The elevator** takes you down, and is the only way out. The first room is safe.
+4. **The site:** hold things in the zapper's beam (one at a time, they lag and swing), or fill the
+   **cart**. For the first minutes the monsters keep away. Then they hunt.
+5. **Monsters (optional, good money):** stun one with the zapper, press Q to trap it in a
+   catalyst (two each), and carry it out.
+6. **Extract:** get the quota into the elevator and pull the lever. It is loud and takes ten
+   seconds. Anyone left behind costs money. The van home shows your payslip.
+
+## Monsters
+- They never know where you are. They see, hear and search. A director only hints at a rough area,
+  and calls them off after a long chase, so fear comes in waves.
+- A locker is safe from all of them but the **Lodger**, who reaches in. Burst out to knock it over.
+- Each has one clear rule, told on the way there.
 
 ## Movement (numbers in `shared/constants/game.js`, measured by `npm run bench`)
 - Walk 4.2 m/s, sprint 6.6 m/s, full speed in a tenth of a second. Jump clears 1 m.
@@ -37,7 +45,7 @@ beating a monster and trapping it.
   1.2 m are **vaulted** at full speed with one press. No wall jumping.
 - **Slide jump:** hold C through the jump and you stay tucked and land back in the slide.
 - **Doors** swing both ways when you walk into them; sprinting throws them open.
-- Later: monsters hear sprinting, sliding and landing. Crouching is quiet.
+- Monsters hear sprinting, sliding and landing. Crouching is quiet.
 
 ## Buildings
 - Boxes of different sizes on a 2.4 m grid: corridors, small rooms, big rooms, tall halls
@@ -47,12 +55,15 @@ beating a monster and trapping it.
 - Later: calm near the entrance; better loot and more danger deeper in.
 
 ## Look
-- Gritty "friendslop": near-dark, murky colour, scratchy surfaces, film grain. **Your
-  flashlight is the main light.**
-- **The character: Podge.** Pear-shaped, ham-pink, big nose, jug ears, one heavy eyebrow, in a hazmat
-  suit. Jiggly. Helmet, face, hair and suit colour are chosen in the locker room.
-- **Screens:** green, yellow and white old-computer text with glow; the picture is a worn VHS tape
-  that gets worse when something is near.
+- Gritty "friendslop": near-dark, murky colour, scratchy surfaces, film grain. **The lamp
+  on your suit is the main light.** Your hands hold the zapper, never a torch.
+- **The character:** a round hazmat suit with a dark glass visor, two white eyes and a bobbing pink
+  antenna. **No human head, ever** (David). Suit colour and hat are chosen in the locker.
+- **Nothing on screen may make it hard to see** (David): no static, wobble or blur. Danger only
+  darkens and reddens the edges.
+- **Screens:** the game itself uses big slanted lettering straight on the picture; menus and stations
+  use green, yellow and white terminal panels.
+- **Sound** does much of the scaring: every monster can be told by its steps. All of it is made in code.
 - R.E.P.O. and Content Warning are the references for mood, feel and structure. Monsters,
   characters, logo and screen design are our own.
 - Monsters: many, different per location, each with its own ability and design.
@@ -62,9 +73,10 @@ beating a monster and trapping it.
 |---|---|
 | 1. Foundation | Walk, sprint, jump (done) |
 | 2. Parkour and buildings | Slide and climb through endless dark buildings (done) |
-| 3. Podge and multiplayer | Four jiggly friends in one building (built; needs the server put online) |
-| 4. The job | Headquarters, contracts, five kinds of place, loot, quota, monsters, catalyst, shop (built). **First playtest** |
-| 5. What the playtest says | Fix what confused or bored people. Ridden van trip, sound |
+| 3. Multiplayer | Four jiggly friends in one building (built; needs the server put online) |
+| 4. The job | Headquarters, contracts, five kinds of place, loot, quota, monsters, catalyst, shop (done) |
+| 5. The redo | New character, stations, elevator, cart, beam, trapping, fairer and scarier monsters, van ride, sound (built) |
+| 6. First playtest | Fix what confused or bored people |
 | 7. Voice | Talk to friends nearby |
 | 8. More | More monsters, locations, settings |
 

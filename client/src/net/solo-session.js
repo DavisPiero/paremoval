@@ -5,10 +5,10 @@ import { sanitizeInput } from '../../../shared/schemas/input.js';
 
 const SAVE = 'paremoval.job';
 
-export function soloSession(R, { seed, start, outfit, keep }) {
+export function soloSession(R, { seed, start, outfit, keep, quick }) {
   let saved = null;
   try { saved = keep ? JSON.parse(localStorage.getItem(SAVE)) : null; } catch { /* a broken save starts fresh */ }
-  const job = new Job(R, { seed, start, saved });
+  const job = new Job(R, { seed, start, saved, quick });
   job.addPlayer('me', outfit);
   let kept = '';
   const session = {
@@ -23,6 +23,8 @@ export function soloSession(R, { seed, start, outfit, keep }) {
       const now = JSON.stringify(job.save);
       if (now !== kept) { kept = now; localStorage.setItem(SAVE, now); }
     },
+    order: (o) => job.order('me', o),
+    refresh() {},
     others: () => [],
   };
   job.onStage = () => session.onStage();

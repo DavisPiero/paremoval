@@ -9,9 +9,9 @@ export const PRESETS = {
   // shadowSize: torch shadow map (0 = none). lampLights / lampShadowSize: how many lamps
   //   near the player really light the room, and the detail of their shadows.
   // rich: shiny metal and bumpy scratches (off = cheaper flat shading).
-  low: { pixelRatio: 0.75, renderHeight: 480, samples: 0, shadows: false, shadowSize: 0, lampLights: 2, lampShadowSize: 0, textureSize: 512, anisotropy: 2, rich: false },
-  medium: { pixelRatio: 1, renderHeight: 620, samples: 4, shadows: true, shadowSize: 1024, lampLights: 2, lampShadowSize: 256, textureSize: 1024, anisotropy: 4, rich: true },
-  high: { pixelRatio: 2, renderHeight: 900, samples: 4, shadows: true, shadowSize: 2048, lampLights: 4, lampShadowSize: 512, textureSize: 1024, anisotropy: 8, rich: true },
+  low: { pixelRatio: 0.75, renderHeight: 540, samples: 0, shadows: false, shadowSize: 0, lampLights: 2, lampShadowSize: 0, textureSize: 512, anisotropy: 2, rich: false },
+  medium: { pixelRatio: 1, renderHeight: 810, samples: 4, shadows: true, shadowSize: 1024, lampLights: 2, lampShadowSize: 256, textureSize: 1024, anisotropy: 4, rich: true },
+  high: { pixelRatio: 2, renderHeight: 1200, samples: 4, shadows: true, shadowSize: 2048, lampLights: 4, lampShadowSize: 512, textureSize: 1024, anisotropy: 8, rich: true },
 };
 
 export function createRenderer(canvas, presetName) {

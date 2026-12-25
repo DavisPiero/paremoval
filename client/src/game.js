@@ -1,6 +1,6 @@
 // The game itself, once a session exists: draws it, feeds it your keys, runs the loop.
 // It doesn't care whether the session is solo or online. When the crew drives somewhere,
-// the old place is thrown away and the new one built behind the driving screen.
+// the screen fades to black, the old place is thrown away and the new one built.
 import * as THREE from 'three';
 import { createAdaptive } from './core/adaptive.js';
 import { CameraFeel } from './core/camera-feel.js';
@@ -8,20 +8,30 @@ import { config } from './core/config.js';
 import { createRenderer } from './core/graphics.js';
 import { startLoop } from './core/loop.js';
 import { createPost } from './core/post.js';
+import { createFoley } from './core/foley.js';
+import { createSound } from './core/sound.js';
 import { buildBuildingScene } from './scenes/building-scene.js';
+import { createCart } from './scenes/cart.js';
 import { createCrew } from './scenes/crew.js';
-import { createFlashlight } from './scenes/flashlight.js';
 import { createGoods } from './scenes/goods.js';
+import { createGrab } from './scenes/grab.js';
+import { createHands } from './scenes/hands.js';
+import { createHq } from './scenes/hq.js';
+import { createLift } from './scenes/lift.js';
 import { createMonsters } from './scenes/monsters.js';
-import { createSigns } from './scenes/signs.js';
+import { createRide } from './scenes/ride.js';
 import { buildLevelScene } from './scenes/test-scene.js';
 import { createHud } from './ui/hud.js';
 import { PerfPanel } from './ui/perf.js';
+import { createStations } from './ui/stations.js';
 import { findTarget } from '../../shared/sim/interact.js';
 
-const DRIVE = config.test ? 0.3 : 3.5; // s the driving screen stays up, at least
+const FADE = config.test ? 0.05 : 0.32; // s to black, and from black, when the place changes
+const GLIDE = { in: 0.6, out: 0.36 };   // s to get into a locker, and out
+const clamp01 = (v) => Math.max(0, Math.min(1, v)), smooth = (t) => t * t * (3 - 2 * t);
+const turn = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k; // the short way round
 
-export function startGame(session, input, canvas, { onOutfit, onPlace }) {
+export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUnlocked }) {
   const { me } = session;
   const { renderer, preset } = createRenderer(canvas, config.graphics);
   const camera = new THREE.PerspectiveCamera(75, 1, 0.05, 200);
@@ -29,7 +39,12 @@ export function startGame(session, input, canvas, { onOutfit, onPlace }) {
   const post = createPost(renderer, preset);
   const adaptive = createAdaptive(post.setPart, !config.fixedRes);
   const perf = new PerfPanel(document.getElementById('perf'), config.debug);
-  const hud = createHud();
+  const hud = createHud(), sfx = createSound(config.muted), foley = createFoley(sfx);
+  const stations = createStations({
+    order: (o) => session.order(o), sfx,
+    onClose() { input.still = !!fading; input.forget(); if (!config.test) canvas.requestPointerLock()?.catch?.(() => onUnlocked()); },
+  });
+  addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && (input.active || stations.kind)) say(sfx.toggle() ? 'Sound off' : 'Sound on'); });
 
   function resize() {
     renderer.setSize(innerWidth, innerHeight, false);
@@ -46,9 +61,13 @@ export function startGame(session, input, canvas, { onOutfit, onPlace }) {
     const { scene, update } = (level.rooms ? buildBuildingScene : buildLevelScene)(level, preset, sim.leaves);
     return {
       level, scene, update,
-      flashlight: createFlashlight(scene, camera, preset),
+      hands: createHands(scene, camera, preset),
       crew: session.code ? createCrew(scene, preset) : null,
-      monsters: createMonsters(scene, preset), goods: createGoods(scene, preset), signs: createSigns(level, scene, preset),
+      monsters: createMonsters(scene, preset), goods: createGoods(scene, preset), cart: createCart(scene, preset),
+      grab: level.lockers.length ? createGrab(scene, camera) : null,
+      hq: level.id === 'hq' ? createHq(level, scene, preset) : null,
+      lift: level.lift ? createLift(level, scene) : null,
+      ride: level.id === 'van' ? createRide(level, scene) : null,
     };
   }
   function clear({ scene }) {
@@ -59,56 +78,129 @@ export function startGame(session, input, canvas, { onOutfit, onPlace }) {
     });
   }
 
-  let place, cur, prev, feel, time = 0, seen = null, target = null, list = [], scare = 0, driving = 0, moved = false, wasOut = false, wasHid = -1, outfit = '';
+  let place, cur, prev, feel, time = 0, seen = null, target = null, list = [], scare = 0, moved = false, wasOut = false, wasHid = -1, outfit = '';
+  let fading = 0;            // s left of the black screen
+  let health = 0;
+  let near = 0;              // 0..1 how far the camera is over at a station
+  let glide = null;          // getting into or out of a locker: { x, y, z, yaw, pitch, time, long }
+  let grabbed = -1;          // s since an arm started coming in at your locker, or -1
+  let face = null;           // what just hit you: { id, time }, and you look at it
+  let before = new Map();    // where things were a step ago, to draw between steps
+  const over = { pos: new THREE.Vector3(), yaw: 0, pitch: 0, fov: 60 };
   function arrive() {
     if (place) clear(place);
     place = build();
     cur = prev = session.sim.playerState(me);
     input.yaw = session.sim.level.spawnYaw || 0; input.pitch = 0;
     feel = new CameraFeel(cur);
-    wasOut = false; wasHid = -1;
+    wasOut = false; wasHid = -1; glide = face = null; health = cur.health; grabbed = -1; near = 0; before.clear(); foley.reset();
     onPlace(hud.placeName(session.view));
   }
   session.onStage = () => { moved = true; }; // may come in the middle of a step
   arrive();
 
+  // Alone, everything moves in whole steps; note where it was. (Online the session blends.)
+  function remember() {
+    if (session.code) return;
+    before.clear();
+    const { view } = session;
+    for (const i of view.items) if (i.slot < 0) before.set(i.id, { x: i.x, y: i.y, z: i.z });
+    if (view.cart) before.set('cart', { ...view.cart });
+    for (const m of session.monsters) before.set(`m${m.id}`, m);
+  }
+  function between(o, key, alpha) {
+    const b = before.get(key);
+    if (!b || Math.hypot(o.x - b.x, o.z - b.z) > 1) return o; // a jump, not a movement
+    const n = { ...o, x: b.x + (o.x - b.x) * alpha, z: b.z + (o.z - b.z) * alpha };
+    if (o.y !== undefined) n.y = b.y + (o.y - b.y) * alpha;
+    if (o.yaw !== undefined) n.yaw = turn(b.yaw, o.yaw, alpha);
+    return n;
+  }
+
   function step() {
     const t0 = performance.now();
     prev = session.sim.playerState(me); // read again: the server may have moved us since the last step
     session.jump = null;
-    session.step(input.sample());
+    remember();
+    const cmd = input.sample();
+    if (cmd.use && target?.id.startsWith('open:') && !stations.kind) {
+      input.still = true; input.down.clear(); input.firing = false;
+      stations.open(target.id.slice(5), place.hq);
+      if (input.locked) document.exitPointerLock();
+    }
+    session.step(cmd);
     if (moved) return;
     cur = session.sim.playerState(me);
-    if (wasOut && !(cur.out > 0)) { input.yaw = session.sim.level.spawnYaw || 0; input.pitch = 0; prev = cur; } // back at the van
+    if (wasOut && !(cur.out > 0)) { input.yaw = session.sim.level.spawnYaw || 0; input.pitch = 0; prev = cur; } // back at the elevator
     if (cur.hide !== wasHid) {
-      const l = session.sim.level.lockers[cur.hide];
+      const l = session.sim.level.lockers[cur.hide], { position: p, rotation: a } = camera;
+      if (!(cur.out > 0)) glide = { x: p.x, y: p.y, z: p.z, yaw: a.y, pitch: a.x, time: 0, long: l ? GLIDE.in : GLIDE.out, into: !!l };
       if (l) { input.yaw = Math.atan2(-l.face[0], -l.face[1]); input.pitch = 0; }
       prev = cur;
       wasHid = cur.hide;
     }
+    if (cur.health < health - 1) { // (online it changes between steps, so compare with the last one we saw)
+      const by = session.monsters.filter((m) => Math.hypot(m.x - cur.x, m.z - cur.z) < 3.5).sort((a, b) => Math.hypot(a.x - cur.x, a.z - cur.z) - Math.hypot(b.x - cur.x, b.z - cur.z))[0];
+      if (by) face = { id: by.id, time: 0, long: cur.out > 0 ? 1.4 : 0.7 };
+    }
+    health = cur.health;
     wasOut = cur.out > 0;
     perf.addSim(performance.now() - t0);
   }
 
+  // The camera, once CameraFeel has put it at your eyes: lockers, rides, being hit, stations.
+  function moveCamera(dt) {
+    const { sim } = session, { position: p, rotation: a } = camera, hidden = cur.hide >= 0, l = hidden && sim.level.lockers[cur.hide];
+    // In a locker your eye is right at the slats, not behind the door panel.
+    if (l) { p.x += l.face[0] * 0.42; p.z += l.face[1] * 0.42; }
+    if (glide && (glide.time += dt) < glide.long) {
+      const t = glide.time / glide.long, go = smooth(clamp01(glide.into ? t / 0.7 : t)), look = smooth(clamp01(glide.into ? (t - 0.35) / 0.65 : t)); // step in, then turn round
+      p.set(glide.x + (p.x - glide.x) * go, glide.y + (p.y - glide.y) * go - Math.sin(t * Math.PI) * 0.09, glide.z + (p.z - glide.z) * go);
+      a.y = turn(glide.yaw, a.y, look); a.x = glide.pitch + (a.x - glide.pitch) * look; a.z += Math.sin(t * Math.PI) * (glide.into ? 0.1 : -0.05);
+    } else glide = null;
+
+    const { ride, lift } = place;
+    if (ride) { ride.update(dt); p.x += ride.kick.x; p.y += ride.kick.y; a.z += ride.kick.roll; a.x += ride.kick.pitch; }
+    if (lift) {
+      lift.update(dt, session.view);
+      const inside = cur.z > place.level.lift.z0 - 0.5 && cur.z < place.level.lift.z1 + 0.5 && Math.abs(cur.x - place.level.lift.lever[0]) < 3;
+      if (inside && lift.shake) { const k = lift.shake * 0.008; p.y += Math.sin(time * 47) * k; a.z += Math.sin(time * 31) * k * 0.4; a.x += Math.sin(time * 39) * k * 0.3; }
+    }
+
+    // Something is coming in through the door.
+    const arm = hidden && list.some((m) => m.state === 'reach' && Math.hypot(m.x - l.pos[0], m.z - l.pos[2]) < 2.2);
+    grabbed = arm ? (grabbed < 0 ? 0 : grabbed + dt) : -1;
+    if (arm) { const k = Math.min(1, grabbed / 2) * 0.012; p.x += (Math.random() - 0.5) * k; p.y += (Math.random() - 0.5) * k; a.z += (Math.random() - 0.5) * k; }
+
+    // Hit: for a moment you can't look anywhere else.
+    const m = face && list.find((x) => x.id === face.id);
+    if (m && (face.time += dt) < face.long) {
+      const k = Math.sin(clamp01(face.time / face.long) ** 0.6 * Math.PI) * 0.92, d = Math.hypot(m.x - p.x, m.z - p.z), high = { grub: 0.5, foreman: 2 }[m.kind] || 1.75;
+      a.y = turn(a.y, Math.atan2(-(m.x - p.x), -(m.z - p.z)), k); a.x += (Math.atan2(m.y + high - p.y, Math.max(0.4, d)) - a.x) * k;
+      a.z += (Math.random() - 0.5) * 0.09 * k; p.y += (Math.random() - 0.5) * 0.03 * k;
+      camera.fov -= 20 * k; camera.updateProjectionMatrix();
+    } else face = null;
+
+    const v = stations.view;
+    if (v) { over.pos.fromArray(v[0]); over.yaw = v[1]; over.pitch = v[2]; over.fov = v[3]; }
+    near = clamp01(near + (v ? dt : -dt) / (v ? 0.5 : 0.32));
+    if (near) { const k = smooth(near); p.lerp(over.pos, k); a.y = turn(a.y, over.yaw, k); a.x += (over.pitch - a.x) * k; a.z *= 1 - k; camera.fov += (over.fov - camera.fov) * k; camera.updateProjectionMatrix(); }
+    camera.updateMatrixWorld();
+  }
+
   function render(alpha, dt) {
     time += dt;
-    const { sim, view, shift } = session;
-    if (moved && !driving) { // cover the screen first, build on a later frame
-      driving = DRIVE;
-      input.still = true;
-      hud.drive(view);
-      return;
+    if (moved && !fading) { // to black first, build once nothing can be seen
+      fading = FADE; stations.close(); input.still = true; hud.cover(true);
     }
     if (moved) {
-      driving -= dt;
-      if (driving > DRIVE - 0.12) return; // long enough for the cover to be on screen
-      moved = false;
-      arrive();
+      if ((fading -= dt) > 0) return;
+      moved = false; arrive();
       renderer.compile(place.scene, camera);
-    } else if (driving) {
-      driving = Math.max(0, driving - dt);
-      if (!driving) { input.still = false; hud.arrived(); }
-    }
+      fading = FADE; hud.cover(false);
+    } else if (fading && !(fading = Math.max(0, fading - dt))) input.still = !!stations.kind;
+    session.refresh();
+    const { sim, view, shift } = session;
     if (session.jump) { // corrected between steps
       const j = session.jump;
       prev = { ...prev, x: prev.x + j.x, y: prev.y + j.y, z: prev.z + j.z };
@@ -118,7 +210,9 @@ export function startGame(session, input, canvas, { onOutfit, onPlace }) {
     const fade = Math.exp(-11 * dt);
     shift.x *= fade; shift.y *= fade; shift.z *= fade;
     // Position is blended between the last two steps; looking is never delayed.
-    const speed = Math.hypot(cur.vx, cur.vz), hidden = cur.hide >= 0, { flashlight, crew } = place;
+    const speed = Math.hypot(cur.vx, cur.vz), hidden = cur.hide >= 0, out = cur.out > 0, { hands, crew } = place;
+    list = session.monsters.map((m) => between(m, `m${m.id}`, alpha));
+    const items = view.items.map((i) => (i.slot < 0 ? between(i, i.id, alpha) : i)), cart = view.cart && between(view.cart, 'cart', alpha);
     feel.update(cur, input.yaw, dt);
     feel.apply(
       camera,
@@ -127,49 +221,44 @@ export function startGame(session, input, canvas, { onOutfit, onPlace }) {
       prev.z + (cur.z - prev.z) * alpha + shift.z,
       input.yaw, input.pitch,
     );
+    moveCamera(dt);
+    stations.update(view, me, camera);
 
-    // In a locker your eye is right at the slats, not behind the door panel.
-    const l = hidden && sim.level.lockers[cur.hide];
-    if (l) { camera.position.x += l.face[0] * 0.42; camera.position.z += l.face[1] * 0.42; }
-
-    list = session.monsters;
-    const others = session.others(), mine = view.crew[me]?.outfit;
+    const others = session.others(), mine = view.crew[me]?.outfit, ownCart = cart?.by === me ? cart : null, held = items.find((i) => i.by === me);
     if (mine) {
-      flashlight.dress(mine.color);
+      hands.dress(mine.color);
       const now = JSON.stringify(mine);
       if (now !== outfit) { outfit = now; onOutfit(mine); }
     }
-    const held = view.items.findLast((i) => i.by === me);
-    flashlight.carry(held?.kind);
-    flashlight.hide(hidden || cur.out > 0);
-    if (flashlight.on !== (cur.light && !(cur.out > 0))) flashlight.toggle();
+    hands.hide(hidden || out || near > 0.05 || !!glide);
+    if (hands.on !== (cur.light && (!out || !!face) && near < 0.5)) hands.toggle(); // a station has its own lamp
     // How far to what you look at: walls, or somebody pale standing in the beam.
-    let ahead = sim.lookDistance(me, 10), wall = ahead;
-    const fx = -Math.sin(input.yaw), fz = -Math.cos(input.yaw), someone = (x, z) => {
+    let ahead = sim.lookDistance(me, 10);
+    const wall = ahead, fx = -Math.sin(input.yaw), fz = -Math.cos(input.yaw), someone = (x, z) => {
       const dx = x - cur.x, dz = z - cur.z, d = Math.hypot(dx, dz);
       if (d < ahead && (dx * fx + dz * fz) / d > 0.93) ahead = Math.max(0.4, d * 0.62);
     };
     for (const m of list) someone(m.x, m.z);
     for (const o of others) someone(o.state.x, o.state.z);
-    if (place.level.mannequin) someone(place.level.mannequin[0], place.level.mannequin[2]);
-    flashlight.update(dt, camera, feel, ahead, cur, list, wall);
-    crew?.update(dt, others, camera, (s, max) => sim.reach(s, max), view.items, list);
+    hands.update(dt, camera, feel, { ahead, s: cur, monsters: list, wall, held, cart: ownCart });
+    crew?.update(dt, others, camera, (s, max) => sim.reach(s, max), items, list);
     place.monsters.update(dt, list);
-    place.goods.update(dt, view.items, others);
-    place.signs(dt, view, me);
-    seen = place.update(dt, camera);
+    place.goods.update(dt, items, cart);
+    place.cart.update(dt, cart);
+    place.grab?.update(grabbed);
+    place.hq?.update(dt, view, me, camera);
+    seen = place.update(dt, camera, list);
 
-    // The tape goes bad when one of them is close, and worse when it is after you.
-    let near = 0;
-    for (const m of list) near = Math.max(near, (1 - Math.hypot(m.x - cur.x, m.z - cur.z) / 14) * (m.state === 'hunt' || m.state === 'notice' ? 1 : 0.45));
-    scare += (Math.max(0, near) - scare) * (1 - Math.exp(-5 * dt));
+    const fear = foley.update(dt, { sim, view, me, cur, feel, camera, yaw: camera.rotation.y, monsters: list, others, cartSpeed: Math.abs(place.cart.speed || 0), cartAt: cart, liftScene: place.lift, ride: place.ride, zapping: cur.zapping, calm: view.site && !view.site.awake });
+    const hunted = list.some((m) => m.state === 'hunt' || m.state === 'notice' || m.state === 'reach');
+    scare += (Math.max(fear * (hunted ? 1 : 0.4), grabbed >= 0 ? 1 : 0) - scare) * (1 - Math.exp(-5 * dt));
     target = findTarget(sim, view, list, me);
-    hud.update(dt, { view, me, cur, target, scare, crew: session.crew });
+    hud.update(dt, { view, me, cur, target, crew: session.crew, level: sim.level, off: !!stations.kind, reach: grabbed >= 0, slats: hidden && !glide });
 
     // In a locker your eyes get used to the dark, so you can watch what is out there.
-    renderer.toneMappingExposure += ((hidden ? 10 : 1) - renderer.toneMappingExposure) * (1 - Math.exp(-(hidden ? 2.5 : 8) * dt));
+    renderer.toneMappingExposure += ((grabbed >= 0 ? 3 : hidden && !glide ? 20 : 1) - renderer.toneMappingExposure) * (1 - Math.exp(-(hidden && grabbed < 0 ? 2.5 : 8) * dt));
     renderer.info.reset();
-    post.render(place.scene, camera, time, 1 + scare * 1.6 + (cur.out > 0 ? 2.5 : 0) + hud.hurt * 2.5);
+    post.render(place.scene, camera, time, Math.max(scare, hud.hurt, out ? 0.8 : 0));
     adaptive.frame(dt);
     perf.frame(dt, renderer,
       `pos     ${cur.x.toFixed(1)} ${cur.y.toFixed(2)} ${cur.z.toFixed(1)}\n` +
@@ -182,7 +271,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace }) {
 
   if (config.test) {
     window.__game = {
-      get level() { return session.sim.level; }, get scene() { return place.scene; }, get crew() { return place.crew; }, get feel() { return feel; }, get target() { return target; }, get busy() { return moved || driving > 0; },
+      get level() { return session.sim.level; }, get scene() { return place.scene; }, get crew() { return place.crew; }, get feel() { return feel; }, get target() { return target; }, get busy() { return moved || fading > 0; }, get station() { return stations.kind; }, get place() { return place; }, sfx, stations,
       session, camera, state: () => session.sim.playerState(me), look: (y, p) => input.look(y, p), fps: () => perf.fps,
       doors: () => session.sim.leaves.map((l) => l.angle), draws: () => renderer.info.render.calls, rooms: () => seen?.size, view: () => session.view, monsters: () => session.monsters,
       // Draws this view n times and waits for the graphics chip to finish. Milliseconds per frame.
@@ -199,7 +288,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace }) {
         const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, { scene } = place;
         const take = () => { const px = new Uint8Array(w * h * 4); post.render(scene, camera, 1); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
         place.update(1, camera); place.update(0, camera);
-        const a = take(), groups = scene.children.filter((o) => o.isGroup && o.name !== 'flashlight' && !o.visible);
+        const a = take(), groups = scene.children.filter((o) => o.userData.room !== undefined && !o.visible);
         for (const o of groups) o.visible = true;
         const b = take();
         let off = 0;
@@ -209,4 +298,5 @@ export function startGame(session, input, canvas, { onOutfit, onPlace }) {
       teleport(x, y, z) { const p = session.sim.players.get(me); Object.assign(p.pos, { x, y, z }); p.vel.x = p.vel.y = p.vel.z = 0; },
     };
   }
+  return { get station() { return stations.kind; } };
 }

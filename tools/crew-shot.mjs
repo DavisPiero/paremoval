@@ -1,5 +1,5 @@
 // Two real browsers in one crew, headless: checks that they see each other, and takes
-// pictures of Podge in several poses. Starts its own server and closes everything.
+// pictures of the crew in several poses. Starts its own server and closes everything.
 //   node tools/crew-shot.mjs            -> review/crew-*.png
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
@@ -19,7 +19,7 @@ try {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.addInitScript(([n, c]) => { localStorage.setItem('paremoval.name', n); localStorage.setItem('paremoval.outfit', JSON.stringify({ color: c, hat: c ? 1 : 2, face: c ? 0 : 1, hair: 0 })); }, [name, color]);
+    await page.addInitScript(([n, c]) => { localStorage.setItem('paremoval.name', n); localStorage.setItem('paremoval.outfit', JSON.stringify({ color: c, hat: c ? 1 : 0 })); }, [name, color]);
     await page.goto(`${url}?test&mute&${query}`);
     await page.waitForFunction(() => window.__game, null, { timeout: 30000 });
     return page;
@@ -58,6 +58,22 @@ try {
   ok(await a.waitForFunction(() => window.__game.session.others()[0].state.zapping, null, { timeout: 3000 }).then(() => true, () => false), 'David sees Arlo fire the zapper');
   await b.mouse.up();
   ok(await a.evaluate(() => window.__game.view().crew[window.__game.session.others()[0].id].outfit.hat === 1), 'David sees what Arlo wears');
+
+  // Arlo holds something, then pushes the cart. David sees both. (The test reaches into the server to lay it at Arlo's feet.)
+  const { job } = game.rooms.get(code), arlo = [...job.sim.players.keys()][1], p = job.sim.players.get(arlo), it = job.view.items.find((i) => i.value && !i.by);
+  const lookAt = (x, y, z) => b.evaluate(([x, y, z]) => { const s = window.__game.state(); window.__game.look(Math.atan2(-(x - s.x), -(z - s.z)) - s.yaw, Math.atan2(y - s.y - 1.45, Math.hypot(x - s.x, z - s.z)) - s.pitch); }, [x, y, z]);
+  Object.assign(p.pos, { x: 0.3, y: 0, z: -1.6 }); Object.assign(it, { x: 0.3, y: 0, z: -2.5 }); Object.assign([...job.sim.players.values()][0].pos, { x: 0, y: 0, z: 0.1 }); job.touch();
+  await b.waitForTimeout(500); await lookAt(0.3, 0.15, -2.5); await b.waitForTimeout(400);
+  await b.keyboard.press('KeyE'); await b.waitForTimeout(300);
+  await b.evaluate(() => { const g = window.__game, o = g.session.others()[0].state, s = g.state(); g.look(Math.atan2(-(o.x - s.x), -(o.z - s.z)) - s.yaw + 0.6, -0.05 - s.pitch); }); await b.waitForTimeout(700); await shot('carry');
+  ok(await a.waitForFunction((id) => window.__game.view().items.find((i) => i.id === id).by, it.id, { timeout: 3000 }).then(() => true, () => false), 'David sees what Arlo holds');
+  await b.keyboard.press('KeyG');
+  const c = job.view.cart; Object.assign(p.pos, { x: c.x + Math.sin(c.yaw) * 1.2, y: 0, z: c.z + Math.cos(c.yaw) * 1.2 });
+  await b.waitForTimeout(500); await lookAt(c.x, 0.8, c.z); await b.waitForTimeout(200); await b.keyboard.press('KeyE'); await b.waitForTimeout(400);
+  await press(b, ['KeyW'], 900); await shot('cart'); await a.waitForTimeout(600); // until it stops rolling
+  const seen = await a.evaluate(() => { const c = window.__game.view().cart; return [c.x, c.z, c.by]; });
+  ok(seen[2] === arlo && Math.hypot(seen[0] - c.x, seen[1] - c.z) < 0.1, `David sees Arlo push the cart (${Math.hypot(seen[0] - c.x, seen[1] - c.z).toFixed(2)} m out)`);
+  await b.keyboard.press('KeyE');
 
   const [sa, sb] = [await a.evaluate(() => window.__game.state()), await b.evaluate(() => window.__game.session.others()[0].state)];
   ok(Math.hypot(sa.x - sb.x, sa.z - sb.z) < 0.1, 'Arlo sees David where David is');

@@ -44,3 +44,15 @@ One line each: date, decision, reason.
 - 2026-12-25: Doorways keep 1.9 m clear on both sides. An open door could pin you against furniture at 1.3 m.
 - 2026-12-25: In a locker the picture brightens and your eye sits at the slats. Hiding is only tense if you can see what is out there.
 - 2026-12-25: The zapper (left mouse) is the one weapon for now. Alone, money and upgrades are kept in the browser; a crew's last as long as the crew.
+- 2026-12-26: The character has no human head (David). Podge is gone; a round suit with a dark visor and white eyes replaces him.
+- 2026-12-26: No flashlight in the hand (David). The lamp is on the suit, still on F, because the places are nearly black without it.
+- 2026-12-26: Static, wobble, bands and blur removed from the picture (David). Nothing on screen may make it harder to see.
+- 2026-12-26: Headquarters has three stations with screens instead of many things to walk up to (David). Choices go to the job as orders it checks.
+- 2026-12-26: The elevator is the way in and the only way out, and the whole first room is safe (David). Going home early and the first aid box are gone.
+- 2026-12-26: Carried things hang in a beam on a spring and lag behind (David). Your own is predicted, so it answers the mouse at once online too. You can fire while carrying.
+- 2026-12-26: Quota counts what is in the cart or elevator, but leaving needs it in the elevator. Otherwise the cart would have no last trip.
+- 2026-12-26: The cart steps over kerbs and slips past doors that are fully open. Without that it got stuck in graveyards and doorways.
+- 2026-12-26: Monsters never know where you are; a director hints at a rough area and gives rests. After what is written about Alien: Isolation: knowing exactly feels like cheating, never finding you is boring.
+- 2026-12-26: Only the Lodger can get at you in a locker, and bursting out in time knocks it over. A hiding place nothing can touch is not scary, one that always fails is not a hiding place.
+- 2026-12-26: Loot is priced to fit the quota of each contract, so there is always enough and never a fortune.
+- 2026-12-26: Every sound is made in code. No files to download, nothing to license, and ?mute never even starts the sound engine.

@@ -9,6 +9,8 @@ import { loadPhysics } from '../../shared/sim/physics.js';
 
 const canvas = document.getElementById('view');
 const input = new Input(canvas, { requireLock: !config.test });
+// Signs in the world are painted with these, so they must be here first.
+const fonts = Promise.all(['700 20px "Barlow Condensed"', '20px VT323'].map((f) => document.fonts.load(f))).catch(() => {});
 const physics = loadPhysics(); // starts now, so it is ready by the time you have chosen
 physics.catch(() => {});
 
@@ -18,12 +20,14 @@ const menu = createMenu({
   onLock: () => canvas.requestPointerLock(),
   async solo({ outfit }) {
     const start = config.start(config.seed);
-    play(soloSession(await physics, { seed: config.seed, start, outfit, keep: start.kind === 'hq' && !config.test }));
+    await fonts;
+    play(soloSession(await physics, { seed: config.seed, start, outfit, keep: start.kind === 'hq' && !config.test, quick: config.test && !config.slow }));
   },
   async crew({ name, outfit, code }) {
     // The networking code is only downloaded by people who play online.
     const { connect } = await import('./net/net-session.js');
     const open = await connect(config.serverUrl, { name, outfit, code, seed: config.seedAsked ? config.seed : undefined, site: config.site, lag: config.lag }, menu.say);
+    await fonts;
     const session = open(await physics);
     session.onCrew = menu.crew;
     session.onLink = menu.link;
@@ -32,18 +36,19 @@ const menu = createMenu({
   },
 });
 
-let playing = false;
+let game = null;
 function play(session) {
-  if (playing) return;
-  playing = true;
-  startGame(session, input, canvas, { onOutfit: menu.keepOutfit, onPlace: menu.place });
+  if (game) return;
+  game = startGame(session, input, canvas, { onOutfit: menu.keepOutfit, onPlace: menu.place, say: menu.toast, onUnlocked: menu.show });
   menu.playing(session.code);
   if (config.test) menu.hide();
 }
 
 // Pointer lock: click to play, Esc to get the mouse back.
+// A station at headquarters needs the mouse too, so there the menu stays away.
 // There is no pause: with a crew the world keeps going, so it does alone too.
-document.addEventListener('pointerlockchange', () => { if (playing) (input.locked ? menu.hide : menu.show)(); });
+document.addEventListener('pointerlockchange', () => { if (game && !game.station) (input.locked ? menu.hide : menu.show)(); });
+document.addEventListener('pointerlockerror', () => { if (game && !game.station) menu.show(); });
 
 if (config.test && !config.join && !config.host) menu.start('solo');
 else if (config.test) menu.start(config.join ? 'join' : 'host');

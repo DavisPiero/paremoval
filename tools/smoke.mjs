@@ -1,7 +1,7 @@
 // Smoke test: starts the dev server, opens the game in headless Chromium
 // (no window, muted), walks, jumps, crouches, slides, climbs a ledge and pushes a door
 // in the test yard, loads one of each kind of place, then plays a job from headquarters
-// (contract, van, loot, locker, home), checks for errors and saves a screenshot.
+// (three stations, van, elevator, beam, locker, trap, cart, lever, home), checks for errors and saves a screenshot.
 //   node tools/smoke.mjs            -> review/smoke.png
 //   node tools/smoke.mjs https://davispiero.github.io/paremoval/   (checks the live site)
 // Exits 1 on any failure. Leaves no server or browser running.
@@ -107,7 +107,7 @@ try {
   const lightBefore = b1.light;
   await page.keyboard.press('KeyF');
   const switched = await page.waitForFunction((was) => window.__game.state().light !== was, lightBefore, { timeout: 5000 }).then(() => true, () => false);
-  ok(switched, 'F switches the flashlight');
+  ok(switched, 'F switches the suit lamp');
   await page.keyboard.press('KeyF');
   await page.waitForTimeout(300);
 
@@ -126,43 +126,76 @@ try {
     await p.close();
   }
 
-  // A whole job, by keyboard: contract, van, loot, locker, van, home.
+  // A whole job, by keyboard: the stations, the van, the elevator, and everything down there.
   const job = await browser.newPage({ viewport: { width: 640, height: 360 } });
   job.on('pageerror', (e) => errors.push(`job: ${e.message}`));
   job.on('console', (m) => { if (m.type() === 'error') errors.push(`job: ${m.text()}`); });
   await job.goto(`${url}?test&mute&graphics=low`);
   await job.waitForFunction(() => window.__game, null, { timeout: 30000 });
-  // Stands at `from`, looks at `at`, waits for the prompt and presses E.
-  const press = async (from, at, want) => {
+  // Stands at `from`, looks at `at`, waits for that prompt, and presses E.
+  const is = (fn, arg, ms = 6000) => job.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
+  const press = async (from, at, want, key = 'KeyE') => {
+    await job.waitForTimeout(250); // the last look has to have been played first
     await job.evaluate(([f, a]) => { const g = window.__game; g.teleport(...f); const s = g.state(); g.look(Math.atan2(-(a[0] - f[0]), -(a[2] - f[2])) - s.yaw, Math.atan2(a[1] - f[1] - 1.45, Math.hypot(a[0] - f[0], a[2] - f[2])) - s.pitch); }, [from, at]);
-    const seen = await job.waitForFunction((w) => window.__game.target?.id.startsWith(w) && document.getElementById('prompt').textContent.startsWith('[E]'), want, { timeout: 5000 }).then(() => true, () => false);
-    await job.keyboard.press('KeyE');
+    await job.waitForTimeout(150);
+    const seen = await is((w) => window.__game.target?.id.startsWith(w) && window.__game.target.able, want);
+    await job.keyboard.press(key);
     return seen;
   };
-  ok(await press([0, 0, -4], [0, 1.6, -5.28], 'contract'), 'the contract board offers a contract');
-  await job.waitForFunction(() => window.__game.view().chosen === 1, null, { timeout: 5000 });
-  await press([3.9, 0, 1.4], [3.9, 1.3, 2.84], 'go');
-  const drove = await job.waitForFunction(() => window.__game.view().stage.kind === 'site' && !window.__game.busy && window.__game.scene, null, { timeout: 30000 }).then(() => true, () => false);
-  ok(drove, 'the van drives to the job');
+  const closed = () => is(() => !window.__game.station && document.getElementById('station').hidden);
+  await press([0, 0, -4], [0, 1.75, -5.8], 'open:board');
+  ok(await is(() => window.__game.station === 'board' && document.querySelector('#station .back')), 'E at the board opens the contracts');
+  await job.keyboard.press('Digit2');
+  ok(await is(() => window.__game.view().chosen === 1), '2 takes the second contract');
+  await job.keyboard.press('KeyE');
+  ok(await closed(), 'E closes it again');
+  await job.evaluate(() => { const j = window.__game.session.job; j.money = j.view.money = 2000; j.touch(); });
+  await press([-4.2, 0, -0.2], [-5.6, 1.2, -0.2], 'open:shop');
+  await is(() => window.__game.station === 'shop' && document.querySelector('#station .buy'));
+  await job.locator('#station .buy').click();
+  ok(await is(() => window.__game.view().up.battery === 1 && window.__game.view().money < 2000), 'the shop sells a battery');
+  await job.keyboard.press('KeyE'); await closed();
+  await press([11.8, 0, 0], [13.28, 1.3, 0], 'open:locker');
+  await is(() => window.__game.station === 'locker' && document.querySelectorAll('#station .tile').length === 8);
+  await job.locator('#station .tile').nth(3).click();
+  await job.locator('#station .tab').nth(1).click();
+  await is(() => /Antenna/.test(document.querySelector('#station .tile').textContent));
+  await job.locator('#station .tile').nth(5).click();
+  ok(await is(() => { const o = window.__game.view().crew.me.outfit; return o.color === 3 && o.hat === 5; }), 'the locker changes suit and hat');
+  await job.locator('#station .back').click();
+  ok(await closed(), 'the back button closes it');
+
+  await press([3.9, 0, 4.7], [3.9, 1.4, 6.33], 'go');
+  ok(await is(() => window.__game.view().stage.kind === 'site' && !window.__game.busy, null, 30000), 'the van drives to the job');
+  ok(await is(() => window.__game.view().site.lift.phase === 'open'), 'the elevator comes down and opens');
   const plan = await job.evaluate(() => {
-    const g = window.__game, j = g.session.job, l = g.level.lockers[0], it = j.view.items[0];
-    j.monsters.length = 0;
-    Object.assign(it, { x: l.front[0], y: 0, z: l.front[2], value: 99999 }); j.touch(); // something precious in front of a locker
+    const g = window.__game, j = g.session.job, l = g.level.lockers[0], [it, two] = j.view.items.filter((i) => i.value);
+    j.monsters.length = 1;
+    Object.assign(it, { x: l.front[0], y: 0, z: l.front[2] }); // something in front of a locker
+    const c = j.view.cart, s = g.level.spawn;
+    Object.assign(two, { x: s[0], y: 0, z: s[2], value: 99999 }); j.touch(); // and something precious by the cart
     const out = (k) => [l.front[0] + l.face[0] * k, 0, l.front[2] + l.face[1] * k];
-    return { stand: out(0.35), item: [l.front[0], 0.15, l.front[2]], locker: [l.pos[0] + l.face[0] * 0.3, 1.3, l.pos[2] + l.face[1] * 0.3], van: g.level.van };
+    return { stand: out(0.35), item: [l.front[0], 0.15, l.front[2]], locker: [l.pos[0] + l.face[0] * 0.3, 1.3, l.pos[2] + l.face[1] * 0.3], cart: [c.x, 0.7, c.z], two: two.id, spawn: s, lever: g.level.lift.lever };
   });
   await press([plan.stand[0], 0, plan.stand[2]], plan.item, 'item');
-  ok(await job.waitForFunction(() => /CARRYING/.test(document.getElementById('hud-load').textContent), null, { timeout: 5000 }).then(() => true, () => false), 'E picks things up');
+  ok(await is(() => /\$/.test(document.getElementById('hud-load').textContent)), 'E picks things up in the beam');
+  await job.keyboard.press('KeyG');
+  ok(await is(() => document.getElementById('hud-load').textContent === ''), 'G lets go');
   await press(plan.stand, plan.locker, 'hide');
-  ok(await job.waitForFunction(() => window.__game.state().hide === 0 && !document.getElementById('slats').hidden, null, { timeout: 5000 }).then(() => true, () => false), 'E hides you in a locker');
+  ok(await is(() => window.__game.state().hide === 0 && !document.getElementById('slats').hidden), 'E hides you in a locker');
+  await job.waitForTimeout(500);
   await job.keyboard.press('KeyE');
-  await job.waitForFunction(() => window.__game.state().hide < 0, null, { timeout: 5000 });
-  const by = (p) => [p[0], 0, p[2] - 1.2];
-  await press(by(plan.van.hopper), plan.van.hopper, 'bank');
-  await job.waitForFunction(() => window.__game.view().site.banked > 0, null, { timeout: 5000 });
-  await press(by(plan.van.lever), plan.van.lever, 'leave');
-  const paid = await job.waitForFunction(() => window.__game.view().stage.kind === 'hq' && window.__game.view().money > 0 && !window.__game.busy, null, { timeout: 30000 }).then(() => true, () => false);
-  ok(paid, 'loading the van and driving home pays');
+  ok(await is(() => window.__game.state().hide < 0), 'E climbs out');
+  // A stunned monster and a catalyst.
+  await job.evaluate(([x, , z]) => { const j = window.__game.session.job, m = j.monsters[0]; Object.assign(m, { x: x + 0.5, y: 0, z: z + 0.5 }); m.be('dazed'); }, plan.stand);
+  await press(plan.stand, [plan.stand[0] + 0.5, 0.6, plan.stand[2] + 0.5], 'trap', 'KeyQ');
+  ok(await is(() => window.__game.view().items.some((i) => i.kind === 'caught') && window.__game.monsters().length === 0), 'Q traps a stunned monster');
+  // The precious thing goes in the cart, and the lever takes it up.
+  await press(plan.spawn, [plan.spawn[0], 0.15, plan.spawn[2] - 0.05], 'item');
+  await press(plan.spawn, plan.cart, 'load');
+  ok(await is((id) => window.__game.view().items.find((i) => i.id === id).slot >= 0, plan.two), 'E puts it in the cart');
+  await press([plan.lever[0] - 1.1, 0, plan.lever[2]], plan.lever, 'leave');
+  ok(await is(() => window.__game.view().stage.kind === 'hq' && window.__game.view().money > 90000 && !window.__game.busy, null, 30000), 'the lever takes the elevator up, and the job pays');
   await job.close();
 
   // What a new player sees: the menu, then the game after one click.

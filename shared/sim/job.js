@@ -31,6 +31,7 @@ export function levelFor(stage) {
 const whole = (v, most) => (Number.isInteger(v) && v >= 0 && v < most ? v : 0);
 export const cleanOutfit = (o) => ({ color: whole(o?.color, SUITS.length), hat: whole(o?.hat, HATS.length) });
 const DANGER = [1, 1.25, 1.5];
+const QUOTA = [430, 580, 760]; // dollars, give or take, by danger
 const cash = (n) => `$${n.toLocaleString('en-US')}`;
 
 export class Job {
@@ -65,7 +66,8 @@ export class Job {
     const pool = [...SITE_IDS];
     this.view.contracts = [0, 1, 2].map((i) => {
       const site = pool.splice(Math.floor(this.rng() * pool.length), 1)[0], danger = Math.min(3, i + 1);
-      return { site, seed: 1 + Math.floor(this.rng() * 99999), danger, bonus: Math.round((50 * DANGER[danger - 1] ** 2) / 10) * 10 };
+      const quota = Math.round((QUOTA[danger - 1] * (0.85 + this.rng() * 0.3)) / 10) * 10;
+      return { site, quota, seed: 1 + Math.floor(this.rng() * 99999), danger, bonus: Math.round((50 * DANGER[danger - 1] ** 2) / 10) * 10 };
     });
     this.view.chosen = -1;
   }
@@ -73,7 +75,7 @@ export class Job {
   open(stage) {
     const { view } = this, old = this.sim;
     view.no++;
-    view.stage = { kind: stage.kind, site: stage.site, seed: stage.seed, danger: stage.danger || 1 };
+    view.stage = { kind: stage.kind, site: stage.site, seed: stage.seed, danger: stage.danger || 1, quota: stage.quota };
     view.items = []; view.hiding = []; view.site = null; view.cart = null;
     view.ride = stage.kind === 'van' ? { left: this.time(stage.home ? RIDE.home : RIDE.van), home: !!stage.home, ready: [] } : null;
     this.next = stage.next;
@@ -97,7 +99,7 @@ export class Job {
     return p;
   }
 
-  stock({ site, seed, danger }) {
+  stock({ site, seed, danger, quota = QUOTA[danger - 1] }) {
     const { level } = this.sim, rng = this.rng = seededRandom((seed ^ 0x10e7) >>> 0), worth = DANGER[danger - 1], { lift } = level;
     this.grid = new WalkGrid(level);
     this.mood = new Director(this, danger);
@@ -113,10 +115,12 @@ export class Job {
     for (let i = Math.min(spots.length, 13 + danger * 2); i > 0; i--) { const pos = take(), t = table[Math.floor(rng() * table.length)]; add(pos, t[0], price(t)); }
     // The prize for climbing the shaft.
     for (const r of level.routes) add(r.steps.at(-1), table[3][0], price(table[3], 1.6));
-    const total = this.view.items.reduce((n, i) => n + i.value, 0);
+    // Priced so the quota is a bit over a third of what is there.
+    const total = this.view.items.reduce((n, i) => n + i.value, 0), fit = quota / (0.34 + danger * 0.03) / total;
+    for (const i of this.view.items) i.value = Math.max(10, Math.round((i.value * fit) / 10) * 10);
     if (kit) add(kit, 'medkit', 0);
     this.view.cart = { x: lift.cart[0], z: lift.cart[1], yaw: 0, by: 0 };
-    this.view.site = { quota: Math.round((total * (0.34 + danger * 0.03)) / 10) * 10, strikes: 0, lift: null };
+    this.view.site = { quota, strikes: 0, lift: null };
     this.lift('down', RIDE.down);
     // Monsters start as far from the elevator as they can. The place decides the first one.
     const door = level.doors.find((d) => (d.a === 0 || d.b === 0) && d.b !== lift.room);
@@ -283,6 +287,9 @@ export class Job {
     this.touch();
     return true;
   }
+
+  // Where things in the air are, for the network: [id, x, y, z].
+  moving() { const r = (v) => Math.round(v * 1000) / 1000; return this.view.items.filter((i) => this.bodies.has(i.id)).map((i) => [i.id, r(i.x), r(i.y), r(i.z)]); }
 
   // Things in the air. What lands in the cart stays in it.
   fall() {

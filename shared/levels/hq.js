@@ -57,6 +57,7 @@ spots.push({ id: 'open:shop', pos: [-5.6, 1.2, -0.2] });
 box(1, 'metal', 13.3, 13.9, 0, 0.1, -0.5, 0.5); box(1, 'metal', 13.3, 13.9, 2.1, 2.2, -0.5, 0.5);
 for (const z of [-0.5, 0.45]) box(1, 'metal', 13.3, 13.9, 0.1, 2.1, z, z + 0.05);
 box(1, 'metal', 13.86, 13.9, 0.1, 2.1, -0.45, 0.45);
+for (const z of [-2.04, -1.02, 1.02, 2.04]) box(1, 'enamel', 13.3, 13.9, 0, 2.2, z - 0.5, z + 0.5);
 spots.push({ id: 'open:locker', pos: [13.28, 1.3, 0] });
 put(1, 'bench', 0, 11.2, 2.5); put(1, 'crate', 0, 9, -2.3, 0.5);
 // The van, backed up to the roller door so only its tail shows.
