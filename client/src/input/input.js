@@ -2,6 +2,7 @@
 // (shared/schemas/input.js). Nothing else in the game reads the keyboard.
 import { LOOK } from '../../../shared/constants/game.js';
 
+const ONCE = ['jump', 'light', 'use', 'drop', 'trap', 'heal']; // count once per press
 const BINDS = {
   forward: ['KeyW', 'ArrowUp'],
   back: ['KeyS', 'ArrowDown'],
@@ -13,6 +14,8 @@ const BINDS = {
   light: ['KeyF'],
   use: ['KeyE'],
   drop: ['KeyG'],
+  trap: ['KeyQ'],
+  heal: ['KeyH'],
 };
 
 export class Input {
@@ -21,7 +24,7 @@ export class Input {
     this.sensitivity = sensitivity;
     this.requireLock = requireLock;
     this.down = new Set();
-    this.jumpQueued = this.lightQueued = this.useQueued = this.dropQueued = false;
+    this.forget();
     this.firing = false;   // left mouse button: the zapper
     this.still = false;    // true while the screen is covered: keys do nothing
     this.yaw = 0;
@@ -30,7 +33,7 @@ export class Input {
 
     addEventListener('keydown', (e) => {
       if (!this.active) return;
-      if (!e.repeat) for (const once of ['jump', 'light', 'use', 'drop']) if (BINDS[once].includes(e.code)) this[`${once}Queued`] = true;
+      if (!e.repeat) for (const once of ONCE) if (BINDS[once].includes(e.code)) this.queued[once] = true;
       this.down.add(e.code);
       if (Object.values(BINDS).flat().includes(e.code)) e.preventDefault();
     });
@@ -45,6 +48,7 @@ export class Input {
     });
   }
 
+  forget() { this.queued = {}; }
   get locked() { return document.pointerLockElement === this.canvas; }
   get active() { return (this.locked || !this.requireLock) && !this.still; }
 
@@ -63,16 +67,18 @@ export class Input {
       right: (this.held('right') ? 1 : 0) - (this.held('left') ? 1 : 0),
       yaw: this.yaw,
       pitch: this.pitch,
-      jump: this.jumpQueued,
+      jump: !!this.queued.jump,
       sprint: this.held('sprint'),
       crouch: this.held('crouch'),
-      light: this.lightQueued,
+      light: !!this.queued.light,
       hold: this.held('jump'),
-      use: this.useQueued,
-      drop: this.dropQueued,
+      use: !!this.queued.use,
+      drop: !!this.queued.drop,
+      trap: !!this.queued.trap,
+      heal: !!this.queued.heal,
       fire: this.active && this.firing,
     };
-    this.jumpQueued = this.lightQueued = this.useQueued = this.dropQueued = false;
+    this.forget();
     return cmd;
   }
 }

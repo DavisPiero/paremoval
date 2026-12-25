@@ -4,8 +4,11 @@
 import { io } from 'socket.io-client';
 import { Sim } from '../../../shared/sim/sim.js';
 import { levelFor, unpackMonster } from '../../../shared/sim/job.js';
+import { newBody, sizeOf, stepHeld } from '../../../shared/sim/carry.js';
+import { heldBy } from '../../../shared/sim/interact.js';
+import { GOODS } from '../../../shared/constants/goods.js';
 import { emptyInput } from '../../../shared/schemas/input.js';
-import { TICK_RATE } from '../../../shared/constants/game.js';
+import { TICK_DT, TICK_RATE } from '../../../shared/constants/game.js';
 import { PROTOCOL, SEND_EVERY, packInput, unpackPlayer } from '../../../shared/net/protocol.js';
 
 const BEHIND = 7;        // steps friends are shown in the past
@@ -67,7 +70,7 @@ class NetSession {
     const later = (work) => (data) => (this.lag ? setTimeout(() => work(data), this.lag) : work(data));
     socket.on('s', later((s) => this.snapshot(s)));
     socket.on('stage', later((w) => { this.enter(w); this.onStage(); }));
-    socket.on('job', later((view) => { if (view.no === this.view.no) this.view = this.mine(view); }));
+    socket.on('job', later((view) => { if (view.no === this.view.no) { this.view = this.mine(view); this.gate(); } }));
     socket.on('crew', (crew) => this.setCrew(crew));
     socket.on('disconnect', (why) => { this.online = false; this.onLink(why === 'io server disconnect' ? 'You joined from another tab.' : 'Lost the server. Trying to get back in…'); });
     socket.on('connect', () => {
@@ -89,9 +92,12 @@ class NetSession {
       this.sim = new Sim(this.R, levelFor(w.view.stage));
       this.friends.clear();
       this.monsterLog = [];
+      this.thingLog = [];
+      this.body = null;
       this.shift.x = this.shift.y = this.shift.z = 0;
     }
     this.view = this.mine(w.view);
+    this.gate();
     this.pending = [];
     this.auth = w.doors.map((d) => [...d]); // doors as the server last told us
     this.sim.leaves.forEach((l, i) => { [l.angle, l.vel] = w.doors[i]; });
@@ -105,9 +111,14 @@ class NetSession {
   // The server calls you by a number; the rest of the game calls you 'me'.
   mine(view) {
     for (const i of view.items) if (i.by === this.you) i.by = ME;
+    if (view.cart?.by === this.you) view.cart.by = ME;
+    if (view.ride) view.ride.ready = view.ride.ready.map((id) => (id === this.you ? ME : id));
     view.crew[ME] = view.crew[this.you];
     return view;
   }
+
+  gate() { if (this.sim.gate) this.sim.gate.shut = ['down', 'up'].includes(this.view.site?.lift?.phase); }
+  order(o) { this.socket.emit('do', o); }
 
   setCrew(crew) {
     const was = this.crew || [];
@@ -122,6 +133,8 @@ class NetSession {
     cmd.seq = ++this.seqBase;
     sim.setInput(ME, cmd);
     sim.step();
+    this.carry();
+    for (const clock of [this.view.ride, this.view.site?.lift]) if (clock?.left > 0) clock.left -= TICK_DT;
     this.pending.push({ cmd, after: this.brief(), doors: sim.leaves.map((l) => l.angle) });
     if (this.pending.length > PENDING_MOST) this.pending.shift();
     if (this.online) this.outbox.push(packInput(cmd));
@@ -132,15 +145,53 @@ class NetSession {
     }
   }
 
-  brief() {
-    const p = this.sim.players.get(ME);
-    return { x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z, mode: p.mode, hide: p.hide, pace: p.pace, out: p.out };
+  // What you hold is simulated here too, so it answers your mouse at once.
+  carry() {
+    const held = heldBy(this.view, ME);
+    if (!held) { this.body = null; return; }
+    const { weight } = GOODS[held.kind];
+    if (this.body?.id !== held.id) this.body = Object.assign(newBody(held.x, held.y, held.z, weight), { id: held.id });
+    stepHeld(this.sim, this.sim.players.get(ME), this.body, weight, this.view.up.beam);
   }
 
-  snapshot({ n, t, me, p, d, m }) {
+  // Before each picture: where the cart and everything in the air are now.
+  refresh() {
+    const { view, thingLog: log } = this, held = this.body && view.items.find((i) => i.id === this.body.id);
+    if (log.length) {
+      const { a, b, k } = this.between(log);
+      for (const [id, x, y, z] of a.list) {
+        const i = view.items.find((o) => o.id === id), n = b.list.find((o) => o[0] === id) || [id, x, y, z];
+        if (i && i !== held && i.slot < 0) { i.x = x + (n[1] - x) * k; i.y = y + (n[2] - y) * k; i.z = z + (n[3] - z) * k; }
+      }
+      if (a.cart && view.cart?.by && view.cart.by !== ME) {
+        const [x, z, yaw] = a.cart, n = b.cart || a.cart, turn = Math.atan2(Math.sin(n[2] - yaw), Math.cos(n[2] - yaw));
+        view.cart.x = x + (n[0] - x) * k; view.cart.z = z + (n[1] - z) * k; view.cart.yaw = yaw + turn * k;
+      }
+    }
+    if (held) { held.x = this.body.x; held.y = this.body.y - sizeOf(GOODS[held.kind].weight); held.z = this.body.z; }
+    const push = this.sim.players.get(ME).push;
+    if (push && view.cart) { view.cart.x = push.x; view.cart.z = push.z; view.cart.yaw = push.yaw; }
+  }
+  // The two updates either side of the moment being shown.
+  between(log) {
+    const t = performance.now() / 1000 * TICK_RATE + (this.clock ?? 0) - BEHIND;
+    let i = log.length - 1;
+    while (i > 0 && log[i].t > t) i--;
+    const a = log[i], b = log[i + 1] || a;
+    return { a, b, k: b === a ? 0 : Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) };
+  }
+
+  brief() {
+    const p = this.sim.players.get(ME);
+    return { x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z, mode: p.mode, hide: p.hide, pace: p.pace, out: p.out, push: p.push ? p.push.yaw + p.push.load : null };
+  }
+
+  snapshot({ n, t, me, p, d, m, i, c }) {
     if (n !== this.view.no) return; // about somewhere we have left
     this.monsterLog.push({ t, list: m.map(unpackMonster) });
     while (this.monsterLog.length > 30) this.monsterLog.shift();
+    this.thingLog.push({ t, list: i, cart: c });
+    while (this.thingLog.length > 30) this.thingLog.shift();
     const now = performance.now() / 1000 * TICK_RATE;
     // Where the server's clock is, following the earliest arrivals and drifting slowly.
     const guess = t - now;
@@ -159,7 +210,7 @@ class NetSession {
     while (this.pending.length && this.pending[0].cmd.seq <= me.lastSeq) was = this.pending.shift();
     if (!was || was.cmd.seq !== me.lastSeq) { if (this.pending.length) return; }
     const off = was ? Math.hypot(was.after.x - me.pos.x, was.after.y - me.pos.y, was.after.z - me.pos.z) : 1;
-    const wrong = off > 0.002 || was.after.mode !== me.mode || was.after.hide !== me.hide || was.after.pace !== me.pace || (was.after.out > 0) !== (me.out > 0) || Math.hypot(was.after.vx - me.vel.x, was.after.vy - me.vel.y, was.after.vz - me.vel.z) > 0.02;
+    const wrong = off > 0.002 || was.after.mode !== me.mode || was.after.hide !== me.hide || was.after.pace !== me.pace || (was.after.out > 0) !== (me.out > 0) || (was.after.push === null) !== !me.push || (me.push && Math.abs(was.after.push - me.push.yaw - me.push.load) > 0.002) || Math.hypot(was.after.vx - me.vel.x, was.after.vy - me.vel.y, was.after.vz - me.vel.z) > 0.02;
     const now_ = this.sim.players.get(ME);
     now_.health = me.health; now_.battery = me.battery; now_.out = me.out; now_.zapping = me.zapping;
     if (!wrong && !this.auth.some((a, i) => Math.abs(a[0] - was.doors[i]) > 0.01)) return;
@@ -184,11 +235,8 @@ class NetSession {
   }
 
   get monsters() {
-    const t = performance.now() / 1000 * TICK_RATE + (this.clock ?? 0) - BEHIND, log = this.monsterLog;
-    let i = log.length - 1;
-    if (i < 0) return [];
-    while (i > 0 && log[i].t > t) i--;
-    const a = log[i], b = log[i + 1] || a, k = b === a ? 0 : Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t)));
+    if (!this.monsterLog.length) return [];
+    const { a, b, k } = this.between(this.monsterLog);
     return a.list.map((m) => {
       const n = b.list.find((o) => o.id === m.id) || m;
       let turn = (n.yaw - m.yaw) % (Math.PI * 2);
@@ -199,13 +247,11 @@ class NetSession {
 
   // Everyone else, as they were a tenth of a second ago.
   others() {
-    const t = performance.now() / 1000 * TICK_RATE + (this.clock ?? 0) - BEHIND, out = [];
+    const out = [];
     for (const c of this.crew) {
       const list = this.friends.get(c.id);
       if (c.id === this.you || !c.here || !list?.length) continue;
-      let i = list.length - 1;
-      while (i > 0 && list[i].t > t) i--;
-      const a = list[i], b = list[i + 1] || a, k = b === a ? 0 : Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t)));
+      const { a, b, k } = this.between(list);
       const s = { ...a.s };
       if (Math.hypot(b.s.x - a.s.x, b.s.z - a.s.z) < 3) for (const f of ['x', 'y', 'z', 'vx', 'vy', 'vz', 'pitch', 'climb']) s[f] += (b.s[f] - a.s[f]) * k;
       let turn = (b.s.yaw - a.s.yaw) % (Math.PI * 2);

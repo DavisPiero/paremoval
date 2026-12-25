@@ -4,7 +4,7 @@
 const params = new URLSearchParams(location.search);
 
 export const config = {
-  // Nothing makes sound yet. Every future sound must check this. (?mute)
+  // Silence. Every sound checks this. M in the game does the same. (?mute)
   muted: params.has('mute'),
   // Show the performance panel from the start. (?debug, or press F3)
   debug: params.has('debug'),
@@ -12,9 +12,11 @@ export const config = {
   graphics: params.get('graphics') || localStorage.getItem('paremoval.graphics') || 'medium',
   // Test mode: no pointer lock needed, exposes window.__game for the smoke test. (?test)
   test: params.has('test'),
+  // Tests skip the waiting in vans and elevators. (?slow) leaves it in, to look at it.
+  slow: params.has('slow'),
   // Where to start. Normally headquarters. (?level=yard) is the movement test space, and
   // (?seed=7) or (?site=tunnel) goes straight into a building. (?danger=1..3) picks how hard.
-  start: (seed) => (params.get('level') === 'yard' ? { kind: 'yard' }
+  start: (seed) => (params.get('level') === 'yard' ? { kind: 'yard' } : params.get('level') === 'van' ? { kind: 'van', next: { kind: 'hq' } }
     : params.has('seed') || params.has('site') ? { kind: 'site', site: params.get('site') || 'house', seed, danger: Math.min(3, Math.max(1, Number.parseInt(params.get('danger'), 10) || 1)) } : { kind: 'hq' }),
   site: params.get('site') || (params.has('seed') ? 'house' : undefined),
   // The building's number; the same number is always the same building. (?seed=1234)

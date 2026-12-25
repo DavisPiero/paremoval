@@ -1,4 +1,5 @@
 // Tiny maths helpers so the simulation never needs Three.js.
+import { PLAYER } from '../constants/game.js';
 
 // Euler angles in radians, applied in X, then Y, then Z order (same as Three's 'XYZ').
 export function eulerToQuat(x = 0, y = 0, z = 0) {
@@ -24,3 +25,7 @@ export function seededRandom(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+// A player's eye, and the direction they look in.
+export const eyeOf = (p) => ({ x: p.pos.x, y: p.pos.y + (p.crouched ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight), z: p.pos.z });
+export const gazeOf = (p) => { const c = Math.cos(p.pitch); return { x: -Math.sin(p.yaw) * c, y: Math.sin(p.pitch), z: -Math.cos(p.yaw) * c }; };

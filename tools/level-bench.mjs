@@ -111,7 +111,7 @@ function intersect(a, b) {
 // Every rule for one building. Returns the names of the rules it breaks, with a detail.
 function inspect(level) {
   const bad = [], fail = (rule, detail = '') => bad.push([rule, detail]);
-  const { rooms, doors, boxes, hides, climbs } = level;
+  const { rooms, doors, boxes, hides, climbs } = level, car = rooms.at(-1);
   const room = (id) => rooms.find((r) => r.id === id);
 
   const next = rooms.map(() => []);
@@ -120,14 +120,14 @@ function inspect(level) {
   for (const id of met) for (const n of next[id]) met.add(n);
   if (met.size !== rooms.length) fail('all rooms connected');
   if (doors.length < rooms.length + 2) fail('at least 3 loops', `${doors.length - rooms.length + 1}`);
-  if (rooms.length < 14 || rooms.length > 20) fail('14 to 20 rooms', `${rooms.length}`);
+  if (rooms.length < 15 || rooms.length > 21 || car.type !== 'lift') fail('14 to 20 rooms', `${rooms.length - 1}`); // and the elevator
   if (boxes.length > 900) fail('at most 900 boxes', `${boxes.length}`);
   if (boxes.some((b) => !KINDS.has(b.kind) || !room(b.room) || b.size.some((v) => !(v > 0)) || b.pos.some((v) => !Number.isFinite(v)))) fail('boxes well formed');
   if (leaks(level)) fail('sealed');
 
   // The entrance: on the outer edge, spawn inside it, uncluttered.
-  const e = rooms[0], south = Math.max(...rooms.map((r) => r.z + r.d));
-  if (e.type !== 'entrance' || Math.abs(e.z + e.d - south) > 1e-6 || level.spawn[0] < e.x || level.spawn[0] > e.x + e.w || level.spawn[2] < e.z || level.spawn[2] > e.z + e.d) fail('entrance on the edge');
+  const e = rooms[0], south = car.z;
+  if (e.type !== 'entrance' || Math.abs(e.z + e.d - south) > 1e-6 || Math.max(...rooms.slice(0, -1).map((r) => r.z + r.d)) > south + 1e-6 || level.spawn[0] < car.x || level.spawn[0] > car.x + car.w || level.spawn[2] < car.z || level.spawn[2] > car.z + car.d) fail('entrance on the edge');
 
   // Nothing overlaps anything (ceilings and floors are meant to run into the walls).
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {

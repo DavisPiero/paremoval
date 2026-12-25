@@ -10,10 +10,10 @@ const KEEP_SEAT = 60 * 60; // steps a dropped player can come back to their plac
 
 export class Room {
   // start: where the crew begins. Headquarters, unless a test asks for a building.
-  constructor(R, code, seed, start) {
+  constructor(R, code, seed, start, quick = false) {
     this.code = code;
     this.seed = seed;
-    this.job = new Job(R, { seed, start });
+    this.job = new Job(R, { seed, start, quick });
     this.job.onStage = () => { this.moved = true; };
     this.sentView = 0;
     this.members = new Map();
@@ -56,6 +56,9 @@ export class Room {
       if (cmd && cmd.seq > (m.queue.at(-1)?.seq ?? this.sim.players.get(m.id).lastSeq) && m.queue.length < QUEUE_MOST) m.queue.push(cmd);
     }
   }
+
+  // A station screen at headquarters asked for something. The job checks it.
+  order(m, o) { this.job.order(m.id, o); }
 
   drop(m) { m.here = false; m.queue = []; }
   remove(id) { this.members.delete(id); this.job.removePlayer(id); this.tell('crew', this.crew()); }
@@ -100,9 +103,10 @@ export class Room {
       this.sentDoors[i] = [l.angle, l.vel];
       doors.push([i, l.angle, l.vel]);
     });
+    const things = this.job.moving(), cart = this.job.view.cart?.by ? [this.job.view.cart.x, this.job.view.cart.z, this.job.view.cart.yaw] : 0;
     const crew = [...this.members.values()].filter((m) => m.here).map((m) => packPlayer(m.id, this.sim.playerState(m.id)));
     for (const m of this.members.values()) {
-      if (m.here) m.send('s', { n: this.job.view.no, t: this.sim.tick, m: monsters, me: this.sim.players.get(m.id), p: crew.filter((c) => c[0] !== m.id), d: doors });
+      if (m.here) m.send('s', { n: this.job.view.no, t: this.sim.tick, m: monsters, me: this.sim.players.get(m.id), p: crew.filter((c) => c[0] !== m.id), d: doors, i: things, c: cart });
     }
   }
 

@@ -1,14 +1,17 @@
 // The monsters. They walk a grid made from the same boxes you bump into, see along rays that
 // walls and doors block, and hear how loudly you move. What makes each one different is a
-// flag in shared/constants/goods.js: statue, shy, ghost, blind (see 0), searches.
-import { JOB, TICK_DT } from '../constants/game.js';
+// flag in shared/constants/goods.js: statue, shy, ghost, blind (see 0), reaches.
+//
+// They only know what they saw or heard. Out of sight, a monster goes to where it last saw
+// you (m.last), looks round there (search), then wanders. director.js sets the mood.
+import { HUNT, JOB, TICK_DT } from '../constants/game.js';
 import { MONSTERS } from '../constants/goods.js';
-import { clearLine, eyeOf, gazeOf } from './interact.js';
+import { clearLine } from './interact.js';
+import { eyeOf, gazeOf } from './math.js';
 import { pushLeaves } from './doors.js';
 
 const G = 0.3;             // walking grid (m)
 const THINK = 0.3;         // s between new routes
-const FORGET = 3.5;        // s it keeps chasing after losing you
 const NOTICE = 0.7;        // s it stands and screams before a chase: your head start
 
 export class WalkGrid {
@@ -27,11 +30,11 @@ export class WalkGrid {
       if (hi < 0.35 || lo > 1.7) continue;
       paint(b.pos[0] - b.size[0] / 2 - 0.36, b.pos[0] + b.size[0] / 2 + 0.36, b.pos[2] - b.size[2] / 2 - 0.36, b.pos[2] + b.size[2] / 2 + 0.36, 1);
     }
-    // The entrance is where the van is. Nothing follows you in.
-    const e = rooms[0];
-    paint(e.x, e.x + e.w, e.z, e.z + e.d, 1);
-    this.safe = e;
+    // The entrance and the elevator. Nothing follows you in.
+    this.safe = rooms.filter((r) => r.type === 'entrance' || r.type === 'lift');
+    for (const e of this.safe) paint(e.x, e.x + e.w, e.z, e.z + e.d, 1);
   }
+  inSafe(x, z) { return this.safe.some((e) => x > e.x && x < e.x + e.w && z > e.z && z < e.z + e.d); }
   cell(x, z) { return Math.min(this.d - 1, Math.max(0, Math.floor((z - this.z0) / G))) * this.w + Math.min(this.w - 1, Math.max(0, Math.floor((x - this.x0) / G))); }
   at(c) { return [this.x0 + ((c % this.w) + 0.5) * G, this.z0 + (Math.floor(c / this.w) + 0.5) * G]; }
   // The nearest open cell, within about 1.5 m. -1 if none.
@@ -69,7 +72,7 @@ export class WalkGrid {
 
 export class Monster {
   constructor(id, kind, x, z, rng) {
-    Object.assign(this, { id, kind, x, y: 0, z, yaw: rng() * 6.28, state: 'roam', time: 0, target: null, lost: 0, think: 0, goal: null, field: null, rest: 1 });
+    Object.assign(this, { id, kind, x, y: 0, z, yaw: rng() * 6.28, state: 'roam', time: 0, target: null, lost: 0, think: 0, goal: null, field: null, rest: 1, last: null, sees: false, sawAt: 0, locker: -1, plan: null });
     this.is = MONSTERS[kind];
     this.most = this.strength = this.is.strength;
     this.rng = rng;
@@ -88,11 +91,12 @@ export function noiseOf(p) {
   const speed = Math.hypot(p.vel.x, p.vel.z);
   let n = p.zapping ? 13 : 0;
   if (p.sinceLanded < 0.1 && p.landedSpeed > 5) n = Math.max(n, 5 + p.landedSpeed * 0.5);
+  if (p.push && speed > 1) n = Math.max(n, 7); // a wheel squeaks
   if (p.mode === 'slide') n = Math.max(n, 11); else if (!p.crouched && p.grounded && speed > 1) n = Math.max(n, speed > 5 ? 11 : 4.5);
   return n;
 }
 
-const inSafe = (grid, o) => { const e = grid.safe; return o.x > e.x && o.x < e.x + e.w && o.z > e.z && o.z < e.z + e.d; };
+const inSafe = (grid, o) => grid.inSafe(o.x, o.z);
 
 // Is somebody's torch on it?
 function torchOn(m, sim, narrow, far) {
@@ -110,21 +114,34 @@ function canSee(m, p, sim, hunting) {
   if (!m.is.see || p.hide >= 0 || p.out > 0) return false;
   const d = flat(m, p.pos), far = m.is.see * (p.light ? 1 : 0.7) * (p.crouched ? 0.55 : 1);
   if (d > far) return false;
-  if (m.is.ghost) return true; // walls are nothing to it
   const ahead = (-(p.pos.x - m.x) * Math.sin(m.yaw) - (p.pos.z - m.z) * Math.cos(m.yaw)) / (d || 1);
   if (!hunting && ahead < 0.25 && d > 1.6) return false;
   return clearLine(sim, { x: m.x, y: m.y + m.is.tall * 0.85, z: m.z }, eyeOf(p));
 }
 
-// One step for one monster. job: { sim, grid, rng, hit(id, damage, monster), eject(id) }
+// Places to look, nearest trouble first: where it lost you, then round about. The Lodger
+// also tries the lockers there, whether or not anyone is in them.
+function startSearch(m, job, x, z) {
+  m.be('search'); m.field = null; m.rest = 0; m.locker = -1;
+  m.plan = [{ x, z }];
+  if (m.is.reaches) {
+    const near = job.sim.level.lockers.map((l, k) => ({ x: l.front[0], z: l.front[2], locker: k, d: Math.hypot(l.pos[0] - x, l.pos[2] - z) })).filter((l) => l.d < 7).sort((a, b) => a.d - b.d);
+    if (near.length && m.rng() < 0.75) m.plan.push(near[Math.floor(m.rng() * Math.min(3, near.length))]);
+  }
+  for (let i = 0; i < 3; i++) { const [a, b] = job.mood.around(x, z, 3, 9); m.plan.push({ x: a, z: b }); }
+}
+const facing = (m, x, z, rate) => { m.yaw += wrap(Math.atan2(-(x - m.x), -(z - m.z)) - m.yaw) * rate; };
+
+// One step for one monster. job: { sim, grid, rng, mood, hit(id, damage, monster), eject(id) }
 export function stepMonster(m, job) {
-  const { sim, grid } = job, dt = TICK_DT, is = m.is;
+  const { sim, grid, mood } = job, dt = TICK_DT, is = m.is, calm = mood.calm > 0;
   m.time += dt;
   m.zapped = Math.max(0, m.zapped - dt);
   if (m.state === 'dazed') {
     if (m.time > JOB.dazeTime) { m.strength = m.most * 0.5; m.be('roam'); }
     return;
   }
+  if (m.zapped && calm) mood.wake();
   if (!m.zapped) m.strength = Math.min(m.most, m.strength + 3 * dt);
 
   // Its weakness.
@@ -134,32 +151,44 @@ export function stepMonster(m, job) {
   if (thinking) m.think = THINK * (0.8 + m.rng() * 0.4);
   if (is.statue || is.shy) {
     if ((m.look = (m.look || 0) - dt) <= 0) { m.look = 0.08; m.lit = torchOn(m, sim, is.statue ? 0.86 : 0.93, is.statue ? 20 : 11) ? 1 : 0; }
-    held = is.statue && m.lit > 0;
+    held = is.statue && m.lit > 0 && !calm;
     if (is.shy && m.lit && m.state !== 'flee') { m.be('flee'); m.goal = null; m.think = 0; }
   }
 
   // Who has it noticed?
-  if (thinking && m.state !== 'gloat' && m.state !== 'flee') {
+  if (calm) {
+    if (m.state !== 'flee' && m.state !== 'stalk') for (const p of sim.players.values()) if (!inSafe(grid, p.pos) && !(p.out > 0) && flat(m, p.pos) < HUNT.keepAway && !m.keep) { m.be('flee'); m.goal = null; m.keep = 2; }
+    m.keep = Math.max(0, (m.keep || 0) - dt);
+  } else if (thinking && !['gloat', 'flee', 'reach', 'reel'].includes(m.state)) {
     let best = null, near = Infinity;
+    m.sees = false;
     for (const [id, p] of sim.players) {
       if (inSafe(grid, p.pos)) continue;
-      const d = flat(m, p.pos), seen = canSee(m, p, sim, m.target === id);
+      const d = flat(m, p.pos), seen = canSee(m, p, sim, m.target === id && m.state === 'hunt');
       const heard = !seen && d < noiseOf(p) * is.hear;
-      if (seen || (heard && is.see === 0)) { if (d < near) { near = d; best = id; } } else if (heard && m.state === 'roam') { m.goal = [p.pos.x, p.pos.z]; m.field = null; m.rest = 0; m.curious = true; }
+      if (seen || (heard && is.see === 0)) {
+        if (id === m.target) m.sees = true;
+        if (d < near) { near = d; best = id; }
+      } else if (heard && (m.state === 'roam' || m.state === 'search')) { // a sound gives a place, and not an exact one
+        const off = Math.min(2.5, d * 0.25);
+        if (m.state === 'search') m.be('roam');
+        m.goal = [p.pos.x + (m.rng() - 0.5) * 2 * off, p.pos.z + (m.rng() - 0.5) * 2 * off]; m.field = null; m.rest = 0; m.curious = true;
+      }
     }
     if (best !== null) {
-      if (m.state === 'roam') { m.be('notice'); m.target = best; } else if (m.state === 'hunt' && (best === m.target || near < flat(m, sim.players.get(m.target)?.pos || { x: 1e3, z: 1e3 }) - 3)) m.target = best;
-      m.lost = 0; m.sawAt = sim.tick;
+      if (m.state !== 'hunt' && m.state !== 'notice') { m.be('notice'); m.target = best; m.sees = true; } else if (m.state === 'hunt' && best !== m.target && near < flat(m, sim.players.get(m.target)?.pos || { x: 1e3, z: 1e3 }) - 3) { m.target = best; m.sees = true; }
+      if (m.sees) m.sawAt = sim.tick;
     }
   }
 
   const prey = m.target !== null ? sim.players.get(m.target) : null;
+  if (m.sees && prey) { m.last = [prey.pos.x, prey.pos.z]; m.lost = 0; } else m.lost += dt;
   let goal = null, speed = 0;
   if (m.state === 'notice') {
-    if (prey) m.yaw += wrap(Math.atan2(-(prey.pos.x - m.x), -(prey.pos.z - m.z)) - m.yaw) * 0.2;
+    if (prey) facing(m, prey.pos.x, prey.pos.z, 0.2);
     if (m.time > NOTICE) m.be('hunt');
-  } else if (m.state === 'gloat') {
-    if (m.time > 2.2) m.be(prey && !prey.out ? 'hunt' : 'roam');
+  } else if (m.state === 'gloat' || m.state === 'reel') {
+    if (m.time > (m.state === 'reel' ? HUNT.reel : 2.2)) { m.lost = 0; if (prey && !(prey.out > 0) && prey.hide < 0 && !inSafe(grid, prey.pos)) m.be('hunt'); else { m.be('roam'); m.target = null; m.goal = null; } }
   } else if (m.state === 'flee') {
     speed = is.run * 0.85;
     if (!m.goal) { // the far side of somewhere else
@@ -169,28 +198,69 @@ export function stepMonster(m, job) {
     }
     goal = m.goal;
     if (m.time > 3.5 && !m.lit) { m.be('roam'); m.goal = null; }
+  } else if (m.state === 'stalk') { // stands where you can see it, until you look
+    goal = m.goal; speed = is.walk * 1.5;
+    if (!prey || prey.out > 0 || inSafe(grid, prey.pos) || m.time > 26) { m.be('flee'); m.goal = null; } else {
+      if (Math.hypot(goal[0] - m.x, goal[1] - m.z) < 0.7) { speed = 0; m.speed = 0; facing(m, prey.pos.x, prey.pos.z, 0.12); }
+      const eye = eyeOf(prey), g = gazeOf(prey), d = Math.max(0.1, flat(m, prey.pos)), to = { x: m.x, y: m.y + is.tall * 0.8, z: m.z };
+      const looked = ((m.x - eye.x) * g.x + (m.z - eye.z) * g.z) / d / Math.max(0.05, Math.hypot(g.x, g.z)) > 0.9 && (!thinking || (m.clear = clearLine(sim, eye, to))) && m.clear;
+      if (looked) m.seen = (m.seen || 0) + dt;
+      if (m.seen > 1.1 || d < 6) { m.be('flee'); m.goal = null; }
+    }
   } else if (m.state === 'hunt') {
-    m.lost += dt;
-    const gone = !prey || prey.out > 0 || inSafe(grid, prey.pos);
-    if (prey && prey.hide >= 0) {
-      // Saw you climb in: hauls you out. Otherwise it gives up, or goes looking.
-      if (m.sawAt >= (prey.hidAt ?? 0) - 25) { goal = [prey.pos.x, prey.pos.z]; speed = is.run; if (flat(m, prey.pos) < 1.4) { job.eject(m.target); job.hit(m.target, is.hit, m); m.be('gloat'); return; } } else { m.be('roam'); m.goal = is.searches ? [prey.pos.x + (m.rng() - 0.5) * 4, prey.pos.z + (m.rng() - 0.5) * 4] : null; m.field = null; m.target = null; }
-    } else if (gone || m.lost > FORGET || m.stuck > 5) {
-      m.goal = prey && !gone ? [prey.pos.x, prey.pos.z] : null; m.field = null; m.stuck = 0;
-      m.target = null; m.be('roam'); m.rest = 0;
-    } else {
+    if (!prey || prey.out > 0 || inSafe(grid, prey.pos)) { m.sees = false; startSearch(m, job, ...(m.last || [m.x, m.z])); m.target = null; } else if (prey.hide >= 0) {
+      const l = sim.level.lockers[prey.hide];
+      // Saw you climb in: it comes to the door. Only the Lodger can do anything about it.
+      if (m.sawAt >= (prey.hidAt ?? 0) - 25) {
+        goal = [l.front[0], l.front[2]]; speed = is.run; m.locker = prey.hide;
+        if (Math.hypot(goal[0] - m.x, goal[1] - m.z) < 0.75 || m.lost > 9) { m.be(is.reaches && m.lost < 9 ? 'reach' : 'lurk'); m.took = false; m.wait = 3.5 + m.rng() * 3; return; }
+      } else { m.sees = false; startSearch(m, job, ...m.last); m.target = null; }
+    } else if (m.sees || m.lost < HUNT.knows) {
       speed = is.run; goal = [prey.pos.x, prey.pos.z];
+    } else { // out of sight: to where you were
+      speed = is.run; goal = m.last;
+      if (Math.hypot(goal[0] - m.x, goal[1] - m.z) < 0.9 || m.lost > 7 || m.stuck > 5) { startSearch(m, job, ...m.last); m.stuck = 0; m.target = null; }
+    }
+    if (m.state === 'hunt' && prey && prey.hide < 0) {
       const d = flat(m, prey.pos);
       if (d < 1.15 && Math.abs(prey.pos.y - m.y) < 1.25 && !held && (is.ghost || clearLine(sim, { x: m.x, y: m.y + 0.8, z: m.z }, { x: prey.pos.x, y: prey.pos.y + 0.6, z: prey.pos.z }))) { job.hit(m.target, is.hit, m); m.be('gloat'); return; }
       // Can't get at you: you are up on something. It waits below, then loses interest.
       m.stuck = d < 2.2 && prey.pos.y - m.y > 1.25 && !is.ghost ? m.stuck + dt : Math.max(0, m.stuck - dt);
+      if (m.stuck > 5) { m.stuck = 0; m.be('roam'); m.goal = mood.pick(); m.field = null; m.target = null; m.sees = false; }
+    }
+  } else if (m.state === 'reach') { // the door creaks, then a long arm comes in
+    const l = sim.level.lockers[m.locker], who = [...sim.players].find(([, p]) => p.hide === m.locker);
+    facing(m, l.pos[0], l.pos[2], 0.25); m.speed = 0;
+    if (m.time > HUNT.reach && !m.took) {
+      m.took = true; m.target = who ? who[0] : null;
+      if (who) { job.eject(who[0]); job.hit(who[0], is.hit, m); m.be('gloat'); } else { m.be('search'); m.rest = 0.6; }
+    }
+    return;
+  } else if (m.state === 'lurk') { // it knows, and it can't get in
+    const l = sim.level.lockers[m.locker];
+    facing(m, l.pos[0], l.pos[2], 0.15);
+    m.sees = false; m.speed = 0;
+    if (m.time > m.wait) { m.be('roam'); m.target = null; m.rest = 0; m.field = null; m.goal = mood.around(m.x, m.z, 14, 30); }
+    return;
+  } else if (m.state === 'search') {
+    const at = m.plan?.[0];
+    if (!at || m.time > HUNT.searchTime) { m.be('roam'); m.goal = null; m.rest = 0.5; } else if (m.rest > 0) { m.rest -= dt; m.yaw += Math.sin(m.time * 2.2) * 1.6 * dt; } else {
+      goal = [at.x, at.z]; speed = is.walk * 1.7;
+      if (Math.hypot(at.x - m.x, at.z - m.z) < 0.75 || (m.at === at && m.stuckAt > 6)) {
+        m.plan.shift(); m.field = null; m.rest = 0.7 + m.rng() * 0.9;
+        if (at.locker !== undefined) { m.locker = at.locker; m.took = false; m.be('reach'); return; }
+      }
+      m.stuckAt = m.at === at ? m.stuckAt + dt : 0; m.at = at;
     }
   } else { // roam
     if (m.rest > 0) m.rest -= dt;
     else {
-      if (!m.goal) { m.goal = job.somewhere(); m.field = null; m.curious = false; }
+      if (!m.goal) { m.goal = mood.pick(); m.field = null; m.curious = false; }
       goal = m.goal; speed = is.walk * (m.curious ? 1.8 : 1);
-      if (Math.hypot(goal[0] - m.x, goal[1] - m.z) < 0.9 || m.time > 25) { m.goal = null; m.time = 0; m.rest = 1 + m.rng() * 2.5; }
+      if (Math.hypot(goal[0] - m.x, goal[1] - m.z) < 0.9 || m.time > 25) {
+        if (m.curious) startSearch(m, job, m.x, m.z);
+        m.curious = false; m.goal = null; m.time = 0; m.rest = 1 + m.rng() * 2.5;
+      }
     }
   }
   if (held) speed = 0;
@@ -202,12 +272,12 @@ export function stepMonster(m, job) {
   // Where to put the next foot.
   let tx = goal[0], tz = goal[1];
   if (is.ghost) {
-    const up = m.state === 'hunt' && prey ? prey.pos.y : 0;
+    const up = m.state === 'hunt' && prey && m.sees ? prey.pos.y : 0;
     m.y += Math.max(-1.5 * dt, Math.min(1.5 * dt, up - m.y));
   } else {
     if (thinking || !m.field) m.field = grid.field(grid.near(goal[0], goal[1]), m.field || undefined);
     let c = grid.near(m.x, m.z);
-    if (c < 0 || m.field[c] < 0) { m.goal = null; if (m.state === 'hunt') m.stuck += dt; return; }
+    if (c < 0 || m.field[c] < 0) { m.goal = null; m.plan?.shift(); if (m.state === 'hunt') m.stuck += dt; return; }
     if (!grid.open(m.x, m.z, tx, tz)) {
       [tx, tz] = grid.at(c);
       for (let i = 0; i < 14; i++) {
@@ -249,6 +319,6 @@ export function zap(p, monsters, sim) {
   if (!best) return false;
   best.strength -= JOB.zapPower * TICK_DT;
   best.zapped = 0.25;
-  if (best.strength <= 0) { best.strength = 0; best.be('dazed'); best.speed = 0; best.target = null; best.y = 0; }
+  if (best.strength <= 0) { best.strength = 0; best.be('dazed'); best.speed = 0; best.target = null; best.sees = false; best.y = 0; }
   return true;
 }

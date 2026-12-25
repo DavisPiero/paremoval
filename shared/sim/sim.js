@@ -16,6 +16,7 @@ export class Sim {
     this.players = new Map();
     this.inputs = new Map();
     this.leaves = createLeaves(level); // swinging doors
+    this.gate = level.lift ? { x: level.lift.spawn[0], z: level.lift.z0, shut: false } : null; // the elevator's
 
     for (const box of level.boxes) {
       const [w, h, d] = box.size;
@@ -97,7 +98,7 @@ export class Sim {
       grounded: p.grounded, landedSpeed: p.landedSpeed, landings: p.landings,
       mode: p.mode, crouched: p.crouched, light: p.light,
       climb: p.climb ? p.climb.time / p.climb.duration : 0,
-      hide: p.hide, out: p.out, zapping: p.zapping, health: p.health, battery: p.battery, vault: !!p.climb?.vault, rise: p.climb?.rise || 0,
+      hide: p.hide, out: p.out, zapping: p.zapping, health: p.health, battery: p.battery, pushing: !!p.push, push: p.push, vault: !!p.climb?.vault, rise: p.climb?.rise || 0,
       seq: p.lastSeq,
     };
   }

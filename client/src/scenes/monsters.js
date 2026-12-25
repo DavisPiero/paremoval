@@ -97,7 +97,7 @@ export function createMonster(kind, preset) {
     (parent ? j[parent] : body).add(mesh);
   }
   const eyes = EYES[kind].map(([x, y, z, r]) => { const e = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), glint); e.position.set(x, y, z); j.head.add(e); return e; });
-  let stride = 0, chase = 0, dazed = 0, scream = 0, zap = 0, time = Math.random() * 50, yaw = null, gloat = 0;
+  let bend = 0, stride = 0, chase = 0, dazed = 0, scream = 0, zap = 0, time = Math.random() * 50, yaw = null, gloat = 0, reachIn = 0, lurk = 0, watch = 0, reel = 0, stateFor = 0, wasState = '';
 
   return {
     root, material,
@@ -112,6 +112,10 @@ export function createMonster(kind, preset) {
       yaw += turn * (1 - Math.exp(-12 * dt));
       chase = ease(chase, m.state === 'hunt' ? 1 : 0, 5, dt); dazed = ease(dazed, m.state === 'dazed' ? 1 : 0, 6, dt);
       scream = ease(scream, m.state === 'notice' ? 1 : 0, 12, dt); gloat = ease(gloat, m.state === 'gloat' ? 1 : 0, 9, dt);
+      if (m.state !== wasState) { wasState = m.state; stateFor = 0; }
+      stateFor += dt;
+      reachIn = ease(reachIn, m.state === 'reach' ? 1 : 0, 7, dt); lurk = ease(lurk, m.state === 'lurk' ? 1 : 0, 4, dt); reel = ease(reel, m.state === 'reel' ? 1 : 0, 12, dt);
+      watch = ease(watch, m.state === 'stalk' && speed < 0.2 ? 1 : 0, 3, dt);
       zap = m.zapped ? 0.6 + 0.4 * Math.random() : ease(zap, 0, 14, dt);
       if (!frozen) stride += speed * dt * ({ foreman: 2.1, grub: 3.4, lodger: 2.0 }[kind] || 2.4);
       const s = Math.sin(stride), c = Math.cos(stride), go = Math.min(1, speed / 2), idle = Math.sin(time * 1.3), shake = zap * (Math.random() - 0.5) * 0.12 + scream * (Math.random() - 0.5) * 0.05;
@@ -119,7 +123,7 @@ export function createMonster(kind, preset) {
       root.rotation.y = yaw;
       material.emissiveIntensity = zap * 0.35 + dazed * 0.05;
       for (const e of eyes) e.visible = m.state !== 'dazed';
-      glint.color.setHex(m.state === 'hunt' || m.state === 'notice' ? 0xff5030 : 0xd8ffc0);
+      glint.color.setHex(['hunt', 'notice', 'reach'].includes(m.state) ? 0xff5030 : 0xd8ffc0);
 
       if (kind === 'grub') {
         for (let i = 0; i < 7; i++) {
@@ -128,7 +132,8 @@ export function createMonster(kind, preset) {
           seg.scale.set(1 + dazed * 0.25, 1 - dazed * 0.3 + up, 1);
         }
         j.head.position.set(Math.sin(stride * 0.5 + 0.8) * 0.13 * go, 0.36 + scream * 0.45 + chase * 0.1 - dazed * 0.16 + Math.max(0, s) * 0.08 * go, -0.72);
-        j.head.rotation.set(scream * 0.5 - chase * 0.05, Math.sin(time * 0.9) * 0.3 * (1 - chase), Math.sin(time * 7) * 0.06 * chase);
+        j.head.position.y += lurk * (0.25 + Math.sin(time * 1.7) * 0.1) + reel * 0.2 + watch * 0.22;
+        j.head.rotation.set(scream * 0.5 - chase * 0.05 + lurk * 0.35, Math.sin(time * 0.9) * 0.3 * (1 - chase), Math.sin(time * 7) * 0.06 * chase);
         j.head.scale.setScalar(1 + scream * 0.25 + gloat * 0.15 * Math.abs(Math.sin(time * 8)));
         return;
       }
@@ -141,7 +146,22 @@ export function createMonster(kind, preset) {
       j.armR.rotation.set(reach - s * 0.55 * go * (1 - chase * 0.6) + dazed * 0.8, 0, 0.12 + idle * 0.03 + scream * 0.5 + (heavy ? 0.14 : 0));
       j.armL.rotation.set(reach * 0.92 + s * 0.55 * go * (1 - chase * 0.6) + dazed * 0.6, 0, -0.12 - idle * 0.03 - scream * 0.5 - (heavy ? 0.14 : 0));
       j.foreR.rotation.x = 0.25 + chase * 0.3 + Math.sin(time * 3.1) * 0.05; j.foreL.rotation.x = 0.25 + chase * 0.25 + Math.cos(time * 2.7) * 0.05;
-      if (j.legR) { const big = heavy ? 0.6 : 0.75; j.legR.rotation.x = s * big * go; j.legL.rotation.x = -s * big * go; }
+      // At a locker: bent over, face to the slats. Watching: dead still, head slowly going over.
+      // Knocked back: arms wide.
+      if (reachIn + lurk + watch + reel > 0.01) {
+        const sniff = Math.sin(time * 3.4) * 0.03 * lurk, stoop = reachIn * (heavy ? 0.1 : 0.34) + lurk * 0.26;
+        body.rotation.x += -stoop + reel * 0.5 + sniff; body.position.y -= stoop * 0.35;
+        // Down and back a little, so its face, not its chest, is at the slats.
+        const door = Math.max(lurk, reachIn), low = door * Math.max(0, j.head.userData.at[1] - 1.46);
+        body.position.y -= low; body.position.z = door * 0.42;
+        bend = low;
+        if (reachIn > 0.01) { j.armR.rotation.x += reachIn * (1.25 + Math.sin(stateFor * 7) * 0.08); j.foreR.rotation.x += reachIn * (0.55 - Math.min(1, stateFor) * 0.7); j.armL.rotation.set(j.armL.rotation.x + reachIn * 2.1, 0, j.armL.rotation.z - reachIn * 0.35); }
+        j.head.rotation.x += stoop * 0.8 + reel * 0.6; j.head.rotation.z += lurk * Math.sin(time * 0.9) * 0.5 + watch * Math.min(0.85, stateFor * 0.16) + reachIn * 0.45;
+        j.head.rotation.y *= 1 - Math.max(watch, reachIn, lurk);
+        j.armR.rotation.z += reel * 1.3 + lurk * 0.25; j.armL.rotation.z -= reel * 1.3 + lurk * 0.25;
+      }
+      if (reachIn + lurk < 0.01) { body.position.z = 0; bend = 0; }
+      if (j.legR) { const big = heavy ? 0.6 : 0.75; j.legR.rotation.x = s * big * go + bend * 1.6; j.legL.rotation.x = -s * big * go + bend * 1.2; }
       if (ghost) j.torso.rotation.y = Math.sin(time * 0.4) * 0.3;
     },
     dispose() { root.removeFromParent(); material.dispose(); glint.dispose(); for (const e of eyes) e.geometry.dispose(); },

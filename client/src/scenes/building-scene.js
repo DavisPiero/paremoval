@@ -323,13 +323,19 @@ function buildLamps(level, preset, scene, uniforms, place) {
   const near = new Set();
   let time = 0, check = 0;
 
-  return function update(dt, camera, moving, seen) {
+  const safe = new Set((level.rooms || []).filter((r) => r.type === 'entrance' || r.type === 'lift').map((r) => r.id));
+  return function update(dt, camera, moving, seen, monsters) {
     time += dt;
     let changed = false;
     lamps.forEach((l, i) => {
-      if (!l.on || l.flicker === 'steady') return;
+      if (!l.on) return;
+      // Lamps stutter when one of them is near, and all but die when it stands underneath.
+      let near = 99;
+      if (!safe.has(l.room)) for (const m of monsters) near = Math.min(near, Math.hypot(m.x - l.pos.x, m.z - l.pos.z));
+      if (l.flicker === 'steady' && near > 7 && l.level === 1) return;
       const t = time + l.phase;
-      let v = 0.93 + 0.07 * Math.sin(t * 31);
+      let v = l.flicker === 'steady' ? 1 : 0.93 + 0.07 * Math.sin(t * 31);
+      if (near < 7) v *= near < 2.6 ? 0.06 + 0.1 * (Math.sin(t * 43) > 0.6) : Math.sin(t * 39) * Math.sin(t * 17.7) > 0.25 - near * 0.05 ? 1 : 0.2;
       if (l.flicker === 'failing') {
         // Mostly fine, then a burst of stutters every few seconds.
         const burst = Math.sin(t * 0.9) + Math.sin(t * 0.37 + 1.3) > 1.05;
@@ -457,6 +463,7 @@ export function buildBuildingScene(level, preset, leaves) {
       mesh.matrixAutoUpdate = false;
       group.add(mesh);
     }
+    group.userData.room = room.id;
     scene.add(group);
     return { id: room.id, group };
   });
@@ -471,11 +478,11 @@ export function buildBuildingScene(level, preset, leaves) {
   const updateLamps = buildLamps(level, preset, scene, shared, place);
   return {
     scene,
-    update(dt, camera) {
+    update(dt, camera, monsters = []) {
       const moving = doors.update(dt);
       const seen = visibleRooms(camera);
       for (const r of rooms) r.group.visible = seen.has(r.id) || towers.includes(r.id);
-      updateLamps(dt, camera, moving, seen);
+      updateLamps(dt, camera, moving, seen, monsters);
       return seen;
     },
   };

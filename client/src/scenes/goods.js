@@ -1,7 +1,8 @@
-// Valuables, catalysts, and the monster in the can: small models, and where each one is.
+// Valuables, first aid kits, catalysts, and the monster in the can: small models, and where each one is.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GOODS } from '../../../shared/constants/goods.js';
+import { slotAt } from '../../../shared/sim/cart.js';
 import { rounded, smooth } from './parts.js';
 import { getTextures } from './textures.js';
 
@@ -42,6 +43,7 @@ const MODELS = {
   ring: () => [box(0x5c1c2c, 0.16, 0.05, 0.12, 0, 0.025), ring(GOLD, 0.03, 0.007, -0.03, 0.08, 0), ring(GOLD, 0.03, 0.007, 0.04, 0.08, 0.01, [0, 0.6, 0]), ball(0x80f0a0, -0.03, 0.116, 0, 0.013), ball(0xff7060, 0.04, 0.116, 0.01, 0.013), box(0x5c1c2c, 0.16, 0.1, 0.02, 0, 0.09, 0.06, [0.3, 0, 0])],
   bust: () => [box(0xc4c4b8, 0.3, 0.1, 0.26, 0, 0.05), can(0xc4c4b8, 0.07, 0.11, 0.1, 0, 0.15), ball(0xd0d0c4, 0, 0.27, 0, 0.21, 0.12, 0.12), can(0xd0d0c4, 0.055, 0.07, 0.12, 0, 0.39), ball(0xd0d0c4, 0, 0.52, 0, 0.09, 0.125, 0.105), ball(0xb8b8ac, 0, 0.58, 0.02, 0.1, 0.09, 0.105), ball(0xd0d0c4, 0, 0.51, -0.105, 0.015, 0.03, 0.02)],
   candle: () => [can(BRASS, 0.05, 0.11, 0.04, 0, 0.02), can(BRASS, 0.015, 0.02, 0.3, 0, 0.18), smooth(new THREE.TorusGeometry(0.14, 0.012, 8, 24, Math.PI), BRASS, [0, 0.34, 0], [Math.PI, 0, 0]), ...[-0.14, 0, 0.14].flatMap((x) => [can(BRASS, 0.035, 0.02, 0.03, x, 0.35), can(BONE, 0.018, 0.018, 0.11, x, 0.42), ball(0xffc860, x, 0.49, 0, 0.009, 0.02, 0.009)])],
+  medkit: () => [box(0xd8d4c4, 0.32, 0.2, 0.14, 0, 0.1, 0, undefined, 0.03), box(0xb42a2a, 0.12, 0.036, 0.01, 0, 0.1, -0.072), box(0xb42a2a, 0.036, 0.12, 0.011, 0, 0.1, -0.072), box(0xb42a2a, 0.12, 0.01, 0.036, 0, 0.201, 0), box(0xb42a2a, 0.036, 0.011, 0.12, 0, 0.201, 0), ring(DARK, 0.04, 0.009, 0, 0.21, 0)],
   catalyst: () => canister(0x3a5048),
   caught: () => canister(0x9cff70),
 };
@@ -63,37 +65,33 @@ export function goodsMesh(kind, preset) {
   return m;
 }
 
-// Everything lying about, or being carried where others can see it.
+// Everything lying about, standing in the cart or hanging in somebody's beam. Moving things
+// are smoothed a little, so 60 steps a second (or 20 over the network) never shows.
 export function createGoods(scene, preset) {
-  const shown = new Map();
+  const shown = new Map(), v = new THREE.Vector3();
   let time = 0;
   return {
     shown,
-    // others: friends, so a big thing rides over their head. mine is drawn in your hands.
-    update(dt, items, others) {
+    update(dt, items, cart) {
       time += dt;
       for (const [id, o] of shown) if (!items.some((i) => i.id === id && i.kind === o.kind)) { o.mesh.removeFromParent(); shown.delete(id); }
       for (const i of items) {
         let o = shown.get(i.id);
-        if (!o) { o = { kind: i.kind, mesh: goodsMesh(i.kind, preset), at: null, spin: (i.id * 2.4) % 6.28 }; shown.set(i.id, o); scene.add(o.mesh); }
-        const { mesh } = o;
-        if (!i.by) {
-          mesh.visible = true;
-          if (o.held) { o.held = false; o.fall = 0; }
-          if (!o.at) o.at = new THREE.Vector3(i.x, i.y, i.z);
-          if (o.at.x !== i.x || o.at.z !== i.z) { // just put down: drops the last bit
-            o.at.x = i.x; o.at.z = i.z; o.at.y = Math.max(i.y, i.y + 0.7); o.fall = 0;
-          }
-          o.fall = (o.fall || 0) - 14 * dt;
-          o.at.y = Math.max(i.y, o.at.y + o.fall * dt); if (o.at.y === i.y) o.fall = 0;
-          mesh.position.copy(o.at);
-          mesh.rotation.set(0, o.spin, i.kind === 'caught' ? Math.sin(time * 23) * 0.05 * (Math.sin(time * 1.7) > 0.2 ? 1 : 0) : 0);
-        } else {
-          o.held = true;
-          const f = others.find((p) => p.id === i.by);
-          mesh.visible = !!f && GOODS[i.kind].weight >= 2 && !f.state.hidden;
-          if (f) { mesh.position.set(f.state.x, f.state.y + (f.state.crouched ? 0.85 : 1.62), f.state.z); mesh.rotation.y = f.state.yaw; }
-        }
+        if (!o) { o = { kind: i.kind, mesh: goodsMesh(i.kind, preset), at: null, spin: (i.id * 2.4) % 6.28, tip: 0, roll: 0 }; shown.set(i.id, o); scene.add(o.mesh); }
+        const { mesh } = o, inCart = i.slot >= 0 && cart, weight = GOODS[i.kind].weight;
+        if (inCart) v.set(...slotAt(cart, i.slot)); else v.set(i.x, i.y, i.z);
+        if (!o.at || o.at.distanceTo(v) > 4) o.at = v.clone();
+        const dx = v.x - o.at.x, dz = v.z - o.at.z;
+        o.settle = inCart ? Math.min(1, (o.settle || 0) + dt * 5) : 0; // drops into its place, then rides along stiffly
+        o.at.lerp(v, inCart && o.settle >= 1 ? 1 : 1 - Math.exp(-(i.by ? 30 : 18) * dt));
+        // Swings and tips with its own speed while it hangs.
+        const k = Math.min(1, dt * 8), far = i.by ? 0.9 : 0;
+        o.tip += (Math.max(-far, Math.min(far, dz * 7)) - o.tip) * k; o.roll += (Math.max(-far, Math.min(far, -dx * 7)) - o.roll) * k;
+        if (i.by) o.spin += dt * 0.35;
+        const shiver = i.kind === 'caught' && Math.sin(time * 1.7 + i.id) > 0.2 ? Math.sin(time * 23) * 0.05 : 0;
+        mesh.position.copy(o.at);
+        mesh.rotation.set(o.tip, inCart ? cart.yaw + ((i.id * 1.57) % 0.6) : o.spin, o.roll + shiver);
+        mesh.scale.setScalar(inCart ? [1, 0.75, 0.62][weight - 1] : 1);
       }
     },
   };

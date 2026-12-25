@@ -14,6 +14,7 @@ import { Room } from './room.js';
 const MAX_ROOMS = 40;
 const EMPTY_ROOM = 60 * TICK_RATE; // an empty building is kept this long
 const TRIES_PER_MINUTE = 20;       // joins and hosts per connection
+const ORDERS_PER_SECOND = 12;      // shopping and dressing, per connection
 const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
 export async function startServer({ port = 8790, origins = ['https://davispiero.github.io'], log = console.log } = {}) {
@@ -35,8 +36,8 @@ export async function startServer({ port = 8790, origins = ['https://davispiero.
   };
 
   io.on('connection', (socket) => {
-    let room = null, member = null, tries = 0;
-    const calm = setInterval(() => { tries = 0; }, 60000);
+    let room = null, member = null, tries = 0, orders = 0;
+    const calm = setInterval(() => { tries = 0; }, 60000), calmer = setInterval(() => { orders = 0; }, 1000);
     const leave = (forGood) => {
       if (!member || member.socket !== socket) return;
       if (forGood) room.remove(member.id); else { room.drop(member); room.tell('crew', room.crew()); }
@@ -65,7 +66,7 @@ export async function startServer({ port = 8790, origins = ['https://davispiero.
       const seed = Number.isInteger(hello.seed) && hello.seed > 0 && hello.seed < 1e9 ? hello.seed : randomInt(1, 100000);
       // Tests can ask to start inside a building instead of at headquarters.
       const start = SITE_IDS.includes(hello.site) ? { kind: 'site', site: hello.site, seed } : { kind: 'hq' };
-      const made = new Room(R, newCode(), seed, start);
+      const made = new Room(R, newCode(), seed, start, start.kind === 'site');
       rooms.set(made.code, made);
       enter(made, hello, reply);
     }));
@@ -75,8 +76,9 @@ export async function startServer({ port = 8790, origins = ['https://davispiero.
       enter(found, hello, reply);
     }));
     socket.on('in', (list) => { if (member) room.input(member, list); });
+    socket.on('do', (o) => { if (member && ++orders <= ORDERS_PER_SECOND) room.order(member, o); });
     // Hanging up on purpose gives up your place. A dropped line or closed tab keeps it a minute.
-    socket.on('disconnect', (why) => { clearInterval(calm); leave(why === 'client namespace disconnect'); });
+    socket.on('disconnect', (why) => { clearInterval(calm); clearInterval(calmer); leave(why === 'client namespace disconnect'); });
   });
 
   // The clock. Late timers are made up for, but never more than a quarter of a second.

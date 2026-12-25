@@ -12,10 +12,10 @@ const still = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounde
 const step = [];
 if (what === 'worker') {
   const { createWorker } = await import('../client/src/scenes/worker.js');
-  const looks = [[{ color: 0, hat: 0, face: 0, hair: 0 }, 0], [{ color: 0, hat: 1, face: 0, hair: 0 }, 0.5], [{ color: 1, hat: 2, face: 1, hair: 1 }, -0.3], [{ color: 2, hat: 0, face: 0, hair: 3 }, 3.3], [{ color: 3, hat: 3, face: 0, hair: 0 }, 0.2], [{ color: 4, hat: 4, face: 1, hair: 0 }, 0], [{ color: 5, hat: 5, face: 0, hair: 0 }, -0.4], [{ color: 0, hat: 0, face: 2, hair: 2 }, 0.3]];
-  const poses = [{}, {}, {}, {}, { vz: -6.6 }, { mode: 'slide', crouched: true, vz: -8 }, { crouched: true }, { grounded: false, vy: 2 }];
+  const looks = [[{ color: 0, hat: 0 }, 0], [{ color: 1, hat: 1 }, 0.5], [{ color: 2, hat: 2 }, -0.3], [{ color: 3, hat: 3 }, 3.3], [{ color: 4, hat: 4 }, 0.2], [{ color: 5, hat: 5 }, 0], [{ color: 6, hat: 6 }, -0.4], [{ color: 7, hat: 7 }, 0.3]];
+  const poses = [{}, { zapping: true }, {}, {}, { vz: -6.6 }, { mode: 'slide', crouched: true, vz: -8 }, { crouched: true }, { grounded: false, vy: 2 }];
   looks.forEach(([outfit, yaw], i) => { const w = createWorker({ name: '', outfit }, preset); s.add(w.root); const at = { ...still, x: 2.6 - (i % 4) * 1.75, z: Math.floor(i / 4) * 2.4, yaw, ...poses[i] }; if (poses[i].vz) { at.vx = -Math.sin(yaw) * -poses[i].vz; at.vz = Math.cos(yaw) * poses[i].vz; } step.push((dt) => w.update(at, dt)); });
-  if (q.has('close')) { c.position.set(2.6, 1.0, -4.0); c.lookAt(2.0, 0.78, 0); } else { c.position.set(0, 3.0, -9); c.lookAt(0, 0.75, 0.9); }
+  if (q.has('close')) { c.position.set(2.6, 1.15, -4.2); c.lookAt(2.0, 0.86, 0); } else { c.position.set(0, 3.0, -9); c.lookAt(0, 0.75, 0.9); }
 } else if (what === 'monster') {
   const { createMonster } = await import('../client/src/scenes/monsters.js');
   ['lodger', 'matron', 'foreman', 'grub', 'mourner'].forEach((kind, i) => { const m = createMonster(kind, preset); s.add(m.root); step.push((dt, t) => m.update({ x: 4 - i * 2, y: 0, z: 0, yaw: 0.25 * (i - 2), state: i % 2 ? 'hunt' : 'roam', speed: 3, left: 1 }, dt)); });
@@ -23,6 +23,7 @@ if (what === 'worker') {
 } else {
   const { goodsMesh, GOODS_IDS } = await import('../client/src/scenes/goods.js');
   GOODS_IDS.forEach((id, i) => { const m = goodsMesh(id, preset); m.position.set(3 - (i % 7) * 1, 0, Math.floor(i / 7) * 1); s.add(m); });
+  const { createCart } = await import('../client/src/scenes/cart.js'); const cart = createCart(s, preset); cart.update(0.016, { x: -3.6, z: -1.2, yaw: 0.6 });
   c.position.set(0, 4, -8); c.lookAt(0, 0.1, 1.2);
 }
 for (let i = 0; i < 100; i++) step.forEach((f) => f(1 / 60, i / 60));

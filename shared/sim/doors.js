@@ -40,7 +40,7 @@ export function stepLeaves(leaves) {
 
 // Player against every leaf in reach, after the player has moved. fromX, fromZ is where
 // they were before the move, which tells us which side of the door they are on.
-// movePlayer(dx, dz) shifts the player as far as the walls allow.
+// movePlayer(dx, dz, leaf) shifts the player as far as the walls allow.
 export function pushLeaves(leaves, p, fromX, fromZ, movePlayer) {
   const reach = PLAYER.radius + DOOR.thickness / 2;
   for (const l of leaves) {
@@ -78,7 +78,7 @@ export function pushLeaves(leaves, p, fromX, fromZ, movePlayer) {
       l.angle = got;
       if (l.vel === 0) l.vel = -Math.sign(lever) * 1e-3; // awake
     }
-    if (deep > 1e-4) movePlayer(nx * deep, nz * deep);
+    if (deep > 1e-4) movePlayer(nx * deep, nz * deep, l);
   }
 }
 

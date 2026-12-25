@@ -1,13 +1,16 @@
 // The front menu and the screen you get when you press Esc. Names, colour, crew codes.
+import { SUITS } from '../../../shared/constants/goods.js';
 import { CODE_LENGTH, COLORS, cleanCode, cleanName, NAME_LENGTH } from '../../../shared/net/protocol.js';
+
+import { cleanOutfit } from '../../../shared/sim/job.js';
 
 const $ = (id) => document.getElementById(id);
 const css = (n) => `#${n.toString(16).padStart(6, '0')}`;
 
 export function createMenu({ hasServer, join, solo, crew, onLock }) {
   const menu = $('menu'), pause = $('pause'), say = (text, bad = false) => { $('menu-say').textContent = text; $('menu-say').classList.toggle('bad', bad); };
-  let busy = false, outfit = { color: 0, hat: 1, face: 0, hair: 0 }, toastTimer;
-  try { outfit = { ...outfit, ...JSON.parse(localStorage.getItem('paremoval.outfit')) }; } catch { /* keep the standard issue */ }
+  let busy = false, outfit = { color: 0, hat: 0 }, toastTimer;
+  try { outfit = cleanOutfit({ ...outfit, ...JSON.parse(localStorage.getItem('paremoval.outfit')) }); } catch { /* keep the standard issue */ }
   const keepOutfit = (o) => { outfit = { ...o }; localStorage.setItem('paremoval.outfit', JSON.stringify(outfit)); };
 
   $('name').maxLength = NAME_LENGTH;
@@ -16,7 +19,7 @@ export function createMenu({ hasServer, join, solo, crew, onLock }) {
     const b = document.createElement('button');
     b.type = 'button';
     b.style.background = css(c);
-    b.setAttribute('aria-label', `Suit colour ${i + 1}`);
+    b.setAttribute('aria-label', `${SUITS[i][0]} suit`);
     b.onclick = () => { keepOutfit({ ...outfit, color: i }); paint(); };
     $('colors').append(b);
   });
@@ -75,6 +78,7 @@ export function createMenu({ hasServer, join, solo, crew, onLock }) {
       $('crew-panel').hidden = !code;
       if (code) $('crew-code').textContent = code;
     },
+    toast,
     show() { pause.hidden = false; $('pause-status').textContent = 'CLICK TO CONTINUE'; },
     hide() { pause.hidden = true; },
     // Who is here now, and who was a moment ago.
