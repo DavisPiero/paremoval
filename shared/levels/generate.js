@@ -7,7 +7,8 @@
 // If a building misses a minimum (rooms, hides, climbs) the next variation is tried.
 import { seededRandom } from '../sim/math.js';
 import { DOOR } from '../constants/game.js';
-import { PIECES, THEMES, THEMES_FOR } from './furniture.js';
+import { PIECES, THEMES } from './furniture.js';
+import { SITES } from './sites.js';
 
 const CELL = 2.4;           // grid size (m)
 const T = 0.2;              // wall thickness (m), centred on the grid line
@@ -17,47 +18,48 @@ const DOOR_H = 2.2;
 const DOOR_CLEAR = 1.3;     // m kept empty on both sides of a door
 const ROUTE = 0.5;          // half of the 1 m walking route kept between doors
 const ACCESS = 1.1;         // m kept empty in front of furniture
-const HEIGHT = { entrance: 4.8, corridor: 3.6, small: 3.6, medium: 4.8, hall: 7.2 };
 const SHAFT_HEIGHTS = [12, 14, 16]; // the climbing room; it goes up, not out
 const HEADROOM = 1.65;      // m needed above a climb to stand on it
-const MIN = { rooms: 14, hides: 6, hideRooms: 4, climbs: 6 };
+const MIN = { rooms: 14, hides: 6, hideRooms: 4, climbs: 6, lockers: 3 };
 const MAX_ROOMS = 20;
-const ATTEMPTS = 40;
+const ATTEMPTS = 60;
 
 const r4 = (v) => Math.round(v * 1e4) / 1e4 + 0;
 const overlaps = (a, b, gap = 0) =>
   a.x0 < b.x1 + gap - 1e-6 && a.x1 > b.x0 - gap + 1e-6 && a.z0 < b.z1 + gap - 1e-6 && a.z1 > b.z0 - gap + 1e-6;
 
-export function generateLevel(seed) {
+export function generateLevel(seed, site = 'house') {
   for (let i = 0; i < ATTEMPTS; i++) {
-    const level = attempt(seed, seededRandom((seed ^ Math.imul(i, 0x9e3779b1)) >>> 0));
+    const level = attempt(seed, SITES[site] ? site : 'house', seededRandom((seed ^ Math.imul(i, 0x9e3779b1)) >>> 0));
     if (level) return level;
   }
   throw new Error(`no valid building for seed ${seed}`);
 }
 
-function attempt(seed, rng) {
-  const plan = planRooms(rng);
+function attempt(seed, site, rng) {
+  const S = SITES[site];
+  const plan = planRooms(rng, S.plan);
   if (plan.rooms.length < MIN.rooms) return null;
   const links = planDoors(plan, rng);
   if (!links) return null;
 
-  const out = { boxes: [], hides: [], climbs: [], routes: [], lamps: [] };
+  const out = { boxes: [], hides: [], climbs: [], routes: [], lamps: [], lockers: [] };
   const decks = {};
-  const rooms = plan.rooms.map((r, id) => describeRoom(r, id, plan, decks, rng));
-  const doors = buildShell(plan, rooms, links, out, rng);
+  const rooms = plan.rooms.map((r, id) => describeRoom(r, id, plan, decks, rng, S));
+  const doors = buildShell(plan, rooms, links, out, rng, S);
+  const van = addVan(rooms[0], out);
   for (const room of rooms) furnish(room, doors.filter((d) => d.a === room.id || d.b === room.id), out, rng);
   if (out.routes.length !== rooms.filter((r) => r.type === 'shaft').length) return null;
-  if (out.hides.length < MIN.hides || out.climbs.length < MIN.climbs) return null;
+  if (out.hides.length < MIN.hides || out.climbs.length < MIN.climbs || out.lockers.length < MIN.lockers) return null;
   if (new Set(out.hides.map((h) => h.room)).size < MIN.hideRooms) return null;
   placeLamps(rooms, out, rng);
 
   const e = rooms[0];
   return {
-    id: `building-${seed}`, seed,
+    id: `${site}-${seed}`, seed, site, van, lockers: out.lockers,
     spawn: [r4(e.x + e.w / 2), 0, r4(e.z + e.d - 1.6)], spawnYaw: 0,
     boxes: out.boxes,
-    rooms: rooms.map(({ id, type, theme, x, z, w, d, h }) => ({ id, type, theme, x, z, w, d, h })),
+    rooms: rooms.map(({ id, type, theme, x, z, w, d, h, sky }) => ({ id, type, theme, x, z, w, d, h, sky })),
     doors, hides: out.hides, climbs: out.climbs, routes: out.routes, lamps: out.lamps,
   };
 }
@@ -65,7 +67,7 @@ function attempt(seed, rng) {
 // ---------------------------------------------------------------- 1 and 2: rooms
 
 // Rooms here are whole cells: { x, z, w, d, type }. The grid holds a room id or -1.
-function planRooms(rng) {
+function planRooms(rng, { halls: hallRange = [1, 2], mediums: mediumRange = [4, 5], shape = [0, 1], extraCorridors = 0 }) {
   const int = (a, b) => a + Math.floor(rng() * (b - a + 1));
   const W = int(13, 18), D = Math.max(11, Math.round(int(205, 235) / W));
   const grid = new Int16Array(W * D).fill(-1);
@@ -86,7 +88,7 @@ function planRooms(rng) {
   // The entrance is on the south edge (high Z), looking north into the building.
   const ew = int(3, 5), ed = 3, ex = int(2, W - ew - 2), ez = D - ed;
   add('entrance', ex, ez, ew, ed);
-  layCorridors(rng, int, { W, D, ex, ew, ez, add });
+  layCorridors(rng, int, { W, D, ex, ew, ez, add, shape: shape[0] + rng() * (shape[1] - shape[0]) });
 
   // Pack rooms: try every position and keep the one that touches the most.
   const place = (type, w, d) => {
@@ -113,11 +115,12 @@ function planRooms(rng) {
     return best ? add(type, ...best) : false;
   };
 
-  const halls = int(1, 2);
+  const halls = int(...hallRange);
   for (let i = 0; i < halls; i++) if (!place('hall', int(5, 6), int(4, 5))) place('hall', 5, 4);
   if (!place('shaft', 3, int(3, 4))) place('shaft', 3, 3);
   const target = most - int(0, 1);
-  let mediums = int(4, 5);
+  for (let i = 0; i < extraCorridors; i++) if (rooms.length < most - 5) place('corridor', int(4, 7), 1) || place('corridor', 4, 1);
+  let mediums = int(...mediumRange);
   while (rooms.length < target) {
     if (mediums > 0 && rng() < 0.6) { mediums--; if (place('medium', int(3, 4), 3)) continue; }
     if (!place('small', 2, int(2, 3)) && !place('small', 2, 2)) break;
@@ -148,8 +151,7 @@ function planRooms(rng) {
 }
 
 // Three corridor shapes, so buildings feel different before any room is placed.
-function layCorridors(rng, int, { W, D, ex, ew, ez, add }) {
-  const shape = rng();
+function layCorridors(rng, int, { W, D, ex, ew, ez, add, shape }) {
   const mx = int(ex, ex + ew - 2);
   if (shape < 0.35) {
     // Spine: straight in from the entrance, with branches to the sides.
@@ -182,17 +184,17 @@ function layCorridors(rng, int, { W, D, ex, ew, ez, add }) {
 }
 
 // Themes are dealt like cards, so a building uses them all before repeating one.
-function describeRoom(r, id, plan, decks, rng) {
+function describeRoom(r, id, plan, decks, rng, S) {
   const narrow = r.type === 'corridor' && Math.min(r.w, r.d) === 1;
   const deal = () => {
-    if (!decks[r.type]?.length) decks[r.type] = [...THEMES_FOR[r.type]];
+    if (!decks[r.type]?.length) decks[r.type] = [...S.themes[r.type]];
     return decks[r.type].splice(Math.floor(rng() * decks[r.type].length), 1)[0];
   };
   return {
     id, type: r.type,
-    theme: THEMES_FOR[r.type] ? deal() : narrow ? 'passage' : r.type,
+    theme: narrow ? 'passage' : deal(), sky: S.sky.includes(r.type) && !narrow,
     x: r4(r.x * CELL + plan.origin[0]), z: r4(r.z * CELL + plan.origin[1]), w: r4(r.w * CELL), d: r4(r.d * CELL),
-    h: HEIGHT[r.type] ?? SHAFT_HEIGHTS[Math.floor(rng() * SHAFT_HEIGHTS.length)],
+    h: S.heights[r.type] ?? SHAFT_HEIGHTS[Math.floor(rng() * SHAFT_HEIGHTS.length)],
   };
 }
 
@@ -250,7 +252,7 @@ function planDoors({ rooms }, rng) {
 
 // ---------------------------------------------------------------- 4: shell
 
-function buildShell({ W, D, rooms: cells, at, origin }, rooms, links, out, rng) {
+function buildShell({ W, D, rooms: cells, at, origin }, rooms, links, out, rng, S) {
   const [ox, oz] = origin;
   const box = (kind, x0, x1, y0, y1, z0, z1, room) => {
     if (x1 - x0 < 1e-6 || y1 - y0 < 1e-6 || z1 - z0 < 1e-6) return;
@@ -262,7 +264,7 @@ function buildShell({ W, D, rooms: cells, at, origin }, rooms, links, out, rng) 
   for (const r of rooms) {
     // Slabs reach the middle of the walls, so there is no seam to see through.
     box('floor', r.x, r.x + r.w, -SLAB, 0, r.z, r.z + r.d, r.id);
-    box('ceiling', r.x, r.x + r.w, r.h, r.h + SLAB, r.z, r.z + r.d, r.id);
+    box(r.sky ? 'sky' : 'ceiling', r.x, r.x + r.w, r.h, r.h + SLAB, r.z, r.z + r.d, r.id);
   }
 
   // Wall height on each cell edge (0 = no wall). ew = walls running along X (line z = j),
@@ -303,7 +305,7 @@ function buildShell({ W, D, rooms: cells, at, origin }, rooms, links, out, rng) 
     put('wall', l - FRAME, r + FRAME, DOOR_H + FRAME, top, T / 2);
     // Leaves hang in the middle of the wall and swing both ways. Wide doors are a pair.
     const leaves = [];
-    if (!door.archway) {
+    if (!door.archway && (S.leaves >= 1 || rng() < S.leaves)) {
       const pair = door.width >= 1.6, g = DOOR.gap, length = r4(pair ? door.width / 2 - g * 1.5 : door.width - g * 2);
       const flip = rng() < 0.5, ajar = rng() < 0.3 ? (rng() < 0.5 ? -1 : 1) * (0.2 + rng() * 0.9) : 0;
       for (const side of pair ? [1, -1] : [flip ? -1 : 1]) {
@@ -349,6 +351,7 @@ function furnish(room, doors, out, rng) {
   const clear = [];   // doorways and the space in front of furniture
   const goals = [];   // points that must all be joined by a 1 m wide route
   const overhead = []; // ledges people may walk under: { rect, y } so climbs below keep headroom
+  if (room.id === 0) clear.push({ x0: cx - 2.2, x1: cx + 2.2, z0: inner.z1 - 1.8, z1: inner.z1 }); // the back of the van
   const inside = (r) => r.x0 >= inner.x0 - 1e-6 && r.x1 <= inner.x1 + 1e-6 && r.z0 >= inner.z0 - 1e-6 && r.z1 <= inner.z1 + 1e-6;
 
   for (const door of doors) {
@@ -391,6 +394,8 @@ function furnish(room, doors, out, rng) {
     };
     const w = piece.w / 2, d = piece.d / 2, foot = rect(-w, w, -d, d);
     if (!inside(foot) || clear.some((r) => overlaps(foot, r)) || solid.some((r) => overlaps(foot, r, gap))) return false;
+    const tall = Math.max(...piece.boxes.map((b) => b[4]));
+    if (overhead.some((o) => tall > o.y - 0.01 && overlaps(foot, o))) return false; // would poke through a walkway
     const front = [], points = [];
     for (const side of piece.access) {
       const [strip, u, v] = side === 'front' ? [rect(-w, w, d, d + ACCESS), 0, d + ACCESS * 0.6]
@@ -412,6 +417,10 @@ function furnish(room, doors, out, rng) {
       if (yaw) b.rot = [0, r4(yaw), 0];
       b.room = room.id;
       out.boxes.push(b);
+    }
+    for (const [u, v, h] of piece.lockers || []) {
+      const [px, pz] = turn(q, u, v), [fx, fz] = turn(q, 0, 1), away = piece.d / 2 - v + 0.55;
+      out.lockers.push({ pos: [r4(x + px), 0, r4(z + pz)], face: [fx + 0, fz + 0], front: [r4(x + px + fx * away), 0, r4(z + pz + fz * away)], h, room: room.id });
     }
     for (const [u, v] of piece.hides) { const [px, pz] = turn(q, u, v); out.hides.push({ pos: [r4(x + px), 0, r4(z + pz)], room: room.id }); }
     for (const [u, y, v] of piece.climbs) { const [px, pz] = turn(q, u, v); addClimb(x + px, y, z + pz); }
@@ -468,6 +477,19 @@ function furnish(room, doors, out, rng) {
     if (where === 'rows') { inRows(PIECES[name], n); continue; }
     for (let i = 0; i < n; i++) (where === 'wall' ? againstWall : openFloor)(PIECES[name]);
   }
+}
+
+// The back of the van, against the bare south wall of the entrance: a hopper for what you
+// bring back, a rack of catalysts, a first aid box and the lever that takes you home.
+function addVan(e, out) {
+  const cx = e.x + e.w / 2, wall = e.z + e.d - T / 2, room = e.id;
+  const put = (kind, x, y0, y1, w, d) => out.boxes.push({ kind, pos: [r4(cx + x), r4((y0 + y1) / 2), r4(wall - d / 2)], size: [w, r4(y1 - y0), d], room });
+  put('hazard', -1.55, 0, 0.75, 1.2, 0.7);
+  put('metal', -0.3, 0, 1, 0.9, 0.4);
+  put('metal', 0.8, 0.9, 1.4, 0.5, 0.2);
+  put('metal', 1.8, 0.8, 1.6, 0.6, 0.25);
+  const at = (x, y, d) => [r4(cx + x), y, r4(wall - d)];
+  return { hopper: at(-1.55, 0.8, 0.45), catalyst: at(-0.3, 1.1, 0.3), aid: at(0.8, 1.15, 0.25), lever: at(1.8, 1.2, 0.3) };
 }
 
 // Halls get a walkway on posts along one wall, a crate to climb up from, and a higher
@@ -554,6 +576,11 @@ function addShaft({ room, iw, id, cx, cz, overhead, out, rng, addClimb, tryPut }
 // always has light, and so does the top of a shaft, to pull you up.
 function placeLamps(rooms, out, rng) {
   for (const r of rooms) {
+    if (r.sky) { // no ceiling to hang from: a lantern on the wall, above door height
+      out.lamps.push({ pos: [r4(r.x + r.w / 2), 2.9, r4(r.z + 0.3)], room: r.id, on: false });
+      if (r.w * r.d > 80) out.lamps.push({ pos: [r4(r.x + r.w / 2), 2.9, r4(r.z + r.d - 0.3)], room: r.id, on: false });
+      continue;
+    }
     const nx = Math.max(1, Math.round(r.w / 6)), nz = Math.max(1, Math.round(r.d / 6));
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       out.lamps.push({ pos: [r4(r.x + (r.w * (i + 0.5)) / nx), r4(r.h - 0.06), r4(r.z + (r.d * (j + 0.5)) / nz)], room: r.id, on: false });

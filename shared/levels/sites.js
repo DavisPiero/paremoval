@@ -1,0 +1,38 @@
+// The kinds of place a contract can send you. Only facts the game rules need; how each
+// one looks is in client/src/scenes/looks.js.
+//   plan      room mix for the generator (see planRooms)
+//   heights   room heights in metres
+//   leaves    share of doorways that have a door hung in them
+//   sky       room types with no roof
+//   themes    which furniture lists each room type is dealt from
+import { THEMES_FOR } from './furniture.js';
+
+const HEIGHTS = { entrance: 4.8, corridor: 3.6, small: 3.6, medium: 4.8, hall: 7.2 };
+
+export const SITES = {
+  house: {
+    name: 'Residence', monster: 'lodger', plan: {}, heights: HEIGHTS, leaves: 1, sky: [],
+    themes: { ...THEMES_FOR, entrance: ['entrance'], corridor: ['corridor'] },
+  },
+  hospital: {
+    name: 'Hospital', monster: 'matron', plan: { halls: [1, 1], mediums: [5, 7], shape: [0.35, 1] }, leaves: 0.85, sky: [],
+    heights: { entrance: 3.6, corridor: 3.2, small: 3.2, medium: 3.6, hall: 6 },
+    themes: { entrance: ['hWaiting'], corridor: ['hCorridor'], small: ['hExam', 'hStore', 'hStaff', 'hExam'], medium: ['hWard', 'hTheatre', 'hOffice', 'hWard'], hall: ['hBigWard', 'hCanteen'], shaft: ['shaft'] },
+  },
+  construction: {
+    name: 'Building site', monster: 'foreman', plan: { halls: [2, 3], mediums: [4, 5], shape: [0, 0.7] }, leaves: 0.15, sky: ['hall'],
+    heights: { entrance: 4.8, corridor: 4.8, small: 4.8, medium: 6, hall: 9.6 },
+    themes: { entrance: ['cGate'], corridor: ['cCorridor'], small: ['cSmall', 'cHut', 'cSmall'], medium: ['cFrame', 'cPour'], hall: ['cYard'], shaft: ['shaft'] },
+  },
+  tunnel: {
+    name: 'Tunnels', monster: 'grub', plan: { halls: [1, 1], mediums: [2, 4], shape: [0.35, 1], extraCorridors: 3 }, leaves: 0.1, sky: [],
+    heights: { entrance: 3.6, corridor: 2.9, small: 2.9, medium: 3.6, hall: 6 },
+    themes: { entrance: ['tMouth'], corridor: ['tCorridor'], small: ['tNiche', 'tCrew'], medium: ['tPump', 'tDepot'], hall: ['tCistern'], shaft: ['shaft'] },
+  },
+  graveyard: {
+    name: 'Graveyard', monster: 'mourner', plan: { halls: [2, 3], mediums: [5, 6], shape: [0, 0.7] }, leaves: 0.2, sky: ['entrance', 'corridor', 'medium', 'hall'],
+    heights: { entrance: 4.8, corridor: 4.8, small: 3.2, medium: 4.8, hall: 6 },
+    themes: { entrance: ['gGate'], corridor: ['gPath'], small: ['gCrypt', 'gToolshed', 'gCrypt'], medium: ['gPlot', 'gFamily', 'gPlot'], hall: ['gField'], shaft: ['gBell'] },
+  },
+};
+export const SITE_IDS = Object.keys(SITES);

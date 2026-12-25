@@ -23,6 +23,10 @@ export function createPlayer(spawn, yaw = 0) {
     sinceLanded: NEVER,
     climb: null,           // the ledge being climbed
     light: true,           // flashlight
+    pace: 1,               // speed multiplier: what you carry, what boots you bought
+    hide: -1,              // which locker you are in
+    out: 0,                // seconds left on the floor
+    health: 100, battery: 100, zapping: false,
     yaw, pitch: 0,
     landedSpeed: 0,        // downward speed at the last landing (for camera dip, animation)
     landings: 0,           // how many ever; the camera watches it change
@@ -80,19 +84,45 @@ function findLedge(sim, p, wishX, wishZ) {
   return len > 0.1 ? ledgeTowards(sim, p, wishX / len, wishZ / len) : null;
 }
 
+// Something low straight ahead, close enough to vault at this speed.
+function findVault(sim, p) {
+  const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), going = p.vel.x * fx + p.vel.z * fz;
+  if (going < PLAYER.walkSpeed * 0.8) return null;
+  const wall = ray(sim, { x: p.pos.x, y: p.pos.y + PLAYER.stepHeight + 0.12, z: p.pos.z }, { x: fx, y: 0, z: fz }, PLAYER.vaultReach);
+  if (!wall || Math.abs(wall.normal.y) > 0.3) return null;
+  for (const past of [0.4, 0.55, 0.28]) {
+    const depth = wall.timeOfImpact + past, x = p.pos.x + fx * depth, z = p.pos.z + fz * depth, start = p.pos.y + PLAYER.vaultHeight + 0.02;
+    const top = ray(sim, { x, y: start, z }, { x: 0, y: -1, z: 0 }, PLAYER.vaultHeight - PLAYER.stepHeight);
+    if (!top || top.timeOfImpact < 0.01 || top.normal.y < 0.7) continue;
+    const y = start - top.timeOfImpact + 0.03;
+    // Clear air all the way over, body and head.
+    if (ray(sim, { x: p.pos.x, y: y + 0.1, z: p.pos.z }, { x: fx, y: 0, z: fz }, depth)) continue;
+    if (fits(sim, x, y, z, PLAYER.halfHeight) && fits(sim, p.pos.x, y, p.pos.z, PLAYER.halfHeight)) return { x, y, z, crouch: false };
+  }
+  return null;
+}
+
 const canStand = (sim, p) => !p.crouched || fits(sim, p.pos.x, p.pos.y, p.pos.z, PLAYER.halfHeight);
 
-// --- Mantling: up, then forward. Nothing else happens meanwhile. ---
+// --- Mantling: one curve from the speed you arrive with to the speed you leave with. ---
+// Nothing else happens meanwhile. The curve never stops: you are pulled up early and carried
+// forward late, so the body rounds the edge instead of going up, stopping, and going along.
 
 function startClimb(p, ledge, pushing) {
   if (ledge.crouch) p.crouched = true;
   const from = { ...p.pos };
+  const dx = ledge.x - from.x, dz = ledge.z - from.z, along = Math.hypot(dx, dz) || 1, rise = Math.max(0, ledge.y - from.y);
+  const vault = rise < PLAYER.vaultHeight;
+  const leave = !pushing ? 0.5 : Math.min(PLAYER.maxSpeed, Math.max(PLAYER.walkSpeed * p.pace, p.run * (vault ? 1 : PLAYER.climbKeep)));
+  const duration = Math.max(PLAYER.climbTime + PLAYER.climbTimePerMetre * rise, along / Math.max(4, leave));
   p.mode = 'climb';
   p.climb = {
-    from, to: { x: ledge.x, y: ledge.y, z: ledge.z }, time: 0,
-    duration: PLAYER.climbTime + PLAYER.climbTimePerMetre * Math.max(0, ledge.y - from.y),
-    // Come off the top still moving, so climbing doesn't kill a run.
-    speed: pushing ? Math.min(PLAYER.sprintSpeed + 1, Math.max(PLAYER.walkSpeed, p.run)) : 0.5,
+    from, to: { x: ledge.x, y: ledge.y, z: ledge.z }, time: 0, duration, vault, rise,
+    // Slopes of the curve at each end, capped so it can never overshoot or go backwards.
+    in: Math.min(vault ? 2 : 0.4, Math.max(0, ((p.vel.x * dx + p.vel.z * dz) / along) * duration / along)),
+    out: Math.min(3, (leave * duration) / along),
+    up: Math.min(3, Math.max(vault ? 1.5 : 2, (Math.max(0, p.vel.y) * duration) / Math.max(0.05, rise))),
+    speed: leave,
   };
   p.vel.x = p.vel.y = p.vel.z = 0;
 }
@@ -101,8 +131,9 @@ function stepClimb(p) {
   const c = p.climb;
   c.time += TICK_DT;
   const k = Math.min(1, c.time / c.duration);
-  const u = Math.min(1, k / 0.65), up = u * (2 - u); // a strong pull that eases at the top
-  const a = Math.max(0, (k - 0.55) / 0.45), along = a * a * (1.6 - 0.6 * a); // pushes off, speeding up
+  // Cubic curves from 0 to 1 with a chosen slope at each end. Up finishes first.
+  const curve = (t, s0, s1) => ((s0 + s1 - 2) * t + (3 - 2 * s0 - s1)) * t * t + s0 * t;
+  const up = curve(Math.min(1, k / 0.8), c.up, 0), along = curve(k, c.in, c.out);
   p.pos.x = c.from.x + (c.to.x - c.from.x) * along;
   p.pos.y = c.from.y + (c.to.y - c.from.y) * up;
   p.pos.z = c.from.z + (c.to.z - c.from.z) * along;
@@ -189,6 +220,8 @@ export function stepPlayer(sim, p, input) {
   p.sinceSlide = p.mode === 'slide' ? 0 : Math.min(NEVER, p.sinceSlide + dt);
   p.sinceLanded = Math.min(NEVER, p.sinceLanded + dt);
 
+  // In a locker or on the floor you can only look.
+  if (p.hide >= 0 || p.out > 0) { p.vel.x = p.vel.y = p.vel.z = 0; p.mode = 'walk'; p.climb = null; p.grounded = true; return; }
   if (p.mode === 'climb') { stepClimb(p); return; }
 
   // Wanted horizontal direction from input, turned by where the player looks.
@@ -219,32 +252,41 @@ export function stepPlayer(sim, p, input) {
   if (p.mode === 'slide') {
     stepSlide(sim, p, wishX, wishZ);
   } else if (p.grounded) {
-    let speed = PLAYER.walkSpeed;
-    if (p.crouched) speed = PLAYER.crouchSpeed;
+    let speed = PLAYER.walkSpeed * p.pace;
+    if (p.crouched) speed = PLAYER.crouchSpeed * p.pace;
     else if (input.sprint && input.forward > 0) {
       // Extra speed from a slide wears off instead of vanishing.
-      speed = Math.max(PLAYER.sprintSpeed, hSpeed - PLAYER.overspeedLoss * dt);
+      speed = Math.max(PLAYER.sprintSpeed * p.pace, hSpeed - PLAYER.overspeedLoss * dt);
     }
     steerTo(p.vel, wishX * speed, wishZ * speed, (hasInput ? PLAYER.groundAccel : PLAYER.groundFriction) * dt);
   } else if (hasInput) {
     // In the air you can steer but you keep the speed you left the ground with.
-    const speed = Math.max(input.sprint && input.forward > 0 ? PLAYER.sprintSpeed : PLAYER.walkSpeed, hSpeed);
+    const speed = Math.max((input.sprint && input.forward > 0 ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * p.pace, hSpeed);
     steerTo(p.vel, wishX * speed, wishZ * speed, PLAYER.airAccel * dt);
   }
 
   // Space: jump from the ground (with a little forgiveness either side), or catch a
   // ledge in the air. A press just too early for either is remembered.
   let jumped = false;
+  // Running at something low: Space goes straight over it, with no jump first.
+  if (input.jump && p.grounded && input.forward > 0 && hSpeed > PLAYER.walkSpeed * 0.9 && !p.crouched) {
+    const low = findVault(sim, p);
+    if (low) { p.sinceJumpPress = NEVER; startClimb(p, low, true); return; }
+  }
+  // Holding Space while pushing forward catches whatever ledge comes within reach.
+  const catching = p.sinceJumpPress <= PLAYER.mantleBuffer || (input.hold && input.forward > 0 && p.sinceGrounded > 0.1);
   if (p.sinceJumpPress <= PLAYER.jumpBuffer && p.sinceGrounded <= PLAYER.coyoteTime) {
     if (canStand(sim, p)) { // no jumping while squeezed under something
-      p.crouched = false;
+      // Out of a slide you stay tucked while C is held, so nothing pops: you rise out of the
+      // slide, and drop straight back into it on landing.
+      if (!(p.mode === 'slide' && input.crouch)) p.crouched = false;
       p.mode = 'walk';
       p.vel.y = PLAYER.jumpSpeed;
       jumped = true;
       p.sinceJumpPress = NEVER;
       p.sinceGrounded = NEVER;
     }
-  } else if (!p.grounded && p.sinceJumpPress <= PLAYER.mantleBuffer) {
+  } else if (!p.grounded && catching) {
     const ledge = findLedge(sim, p, wishX, wishZ);
     if (ledge) {
       p.sinceJumpPress = NEVER;
