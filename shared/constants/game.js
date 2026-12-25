@@ -48,8 +48,12 @@ export const PLAYER = {
   ledgeDepths: [0.8, 0.65, 1, 0.5, 1.15], // m ahead of your middle to try standing, best first
   mantleBuffer: 0.3,     // s: press this early and you still catch the ledge
   runMemory: 12,         // m/s²: how fast a run stopped by the wall is forgotten before you mantle
-  climbTime: 0.18,       // s, plus:
-  climbTimePerMetre: 0.16,
+  climbTime: 0.13,       // s, plus:
+  climbTimePerMetre: 0.17,
+  vaultHeight: 1.2,      // m: lower than this is a vault. You go over it at full speed
+  vaultReach: 1.5,       // m from your middle at which a running jump becomes a vault
+  climbKeep: 0.92,       // share of your run a tall mantle gives back at the top
+  airCrouchEye: 0.98,    // m: eye height while tucked in the air (jumping out of a slide)
 };
 
 export const DOOR = {
@@ -62,6 +66,25 @@ export const DOOR = {
   bounce: 0.25,          // speed kept when it hits its stop
   maxSpin: 12,           // rad/s
   playerMass: 90,        // kg: a fat man in a hazmat suit
+};
+
+// The job: health, carrying, the zapper, lockers.
+export const JOB = {
+  health: 100,
+  pockets: 3,            // how much weight you can carry (small things weigh 1, big ones 3)
+  loadSlow: 0.055,       // share of your speed lost per unit of weight
+  reach: 2.4,            // m: how far E works
+  outTime: 4,            // s on the floor before the company drags you to the van
+  outFee: 150,           // dollars each time
+  strikes: 3,            // this many knock-outs and the contract is lost
+  battery: 100,
+  zapDrain: 25,          // battery a second while firing
+  zapFill: 9,            // battery a second while not
+  zapRange: 9,           // m
+  zapPower: 22,          // monster strength a second
+  dazeTime: 9,           // s a beaten monster lies still
+  catalysts: 1,          // empty ones in the van each job
+  aid: 2,                // first aid uses in the van each job
 };
 
 export const LOOK = {

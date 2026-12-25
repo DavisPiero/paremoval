@@ -1,12 +1,30 @@
-// Playing alone: the simulation runs right here, with no server at all.
-import { Sim } from '../../../shared/sim/sim.js';
+// Playing alone: the whole job runs right here, with no server at all. Money and upgrades
+// are kept in this browser.
+import { Job, packMonster, unpackMonster } from '../../../shared/sim/job.js';
+import { sanitizeInput } from '../../../shared/schemas/input.js';
 
-export function soloSession(R, level) {
-  const sim = new Sim(R, level);
-  sim.addPlayer('me');
-  return {
-    sim, me: 'me', code: null, crew: [], shift: { x: 0, y: 0, z: 0 }, jump: null,
-    step(cmd) { sim.setInput('me', cmd); sim.step(); },
+const SAVE = 'paremoval.job';
+
+export function soloSession(R, { seed, start, outfit, keep }) {
+  let saved = null;
+  try { saved = keep ? JSON.parse(localStorage.getItem(SAVE)) : null; } catch { /* a broken save starts fresh */ }
+  const job = new Job(R, { seed, start, saved });
+  job.addPlayer('me', outfit);
+  let kept = '';
+  const session = {
+    me: 'me', code: null, crew: [], shift: { x: 0, y: 0, z: 0 }, jump: null, onStage: () => {}, job,
+    get sim() { return job.sim; },
+    get view() { return job.view; },
+    get monsters() { return job.monsters.map((m) => unpackMonster(packMonster(m))).map((m, i) => Object.assign(m, { x: job.monsters[i].x, y: job.monsters[i].y, z: job.monsters[i].z, yaw: job.monsters[i].yaw })); },
+    step(cmd) {
+      job.play('me', sanitizeInput(cmd));
+      job.step();
+      if (!keep) return;
+      const now = JSON.stringify(job.save);
+      if (now !== kept) { kept = now; localStorage.setItem(SAVE, now); }
+    },
     others: () => [],
   };
+  job.onStage = () => session.onStage();
+  return session;
 }

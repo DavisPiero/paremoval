@@ -19,3 +19,38 @@ export function part(geometry, color, pos, rot = [0, 0, 0], scale = [1, 1, 1]) {
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return g;
 }
+
+// The same, but keeping a curved surface smooth instead of faceted.
+export function smooth(geometry, color, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1]) {
+  geometry.applyMatrix4(new THREE.Matrix4().compose(
+    new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(...scale)));
+  const g = geometry.index ? geometry.toNonIndexed() : geometry;
+  const p = g.attributes.position, n = g.attributes.normal, c = new THREE.Color(color), col = new Float32Array(p.count * 3), uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    c.toArray(col, i * 3);
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    uv[i * 2] = (ax > ay && ax > az ? p.getZ(i) : p.getX(i)) * 4; uv[i * 2 + 1] = (ay > ax && ay > az ? p.getZ(i) : p.getY(i)) * 4;
+  }
+  for (const name of Object.keys(g.attributes)) if (!['position', 'normal'].includes(name)) g.deleteAttribute(name);
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+
+// A solid with rounded edges, for anything that should not look like a crate.
+export function rounded(w, h, d, r = 0.03) {
+  const g = new THREE.BoxGeometry(w, h, d, 6, 6, 6), p = g.attributes.position, n = g.attributes.normal, v = new THREE.Vector3(), q = new THREE.Vector3();
+  r = Math.min(r, w / 2, h / 2, d / 2);
+  // Pull the points of a finely cut box in to a rounded one, crowding them at the edges.
+  const crowd = (x, half) => { const t = x / half, k = Math.sign(t) * Math.min(1, Math.abs(t) ** 0.6); return k * half; };
+  for (let i = 0; i < p.count; i++) {
+    v.set(crowd(p.getX(i), w / 2), crowd(p.getY(i), h / 2), crowd(p.getZ(i), d / 2));
+    q.set(Math.max(-w / 2 + r, Math.min(w / 2 - r, v.x)), Math.max(-h / 2 + r, Math.min(h / 2 - r, v.y)), Math.max(-d / 2 + r, Math.min(d / 2 - r, v.z)));
+    v.sub(q);
+    if (v.lengthSq() < 1e-10) v.set(n.getX(i), n.getY(i), n.getZ(i));
+    v.normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+    p.setXYZ(i, q.x + v.x * r, q.y + v.y * r, q.z + v.z * r);
+  }
+  return g;
+}

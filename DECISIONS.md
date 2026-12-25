@@ -33,3 +33,14 @@ One line each: date, decision, reason.
 - 2026-12-25: Rooms are drawn only if a doorway to them is in view, and lamps only cost time when they can light something in view. Checked on 600 views: the picture is the same.
 - 2026-12-25: If frames stay under 52 fps, the 3D picture shrinks in small steps, and grows back later. A safety net for slow computers; it does nothing at full speed.
 - 2026-12-25: Merge and push at the end of the session without asking (David, for this session).
+- 2026-12-25: The character is an original, Podge, not the Minion in David's reference. Minions belong to someone else, the site is public, and our own rule says characters are ours. He keeps the silhouette idea (round, wobbly, funny) with his own face, colour and body.
+- 2026-12-25: Loot, monsters, headquarters and shop were built together as one phase (David), not as Phases 4 to 6.
+- 2026-12-25: The whole job (money, loot, monsters, places) runs in `shared/sim/job.js`, in the browser alone and on the server for a crew, so there is one set of rules.
+- 2026-12-25: Mantling reads your speed and the ledge and picks the move: vault under 1.2 m, pull up above. Holding Space works, because players press early. Taken from summaries of how Dying Light did it.
+- 2026-12-25: E is use, and lockers hide you (David), unless a monster saw you get in. The Lodger also searches lockers.
+- 2026-12-25: The entrance room is safe from monsters. People need somewhere to breathe, and to learn the van.
+- 2026-12-25: Each kind of place has its own main monster with one clear rule (torch, sound, sight, lockers, walls), told on the driving screen.
+- 2026-12-25: Loot is only placed where someone standing or crouching on the floor can see and reach it.
+- 2026-12-25: Doorways keep 1.9 m clear on both sides. An open door could pin you against furniture at 1.3 m.
+- 2026-12-25: In a locker the picture brightens and your eye sits at the slats. Hiding is only tense if you can see what is out there.
+- 2026-12-25: The zapper (left mouse) is the one weapon for now. Alone, money and upgrades are kept in the browser; a crew's last as long as the crew.

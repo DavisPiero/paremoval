@@ -1,7 +1,10 @@
-// Everyone else in the building: their hazmat men and their torch beams.
+// Everyone else in the building: the men, their torch beams and their zappers.
 import * as THREE from 'three';
+import { GOODS } from '../../../shared/constants/goods.js';
 import { MAX_PLAYERS } from '../../../shared/net/protocol.js';
-import { createHazmat } from './hazmat.js';
+import { JOB } from '../../../shared/constants/game.js';
+import { boltEnd, createBolt } from './bolt.js';
+import { createWorker } from './worker.js';
 
 const BEAM = 95, RANGE = 20;
 
@@ -20,31 +23,42 @@ export function createCrew(scene, preset) {
       light.shadow.needsUpdate = true;
     }
     scene.add(light, light.target);
-    return { light, owner: null, level: 0 };
+    return { light, owner: null, level: 0, bolt: createBolt(scene) };
   });
-  const dir = new THREE.Vector3();
+  const dir = new THREE.Vector3(), from = new THREE.Vector3(), to = new THREE.Vector3();
 
   return {
     men,
-    // others: [{ id, name, color, state }]. reach(state, max): metres until their beam hits something.
-    update(dt, others, camera, reach) {
+    // others: [{ id, name, outfit, state }]. items: loot, monsters: where they are. reach(state, max): metres until their beam hits something.
+    update(dt, others, camera, reach, items, monsters) {
       for (const [id, man] of men) if (!others.some((o) => o.id === id)) { man.dispose(); men.delete(id); }
       for (const o of others) {
-        if (!men.has(o.id)) { men.set(o.id, createHazmat(o, preset)); scene.add(men.get(o.id).root); }
-        men.get(o.id).update(o.state, dt);
+        if (!men.has(o.id)) { men.set(o.id, createWorker(o, preset)); scene.add(men.get(o.id).root); }
+        const man = men.get(o.id), s = o.state;
+        if (o.outfit) man.dress(o.outfit);
+        man.update(s, dt, {
+          lifting: items.some((i) => i.by === o.id && GOODS[i.kind].weight >= 2),
+          scare: monsters.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 9) ? 1 : 0,
+        });
       }
       for (const b of beams) if (b.owner !== null && !men.has(b.owner)) b.owner = null;
       for (const o of others) if (!beams.some((b) => b.owner === o.id)) { const free = beams.find((b) => b.owner === null); if (free) free.owner = o.id; }
       for (const b of beams) {
         const s = others.find((o) => o.id === b.owner)?.state;
-        b.level += ((s?.light ? 1 : 0) - b.level) * (1 - Math.exp(-28 * dt));
+        if (s?.zapping) { // from his left hand
+          const c = Math.cos(s.pitch);
+          dir.set(-Math.sin(s.yaw) * c, Math.sin(s.pitch), -Math.cos(s.yaw) * c);
+          from.set(s.x - Math.cos(s.yaw) * 0.42 + dir.x * 0.4, s.y + (s.crouched ? 0.5 : 0.85), s.z + Math.sin(s.yaw) * 0.42 + dir.z * 0.4);
+          b.bolt.show(from, boltEnd(to, from, dir, monsters, reach(s, JOB.zapRange), JOB.zapRange), camera);
+        } else b.bolt.hide();
+        b.level += ((s?.light && !s.hidden ? 1 : 0) - b.level) * (1 - Math.exp(-28 * dt));
         if (b.level < 0.01) b.level = 0;
         b.light.intensity = BEAM * b.level;
         if (!s || !b.level) continue;
         const c = Math.cos(s.pitch), low = s.crouched ? 0.5 : 0;
         dir.set(-Math.sin(s.yaw) * c, Math.sin(s.pitch), -Math.cos(s.yaw) * c);
         // From the lamp in his right hand, just in front of the belly.
-        b.light.position.set(s.x + Math.cos(s.yaw) * 0.3 + dir.x * 0.34, s.y + 0.72 * (1 - low), s.z - Math.sin(s.yaw) * 0.3 + dir.z * 0.34);
+        b.light.position.set(s.x + Math.cos(s.yaw) * 0.3 + dir.x * 0.34, s.y + 0.86 * (1 - low), s.z - Math.sin(s.yaw) * 0.3 + dir.z * 0.34);
         b.light.target.position.copy(b.light.position).addScaledVector(dir, 5);
         b.light.target.updateMatrixWorld();
         // Without shadows (Low) a beam would shine through walls, so it ends at what it hits.

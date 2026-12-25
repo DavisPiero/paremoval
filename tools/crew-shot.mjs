@@ -1,5 +1,5 @@
 // Two real browsers in one crew, headless: checks that they see each other, and takes
-// pictures of the hazmat man in several poses. Starts its own server and closes everything.
+// pictures of Podge in several poses. Starts its own server and closes everything.
 //   node tools/crew-shot.mjs            -> review/crew-*.png
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
@@ -19,12 +19,12 @@ try {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.addInitScript(([n, c]) => { localStorage.setItem('paremoval.name', n); localStorage.setItem('paremoval.color', c); }, [name, color]);
+    await page.addInitScript(([n, c]) => { localStorage.setItem('paremoval.name', n); localStorage.setItem('paremoval.outfit', JSON.stringify({ color: c, hat: c ? 1 : 2, face: c ? 0 : 1, hair: 0 })); }, [name, color]);
     await page.goto(`${url}?test&mute&${query}`);
     await page.waitForFunction(() => window.__game, null, { timeout: 30000 });
     return page;
   };
-  const a = await open('David', 0, 'host&seed=7'), code = await a.evaluate(() => window.__game.session.code);
+  const a = await open('David', 0, 'host&seed=7&site=house'), code = await a.evaluate(() => window.__game.session.code);
   const b = await open('Arlo', 1, `join=${code}`);
   await a.waitForFunction(() => window.__game.session.others().length === 1, null, { timeout: 5000 });
   await b.waitForFunction(() => window.__game.session.others().length === 1, null, { timeout: 5000 });
@@ -53,6 +53,11 @@ try {
   for (const k of ['KeyC', 'KeyW', 'ShiftLeft']) await b.keyboard.up(k);
   await b.waitForTimeout(900);
   await a.keyboard.press('KeyF'); await shot('their-light'); await a.keyboard.press('KeyF');
+
+  await b.mouse.down(); await b.waitForTimeout(300); await shot('zap');
+  ok(await a.waitForFunction(() => window.__game.session.others()[0].state.zapping, null, { timeout: 3000 }).then(() => true, () => false), 'David sees Arlo fire the zapper');
+  await b.mouse.up();
+  ok(await a.evaluate(() => window.__game.view().crew[window.__game.session.others()[0].id].outfit.hat === 1), 'David sees what Arlo wears');
 
   const [sa, sb] = [await a.evaluate(() => window.__game.state()), await b.evaluate(() => window.__game.session.others()[0].state)];
   ok(Math.hypot(sa.x - sb.x, sa.z - sb.z) < 0.1, 'Arlo sees David where David is');

@@ -32,8 +32,10 @@ beating a monster and trapping it.
 - **Crouch (C):** 0.7 m tall, fits in any gap of 0.8 m. You can't stand up under something.
 - **Slide (C while sprinting):** a burst to about 9 m/s that fades over 7 to 8 m, longer
   downhill. Jump out of it and keep the speed.
-- **Mantle (Space again, in the air, near a ledge):** up to about 2.5 m from the floor. You
-  keep your run over the top. Pressing a little early still counts. No wall jumping.
+- **Mantle (hold Space, or press again near a ledge):** up to about 2.5 m from the floor, in one
+  curve that starts at the speed you arrive with and gives your run back at the top. Things under
+  1.2 m are **vaulted** at full speed with one press. No wall jumping.
+- **Slide jump:** hold C through the jump and you stay tucked and land back in the slide.
 - **Doors** swing both ways when you walk into them; sprinting throws them open.
 - Later: monsters hear sprinting, sliding and landing. Crouching is quiet.
 
@@ -47,7 +49,10 @@ beating a monster and trapping it.
 ## Look
 - Gritty "friendslop": near-dark, murky colour, scratchy surfaces, film grain. **Your
   flashlight is the main light.**
-- **The character:** a squishy man in a hazmat suit. Fat belly, chubby head, tiny arms. Jiggly.
+- **The character: Podge.** Pear-shaped, ham-pink, big nose, jug ears, one heavy eyebrow, in a hazmat
+  suit. Jiggly. Helmet, face, hair and suit colour are chosen in the locker room.
+- **Screens:** green, yellow and white old-computer text with glow; the picture is a worn VHS tape
+  that gets worse when something is near.
 - R.E.P.O. and Content Warning are the references for mood, feel and structure. Monsters,
   characters, logo and screen design are our own.
 - Monsters: many, different per location, each with its own ability and design.
@@ -57,12 +62,11 @@ beating a monster and trapping it.
 |---|---|
 | 1. Foundation | Walk, sprint, jump (done) |
 | 2. Parkour and buildings | Slide and climb through endless dark buildings (done) |
-| 3. Hazmat man and multiplayer | Four jiggly friends in one building (built; needs the server put online) |
-| 4. Loot | Carry valuables, meet a quota, extract. **First playtest** |
-| 5. One monster | One creature, one weapon, the catalyst. If it isn't fun, redesign here |
-| 6. The full loop | Headquarters, contract board, lockers, shop, van ride |
+| 3. Podge and multiplayer | Four jiggly friends in one building (built; needs the server put online) |
+| 4. The job | Headquarters, contracts, five kinds of place, loot, quota, monsters, catalyst, shop (built). **First playtest** |
+| 5. What the playtest says | Fix what confused or bored people. Ridden van trip, sound |
 | 7. Voice | Talk to friends nearby |
-| 8. More | More monsters, locations, sound, settings |
+| 8. More | More monsters, locations, settings |
 
 ## Not building
 - An open world, driving, or outdoor scenery seen from the van.

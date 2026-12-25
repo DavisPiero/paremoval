@@ -17,11 +17,11 @@ const refused = async (options) => { try { const s = (await connect(url, options
 const id = (n) => `bench-player-number-${n}`;
 const idle = { forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, light: false };
 
-const host = (await connect(url, { name: 'Host <b>', color: 1, as: id(1), seed: 7, lag }))(R);
+const host = (await connect(url, { name: 'Host <b>', outfit: { color: 1 }, as: id(1), seed: 7, site: 'house', lag }))(R);
 check('host gets a 4-letter code', /^[A-Z]{4}$/.test(host.code), host.code);
 check('unknown code is refused kindly', /No crew/.test(await refused({ code: 'ZZZZ', as: id(9) })));
 const crew = [host];
-for (let n = 2; n <= 4; n++) crew.push((await connect(url, { name: `Bot ${n}`, color: n, code: host.code.toLowerCase(), as: id(n), lag }))(R));
+for (let n = 2; n <= 4; n++) crew.push((await connect(url, { name: `Bot ${n}`, outfit: { color: n }, code: host.code.toLowerCase(), as: id(n), lag }))(R));
 check('a fifth player is refused', /full/.test(await refused({ code: host.code, as: id(5) })));
 const old = io(url, { transports: ['websocket'] });
 check('an old version is told to refresh', /[Rr]efresh/.test((await new Promise((done) => old.emit('host', { protocol: PROTOCOL - 1, token: id(8) }, done))).error));

@@ -15,6 +15,8 @@ const fragmentShader = /* glsl */`
   uniform float uSeed;
   uniform float uExposure;
   uniform float uBulge;
+  uniform float uTime;
+  uniform float uVhs;     // how worn the tape is: 0 none, 1 normal, more when something is wrong
   varying vec2 vUv;
 
   float hash(vec2 p) {
@@ -33,9 +35,19 @@ const fragmentShader = /* glsl */`
     float r2 = dot(c, c);
     // Bulge, zoomed so the corners never leave the picture.
     vec2 uv = 0.5 + c * (1.0 + uBulge * r2) / (1.0 + uBulge * 0.5);
-    // Fringing: nothing in the middle, a pixel or two at the edges.
-    vec2 off = c * r2 * 0.012;
+    // Worn tape: lines shiver sideways, and now and then a torn band rolls up the picture.
+    float line = floor(vUv.y * uRes.y), beat = floor(uTime * 24.0);
+    float roll = fract(uTime * 0.07) * 5.0 - 0.3, band = smoothstep(0.045, 0.0, abs(vUv.y - roll)) * uVhs;
+    float foot = smoothstep(0.014, 0.0, vUv.y) * uVhs;      // the ragged bottom edge of a tape
+    float shiver = hash(vec2(line, beat)) - 0.5;
+    uv.x += shiver * (0.0007 * uVhs + band * 0.012 + foot * 0.03) + band * 0.006;
+    uv.x += max(0.0, uVhs - 1.2) * 0.012 * sin(vUv.y * 9.0 + uTime * 13.0) * step(0.55, hash(vec2(beat, 3.0)));
+    // Fringing: a hair in the middle, a pixel or two at the edges, and colour that lags.
+    vec2 off = c * r2 * 0.012 + vec2(0.00055 * uVhs, 0.0);
     vec3 col = vec3(shot(uv + off).r, shot(uv).g, shot(uv - off).b);
+    vec3 late = shot(uv - vec2(0.0045, 0.0));
+    float bright = dot(col, vec3(0.333)), lateBright = dot(late, vec3(0.333));
+    col = max(col + ((late - lateBright) - (col - bright)) * 0.3 * min(uVhs, 1.5), 0.0);
 
     col = film(max(col, 0.0) * uExposure);
 
@@ -52,6 +64,8 @@ const fragmentShader = /* glsl */`
     vec2 px = floor(vUv * uRes);
     float g = hash(px + uSeed * vec2(37.0, 17.0)) + hash(px * 1.37 + uSeed * vec2(11.0, 53.0)) - 1.0;
     col += g * mix(0.055, 0.03, smoothstep(0.2, 0.8, l));
+    col += (hash(vec2(floor(px.x / 5.0), line) + beat) > 0.93 ? 0.35 : 0.0) * (band + foot * 0.4); // dropouts
+    col *= 1.0 - 0.055 * uVhs * (0.5 + 0.5 * cos(line * 3.14159));                       // scan lines
     gl_FragColor = vec4(col, 1.0);
   }`;
 
@@ -70,6 +84,8 @@ export function createPost(renderer, preset) {
     uSeed: { value: 0 },
     uExposure: { value: 1 },
     uBulge: { value: 0.07 },
+    uTime: { value: 0 },
+    uVhs: { value: 1 },
   };
   const material = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false });
   const tri = new THREE.BufferGeometry(); // one oversized triangle covers the screen
@@ -108,8 +124,11 @@ export function createPost(renderer, preset) {
   return {
     setPart,
     // Draws the scene and the film look to the canvas. time is in seconds.
-    render(scene, camera, time = 0) {
+    // vhs: how worn the tape looks (1 = normal; more when hurt or hunted).
+    render(scene, camera, time = 0, vhs = 1) {
       sync();
+      uniforms.uTime.value = time % 1000;
+      uniforms.uVhs.value = vhs;
       uniforms.uSeed.value = Math.floor(time * 24) % 97; // grain changes at film speed
       uniforms.uExposure.value = renderer.toneMappingExposure;
       renderer.setRenderTarget(target);

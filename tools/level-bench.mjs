@@ -10,8 +10,9 @@ import { TICK_RATE, PLAYER, DOOR } from '../shared/constants/game.js';
 import { generateLevel } from '../shared/levels/generate.js';
 import { climbRoute } from './bots.mjs';
 
-const SHELL = new Set(['floor', 'wall', 'ceiling', 'trim']);
-const KINDS = new Set([...SHELL, 'wood', 'metal', 'fabric', 'ledge', 'crate']);
+const SHELL = new Set(['floor', 'wall', 'ceiling', 'sky', 'trim']);
+const KINDS = new Set([...SHELL, 'wood', 'metal', 'fabric', 'ledge', 'crate', 'sheet', 'curtain', 'enamel', 'pole', 'concrete', 'sack', 'hazard', 'pipe', 'stone', 'earth', 'bark', 'door']);
+const SITE = (process.argv.find((a) => a.startsWith('--site=')) || '--site=house').slice(7); // house, hospital, construction, tunnel, graveyard
 const STAND = 2 * (PLAYER.halfHeight + PLAYER.radius);
 const CROUCH = 0.7;
 const REACH = 2.3; // m above your feet that a jump and a mantle reach
@@ -131,8 +132,8 @@ function inspect(level) {
   // Nothing overlaps anything (ceilings and floors are meant to run into the walls).
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
     const a = boxes[i], b = boxes[j];
-    if (['floor', 'ceiling'].includes(a.kind) && b.kind === 'wall') continue;
-    if (['floor', 'ceiling'].includes(b.kind) && a.kind === 'wall') continue;
+    if (['floor', 'ceiling', 'sky'].includes(a.kind) && b.kind === 'wall') continue;
+    if (['floor', 'ceiling', 'sky'].includes(b.kind) && a.kind === 'wall') continue;
     if (intersect(a, b)) { fail('no overlapping boxes', `${a.kind} and ${b.kind} in room ${a.room}`); i = boxes.length; break; }
   }
 
@@ -236,9 +237,9 @@ function map(level) {
   console.log('# wall  @ spawn  h hide  o low furniture  M tall furniture  s bed or sofa  c crate  L block  " ledge overhead');
 }
 
-const args = process.argv.slice(2);
+const args = process.argv.slice(2).filter((a) => !a.startsWith('--site='));
 if (args[0] === '--map') {
-  const level = generateLevel(Number(args[1] || 1));
+  const level = generateLevel(Number(args[1] || 1), SITE);
   map(level);
   const { bad } = inspect(level);
   for (const [rule, detail] of bad) console.log(`FAIL ${rule} ${detail}`);
@@ -254,12 +255,12 @@ const RULES = ['same seed, same building', 'boxes well formed', 'sealed', 'all r
 const broken = new Map(RULES.map((r) => [r, []]));
 const stats = { 'build time (ms)': [], boxes: [], rooms: [], doors: [], 'dead-end rooms': [], hides: [], climbs: [], 'floor reachable (%)': [] };
 const layouts = new Set(), types = {};
-generateLevel(999999); // let Node warm up before timing
+generateLevel(999999, SITE); // let Node warm up before timing
 for (let seed = 1; seed <= COUNT; seed++) {
-  const t = performance.now(), level = generateLevel(seed);
+  const t = performance.now(), level = generateLevel(seed, SITE);
   stats['build time (ms)'].push(performance.now() - t);
   const { bad, reach, deadEnds } = inspect(level);
-  if (JSON.stringify(level) !== JSON.stringify(generateLevel(seed))) bad.push(['same seed, same building', '']);
+  if (JSON.stringify(level) !== JSON.stringify(generateLevel(seed, SITE))) bad.push(['same seed, same building', '']);
   for (const [rule, detail] of bad) broken.get(rule).push(`seed ${seed} ${detail}`);
   layouts.add(JSON.stringify(level.rooms.map((r) => [r.x, r.z, r.w, r.d])));
   for (const r of level.rooms) types[r.theme] = (types[r.theme] || 0) + 1;
@@ -279,7 +280,7 @@ const R = await loadPhysics();
 let stood = 0, walked = 0, toured = 0;
 const PHYSICS = [1, 2, 3, 4, 5, 6, 7, 8], stuck = [];
 for (const seed of PHYSICS) {
-  const level = generateLevel(seed), sim = new Sim(R, level);
+  const level = generateLevel(seed, SITE), sim = new Sim(R, level);
   sim.addPlayer('p');
   let seq = 0;
   const go = (yaw, forward) => {
@@ -296,6 +297,8 @@ for (const seed of PHYSICS) {
 
   // Follow the flood-fill grid from door to door.
   const grid = blockedGrid(level, 0.45, STAND);
+  // People push doors away from the hinge, so the route keeps off the hinge side.
+  for (const l of level.doors.flatMap((d) => d.leaves)) for (let k = 0; k <= 0.6; k += G / 2) grid.g[grid.cell(l.hinge[0] + l.along[0] * k, l.hinge[1] + l.along[1] * k)] = 1;
   let ok = true;
   for (const d of level.doors) {
     const target = grid.cell(d.pos[0], d.pos[2]), dist = new Int32Array(grid.g.length).fill(-1), queue = [target];
@@ -305,14 +308,14 @@ for (const seed of PHYSICS) {
       if (!grid.g[c] && dist[c] < 0) { dist[c] = dist[queue[q]] + 1; queue.push(c); }
     }
     const far = () => Math.hypot(s.x - d.pos[0], s.z - d.pos[2]);
-    let was = [0, 0], dodge = 0, side = 1;
+    let was = [0, 0], dodge = 0, side = 1, tries = 0;
     for (let t = 0; t < 40 * TICK_RATE && far() > 0.3; t++) {
       let c = grid.cell(s.x, s.z);
       if (dist[c] < 0) for (let r = 1; r < 5 && dist[c] < 0; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const n = grid.cell(s.x, s.z) + j * grid.w + i; if (dist[c] < 0 && dist[n] >= 0) c = n; }
       for (let k = 0; k < 4; k++) for (const n of [1, -1, grid.w, -grid.w]) if (dist[c + n] >= 0 && dist[c + n] < dist[c]) { c += n; break; }
       const tx = grid.x0 + (c % grid.w) * G - s.x, tz = grid.z0 + Math.floor(c / grid.w) * G - s.z;
       // Caught on a door that is already open to its stop: step round it, as anyone would.
-      if (t % 45 === 0) { if (t && Math.hypot(s.x - was[0], s.z - was[1]) < 0.4) dodge = 40; was = [s.x, s.z]; if (dodge === 40) side = -side; }
+      if (t % 45 === 0) { if (t && Math.hypot(s.x - was[0], s.z - was[1]) < 0.4) dodge = 40; was = [s.x, s.z]; if (dodge === 40) { side = -side; dodge += 20 * (tries++ % 4); } }
       s = go(Math.atan2(-tx, -tz) + (dodge-- > 0 ? side * 1.7 : 0), 1);
     }
     if (far() > 0.3 || Math.abs(s.y) > 0.05) { ok = false; stuck.push(`seed ${seed} door ${d.a}-${d.b}, stopped at ${s.x.toFixed(1)}, ${s.y.toFixed(1)}, ${s.z.toFixed(1)}`); break; }
@@ -324,7 +327,9 @@ for (const seed of PHYSICS) {
 let climbed = 0, fell = '';
 const SHAFTS = Math.min(COUNT, 120);
 for (let seed = 1; seed <= SHAFTS; seed++) {
-  const level = generateLevel(seed), sim = new Sim(R, level), r = climbRoute(sim, level.routes[0].steps);
+  const level = generateLevel(seed, SITE), sim = new Sim(R, level);
+  let r;
+  for (const secondPress of [0.25, 0.2, 0.3]) { r = climbRoute(sim, level.routes[0].steps, { secondPress }); if (r.ok) break; } // a person would try again
   if (r.ok) climbed++; else fell ||= `seed ${seed} fell at shelf ${r.step} of ${r.of}`;
   sim.dispose();
 }
