@@ -94,16 +94,20 @@ try {
   await page.waitForTimeout(1500);
   const b0 = await page.evaluate(() => window.__game.state());
   await page.keyboard.down('KeyW');
-  await page.waitForTimeout(1000);
+  await page.waitForFunction((b) => Math.hypot(window.__game.state().x - b.x, window.__game.state().z - b.z) > 1, b0, { timeout: 8000 }).catch(() => {});
   await page.keyboard.up('KeyW');
   const b1 = await page.evaluate(() => window.__game.state());
   ok(Math.hypot(b1.x - b0.x, b1.z - b0.z) > 1 && Math.abs(b1.y) < 0.1, 'walks inside generated building no. 7');
   const lightBefore = b1.light;
   await page.keyboard.press('KeyF');
-  await page.waitForTimeout(300);
-  ok((await page.evaluate(() => window.__game.state().light)) !== lightBefore, 'F switches the flashlight');
+  const switched = await page.waitForFunction((was) => window.__game.state().light !== was, lightBefore, { timeout: 5000 }).then(() => true, () => false);
+  ok(switched, 'F switches the flashlight');
   await page.keyboard.press('KeyF');
   await page.waitForTimeout(300);
+
+  mkdirSync('review', { recursive: true });
+  await page.screenshot({ path: 'review/smoke.png' });
+  await page.close(); // software drawing is slow: one game at a time
 
   // What a new player sees: the menu, then the game after one click.
   const front = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -114,9 +118,6 @@ try {
   await front.waitForSelector('#pause:not([hidden])', { timeout: 30000 });
   ok(await front.locator('#menu').isHidden(), 'the menu starts a game alone');
   await front.close();
-
-  mkdirSync('review', { recursive: true });
-  await page.screenshot({ path: 'review/smoke.png' });
   ok(errors.length === 0, `no errors in the console${errors.length ? ': ' + errors.join(' | ') : ''}`);
 } catch (e) {
   ok(false, `test crashed: ${e.message}`);
