@@ -88,7 +88,7 @@ export class Job {
     // Loot stands on tables and shelves, and lies under things. Never by the van.
     const spots = [...level.climbs.map((c) => c.pos), ...level.hides.map((h) => h.pos)].filter((p, i, all) => {
       const room = i < level.climbs.length ? level.climbs[i].room : level.hides[i - level.climbs.length].room;
-      return room !== 0 && p[1] < 2.3 && all.findIndex((o) => Math.hypot(o[0] - p[0], o[2] - p[2]) < 1.2) === i;
+      return room !== 0 && p[1] < 2.3 && all.findIndex((o) => Math.hypot(o[0] - p[0], o[2] - p[2]) < 1.2) === i && this.reachable(p);
     });
     const table = LOOT[site], count = Math.min(spots.length, 13 + danger * 2);
     const add = (pos, [kind, , , least, most], extra = 1) => this.view.items.push({
@@ -115,6 +115,16 @@ export class Job {
       const [x, z] = this.grid.at(this.cells[Math.floor(this.cells.length * (0.62 + 0.36 * rng()))]);
       this.monsters.push(new Monster(i + 1, kind, x, z, rng));
     });
+  }
+  // Can someone standing or crouching on the floor near here see it and grab it?
+  reachable([x, y, z]) {
+    const thing = { x, y: y + 0.15, z };
+    for (const crouched of [false, true]) for (const r of [0.9, 1.3, 1.7]) for (let a = 0; a < 12; a++) {
+      const pos = { x: x + Math.cos(a * Math.PI / 6) * r, y: 0.02, z: z + Math.sin(a * Math.PI / 6) * r }, eye = eyeOf({ pos, crouched });
+      if (Math.hypot(eye.x - x, eye.y - thing.y, eye.z - z) > JOB.reach - 0.1) continue;
+      if (fits(this.sim, pos.x, pos.y, pos.z, crouched ? PLAYER.crouchHalfHeight : PLAYER.halfHeight) && clearLine(this.sim, eye, thing, 0.3)) return true;
+    }
+    return false;
   }
   somewhere() { return this.grid.at(this.cells[Math.floor(this.rng() * this.cells.length)]); }
 

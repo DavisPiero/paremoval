@@ -173,7 +173,7 @@ function skinMaterial(preset, textures) {
       .replace('#include <color_fragment>', `float isSuit = step(0.99, min(vColor.r, min(vColor.g, vColor.b)));
         vec3 weave = mix(vec3(0.62), diffuseColor.rgb, 0.55) * 1.5;
         float grime = smoothstep(0.1, 0.9, texture2D(tStrokes, vMapUv * 0.09).b);
-        diffuseColor.rgb = mix(vColor.rgb * mix(0.86, 1.04, grime), uSuit * weave * mix(0.62, 1.05, grime), isSuit) * 0.78;`)
+        diffuseColor.rgb = mix(vColor.rgb * mix(0.86, 1.04, grime), uSuit * weave * mix(0.62, 1.05, grime), isSuit) * 0.36; // dark enough that a torch in the face does not burn him white`)
       .replace('#include <opaque_fragment>', `float lum = dot(outgoingLight, vec3(0.3, 0.6, 0.1));
         vec2 strokes = texture2D(tStrokes, vMapUv * 0.45).rg;
         outgoingLight *= mix(1.0, 0.7 + 0.35 * strokes.r, 1.0 - smoothstep(0.02, 0.3, lum));
@@ -229,8 +229,8 @@ let shared = null;
 export function createWorker({ name, outfit }, preset) {
   shared ||= { body: bodyParts(), ...limbs(), faces: [], eye: new THREE.SphereGeometry(1, 32, 24), iris: new THREE.SphereGeometry(1, 28, 12, 0, 6.2832, 0, 0.46), lid: smooth(new THREE.SphereGeometry(1, 32, 16, 0, 6.2832, 0, Math.PI / 2), 0xb9685c), hats: [], hair: [] };
   const textures = getTextures(preset), material = skinMaterial(preset, textures);
-  const white = new THREE.MeshStandardMaterial({ color: 0xe6e2d8, roughness: 0.25 }), irisMat = new THREE.MeshStandardMaterial({ map: iris(), roughness: 0.15, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0xa8d8b0, transparent: true, opacity: 0.17, roughness: 0.06, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide });
+  const white = new THREE.MeshStandardMaterial({ color: 0x807e76, roughness: 0.25 }), irisMat = new THREE.MeshStandardMaterial({ color: 0x909090, map: iris(), roughness: 0.15, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x4a6a52, transparent: true, opacity: 0.09, roughness: 0.06, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide });
   const glow = new THREE.MeshBasicMaterial({ color: 0xfff0c8 });
   const make = (g, mat = material) => { const m = new THREE.Mesh(g, mat); m.castShadow = mat !== glassMat; m.receiveShadow = true; return m; };
 

@@ -1,88 +1,131 @@
-// Turns the simulation's state into how the camera moves: footsteps, breathing, landing
-// dip, slide tilt, the pull of a mantle and a widening view at speed. Only looks; never
-// changes the game.
+// Turns the simulation's state into how the camera moves: footsteps, breathing, take-off
+// and landing, slide tilt and rattle, the pull of a mantle, the swing of a vault, and a
+// widening view at speed. Only looks; never changes the game.
 import { PLAYER } from '../../../shared/constants/game.js';
 
 const BASE_FOV = 75;
-const SLIDE_TILT = 0.105;  // radians (6 degrees)
+const SLIDE_TILT = 0.17;   // radians (10 degrees)
 // How far each footstep moves the head, at a walk and at a sprint.
-const STEP = { up: [0.034, 0.062], side: [0.02, 0.036], roll: [0.0045, 0.0105], nod: [0.0035, 0.0085] };
+const STEP = { up: [0.04, 0.095], side: [0.024, 0.062], roll: [0.006, 0.021], nod: [0.004, 0.015] };
 const ease = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
 const mix = ([a, b], k) => a + (b - a) * k;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// Gets knocked and swings back to rest.
+class Kick {
+  constructor(stiff, damp) { this.stiff = stiff; this.damp = damp; this.x = 0; this.v = 0; }
+  step(dt) { this.v += (-this.stiff * this.x - this.damp * this.v) * dt; this.x += this.v * dt; }
+}
 
 export class CameraFeel {
   constructor(state) {
     this.eye = PLAYER.eyeHeight;
     this.fov = BASE_FOV;
     this.lean = 0;         // roll from strafing and sliding
-    this.dip = 0;          // knees bending on landing
-    this.dipSpeed = 0;
+    this.knees = new Kick(150, 17);  // bending on landing
+    this.nod = new Kick(120, 13);    // pitch: + tips the head back
+    this.roll = new Kick(110, 11);
     this.stride = 0;       // radians; one footfall every PI
     this.walk = 0;         // 0 still .. 1 moving: how much of the footstep motion shows
     this.run = 0;          // 0 walk .. 1 sprint
     this.breath = 0;
+    this.time = 0;
     this.slideSide = 1;
-    this.sliding = false;
+    this.slide = 0;        // 0..1, lingers through a slide jump so the two are one move
+    this.fall = 0;
     this.climb = 0;
+    this.vault = 0;
+    this.side = 1;         // which shoulder leads over a ledge
     this.stairs = 0;       // smooths the pop of walking up a step
+    this.out = 0;          // flat on the floor
     this.lastY = null;
     this.landings = state.landings;
+    this.was = state;
   }
+  get dip() { return this.knees.x; }
 
   update(s, yaw, dt) {
     dt = Math.min(dt, 0.05);
-    const speed = Math.hypot(s.vx, s.vz);
+    this.time += dt;
+    const { was } = this, speed = Math.hypot(s.vx, s.vz), sliding = s.mode === 'slide', climbing = s.mode === 'climb';
     // Sideways speed as seen by the player: + is to the right.
     const side = (s.vx * Math.cos(yaw) - s.vz * Math.sin(yaw)) / PLAYER.sprintSpeed;
-    this.eye = ease(this.eye, s.crouched ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight, s.mode === 'slide' ? 20 : 14, dt);
+    const tucked = s.crouched && !s.grounded && !sliding && !climbing;
+    const eye = tucked ? PLAYER.airCrouchEye : s.crouched ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight;
+    this.eye = ease(this.eye, eye, sliding ? 17 : tucked ? 7 : 12, dt);
 
     if (s.landings !== this.landings) {
       this.landings = s.landings;
-      this.dipSpeed -= Math.min(2.6, Math.max(0, s.landedSpeed - 2) * 0.24);
+      const hard = Math.min(1, Math.max(0, s.landedSpeed - 2) / 11);
+      this.knees.v -= hard * 3.9;
+      this.nod.v -= hard * 1.5;
+      this.roll.v += hard * 0.55 * (Math.random() < 0.5 ? -1 : 1);
     }
-    // A damped spring: knees bend, then straighten.
-    this.dipSpeed += (-150 * this.dip - 19 * this.dipSpeed) * dt;
-    this.dip = Math.max(-0.4, this.dip + this.dipSpeed * dt);
+    if (was.grounded && !s.grounded && s.vy > 3) { // take-off: the body goes first, the head is left behind
+      const soft = this.slide > 0.4 ? 0.4 : 1; // out of a slide it is one long movement
+      this.knees.v -= 0.75 * soft;
+      this.nod.v += 0.95 * soft;
+    }
+    if (sliding && was.mode !== 'slide') {
+      if (this.slide < 0.3) this.slideSide = side < -0.15 ? -1 : 1;
+      this.nod.v += 0.7 * (1 - this.slide);
+    }
+    if (climbing && was.mode !== 'climb') {
+      this.side = side < -0.05 ? -1 : side > 0.05 ? 1 : -this.side;
+      this.nod.v += s.vault ? -0.5 : 0.9;       // a pull looks up at the ledge, a vault looks over it
+    }
+    if (!climbing && was.mode === 'climb') this.nod.v -= 0.55;
+    for (const k of [this.knees, this.nod, this.roll]) k.step(dt);
+    this.knees.x = clamp(this.knees.x, -0.5, 0.25);
 
-    // Tilt: into the slide, to whichever side you are drifting, and a little when strafing.
-    if (s.mode === 'slide' && !this.sliding) this.slideSide = side < -0.15 ? -1 : 1;
-    this.sliding = s.mode === 'slide';
-    const lean = -side * 0.016 - (this.sliding ? this.slideSide * SLIDE_TILT : 0);
-    this.lean = ease(this.lean, lean, this.sliding ? 11 : 8, dt);
+    // The tilt fades slowly in the air, so slide, jump, slide is one curve.
+    this.slide = ease(this.slide, sliding ? 1 : tucked ? 0.45 : 0, sliding ? 10 : tucked ? 2.5 : 7, dt);
+    const lean = -side * (s.grounded ? 0.03 : 0.045);
+    this.lean = ease(this.lean, lean, 8, dt);
 
     const fast = Math.max(0, speed - PLAYER.walkSpeed) / (PLAYER.maxSpeed - PLAYER.walkSpeed);
-    this.fov = ease(this.fov, BASE_FOV + 12 * Math.min(1, fast), 7, dt);
+    this.fov = ease(this.fov, BASE_FOV + 19 * Math.min(1, fast) + 5 * this.slide, speed > 5 ? 6 : 4.5, dt);
 
     // Footsteps follow the ground covered: longer, harder strides at a sprint.
-    const walking = s.grounded && s.mode === 'walk' && speed > 0.4;
-    this.walk = ease(this.walk, walking ? Math.min(1, speed / 3) : 0, walking ? 9 : 7, dt);
-    this.run = ease(this.run, Math.min(1, Math.max(0, (speed - PLAYER.walkSpeed) / (PLAYER.sprintSpeed - PLAYER.walkSpeed))), 6, dt);
+    const walking = s.grounded && s.mode === 'walk' && speed > 0.4 && !(s.out > 0);
+    this.walk = ease(this.walk, walking ? Math.min(1, speed / 3) : 0, walking ? 9 : 6, dt);
+    this.run = ease(this.run, clamp((speed - PLAYER.walkSpeed) / (PLAYER.sprintSpeed - PLAYER.walkSpeed), 0, 1), 6, dt);
     if (walking) this.stride += (1.35 + speed * 0.23) * Math.PI * dt;
     this.breath += dt * (1.3 + this.run * 2.2);
-    this.climb = ease(this.climb, s.mode === 'climb' ? Math.sin(Math.min(1, s.climb) * Math.PI) : 0, 16, dt);
+    // Looks a little up while rising, and down at where you will land.
+    this.fall = ease(this.fall, s.grounded || climbing ? 0 : clamp(s.vy * 0.0085, -0.13, 0.05), 6, dt);
+    const arc = climbing ? Math.sin(Math.min(1, s.climb) * Math.PI) : 0;
+    this.climb = ease(this.climb, arc, 18, dt);
+    this.vault = ease(this.vault, s.vault ? arc : 0, 18, dt);
+    this.out = ease(this.out, s.out > 0 ? 1 : 0, s.out > 0 ? 7 : 12, dt);
     this.stairs = ease(this.stairs, 0, 13, dt);
+    this.speed = speed;
     this.dt = dt;
     this.grounded = s.grounded;
+    this.was = s;
   }
 
   apply(camera, x, feetY, z, yaw, pitch) {
     // A stair lifts the body in one step; let the head follow a moment later.
     const rise = this.lastY === null ? 0 : feetY - this.lastY;
     if (this.grounded && Math.abs(rise) > 3.2 * this.dt && Math.abs(rise) < 0.4) this.stairs -= rise;
-    this.stairs = Math.max(-0.35, Math.min(0.35, this.stairs));
+    this.stairs = clamp(this.stairs, -0.35, 0.35);
     this.lastY = feetY;
 
-    const w = this.walk, swing = Math.sin(this.stride), fall = Math.cos(this.stride * 2);
+    const w = this.walk, swing = Math.sin(this.stride), fall = Math.cos(this.stride * 2), { slide, climb, vault, side, time } = this;
     // Down fast as the foot lands, up slowly as you push off.
     const up = (Math.abs(swing) ** 1.3 - 0.6) * mix(STEP.up, this.run) * w;
-    const sway = swing * mix(STEP.side, this.run) * w;
-    const breath = Math.sin(this.breath) * 0.0045 * (1 - w * 0.6);
-    const eye = this.eye + this.dip + this.stairs + up * (this.eye / PLAYER.eyeHeight) + breath;
-    camera.position.set(x + Math.cos(yaw) * sway, feetY + Math.max(0.25, eye), z - Math.sin(yaw) * sway);
+    // The floor rattling past under you.
+    const rattle = this.grounded ? slide * Math.min(1, this.speed / 9) : 0;
+    const buzz = (Math.sin(time * 71) + Math.sin(time * 113 + 1)) * 0.5 * rattle;
+    const sway = swing * mix(STEP.side, this.run) * w + vault * side * 0.09;
+    const breath = Math.sin(this.breath) * 0.005 * (1 - w * 0.6);
+    const eye = this.eye + this.knees.x + this.stairs + up * (this.eye / PLAYER.eyeHeight) + breath + buzz * 0.007 - vault * 0.2 - climb * (1 - vault) * 0.1;
+    camera.position.set(x + Math.cos(yaw) * sway, feetY + Math.max(0.25, eye * (1 - this.out) + 0.28 * this.out), z - Math.sin(yaw) * sway);
     camera.rotation.set(
-      pitch + fall * mix(STEP.nod, this.run) * w + this.dip * 0.22 - this.climb * 0.1 + Math.sin(this.breath * 0.5) * 0.0012,
-      yaw + swing * 0.0022 * w,
-      this.lean - swing * mix(STEP.roll, this.run) * w + this.climb * 0.035,
+      pitch + fall * mix(STEP.nod, this.run) * w + this.nod.x + this.knees.x * 0.2 + this.fall - climb * 0.12 + slide * 0.035 + buzz * 0.0035 + Math.sin(this.breath * 0.5) * 0.0015 + this.out * 0.25,
+      yaw + swing * 0.005 * w * (1 + this.run),
+      this.lean + this.roll.x - this.slideSide * SLIDE_TILT * slide - swing * mix(STEP.roll, this.run) * w - side * (climb * 0.055 + vault * 0.12) + this.out * 1.25,
     );
     if (Math.abs(camera.fov - this.fov) > 0.01) {
       camera.fov = this.fov;

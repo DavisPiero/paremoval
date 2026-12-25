@@ -31,14 +31,14 @@ export const FALLBACK = { mat: 'plaster', color: 0x8c8880, tint: 0.3, edge: 0.4,
 
 // tints: which room colours are used (see TINTS in building-scene.js). fog: how thick.
 export const PLACES = {
-  hq: { ambient: 1.5, lamp: 13, fog: 0.012, tints: [0, 2], kinds: { floor: { mat: 'concrete', color: 0x8c8f7c, tint: 0.3, edge: 0 }, wall: { mat: 'brick', color: 0xa9ad8c, tint: 0.6, edge: 0 } } },
+  hq: { ambient: 2.6, lamp: 24, fog: 0.012, tints: [0, 2], kinds: { floor: { mat: 'concrete', color: 0x8c8f7c, tint: 0.3, edge: 0 }, wall: { mat: 'brick', color: 0xa9ad8c, tint: 0.6, edge: 0 } } },
   house: { ambient: 0.2, lamp: 7, fog: 0.05, tints: [0, 1, 2, 3, 4, 5], kinds: {} },
   hospital: {
     ambient: 0.24, lamp: 9, fog: 0.045, tints: [0, 3, 5, 0], lampColors: [0xd9ffe8, 0xc4f0ff],
-    kinds: { floor: { mat: 'tile', color: 0xb4beb0, tint: 0.35, edge: 0 }, wall: { mat: 'ward', color: 0xc8d0bc, tint: 0.7, edge: 0 }, trim: { mat: 'metal', color: 0x8a9a90, tint: 0.3, edge: 0.3 }, door: { mat: 'metal', color: 0x9ab0a0, tint: 0.2, edge: 0.7, own } },
+    kinds: { floor: { mat: 'tile', color: 0xb4beb0, tint: 0.35, edge: 0 }, wall: { mat: 'ward', color: 0xa0aa98, tint: 0.7, edge: 0 }, trim: { mat: 'metal', color: 0x8a9a90, tint: 0.3, edge: 0.3 }, door: { mat: 'metal', color: 0x9ab0a0, tint: 0.2, edge: 0.7, own } },
   },
   construction: {
-    ambient: 0.32, lamp: 11, fog: 0.035, tints: [2, 5, 2, 1], lampColors: [0xffd07a, 0xfff0c0], sky: true,
+    ambient: 0.75, lamp: 13, fog: 0.035, tints: [2, 5, 2, 1], lampColors: [0xffd07a, 0xfff0c0], sky: true,
     kinds: { floor: { mat: 'concrete', color: 0x9c968a, tint: 0.25, edge: 0 }, wall: { mat: 'concrete', color: 0xb0a898, tint: 0.55, edge: 0 }, ceiling: { mat: 'wood', color: 0x7a6a50, tint: 0.3, edge: 0 }, trim: { mat: 'metal', color: 0xb0883a, tint: 0.1, edge: 0.5 } },
   },
   tunnel: {
@@ -46,7 +46,7 @@ export const PLACES = {
     kinds: { floor: { mat: 'earth', color: 0x7c766a, tint: 0.3, edge: 0 }, wall: { mat: 'brick', color: 0x9a8a7a, tint: 0.7, edge: 0 }, ceiling: { mat: 'brick', color: 0x5c5650, tint: 0.5, edge: 0 }, trim: { mat: 'concrete', color: 0x8a867c, tint: 0.3, edge: 0.4 } },
   },
   graveyard: {
-    ambient: 0.55, lamp: 9, fog: 0.05, fogColor: 0x070c10, tints: [5, 3, 5, 0], lampColors: [0xffb05a], sky: true,
+    ambient: 2.8, lamp: 12, fog: 0.035, fogColor: 0x0b1418, tints: [5, 3, 5, 0], lampColors: [0xffb05a], sky: true,
     kinds: { floor: { mat: 'earth', color: 0x6d7a50, tint: 0.35, edge: 0 }, wall: { mat: 'hedge', color: 0x6a8258, tint: 0.4, edge: 0 }, ceiling: { mat: 'concrete', color: 0x6c706c, tint: 0.5, edge: 0 }, trim: { mat: 'concrete', color: 0xa0a89c, tint: 0.2, edge: 0.6 } },
   },
 };

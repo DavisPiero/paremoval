@@ -6,7 +6,9 @@ const css = (n) => `#${n.toString(16).padStart(6, '0')}`;
 
 export function createMenu({ hasServer, join, solo, crew, onLock }) {
   const menu = $('menu'), pause = $('pause'), say = (text, bad = false) => { $('menu-say').textContent = text; $('menu-say').classList.toggle('bad', bad); };
-  let busy = false, color = Number(localStorage.getItem('paremoval.color')) || 0, toastTimer;
+  let busy = false, outfit = { color: 0, hat: 1, face: 0, hair: 0 }, toastTimer;
+  try { outfit = { ...outfit, ...JSON.parse(localStorage.getItem('paremoval.outfit')) }; } catch { /* keep the standard issue */ }
+  const keepOutfit = (o) => { outfit = { ...o }; localStorage.setItem('paremoval.outfit', JSON.stringify(outfit)); };
 
   $('name').maxLength = NAME_LENGTH;
   $('name').value = localStorage.getItem('paremoval.name') || '';
@@ -15,10 +17,10 @@ export function createMenu({ hasServer, join, solo, crew, onLock }) {
     b.type = 'button';
     b.style.background = css(c);
     b.setAttribute('aria-label', `Suit colour ${i + 1}`);
-    b.onclick = () => { color = i; localStorage.setItem('paremoval.color', i); paint(); };
+    b.onclick = () => { keepOutfit({ ...outfit, color: i }); paint(); };
     $('colors').append(b);
   });
-  const paint = () => [...$('colors').children].forEach((b, i) => b.setAttribute('aria-pressed', i === color));
+  const paint = () => [...$('colors').children].forEach((b, i) => b.setAttribute('aria-pressed', i === outfit.color));
   paint();
 
   if (join) $('code').value = cleanCode(join);
@@ -38,7 +40,7 @@ export function createMenu({ hasServer, join, solo, crew, onLock }) {
     menu.classList.add('busy');
     say(how === 'solo' ? 'Loading…' : '');
     try {
-      if (how === 'solo') await solo(); else await crew({ name: cleanName($('name').value), color, code });
+      if (how === 'solo') await solo({ outfit }); else await crew({ name: cleanName($('name').value), outfit, code });
     } catch (err) {
       console.warn(err);
       say(err.message, true);
@@ -65,22 +67,21 @@ export function createMenu({ hasServer, join, solo, crew, onLock }) {
   }
 
   return {
-    say, start,
-    playing(title, code) {
+    say, start, keepOutfit,
+    place(title) { $('pause-level').textContent = title; },
+    playing(code) {
       menu.hidden = true;
       pause.hidden = false;
-      $('pause-level').textContent = title;
       $('crew-panel').hidden = !code;
       if (code) $('crew-code').textContent = code;
     },
-    show() { pause.hidden = false; $('pause-status').textContent = 'Click to continue'; },
+    show() { pause.hidden = false; $('pause-status').textContent = 'CLICK TO CONTINUE'; },
     hide() { pause.hidden = true; },
     // Who is here now, and who was a moment ago.
     crew(now, was) {
       $('crew-list').replaceChildren(...now.map((c) => {
         const li = document.createElement('li');
         li.textContent = c.here ? c.name : `${c.name} (dropped out)`;
-        li.style.setProperty('--suit', css(COLORS[c.color]));
         return li;
       }));
       const here = (list, id) => list.some((c) => c.id === id && c.here);

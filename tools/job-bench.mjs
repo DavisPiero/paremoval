@@ -17,7 +17,7 @@ let seq = 0;
 const tick = (job, input = {}) => { const p = job.sim.players.get('me'); job.play('me', sanitizeInput({ seq: ++seq, yaw: p.yaw, pitch: p.pitch, ...input })); job.step(); };
 const aim = (p, [x, y, z]) => { const e = eyeOf(p); p.yaw = Math.atan2(-(x - e.x), -(z - e.z)); p.pitch = Math.atan2(y - e.y, Math.hypot(x - e.x, z - e.z)); };
 // Stands somewhere sensible near a point, looks at it and presses E.
-const use = (job, at) => {
+const use = (job, at, done = () => true) => {
   const p = job.sim.players.get('me');
   for (const crouch of [false, true]) for (const r of [0.8, 1.1, 1.4, 1.7]) for (let a = 0; a < 12; a++) for (const y of [0.02, at[1] + 0.02]) {
     const x = at[0] + Math.cos(a / 12 * 6.283) * r, z = at[2] + Math.sin(a / 12 * 6.283) * r;
@@ -25,7 +25,8 @@ const use = (job, at) => {
     p.pos = { x, y, z }; p.vel = { x: 0, y: 0, z: 0 }; p.crouched = crouch; p.mode = 'walk';
     aim(p, at);
     const was = job.changed; tick(job, { use: true, crouch });
-    if (job.changed !== was) return true;
+    if (job.changed !== was && done()) return true;
+    if (p.hide >= 0) job.unhide(p); // got in the locker underneath by mistake
   }
   return false;
 };
@@ -68,7 +69,7 @@ for (const site of SITE_IDS) {
     const l = job.sim.level.lockers[0];
     if (use(job, [l.pos[0] + l.face[0] * 0.3, 1.3, l.pos[2] + l.face[1] * 0.3]) && p.hide >= 0) { tick(job, { forward: 1 }); tick(job, { use: true }); if (p.hide < 0 && fits(job.sim, p.pos.x, p.pos.y + 0.02, p.pos.z, PLAYER.halfHeight)) hid++; }
     // Every item can be picked up and banked, and home we go.
-    for (const it of [...v.items]) { items++; if (use(job, [it.x, it.y + 0.15, it.z]) && it.by === 'me') { reached++; use(job, job.sim.level.van.hopper); } }
+    for (const it of [...v.items]) { items++; if (use(job, [it.x, it.y + 0.15, it.z], () => it.by === 'me')) { reached++; use(job, job.sim.level.van.hopper); } }
     if (v.site.banked >= v.site.quota) met++;
     use(job, job.sim.level.van.lever);
     if (v.stage.kind !== 'hq' || v.money <= 0) met--;

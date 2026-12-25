@@ -11,6 +11,8 @@ const BINDS = {
   sprint: ['ShiftLeft', 'ShiftRight'],
   crouch: ['KeyC'], // not Ctrl: Ctrl+W would close the browser tab
   light: ['KeyF'],
+  use: ['KeyE'],
+  drop: ['KeyG'],
 };
 
 export class Input {
@@ -19,21 +21,24 @@ export class Input {
     this.sensitivity = sensitivity;
     this.requireLock = requireLock;
     this.down = new Set();
-    this.jumpQueued = false;
-    this.lightQueued = false;
+    this.jumpQueued = this.lightQueued = this.useQueued = this.dropQueued = false;
+    this.firing = false;   // left mouse button: the zapper
+    this.still = false;    // true while the screen is covered: keys do nothing
     this.yaw = 0;
     this.pitch = 0;
     this.seq = 0;
 
     addEventListener('keydown', (e) => {
       if (!this.active) return;
-      if (e.code === 'Space' && !e.repeat) this.jumpQueued = true;
-      if (BINDS.light.includes(e.code) && !e.repeat) this.lightQueued = true;
+      if (!e.repeat) for (const once of ['jump', 'light', 'use', 'drop']) if (BINDS[once].includes(e.code)) this[`${once}Queued`] = true;
       this.down.add(e.code);
       if (Object.values(BINDS).flat().includes(e.code)) e.preventDefault();
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
-    addEventListener('blur', () => this.down.clear());
+    addEventListener('blur', () => { this.down.clear(); this.firing = false; });
+    // The click that takes the mouse is not a shot: it lands before the mouse is ours.
+    addEventListener('mousedown', (e) => { if (e.button === 0 && this.active) this.firing = true; });
+    addEventListener('mouseup', (e) => { if (e.button === 0) this.firing = false; });
     addEventListener('mousemove', (e) => {
       if (!this.locked) return;
       this.look(-e.movementX * this.sensitivity, -e.movementY * this.sensitivity);
@@ -41,7 +46,7 @@ export class Input {
   }
 
   get locked() { return document.pointerLockElement === this.canvas; }
-  get active() { return this.locked || !this.requireLock; }
+  get active() { return (this.locked || !this.requireLock) && !this.still; }
 
   look(dYaw, dPitch) {
     this.yaw = (this.yaw + dYaw) % (Math.PI * 2);
@@ -62,9 +67,12 @@ export class Input {
       sprint: this.held('sprint'),
       crouch: this.held('crouch'),
       light: this.lightQueued,
+      hold: this.held('jump'),
+      use: this.useQueued,
+      drop: this.dropQueued,
+      fire: this.active && this.firing,
     };
-    this.jumpQueued = false;
-    this.lightQueued = false;
+    this.jumpQueued = this.lightQueued = this.useQueued = this.dropQueued = false;
     return cmd;
   }
 }

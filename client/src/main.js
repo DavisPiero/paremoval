@@ -6,8 +6,6 @@ import { Input } from './input/input.js';
 import { soloSession } from './net/solo-session.js';
 import { createMenu } from './ui/menu.js';
 import { loadPhysics } from '../../shared/sim/physics.js';
-import { generateLevel } from '../../shared/levels/generate.js';
-import { TEST_YARD } from '../../shared/levels/test-yard.js';
 
 const canvas = document.getElementById('view');
 const input = new Input(canvas, { requireLock: !config.test });
@@ -18,28 +16,28 @@ const menu = createMenu({
   hasServer: !!config.serverUrl,
   join: config.join,
   onLock: () => canvas.requestPointerLock(),
-  async solo() {
-    const level = config.level === 'yard' ? TEST_YARD : generateLevel(config.seed);
-    play(soloSession(await physics, level), config.level === 'yard' ? 'Test yard' : `Building no. ${config.seed}`);
+  async solo({ outfit }) {
+    const start = config.start(config.seed);
+    play(soloSession(await physics, { seed: config.seed, start, outfit, keep: start.kind === 'hq' && !config.test }));
   },
-  async crew({ name, color, code }) {
+  async crew({ name, outfit, code }) {
     // The networking code is only downloaded by people who play online.
     const { connect } = await import('./net/net-session.js');
-    const open = await connect(config.serverUrl, { name, color, code, seed: config.seedAsked ? config.seed : undefined, lag: config.lag }, menu.say);
+    const open = await connect(config.serverUrl, { name, outfit, code, seed: config.seedAsked ? config.seed : undefined, site: config.site, lag: config.lag }, menu.say);
     const session = open(await physics);
     session.onCrew = menu.crew;
     session.onLink = menu.link;
     menu.crew(session.crew, session.crew);
-    play(session, `Building no. ${session.sim.level.seed}`);
+    play(session);
   },
 });
 
 let playing = false;
-function play(session, title) {
+function play(session) {
   if (playing) return;
   playing = true;
-  startGame(session, input, canvas);
-  menu.playing(title, session.code);
+  startGame(session, input, canvas, { onOutfit: menu.keepOutfit, onPlace: menu.place });
+  menu.playing(session.code);
   if (config.test) menu.hide();
 }
 

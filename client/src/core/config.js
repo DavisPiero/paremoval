@@ -12,10 +12,13 @@ export const config = {
   graphics: params.get('graphics') || localStorage.getItem('paremoval.graphics') || 'medium',
   // Test mode: no pointer lock needed, exposes window.__game for the smoke test. (?test)
   test: params.has('test'),
-  // Which level: 'yard' is the movement test space, anything else a generated building. (?level=yard)
-  level: params.get('level') || 'building',
+  // Where to start. Normally headquarters. (?level=yard) is the movement test space, and
+  // (?seed=7) or (?site=tunnel) goes straight into a building. (?danger=1..3) picks how hard.
+  start: (seed) => (params.get('level') === 'yard' ? { kind: 'yard' }
+    : params.has('seed') || params.has('site') ? { kind: 'site', site: params.get('site') || 'house', seed, danger: Math.min(3, Math.max(1, Number.parseInt(params.get('danger'), 10) || 1)) } : { kind: 'hq' }),
+  site: params.get('site') || (params.has('seed') ? 'house' : undefined),
   // The building's number; the same number is always the same building. (?seed=1234)
-  // Without one, each visit gets a new building. With friends, the server picks it.
+  // Without one you start at headquarters. With friends, the server picks.
   seedAsked: params.has('seed'),
   seed: Number.parseInt(params.get('seed'), 10) || 1 + Math.floor(Math.random() * 99999),
   // Multiplayer server address, set per build in .env or by the publishing workflow.

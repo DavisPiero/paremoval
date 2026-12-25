@@ -8,9 +8,24 @@
 </head>
 <body>
   <canvas id="view"></canvas>
+  <div id="slats" hidden></div>
   <div id="crosshair"></div>
-  <main id="menu" class="screen">
-    <h1>PAREMOVAL</h1>
+  <div id="hud" hidden>
+    <div class="corner tl"><p id="hud-place"></p><p id="hud-money"></p><p id="hud-goal"></p><p id="hud-strikes"></p></div>
+    <div class="corner tr"><p id="hud-tape"></p><p id="hud-crew"></p></div>
+    <div class="corner bl">
+      <p id="hud-load"></p>
+      <p><span>HEALTH</span> <b id="hud-health"></b></p>
+      <p><span>ZAPPER</span> <b id="hud-battery"></b></p>
+    </div>
+    <p id="prompt"></p>
+    <p id="note" role="status" hidden></p>
+  </div>
+  <div id="ko" hidden><h2>YOU ARE OUT COLD</h2><p id="ko-time"></p></div>
+  <div id="drive" class="screen crt" hidden><h2 id="drive-to"></h2><div class="road"><i></i></div><p id="drive-tip"></p></div>
+  <main id="menu" class="screen crt">
+    <h1 data-text="PAREMOVAL">PAREMOVAL</h1>
+    <p class="sub">PARANORMAL REMOVAL CO. / STAFF TERMINAL<span class="caret"></span></p>
     <div class="card">
       <button id="solo" type="button" class="big">Play alone</button>
       <hr />
@@ -26,9 +41,9 @@
       <p id="menu-say" role="status"></p>
     </div>
   </main>
-  <div id="pause" class="screen" hidden>
-    <h1>PAREMOVAL</h1>
-    <p id="pause-status" class="go">Click to start</p>
+  <div id="pause" class="screen crt" hidden>
+    <h1 data-text="PAREMOVAL">PAREMOVAL</h1>
+    <p id="pause-status" class="go">CLICK TO START</p>
     <p id="pause-level" class="hint"></p>
     <section id="crew-panel" hidden>
       <p class="hint">Friends join with this code</p>
@@ -36,9 +51,13 @@
       <button id="copy" type="button">Copy invite link</button>
       <ul id="crew-list"></ul>
     </section>
-    <p class="hint">WASD move · Mouse look · Shift sprint · F flashlight</p>
-    <p class="hint">Space jump · Space again at a ledge to climb it · Hold C to crouch, or to slide while sprinting</p>
-    <p class="hint">Walk into doors to push them · Esc release mouse · F3 performance</p>
+    <dl id="keys">
+      <dt>WASD</dt><dd>move</dd><dt>Shift</dt><dd>sprint</dd>
+      <dt>Space</dt><dd>jump, hold it to climb and vault</dd><dt>C</dt><dd>crouch, or slide at a sprint</dd>
+      <dt>E</dt><dd>use, pick up, hide in a locker</dd><dt>G</dt><dd>put down</dd>
+      <dt>Left mouse</dt><dd>zapper</dd><dt>F</dt><dd>torch</dd>
+      <dt>Esc</dt><dd>let go of the mouse</dd><dt>F3</dt><dd>speed panel</dd>
+    </dl>
   </div>
   <p id="toast" role="status" hidden></p>
   <pre id="perf" hidden></pre>

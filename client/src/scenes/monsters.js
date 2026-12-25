@@ -70,7 +70,7 @@ const EYES = { lodger: [[0.055, 0.2, -0.148, 0.008], [-0.06, 0.19, -0.148, 0.008
 const built = {};
 
 function hide(preset, textures) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: textures.fabric, roughness: 0.62, emissive: 0x7affb0, emissiveIntensity: 0 });
+  const m = new THREE.MeshStandardMaterial({ color: 0x8c8c8c, vertexColors: true, map: textures.fabric, roughness: 0.62, emissive: 0x7affb0, emissiveIntensity: 0 });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.tStrokes = { value: textures.strokes };
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tStrokes;')

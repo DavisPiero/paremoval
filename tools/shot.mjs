@@ -1,6 +1,8 @@
 // Takes one picture of a building in headless Chromium (no window, muted).
-//   node tools/shot.mjs <seed> [out.png] [--graphics=low|medium|high] [--size=1280x720] [--turn=90]
+//   node tools/shot.mjs <seed|hq> [out.png] [--site=house|hospital|construction|tunnel|graveyard] [--danger=1..3]
+//     [--graphics=low|medium|high] [--size=1280x720] [--turn=90] [--pitch=-10] [--at=x,y,z] [--room=3]
 // The default picture is review/shot-<seed>.png. --turn looks round by that many degrees.
+// --room stands in the middle of that room. Uses the real graphics chip.
 // Exits 1 if the page reports an error. Leaves no server or browser running.
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
@@ -18,10 +20,10 @@ for (const a of process.argv.slice(2)) {
 }
 const [seed, outArg] = args;
 if (!seed) {
-  console.error('usage: node tools/shot.mjs <seed> [out.png] [--graphics=low|medium|high] [--size=1280x720] [--turn=90]');
+  console.error('usage: node tools/shot.mjs <seed> [out.png] [--site=NAME] [--graphics=low|medium|high] [--size=1280x720] [--turn=90] (see the top of this file)');
   process.exit(1);
 }
-const out = outArg ? resolve(outArg) : join(root, 'review', `shot-${seed}.png`);
+const out = outArg ? resolve(outArg) : join(root, 'review', `shot-${flags.site ? `${flags.site}-` : ''}${seed}.png`);
 const [width, height] = (flags.size || '1280x720').split('x').map(Number);
 
 const port = await new Promise((done, fail) => {
@@ -39,16 +41,18 @@ try {
     server: { port, strictPort: true, hmr: false, watch: null },
   });
   await server.listen();
-  browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] });
+  browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
   const page = await browser.newPage({ viewport: { width, height } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 
-  const query = new URLSearchParams({ seed, ...(flags.graphics && { graphics: flags.graphics }) });
+  const query = new URLSearchParams({ ...(seed !== 'hq' && { seed }), ...(flags.site && { site: flags.site }), ...(flags.danger && { danger: flags.danger }), ...(flags.graphics && { graphics: flags.graphics }) });
   await page.goto(`${server.resolvedUrls.local[0]}?test&mute&${query}`);
   await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
-  if (flags.turn) await page.evaluate((a) => window.__game.look(a, 0), (Number(flags.turn) * Math.PI) / 180);
+  if (flags.at) await page.evaluate((p) => window.__game.teleport(...p), flags.at.split(',').map(Number));
+  if (flags.room) await page.evaluate((i) => { const r = window.__game.level.rooms[i]; window.__game.teleport(r.x + r.w / 2, 0, r.z + r.d / 2); }, Number(flags.room));
+  await page.evaluate(([a, b]) => window.__game.look(a, b), [flags.turn, flags.pitch].map((d) => (Number(d || 0) * Math.PI) / 180));
   await page.waitForTimeout(2500); // lamps fade in, the torch settles
   mkdirSync(dirname(out), { recursive: true });
   await page.screenshot({ path: out });
