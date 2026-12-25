@@ -1,82 +1,272 @@
-// First-person movement for one player, run once per tick.
-// The same code will run on the client (prediction) and the server (authority).
+// First-person movement for one player, run once per tick: walk, sprint, jump,
+// crouch, slide and mantle.
+// The same code runs on the client (prediction) and the server (authority), so a player
+// is plain data: no physics objects inside, and copying one copies everything.
 import { PLAYER, TICK_DT } from '../constants/game.js';
+import { pushLeaves } from './doors.js';
 
-export function createPlayerBody(R, world, spawn) {
-  const centerY = spawn[1] + PLAYER.halfHeight + PLAYER.radius;
-  const body = world.createRigidBody(
-    R.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn[0], centerY, spawn[2]),
-  );
-  const collider = world.createCollider(R.ColliderDesc.capsule(PLAYER.halfHeight, PLAYER.radius), body);
+const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 };
+const NEVER = 99;
+
+export function createPlayer(spawn, yaw = 0) {
   return {
-    body,
-    collider,
+    pos: { x: spawn[0], y: spawn[1], z: spawn[2] }, // feet
     vel: { x: 0, y: 0, z: 0 },
+    mode: 'walk',          // walk | slide | climb
+    crouched: false,
     grounded: false,
-    sinceGrounded: 0,   // seconds since last on the ground (for coyote time)
-    sinceJumpPress: 99, // seconds since jump was pressed (for jump buffering)
-    yaw: 0,
-    pitch: 0,
-    landedSpeed: 0,     // downward speed at the last landing (for camera dip, animation)
+    sinceGrounded: 0,      // seconds since last on the ground (for coyote time)
+    sinceJumpPress: NEVER, // seconds since jump was pressed (so early presses still count)
+    sinceSlide: NEVER,     // seconds since the last slide (for its boost)
+    run: 0,                // recent top speed, so hitting the wall under a ledge doesn't cost the run
+    slideTime: 0,          // seconds into this slide
+    sinceLanded: NEVER,
+    climb: null,           // the ledge being climbed
+    light: true,           // flashlight
+    yaw, pitch: 0,
+    landedSpeed: 0,        // downward speed at the last landing (for camera dip, animation)
+    landings: 0,           // how many ever; the camera watches it change
     lastSeq: 0,
   };
 }
 
-function approach(current, target, maxDelta) {
-  if (current < target) return Math.min(current + maxDelta, target);
-  return Math.max(current - maxDelta, target);
+const halfOf = (p) => (p.crouched ? PLAYER.crouchHalfHeight : PLAYER.halfHeight);
+
+// --- Questions about the level (fixed things only) ---
+
+function ray(sim, from, dir, length) {
+  return sim.world.castRayAndGetNormal(new sim.R.Ray(from, dir), length, true, sim.R.QueryFilterFlags.ONLY_FIXED);
 }
 
-export function stepPlayer(controller, p, input) {
+// Would a capsule fit with its feet here? Slightly shrunk, so touching is fine.
+export function fits(sim, x, feet, z, halfHeight) {
+  const shape = halfHeight === PLAYER.halfHeight ? sim.standShape : sim.crouchShape;
+  const at = { x, y: feet + halfHeight + PLAYER.radius + 0.01, z };
+  return !sim.world.intersectionWithShape(at, UPRIGHT, shape, sim.R.QueryFilterFlags.ONLY_FIXED);
+}
+
+// A top in this direction that hands can reach and a body fits on. Tries a few depths,
+// so both a thin shelf and a ledge half a step away work. Standing beats crouching.
+function ledgeTowards(sim, p, fx, fz) {
+  const { x: px, y: feet, z: pz } = p.pos;
+  let low = null;
+  for (const depth of PLAYER.ledgeDepths) {
+    const x = px + fx * depth, z = pz + fz * depth, startY = feet + PLAYER.ledgeReach + 0.05;
+    const hit = ray(sim, { x, y: startY, z }, { x: 0, y: -1, z: 0 }, PLAYER.ledgeReach + 0.05 - PLAYER.ledgeMin);
+    if (!hit || hit.timeOfImpact < 0.01 || hit.normal.y < 0.7) continue;
+    const top = startY - hit.timeOfImpact, y = top + 0.03;
+    // Nothing between you and it, so you can't grab a cupboard through a wall.
+    if (ray(sim, { x: px, y: top + 0.1, z: pz }, { x: fx, y: 0, z: fz }, depth)) continue;
+    for (const crouch of low ? [false] : [false, true]) {
+      const half = crouch ? PLAYER.crouchHalfHeight : PLAYER.halfHeight;
+      // Room on top, and room to rise straight up to it.
+      if (!fits(sim, x, y, z, half) || !fits(sim, px, y, pz, half)) continue;
+      if (ray(sim, { x: px, y: feet + 0.3, z: pz }, { x: 0, y: 1, z: 0 }, y - feet + 2 * half)) continue;
+      if (!crouch) return { x, y, z, crouch };
+      low = { x, y, z, crouch };
+      break;
+    }
+  }
+  return low;
+}
+
+// Where you look comes first, then a little to each side, then where you are pushing.
+function findLedge(sim, p, wishX, wishZ) {
+  for (const turn of [0, 0.4, -0.4, 0.85, -0.85]) {
+    const ledge = ledgeTowards(sim, p, -Math.sin(p.yaw + turn), -Math.cos(p.yaw + turn));
+    if (ledge) return ledge;
+  }
+  const len = Math.hypot(wishX, wishZ);
+  return len > 0.1 ? ledgeTowards(sim, p, wishX / len, wishZ / len) : null;
+}
+
+const canStand = (sim, p) => !p.crouched || fits(sim, p.pos.x, p.pos.y, p.pos.z, PLAYER.halfHeight);
+
+// --- Mantling: up, then forward. Nothing else happens meanwhile. ---
+
+function startClimb(p, ledge, pushing) {
+  if (ledge.crouch) p.crouched = true;
+  const from = { ...p.pos };
+  p.mode = 'climb';
+  p.climb = {
+    from, to: { x: ledge.x, y: ledge.y, z: ledge.z }, time: 0,
+    duration: PLAYER.climbTime + PLAYER.climbTimePerMetre * Math.max(0, ledge.y - from.y),
+    // Come off the top still moving, so climbing doesn't kill a run.
+    speed: pushing ? Math.min(PLAYER.sprintSpeed + 1, Math.max(PLAYER.walkSpeed, p.run)) : 0.5,
+  };
+  p.vel.x = p.vel.y = p.vel.z = 0;
+}
+
+function stepClimb(p) {
+  const c = p.climb;
+  c.time += TICK_DT;
+  const k = Math.min(1, c.time / c.duration);
+  const u = Math.min(1, k / 0.65), up = u * (2 - u); // a strong pull that eases at the top
+  const a = Math.max(0, (k - 0.55) / 0.45), along = a * a * (1.6 - 0.6 * a); // pushes off, speeding up
+  p.pos.x = c.from.x + (c.to.x - c.from.x) * along;
+  p.pos.y = c.from.y + (c.to.y - c.from.y) * up;
+  p.pos.z = c.from.z + (c.to.z - c.from.z) * along;
+  if (k < 1) return;
+  const dx = c.to.x - c.from.x, dz = c.to.z - c.from.z, len = Math.hypot(dx, dz) || 1;
+  p.vel.x = (dx / len) * c.speed;
+  p.vel.z = (dz / len) * c.speed;
+  p.mode = 'walk';
+  p.climb = null;
+  p.sinceGrounded = 0; // you may jump straight off the top
+}
+
+// --- Horizontal speed ---
+
+// Move the horizontal velocity towards a target by at most `most`. Turning bends your
+// path without costing speed, as long as you keep heading roughly the same way.
+function steerTo(vel, x, z, most) {
+  const before = Math.hypot(vel.x, vel.z), want = Math.hypot(x, z);
+  const agree = before > 0.5 && want > 0.5 ? (vel.x * x + vel.z * z) / (before * want) : 0;
+  const dx = x - vel.x, dz = z - vel.z, d = Math.hypot(dx, dz);
+  const k = d <= most ? 1 : most / d;
+  vel.x += dx * k;
+  vel.z += dz * k;
+  const after = Math.hypot(vel.x, vel.z), keep = Math.min(before, want);
+  if (agree > 0.2 && after > 0.1 && after < keep) { vel.x *= keep / after; vel.z *= keep / after; }
+}
+
+// Your head clips the edge of something on the way up: slip round it and keep rising,
+// instead of the jump dying there. Returns true if there was a way round.
+function slipRound(sim, p) {
+  const half = halfOf(p), { x, y, z } = p.pos;
+  for (const far of [0.12, 0.24, 0.36, 0.48]) for (let i = 0; i < 8; i++) {
+    const dx = SLIP[i][0], dz = SLIP[i][1];
+    if (!fits(sim, x + dx * far, y + 0.3, z + dz * far, half)) continue;
+    const got = sim.sweep(p, { x: dx * Math.min(far, 0.12), y: 0, z: dz * Math.min(far, 0.12) });
+    p.pos.x += got.x; p.pos.z += got.z;
+    // Stop pushing back underneath.
+    const into = p.vel.x * dx + p.vel.z * dz;
+    if (into < 0) { p.vel.x -= into * dx; p.vel.z -= into * dz; }
+    return true;
+  }
+  return false;
+}
+const D = Math.SQRT1_2, SLIP = [[1, 0], [-1, 0], [0, 1], [0, -1], [D, D], [D, -D], [-D, D], [-D, -D]];
+
+function startSlide(p, speed) {
+  let boost = p.sinceSlide > PLAYER.slideBoostWait ? PLAYER.slideBoost : 0;
+  // Dropping into a slide turns the fall into speed.
+  if (p.sinceLanded < 0.1) boost += Math.min(PLAYER.slideLandMax, Math.max(0, p.landedSpeed - PLAYER.jumpSpeed) * PLAYER.slideLandGain);
+  const k = Math.max(speed, Math.min(PLAYER.maxSpeed, speed + boost)) / speed;
+  p.mode = 'slide';
+  p.slideTime = 0;
+  p.vel.x *= k;
+  p.vel.z *= k;
+}
+
+function stepSlide(sim, p, wishX, wishZ) {
+  const dt = TICK_DT;
+  const ground = ray(sim, { x: p.pos.x, y: p.pos.y + 0.3, z: p.pos.z }, { x: 0, y: -1, z: 0 }, 0.8);
+  if (ground && ground.normal.y > 0.5) { // downhill speeds you up, uphill slows you
+    p.vel.x += PLAYER.gravity * ground.normal.x * ground.normal.y * dt;
+    p.vel.z += PLAYER.gravity * ground.normal.z * ground.normal.y * dt;
+  }
+  const speed = Math.hypot(p.vel.x, p.vel.z);
+  if (speed < 1e-3) return;
+  const dx = p.vel.x / speed, dz = p.vel.z / speed;
+  // Steering bends the slide but never pushes it along.
+  const forward = wishX * dx + wishZ * dz;
+  const nx = p.vel.x + (wishX - forward * dx) * PLAYER.slideSteer * dt;
+  const nz = p.vel.z + (wishZ - forward * dz) * PLAYER.slideSteer * dt;
+  const after = Math.min(PLAYER.maxSpeed, Math.max(0, speed - PLAYER.slideFriction * dt));
+  const len = Math.hypot(nx, nz) || 1;
+  p.vel.x = (nx / len) * after;
+  p.vel.z = (nz / len) * after;
+}
+
+export function stepPlayer(sim, p, input) {
   const dt = TICK_DT;
   p.yaw = input.yaw;
   p.pitch = input.pitch;
   p.lastSeq = input.seq;
+  if (input.light) p.light = !p.light;
+  p.sinceJumpPress = input.jump ? 0 : Math.min(NEVER, p.sinceJumpPress + dt);
+  p.sinceSlide = p.mode === 'slide' ? 0 : Math.min(NEVER, p.sinceSlide + dt);
+  p.sinceLanded = Math.min(NEVER, p.sinceLanded + dt);
 
-  // Wanted horizontal velocity from input, turned by where the player looks.
+  if (p.mode === 'climb') { stepClimb(p); return; }
+
+  // Wanted horizontal direction from input, turned by where the player looks.
   // Yaw 0 looks down -Z (Three.js convention).
   const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
   const wishX = -sin * input.forward + cos * input.right;
   const wishZ = -cos * input.forward - sin * input.right;
-  const speed = input.sprint && input.forward > 0 ? PLAYER.sprintSpeed : PLAYER.walkSpeed;
-  const tx = wishX * speed, tz = wishZ * speed;
   const hasInput = input.forward !== 0 || input.right !== 0;
+  let hSpeed = Math.hypot(p.vel.x, p.vel.z);
+  p.run = Math.max(hSpeed, p.run - PLAYER.runMemory * dt);
 
-  if (p.grounded) {
-    const a = (hasInput ? PLAYER.groundAccel : PLAYER.groundFriction) * dt;
-    p.vel.x = approach(p.vel.x, tx, a);
-    p.vel.z = approach(p.vel.z, tz, a);
+  // Crouch, slide, stand back up (only if there is room).
+  if (p.mode === 'slide') p.slideTime += dt;
+  const tapped = p.mode === 'slide' && p.slideTime < PLAYER.slideMinTime;
+  if (input.crouch) {
+    p.crouched = true;
+    if (p.mode === 'walk' && p.grounded && hSpeed >= PLAYER.slideMinStart) {
+      startSlide(p, hSpeed);
+      hSpeed = Math.hypot(p.vel.x, p.vel.z);
+    }
+  } else if (p.crouched && !tapped && canStand(sim, p)) {
+    p.crouched = false;
+    p.mode = 'walk';
+  }
+  // Let go under a table: the slide carries on until it runs out.
+  if (p.mode === 'slide' && (hSpeed < PLAYER.slideEnd || p.sinceGrounded > PLAYER.coyoteTime)) p.mode = 'walk';
+
+  if (p.mode === 'slide') {
+    stepSlide(sim, p, wishX, wishZ);
+  } else if (p.grounded) {
+    let speed = PLAYER.walkSpeed;
+    if (p.crouched) speed = PLAYER.crouchSpeed;
+    else if (input.sprint && input.forward > 0) {
+      // Extra speed from a slide wears off instead of vanishing.
+      speed = Math.max(PLAYER.sprintSpeed, hSpeed - PLAYER.overspeedLoss * dt);
+    }
+    steerTo(p.vel, wishX * speed, wishZ * speed, (hasInput ? PLAYER.groundAccel : PLAYER.groundFriction) * dt);
   } else if (hasInput) {
-    const a = PLAYER.airAccel * dt;
-    p.vel.x = approach(p.vel.x, tx, a);
-    p.vel.z = approach(p.vel.z, tz, a);
+    // In the air you can steer but you keep the speed you left the ground with.
+    const speed = Math.max(input.sprint && input.forward > 0 ? PLAYER.sprintSpeed : PLAYER.walkSpeed, hSpeed);
+    steerTo(p.vel, wishX * speed, wishZ * speed, PLAYER.airAccel * dt);
   }
 
-  // Jumping, with a little forgiveness either side of the ledge.
-  p.sinceJumpPress = input.jump ? 0 : p.sinceJumpPress + dt;
-  const canJump = p.sinceGrounded <= PLAYER.coyoteTime;
+  // Space: jump from the ground (with a little forgiveness either side), or catch a
+  // ledge in the air. A press just too early for either is remembered.
   let jumped = false;
-  if (canJump && p.sinceJumpPress <= PLAYER.jumpBuffer) {
-    p.vel.y = PLAYER.jumpSpeed;
-    p.sinceJumpPress = 99;
-    p.sinceGrounded = 99;
-    jumped = true;
+  if (p.sinceJumpPress <= PLAYER.jumpBuffer && p.sinceGrounded <= PLAYER.coyoteTime) {
+    if (canStand(sim, p)) { // no jumping while squeezed under something
+      p.crouched = false;
+      p.mode = 'walk';
+      p.vel.y = PLAYER.jumpSpeed;
+      jumped = true;
+      p.sinceJumpPress = NEVER;
+      p.sinceGrounded = NEVER;
+    }
+  } else if (!p.grounded && p.sinceJumpPress <= PLAYER.mantleBuffer) {
+    const ledge = findLedge(sim, p, wishX, wishZ);
+    if (ledge) {
+      p.sinceJumpPress = NEVER;
+      startClimb(p, ledge, hasInput);
+      return;
+    }
   }
 
   p.vel.y = Math.max(p.vel.y - PLAYER.gravity * dt, -PLAYER.maxFall);
 
+  const { controller } = sim;
   const desired = { x: p.vel.x * dt, y: p.vel.y * dt, z: p.vel.z * dt };
-  controller.computeColliderMovement(p.collider, desired);
-  const moved = controller.computedMovement();
+  const moved = sim.sweep(p, desired);
   const wasGrounded = p.grounded;
   p.grounded = !jumped && controller.computedGrounded();
 
   if (p.grounded) {
-    if (!wasGrounded) p.landedSpeed = -p.vel.y;
+    if (!wasGrounded) { p.landedSpeed = -p.vel.y; p.landings++; p.sinceLanded = 0; }
     p.vel.y = 0;
     p.sinceGrounded = 0;
   } else {
-    p.sinceGrounded += dt;
+    p.sinceGrounded = Math.min(NEVER, p.sinceGrounded + dt);
   }
 
   // Take away only the part of the velocity that pushes into what we hit, so
@@ -85,15 +275,17 @@ export function stepPlayer(controller, p, input) {
   // anyway (walking up a step reports the step's side as a hit).
   const wantH = Math.hypot(desired.x, desired.z);
   const gotH = Math.hypot(moved.x, moved.z);
-  const blocked = wantH > 1e-5 && gotH < wantH * 0.9;
-  const feetY = p.body.translation().y - PLAYER.halfHeight - PLAYER.radius;
+  const blocked = (wantH > 1e-5 && gotH < wantH * 0.9) || (desired.y > 0 && moved.y < desired.y * 0.9);
+  // A touch lower than this is a step to walk up, not a wall. When crouched the
+  // body is a ball that touches walls at its middle, so the line sits lower.
+  let bumped = false;
+  const stepLine = p.pos.y + Math.min(PLAYER.stepHeight + 0.05, halfOf(p) + PLAYER.radius - 0.04);
   for (let i = 0, n = blocked ? controller.numComputedCollisions() : 0; i < n; i++) {
     const hit = controller.computedCollision(i);
     if (!hit) continue;
-    // A touch lower than step height is a step to walk up, not a wall: keep the speed.
-    if (hit.witness1.y < feetY + PLAYER.stepHeight + 0.05 && p.grounded) continue;
     const nx = hit.normal1.x, ny = hit.normal1.y, nz = hit.normal1.z;
-    if (ny < -0.5 && p.vel.y > 0) p.vel.y = 0; // ceiling
+    if (hit.witness1.y < stepLine && p.grounded) continue;
+    if (ny < -0.1 && p.vel.y > 0) bumped = true; // ceiling, or the edge of one
     if (ny < 0.7) {
       const hl = Math.hypot(nx, nz);
       if (hl > 1e-4) {
@@ -104,6 +296,13 @@ export function stepPlayer(controller, p, input) {
     }
   }
 
-  const t = p.body.translation();
-  p.body.setNextKinematicTranslation({ x: t.x + moved.x, y: t.y + moved.y, z: t.z + moved.z });
+  const fromX = p.pos.x, fromZ = p.pos.z;
+  // Rapier's snap-to-ground can, very rarely, pull you a few cm into the floor.
+  const drop = moved.y < desired.y - 0.01 && !fits(sim, p.pos.x + moved.x, p.pos.y + moved.y, p.pos.z + moved.z, halfOf(p)) ? Math.max(moved.y, desired.y, -0.01) : moved.y;
+  p.pos.x += moved.x; p.pos.y += drop; p.pos.z += moved.z;
+  if (bumped && !slipRound(sim, p)) p.vel.y = 0;
+  pushLeaves(sim.leaves, p, fromX, fromZ, (x, z) => {
+    const got = sim.sweep(p, { x, y: 0, z });
+    p.pos.x += got.x; p.pos.z += got.z;
+  });
 }

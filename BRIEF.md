@@ -1,5 +1,9 @@
 # PAREMOVAL: Master Game Development Brief
 
+> **Superseded in part (2026-12-25).** David set a new direction: parkour movement, quota and
+> loot first, trapping monsters in a catalyst, and a squishy hazmat man instead of the
+> smiling hoodie character. SPEC.md wins wherever the two differ.
+
 The original brief, kept word for word (2026-12-24). SPEC.md is the short working
 version; where they differ, SPEC.md and DECISIONS.md say why.
 

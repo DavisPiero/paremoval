@@ -1,10 +1,12 @@
 // Draws a level from its box list (the same list the physics uses), plus
-// plain lighting. Phase 1 only: grey-box materials, no art yet.
+// plain lighting. The movement test yard only: grey boxes, no art.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { createDoors, leafBoxes } from './doors.js';
 
 const COLORS = { floor: 0x4a4a4f, wall: 0x6b6862, crate: 0x8a6a42, step: 0x5d6b73, ramp: 0x5d6b73 };
 
-export function buildLevelScene(level, preset) {
+export function buildLevelScene(level, preset, leaves) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x15161a);
   scene.fog = new THREE.Fog(0x15161a, 18, 45);
@@ -42,5 +44,10 @@ export function buildLevelScene(level, preset) {
     key.shadow.bias = -0.0005;
   }
   scene.add(key);
-  return scene;
+  const doors = createDoors(scene, leaves, doorGeometry(), new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 0.8 }));
+  return { scene, update(dt) { doors.update(dt); } };
+}
+
+function doorGeometry() {
+  return mergeGeometries(leafBoxes.map((b) => new THREE.BoxGeometry(...b.size).translate(...b.pos)));
 }

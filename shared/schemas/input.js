@@ -3,7 +3,7 @@
 import { LOOK } from '../constants/game.js';
 
 export function emptyInput() {
-  return { seq: 0, forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, sprint: false };
+  return { seq: 0, forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, light: false };
 }
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -24,5 +24,7 @@ export function sanitizeInput(raw) {
     pitch: clamp(num(r.pitch), -LOOK.maxPitch, LOOK.maxPitch),
     jump: r.jump === true,
     sprint: r.sprint === true,
+    crouch: r.crouch === true,
+    light: r.light === true, // pressed this tick: flip the flashlight
   };
 }

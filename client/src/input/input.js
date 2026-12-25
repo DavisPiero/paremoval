@@ -9,6 +9,8 @@ const BINDS = {
   right: ['KeyD', 'ArrowRight'],
   jump: ['Space'],
   sprint: ['ShiftLeft', 'ShiftRight'],
+  crouch: ['KeyC'], // not Ctrl: Ctrl+W would close the browser tab
+  light: ['KeyF'],
 };
 
 export class Input {
@@ -18,6 +20,7 @@ export class Input {
     this.requireLock = requireLock;
     this.down = new Set();
     this.jumpQueued = false;
+    this.lightQueued = false;
     this.yaw = 0;
     this.pitch = 0;
     this.seq = 0;
@@ -25,6 +28,7 @@ export class Input {
     addEventListener('keydown', (e) => {
       if (!this.active) return;
       if (e.code === 'Space' && !e.repeat) this.jumpQueued = true;
+      if (BINDS.light.includes(e.code) && !e.repeat) this.lightQueued = true;
       this.down.add(e.code);
       if (Object.values(BINDS).flat().includes(e.code)) e.preventDefault();
     });
@@ -56,8 +60,11 @@ export class Input {
       pitch: this.pitch,
       jump: this.jumpQueued,
       sprint: this.held('sprint'),
+      crouch: this.held('crouch'),
+      light: this.lightQueued,
     };
     this.jumpQueued = false;
+    this.lightQueued = false;
     return cmd;
   }
 }
