@@ -1,4 +1,4 @@
-// Phase 1 test space: a walled yard with things to walk into, onto and up.
+// Test space: a walled yard with things to walk into, onto and up.
 // Every box is both a collider (shared sim) and a mesh (client), so what you
 // see is always what you collide with. Units are metres; y is up.
 // kind: floor | wall | crate | step | ramp  (the client picks a material per kind)
@@ -37,10 +37,8 @@ boxes.push({ kind: 'step', pos: [10, 0.6, 11.425], size: [2, 1.2, 3] });
 boxes.push({ kind: 'crate', pos: [13, 0.95, 2], size: [3.4, 0.3, 2.5] });
 boxes.push({ kind: 'crate', pos: [11.4, 0.4, 2], size: [0.2, 0.8, 2.5] });
 boxes.push({ kind: 'crate', pos: [14.6, 0.4, 2], size: [0.2, 0.8, 2.5] });
-// Wall-jump shaft: two tall walls 2.6 m apart with a 3.6 m ledge at the end.
-boxes.push({ kind: 'wall', pos: [-14.6, 2.75, 1], size: [0.4, 5.5, 7] });
-boxes.push({ kind: 'wall', pos: [-11.6, 2.75, 1], size: [0.4, 5.5, 7] });
-boxes.push({ kind: 'step', pos: [-13.1, 1.8, -1.5], size: [2.6, 3.6, 2] });
+// Climbing corner: shelves winding up the left wall, one jump and one mantle apart.
+[[2.4, 3], [4.3, 0.4], [6.3, -2.2], [8.3, -4.8]].forEach(([top, z]) => boxes.push({ kind: 'step', pos: [-15.3, top - 0.125, z], size: [1.4, 0.25, 1.9] }));
 // Ledges to pull yourself onto: 1.6 m and 2.1 m.
 boxes.push({ kind: 'step', pos: [-2, 0.8, 13.5], size: [3, 1.6, 3] });
 boxes.push({ kind: 'step', pos: [3, 1.05, 13.5], size: [3, 2.1, 3] });
@@ -50,4 +48,6 @@ export const TEST_YARD = {
   spawn: [0, 0, 2],          // feet position
   spawnYaw: 0,               // looking towards the inner wall (-Z)
   boxes,
+  // The doorway in the inner wall has a door to push.
+  doors: [{ pos: [-1.9, 0, -6], axis: 'z', width: 1.4, height: 2.2, leaves: [{ hinge: [-2.57, -6], along: [1, 0], length: 1.34, angle: 0 }] }],
 };

@@ -6,14 +6,15 @@
 // The checks read only the finished boxes, never the generator's own bookkeeping.
 import { loadPhysics } from '../shared/sim/physics.js';
 import { Sim } from '../shared/sim/sim.js';
-import { TICK_RATE, PLAYER } from '../shared/constants/game.js';
+import { TICK_RATE, PLAYER, DOOR } from '../shared/constants/game.js';
 import { generateLevel } from '../shared/levels/generate.js';
+import { climbRoute } from './bots.mjs';
 
 const SHELL = new Set(['floor', 'wall', 'ceiling', 'trim']);
 const KINDS = new Set([...SHELL, 'wood', 'metal', 'fabric', 'ledge', 'crate']);
 const STAND = 2 * (PLAYER.halfHeight + PLAYER.radius);
 const CROUCH = 0.7;
-const REACH = 2.1;
+const REACH = 2.3; // m above your feet that a jump and a mantle reach
 const G = 0.1; // flood-fill grid (m)
 
 const lo = (b, i) => b.pos[i] - b.size[i] / 2, hi = (b, i) => b.pos[i] + b.size[i] / 2;
@@ -41,11 +42,11 @@ function blockedGrid(level, radius, height) {
   const w = Math.round((x1 - x0) / G) + 1, d = Math.round((z1 - z0) / G) + 1, g = new Uint8Array(w * d).fill(1);
   const paint = (b, grow, value) => {
     const [ex, ez] = extent(b);
-    const i0 = Math.max(0, Math.ceil((b.pos[0] - ex - grow - x0) / G)), i1 = Math.min(w - 1, Math.floor((b.pos[0] + ex + grow - x0) / G));
-    const j0 = Math.max(0, Math.ceil((b.pos[2] - ez - grow - z0) / G)), j1 = Math.min(d - 1, Math.floor((b.pos[2] + ez + grow - z0) / G));
+    const i0 = Math.max(0, Math.ceil((b.pos[0] - ex - grow - x0) / G - 1e-6)), i1 = Math.min(w - 1, Math.floor((b.pos[0] + ex + grow - x0) / G + 1e-6));
+    const j0 = Math.max(0, Math.ceil((b.pos[2] - ez - grow - z0) / G - 1e-6)), j1 = Math.min(d - 1, Math.floor((b.pos[2] + ez + grow - z0) / G + 1e-6));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const c = j * w + i;
-      if (g[c] !== value && planDistance(b, x0 + i * G, z0 + j * G) <= grow - (value ? 1e-6 : 0)) g[c] = value;
+      if (g[c] !== value && planDistance(b, x0 + i * G, z0 + j * G) <= grow + (value ? -1e-6 : 1e-6)) g[c] = value;
     }
   };
   for (const b of level.boxes) if (b.kind === 'floor') paint(b, 0, 0);
@@ -174,7 +175,7 @@ function inspect(level) {
     const [x, y, z] = c.pos;
     if (!boxes.some((b) => Math.abs(hi(b, 1) - y) < 0.002 && planDistance(b, x, z) === 0)) fail('climbs have a top', `room ${c.room}`);
     if (boxes.some((b) => hi(b, 1) > y + 0.01 && lo(b, 1) < y + STAND && planDistance(b, x, z) < 0.2)) fail('climbs have headroom', `room ${c.room} y ${y}`);
-    if (y > REACH) {
+    if (y > REACH && room(c.room).type !== 'shaft') {
       const top = boxes.find((b) => Math.abs(hi(b, 1) - y) < 0.002 && planDistance(b, x, z) === 0);
       const step = top && boxes.some((b) => b.room === c.room && !SHELL.has(b.kind) && hi(b, 1) < y - 0.3 && y - hi(b, 1) <= REACH
         && Math.min(b.size[0], b.size[2]) >= 0.7 && Math.abs(b.pos[0] - top.pos[0]) < extent(b)[0] + extent(top)[0] + 0.3 && Math.abs(b.pos[2] - top.pos[2]) < extent(b)[1] + extent(top)[1] + 0.3);
@@ -183,8 +184,24 @@ function inspect(level) {
   }
   if (climbs.length < 6) fail('6 climbs');
 
+  // Every building has a climbing shaft, each shelf one jump and one mantle from the last.
+  if (level.routes.length !== 1) fail('one climbing shaft', `${level.routes.length}`);
+  for (const { room: id, steps } of level.routes) {
+    if (room(id).h - steps.at(-1)[1] > 4.2) fail('shaft climbs to the top', `room ${id}`);
+    for (let i = 1; i < steps.length; i++) if (steps[i][1] - steps[i - 1][1] > REACH) fail('shaft shelves within reach', `room ${id} shelf ${i}`);
+  }
+
+  // Doors: every leaf fits its frame, and no furniture stands where it swings.
+  for (const d of doors) for (const l of d.leaves) {
+    const [hx, hz] = l.hinge;
+    for (let a = -DOOR.maxAngle; a <= DOOR.maxAngle; a += DOOR.maxAngle / 8) for (const k of [0.5, 0.8, 1]) {
+      const c = Math.cos(a), s = Math.sin(a), x = hx + (l.along[0] * c + l.along[1] * s) * l.length * k, z = hz + (l.along[1] * c - l.along[0] * s) * l.length * k;
+      if (boxes.some((b) => b.kind !== 'floor' && b.kind !== 'trim' && lo(b, 1) < d.height && planDistance(b, x, z) < 0.02)) fail('doors swing freely', `door ${d.a}-${d.b}`);
+    }
+  }
+
   const on = level.lamps.filter((l) => l.on).length;
-  if (on < 2 || on / level.lamps.length > 0.3) fail('about 1 in 5 lamps on', `${on}/${level.lamps.length}`);
+  if (on < 2 || on / level.lamps.length > 0.3) fail('about 1 in 8 lamps on', `${on}/${level.lamps.length}`);
   return { bad, reach: reached / open, deadEnds: next.filter((n) => n.length === 1).length };
 }
 
@@ -232,7 +249,8 @@ const COUNT = Number(args[0]) || 500;
 const RULES = ['same seed, same building', 'boxes well formed', 'sealed', 'all rooms connected', 'at least 3 loops', '14 to 20 rooms', 'entrance on the edge',
   'at most 900 boxes', 'no overlapping boxes', 'doors 1.4 to 2 m wide', 'doors clear 1.2 m both sides', '1 m route to every door', 'room floor reachable',
   'hides covered, 0.8 m high', 'hides fit a crouched player', 'hides can be reached', '6 hides in 4 rooms',
-  'climbs have a top', 'climbs have headroom', 'high ledges have a way up', '6 climbs', 'about 1 in 5 lamps on'];
+  'climbs have a top', 'climbs have headroom', 'high ledges have a way up', '6 climbs',
+  'one climbing shaft', 'shaft climbs to the top', 'shaft shelves within reach', 'doors swing freely', 'about 1 in 8 lamps on'];
 const broken = new Map(RULES.map((r) => [r, []]));
 const stats = { 'build time (ms)': [], boxes: [], rooms: [], doors: [], 'dead-end rooms': [], hides: [], climbs: [], 'floor reachable (%)': [] };
 const layouts = new Set(), types = {};
@@ -287,18 +305,30 @@ for (const seed of PHYSICS) {
       if (!grid.g[c] && dist[c] < 0) { dist[c] = dist[queue[q]] + 1; queue.push(c); }
     }
     const far = () => Math.hypot(s.x - d.pos[0], s.z - d.pos[2]);
+    let was = [0, 0], dodge = 0, side = 1;
     for (let t = 0; t < 40 * TICK_RATE && far() > 0.3; t++) {
       let c = grid.cell(s.x, s.z);
       if (dist[c] < 0) for (let r = 1; r < 5 && dist[c] < 0; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const n = grid.cell(s.x, s.z) + j * grid.w + i; if (dist[c] < 0 && dist[n] >= 0) c = n; }
       for (let k = 0; k < 4; k++) for (const n of [1, -1, grid.w, -grid.w]) if (dist[c + n] >= 0 && dist[c + n] < dist[c]) { c += n; break; }
       const tx = grid.x0 + (c % grid.w) * G - s.x, tz = grid.z0 + Math.floor(c / grid.w) * G - s.z;
-      s = go(Math.atan2(-tx, -tz), 1);
+      // Caught on a door that is already open to its stop: step round it, as anyone would.
+      if (t % 45 === 0) { if (t && Math.hypot(s.x - was[0], s.z - was[1]) < 0.4) dodge = 40; was = [s.x, s.z]; if (dodge === 40) side = -side; }
+      s = go(Math.atan2(-tx, -tz) + (dodge-- > 0 ? side * 1.7 : 0), 1);
     }
     if (far() > 0.3 || Math.abs(s.y) > 0.05) { ok = false; stuck.push(`seed ${seed} door ${d.a}-${d.b}, stopped at ${s.x.toFixed(1)}, ${s.y.toFixed(1)}, ${s.z.toFixed(1)}`); break; }
   }
   if (ok) toured++;
-  sim.world.free();
+  sim.dispose();
 }
+// A bot climbs every shaft: run, jump, press jump again at the ledge.
+let climbed = 0, fell = '';
+const SHAFTS = Math.min(COUNT, 120);
+for (let seed = 1; seed <= SHAFTS; seed++) {
+  const level = generateLevel(seed), sim = new Sim(R, level), r = climbRoute(sim, level.routes[0].steps);
+  if (r.ok) climbed++; else fell ||= `seed ${seed} fell at shelf ${r.step} of ${r.of}`;
+  sim.dispose();
+}
+results.push({ name: 'physics: a bot climbs every shaft', ok: climbed === SHAFTS, value: `${climbed} of ${SHAFTS} ${fell}` });
 const n = PHYSICS.length;
 results.push({ name: 'physics: stands at the spawn', ok: stood === n, value: `${stood} of ${n}` });
 results.push({ name: 'physics: walks forward', ok: walked === n, value: `${walked} of ${n}` });

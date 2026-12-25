@@ -1,10 +1,11 @@
-// The game simulation: physics world, level colliders and players.
+// The game simulation: level colliders, doors and players.
 // No Three.js, no DOM, no network. The client runs it for single-player and
-// prediction; the server will run the same code as the authority.
+// prediction; the server runs the same code as the authority.
 import { PLAYER } from '../constants/game.js';
 import { sanitizeInput, emptyInput } from '../schemas/input.js';
 import { eulerToQuat } from './math.js';
-import { createPlayerBody, stepPlayer, feetY } from './player-move.js';
+import { createLeaves, rayLeaves, stepLeaves } from './doors.js';
+import { createPlayer, stepPlayer } from './player-move.js';
 
 export class Sim {
   constructor(R, level) {
@@ -12,17 +13,14 @@ export class Sim {
     this.level = level;
     this.tick = 0;
     this.world = new R.World({ x: 0, y: 0, z: 0 }); // players do their own gravity
-    this.world.timestep = 1 / 60;
     this.players = new Map();
     this.inputs = new Map();
+    this.leaves = createLeaves(level); // swinging doors
 
     for (const box of level.boxes) {
       const [w, h, d] = box.size;
       const q = eulerToQuat(...(box.rot || [0, 0, 0]));
-      const desc = R.ColliderDesc.cuboid(w / 2, h / 2, d / 2)
-        .setTranslation(...box.pos)
-        .setRotation(q);
-      this.world.createCollider(desc);
+      this.world.createCollider(R.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(...box.pos).setRotation(q));
     }
 
     this.controller = this.world.createCharacterController(0.02);
@@ -30,20 +28,24 @@ export class Sim {
     this.controller.enableSnapToGround(0.3);
     this.controller.setMaxSlopeClimbAngle((PLAYER.maxSlope * Math.PI) / 180);
     this.controller.setSlideEnabled(true);
+
+    // One capsule does the measuring for every player in turn. Players pass through
+    // each other, so it never needs to know where the others are.
+    this.probe = this.world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -50, 0));
+    this.probeCollider = this.world.createCollider(R.ColliderDesc.capsule(PLAYER.halfHeight, PLAYER.radius), this.probe);
+    this.standShape = new R.Capsule(PLAYER.halfHeight, PLAYER.radius - 0.03);
+    this.crouchShape = new R.Capsule(PLAYER.crouchHalfHeight, PLAYER.radius - 0.03);
+    this.world.step(); // the level never moves, so its search tree is built once, here
   }
 
   addPlayer(id, spawn = this.level.spawn) {
-    const p = createPlayerBody(this.R, this.world, spawn);
+    const p = createPlayer(spawn, this.level.spawnYaw);
     this.players.set(id, p);
     this.inputs.set(id, emptyInput());
-    this.world.step(); // place the new body before its first move
     return p;
   }
 
   removePlayer(id) {
-    const p = this.players.get(id);
-    if (!p) return;
-    this.world.removeRigidBody(p.body);
     this.players.delete(id);
     this.inputs.delete(id);
   }
@@ -52,33 +54,52 @@ export class Sim {
     if (this.players.has(id)) this.inputs.set(id, sanitizeInput(raw));
   }
 
-  step() {
-    for (const [id, p] of this.players) stepPlayer(this, p, this.inputs.get(id));
-    this.world.step();
-    this.tick++;
+  // How much of a move the walls and floors allow for this player's body.
+  sweep(p, move) {
+    const half = p.crouched ? PLAYER.crouchHalfHeight : PLAYER.halfHeight;
+    if (this.probeHalf !== half) { this.probeCollider.setHalfHeight(half); this.probeHalf = half; }
+    this.probe.setTranslation({ x: p.pos.x, y: p.pos.y + half + PLAYER.radius, z: p.pos.z }, false);
+    this.world.propagateModifiedBodyPositionsToColliders();
+    this.controller.computeColliderMovement(this.probeCollider, move, this.R.QueryFilterFlags.ONLY_FIXED);
+    return this.controller.computedMovement();
   }
 
-  // Metres to the level surface this player is looking at (at most `max`).
+  // One player, one input. The server calls this once per input it receives.
+  stepOne(id, input) { stepPlayer(this, this.players.get(id), input); }
+
+  stepDoors() { stepLeaves(this.leaves); this.tick++; }
+
+  step() {
+    for (const id of this.players.keys()) this.stepOne(id, this.inputs.get(id));
+    this.stepDoors();
+  }
+
+  // Metres to the surface or door this player is looking at (at most `max`).
   lookDistance(id, max) {
-    const p = this.players.get(id), t = p.body.translation(), c = Math.cos(p.pitch);
-    const eye = { x: t.x, y: feetY(p) + (p.crouched ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight), z: t.z };
+    const p = this.players.get(id);
+    return this.reach({ ...p.pos, yaw: p.yaw, pitch: p.pitch, crouched: p.crouched }, max);
+  }
+  reach(p, max) {
+    const c = Math.cos(p.pitch);
+    const eye = { x: p.x, y: p.y + (p.crouched ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight), z: p.z };
     const dir = { x: -Math.sin(p.yaw) * c, y: Math.sin(p.pitch), z: -Math.cos(p.yaw) * c };
     const hit = this.world.castRay(new this.R.Ray(eye, dir), max, true, this.R.QueryFilterFlags.ONLY_FIXED);
-    return hit ? hit.timeOfImpact : max;
+    return rayLeaves(this.leaves, eye, dir, hit ? hit.timeOfImpact : max);
   }
 
-  // Feet position, which is what gets sent over the network later.
+  // What others need to see of a player, and what the camera needs of your own.
   playerState(id) {
     const p = this.players.get(id);
-    const t = p.body.translation();
     return {
-      x: t.x, y: feetY(p), z: t.z,
+      x: p.pos.x, y: p.pos.y, z: p.pos.z,
       vx: p.vel.x, vy: p.vel.y, vz: p.vel.z,
       yaw: p.yaw, pitch: p.pitch,
       grounded: p.grounded, landedSpeed: p.landedSpeed, landings: p.landings,
       mode: p.mode, crouched: p.crouched, light: p.light,
-      wallJumps: p.wallJumps, wallNX: p.wallN ? p.wallN.x : 0, wallNZ: p.wallN ? p.wallN.z : 0,
+      climb: p.climb ? p.climb.time / p.climb.duration : 0,
       seq: p.lastSeq,
     };
   }
+
+  dispose() { this.world.free(); }
 }

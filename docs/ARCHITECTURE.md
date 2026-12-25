@@ -172,7 +172,7 @@ shared/            runs in the browser AND on the server; no Three.js, no DOM
   schemas/         the input command (what the client sends the server)
   sim/             physics loading, the simulation, player movement, maths, seeded random
   levels/          the Phase 1 test yard (colliders and visuals from one list)
-server/            empty until Phase 3 (see server/README.md)
+server/            the multiplayer server (see server/README.md)
 tools/             move-bench.mjs, smoke.mjs
 docs/              this file
 ```

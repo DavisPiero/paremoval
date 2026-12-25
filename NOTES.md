@@ -1,15 +1,15 @@
-# Hand-off (2026-12-25, second session)
+# Hand-off (2026-12-25, third session)
 
-**Done:** David's new direction is written into SPEC.md (BRIEF.md is superseded where they
-differ). Phase 2 is built on `phase-2-parkour`: parkour movement, building generator, look.
-Not merged, not pushed.
+**Done:** David's notes (no wall jump, Space to mantle, slide and jump tuning, head bob, slide tilt,
+darker, 1.2x rooms, physical doors, speed work) and Phase 3 (hazmat man, multiplayer). Merged
+to main and pushed, as David asked.
 
-**Waiting on David:** play it, then movement notes or sign-off. Questions are in STATE.md.
+**Waiting on David:** the server host (server/README.md), then play. Questions are in STATE.md.
 
 **Worth knowing**
-- `?level=yard` has the slide gap (right side), wall-jump shaft (left side) and ledges
-  (behind the spawn).
-- Furniture amounts live in `THEMES` in `shared/levels/furniture.js`.
-- If medium graphics are slow: lower `renderHeight`, then `lampLights`, in `graphics.js`.
-- Monster reactions to noise (sprint, slide, landing) are planned for Phase 5.
-- David's reference images are in `Reference/` (git-ignored).
+- `?level=yard`: slide gap (right), climbing shelves (left), ledges (behind the spawn), a door (ahead).
+- Darkness is `AMBIENT` and `LAMP` in `building-scene.js`; head bob is `STEP` in `camera-feel.js`.
+- Mantle numbers (`ledgeReach`, `mantleBuffer`) and `DOOR` weights are in `shared/constants/game.js`.
+- Every building's shaft is climbed by a bot in the level bench. If you change jump or reach
+  numbers, that check says whether buildings still work.
+- Lamp shadows are the costliest part of a frame, if speed is ever a problem.

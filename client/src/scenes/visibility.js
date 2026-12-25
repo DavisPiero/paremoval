@@ -1,0 +1,54 @@
+// Works out which rooms can be seen from where the camera is: start in its room, look
+// through each open doorway, and keep only the part of the picture that doorway covers.
+// Rooms round corners are never drawn, and nobody can tell. A shut door still counts as a
+// way through: light shows in the cracks round it.
+import * as THREE from 'three';
+
+export function createVisibility(level) {
+  const rooms = level.rooms || [], all = new Set(rooms.map((r) => r.id));
+  const doors = (level.doors || []).map((d) => {
+    const half = d.width / 2 + 0.05, t = 0.13, h = d.height + 0.1, corners = [];
+    for (const u of [-half, half]) for (const v of [-t, t]) for (const y of [0, h]) {
+      corners.push(new THREE.Vector4(d.pos[0] + (d.axis === 'z' ? u : v), y, d.pos[2] + (d.axis === 'z' ? v : u), 1));
+    }
+    return { ...d, corners };
+  });
+  const byRoom = new Map(rooms.map((r) => [r.id, doors.filter((d) => d.a === r.id || d.b === r.id)]));
+  const seen = new Set(), path = new Set(), view = new THREE.Matrix4(), c = new THREE.Vector4();
+
+  // The rectangle of screen this doorway covers, cut down to `clip`. Null if none.
+  function cover(door, clip) {
+    let x0 = 1, x1 = -1, y0 = 1, y1 = -1, behind = 0;
+    for (const p of door.corners) {
+      c.copy(p).applyMatrix4(view);
+      if (c.w < 0.05) { behind++; continue; }
+      x0 = Math.min(x0, c.x / c.w); x1 = Math.max(x1, c.x / c.w);
+      y0 = Math.min(y0, c.y / c.w); y1 = Math.max(y1, c.y / c.w);
+    }
+    if (behind === door.corners.length) return null;
+    if (behind) return clip; // partly beside you: assume it fills the view
+    const out = [Math.max(x0, clip[0]), Math.min(x1, clip[1]), Math.max(y0, clip[2]), Math.min(y1, clip[3])];
+    return out[0] < out[1] && out[2] < out[3] ? out : null;
+  }
+  function look(id, clip, x, z) {
+    seen.add(id);
+    path.add(id);
+    for (const door of byRoom.get(id)) {
+      const next = door.a === id ? door.b : door.a;
+      if (path.has(next)) continue;
+      const near = Math.hypot(x - door.pos[0], z - door.pos[2]) < door.width / 2 + 0.5;
+      const part = near ? clip : cover(door, clip);
+      if (part) look(next, part, x, z);
+    }
+    path.delete(id);
+  }
+  return function visibleRooms(camera) {
+    const { x, z } = camera.position, home = rooms.find((r) => x >= r.x && x <= r.x + r.w && z >= r.z && z <= r.z + r.d);
+    if (!home) return all;
+    camera.updateMatrixWorld();
+    view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld).invert());
+    seen.clear();
+    look(home.id, [-1, 1, -1, 1], x, z);
+    return seen;
+  };
+}

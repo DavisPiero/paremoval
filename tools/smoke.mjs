@@ -1,5 +1,5 @@
 // Smoke test: starts the dev server, opens the game in headless Chromium
-// (no window, muted), walks, jumps, crouches and slides
+// (no window, muted), walks, jumps, crouches, slides, climbs a ledge and pushes a door
 // in the test yard, then loads a generated building, checks for errors, saves a screenshot.
 //   node tools/smoke.mjs            -> review/smoke.png
 //   node tools/smoke.mjs https://davispiero.github.io/paremoval/   (checks the live site)
@@ -63,6 +63,29 @@ try {
   await page.waitForTimeout(300);
   ok(!(await page.evaluate(() => window.__game.state().crouched)), 'letting go stands up');
 
+  await page.keyboard.down('KeyC');
+  await page.keyboard.up('KeyC');
+
+  // Mantle: the 1.6 m ledge in the yard needs Space twice.
+  const climb = async (twice) => {
+    await page.evaluate(() => { const g = window.__game; g.teleport(-2, 0, 11.2); g.look(Math.PI - g.state().yaw, 0); });
+    await page.waitForTimeout(200);
+    await page.keyboard.press('Space');
+    if (twice) { await page.waitForTimeout(220); await page.keyboard.press('Space'); }
+    await page.waitForTimeout(900);
+    return page.evaluate(() => window.__game.state().y);
+  };
+  const [once, two] = [await climb(false), await climb(true)];
+  ok(once < 0.1 && two > 1.5, `Space again at a ledge climbs it (${two.toFixed(2)} m), once does not`);
+
+  // The door in the inner wall.
+  await page.evaluate(() => { const g = window.__game; g.teleport(-1.7, 0, -4); g.look(-g.state().yaw, 0); });
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(1300);
+  await page.keyboard.up('KeyW');
+  const door = await page.evaluate(() => ({ angle: window.__game.doors()[0], z: window.__game.state().z }));
+  ok(Math.abs(door.angle) > 0.5 && door.z < -6.3, `walking into a door pushes it open (${Math.abs(door.angle * 57.3).toFixed(0)} degrees)`);
+
   const panel = await page.locator('#perf').textContent();
   ok(/fps\s+\d+/.test(panel), 'performance panel shows fps');
 
@@ -81,6 +104,16 @@ try {
   ok((await page.evaluate(() => window.__game.state().light)) !== lightBefore, 'F switches the flashlight');
   await page.keyboard.press('KeyF');
   await page.waitForTimeout(300);
+
+  // What a new player sees: the menu, then the game after one click.
+  const front = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  front.on('pageerror', (e) => errors.push(e.message));
+  await front.goto(`${url}?mute&seed=7`);
+  await front.screenshot({ path: 'review/menu.png' });
+  await front.click('#solo');
+  await front.waitForSelector('#pause:not([hidden])', { timeout: 30000 });
+  ok(await front.locator('#menu').isHidden(), 'the menu starts a game alone');
+  await front.close();
 
   mkdirSync('review', { recursive: true });
   await page.screenshot({ path: 'review/smoke.png' });

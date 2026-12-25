@@ -1,9 +1,13 @@
 // Draws a building from its box list (the same list the physics uses): scratched,
 // grimy, almost dark, with a colour cast per room and a few lamps that still work.
-// All boxes of one material become one mesh, so ~900 boxes cost about five draw calls.
+// Each room has one mesh per material, and only rooms in view are drawn (visibility.js).
+// One plain mesh of the whole building goes first, depth only: it casts every shadow, and
+// it means the costly surface shading runs once per pixel, never on something hidden.
 import * as THREE from 'three';
 import { seededRandom } from '../../../shared/sim/math.js';
+import { createDoors, leafBoxes } from './doors.js';
 import { getTextures } from './textures.js';
+import { createVisibility } from './visibility.js';
 
 // How each kind of box looks.
 //   mat: texture. color: paint. tint: how much of the room's colour it takes (0..1).
@@ -18,6 +22,7 @@ const KINDS = {
   crate: { mat: 'wood', color: 0xb8925a, tint: 0.1, edge: 0.6, own: true },
   metal: { mat: 'metal', color: 0x7f9290, tint: 0.2, edge: 0.5, own: true },
   fabric: { mat: 'fabric', color: 0x8d5560, tint: 0.2, edge: 0.15, own: true },
+  door: { mat: 'wood', color: 0x9a6a48, tint: 0.3, edge: 0.7, own: true },
   // Things to climb: the palest, most worn edges in the building, so they read in the dark.
   ledge: { mat: 'wood', color: 0xc0a468, tint: 0.1, edge: 1, own: true },
   step: { mat: 'metal', color: 0x8a9690, tint: 0.2, edge: 0.7, own: true },
@@ -43,7 +48,9 @@ const TINTS = [
   [1.28, 0.74, 0.64], // old blood
   [0.72, 0.84, 1.24], // cold blue
 ];
-const FOG = 0x0d0b12;
+const FOG = 0x030205;
+const AMBIENT = 0.2;  // light with no source at all. Low, so the torch decides what you see.
+const LAMP = 7;       // brightness of a working lamp
 const LAMP_COLORS = [0xffc46b, 0xd9ff8a, 0xffa25c, 0xb8ffd0];
 
 // ---- Room colours ----
@@ -108,7 +115,8 @@ const FACES = [
 ];
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 
-function buildGeometry(boxes, metres, grain, origin) {
+// skip(box, axis, sign): true for a face nobody in this room can see.
+function buildGeometry(boxes, metres, grain, origin, skip = () => false) {
   const n = boxes.length * 24;
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
   const col = new Float32Array(n * 3), face = new Float32Array(n * 4), look = new Float32Array(n * 2);
@@ -129,6 +137,7 @@ function buildGeometry(boxes, metres, grain, origin) {
     color.set(kind.color).multiplyScalar(shade);
 
     for (const [axis, sign, ua, va] of FACES) {
+      if (skip(box, axis, sign)) continue;
       // Grain runs along the longer side of the face.
       const swap = grain && s[va] > s[ua];
       nv.set(0, 0, 0).setComponent(axis, sign);
@@ -159,14 +168,36 @@ function buildGeometry(boxes, metres, grain, origin) {
     }
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setAttribute('aFace', new THREE.BufferAttribute(face, 4));
-  g.setAttribute('aLook', new THREE.BufferAttribute(look, 2));
-  g.setIndex(new THREE.BufferAttribute(index, 1));
+  const put = (name, array, size) => g.setAttribute(name, new THREE.BufferAttribute(array.slice(0, v * size), size));
+  put('position', pos, 3); put('normal', nor, 3); put('uv', uv, 2); put('color', col, 3); put('aFace', face, 4); put('aLook', look, 2);
+  g.setIndex(new THREE.BufferAttribute(index.slice(0, t), 1));
   return g;
+}
+
+// Which boxes each room needs. A wall between two rooms goes to both, and each room gets
+// only the side it can see.
+function splitByRoom(level) {
+  const rooms = level.rooms, sets = new Map(rooms.map((r) => [r.id, []]));
+  for (const b of level.boxes) {
+    if (b.kind !== 'wall' && b.kind !== 'trim') { sets.get(b.room).push(b); continue; }
+    for (const r of rooms) {
+      const near = Math.abs(b.pos[0] - (r.x + r.w / 2)) < (b.size[0] + r.w) / 2 + 0.15 && Math.abs(b.pos[2] - (r.z + r.d / 2)) < (b.size[2] + r.d) / 2 + 0.15;
+      if (near && b.pos[1] - b.size[1] / 2 < r.h) sets.get(r.id).push(b);
+    }
+  }
+  return rooms.map((room) => ({
+    room, boxes: sets.get(room.id),
+    skip(box, axis, sign) {
+      if (box.kind === 'floor') return axis !== 1 || sign < 0;
+      if (box.kind === 'ceiling') return axis !== 1 || sign > 0;
+      if (box.kind !== 'wall') return false;
+      if (axis === 1) return box.pos[1] - box.size[1] / 2 < 0.5 || sign > 0; // tops, and undersides on the floor
+      const thin = box.size[0] < box.size[2] ? 0 : 2;
+      if (axis !== thin) return false;
+      const middle = axis === 0 ? room.x + room.w / 2 : room.z + room.d / 2;
+      return (middle - box.pos[axis]) * sign < 0;
+    },
+  }));
 }
 
 // ---- Material ----
@@ -181,7 +212,12 @@ function grimy(material, shared, lampCount, maskLamps) {
         attribute vec4 aFace; attribute vec2 aLook;
         varying vec4 vFace; varying vec2 vLook; varying vec3 vWPos; varying vec3 vWNor;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vFace = aFace; vLook = aLook; vWPos = position; vWNor = normal;`); // already in world space
+        vFace = aFace; vLook = aLook;
+        mat4 toWorld = modelMatrix;
+        #ifdef USE_INSTANCING
+          toWorld = toWorld * instanceMatrix;
+        #endif
+        vWPos = (toWorld * vec4(position, 1.0)).xyz; vWNor = mat3(toWorld) * normal;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec4 vFace; varying vec2 vLook; varying vec3 vWPos; varying vec3 vWNor;
@@ -212,13 +248,17 @@ function grimy(material, shared, lampCount, maskLamps) {
         outgoingLight *= mix(1.0, 0.45 + 0.65 * strokes.r, 1.0 - smoothstep(0.02, 0.42, lum));
         outgoingLight *= mix(1.0, 0.45 + 0.65 * strokes.g, 1.0 - smoothstep(0.0, 0.10, lum));
         #include <opaque_fragment>`);
-    // Two changes to the lamp-light loop: don't look up shadows for surfaces facing away
-    // from the lamp (they are dark anyway, and the lookup is the costliest part), and on
-    // Low, which has no lamp shadows, keep each lamp's light inside its own room.
-    const line = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
+    // Same light, less work. For a light that can't reach this spot, or is behind the
+    // surface, skip the shadow lookup and the shading: they are the costliest part and the
+    // answer is zero. On Low, which has no lamp shadows, keep each lamp inside its own room.
+    const facing = 'directLight.visible = directLight.visible && dot( geometryNormal, directLight.direction ) > 0.0;';
+    const lamp = 'getPointLightInfo( pointLight, geometryPosition, directLight );', torch = 'getSpotLightInfo( spotLight, geometryPosition, directLight );';
     shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>',
-      THREE.ShaderChunk.lights_fragment_begin.replace(line, `${line}
-        directLight.visible = directLight.visible && dot( geometryNormal, directLight.direction ) > 0.0;
+      THREE.ShaderChunk.lights_fragment_begin
+        .replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? (.*) : 1\.0;/g, 'if ( directLight.visible && receiveShadow ) { directLight.color *= $1; }')
+        .replace(/^(\s*)(RE_Direct\( .*;)$/gm, '$1if ( directLight.visible ) { $2 }')
+        .replace(torch, `${torch}\n${facing}`)
+        .replace(lamp, `${lamp}\n${facing}
         ${maskLamps ? `#if UNROLLED_LOOP_INDEX < ${lampCount}
         {
           vec4 r = uLampRoom[ i ];
@@ -232,6 +272,16 @@ function grimy(material, shared, lampCount, maskLamps) {
 }
 
 // ---- Lamps ----
+
+// Rooms a lamp's light can get into: its own, then on through doorways (or the cracks).
+function litRooms(level, lamp, range) {
+  const out = new Set([lamp.room]);
+  for (const id of out) level.doors.forEach((d) => {
+    if ((d.a !== id && d.b !== id) || Math.hypot(d.pos[0] - lamp.pos.x, d.pos[2] - lamp.pos.z) > range) return;
+    out.add(d.a === id ? d.b : d.a);
+  });
+  return out;
+}
 
 function buildLamps(level, preset, scene, uniforms) {
   const lamps = (level.lamps || []).map((l, i) => {
@@ -283,7 +333,7 @@ function buildLamps(level, preset, scene, uniforms) {
   const near = new Set();
   let time = 0, check = 0;
 
-  return function update(dt, camera) {
+  return function update(dt, camera, moving, seen) {
     time += dt;
     let changed = false;
     lamps.forEach((l, i) => {
@@ -330,14 +380,19 @@ function buildLamps(level, preset, scene, uniforms) {
           else uniforms.uLampRoom.value[i].set(-1e4, -1e4, 1e4, 1e4);
         }
       } else if (s.lamp && near.has(s.lamp)) s.fade = Math.min(1, s.fade + dt * 2.5);
-      s.light.intensity = s.lamp ? 9 * s.fade * s.lamp.level : 0;
+      // Doors swing through the light, so their shadow has to follow.
+      if (shadowSize && s.lamp && moving.some((l) => Math.hypot(l.hx - s.light.position.x, l.hz - s.light.position.z) < 11)) s.light.shadow.needsUpdate = true;
+      // Nothing this lamp can reach is in view: switch it off and save its shadow lookups.
+      if (s.lamp && (!s.reach || s.reach.lamp !== s.lamp)) s.reach = { lamp: s.lamp, rooms: litRooms(level, s.lamp, 11) };
+      const wanted = s.lamp && [...s.reach.rooms].some((id) => seen.has(id));
+      s.light.intensity = wanted ? LAMP * s.fade * s.lamp.level : 0;
     }
   };
 }
 
 // ---- The scene ----
 
-export function buildBuildingScene(level, preset) {
+export function buildBuildingScene(level, preset, leaves) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(FOG);
   scene.fog = new THREE.FogExp2(FOG, 0.05);
@@ -356,24 +411,53 @@ export function buildBuildingScene(level, preset) {
   // Slides the surfaces along, so two buildings never have the same stains by the front door.
   const origin = Math.floor(seededRandom((level.seed ?? 0) + 5)() * 40) * 0.6; // whole floor tiles
 
-  const groups = {};
-  for (const box of level.boxes) (groups[(KINDS[box.kind] || FALLBACK).mat] ||= []).push(box);
-  for (const [name, boxes] of Object.entries(groups)) {
-    const s = SURFACES[name], map = textures[name];
-    const material = preset.rich === false
+  const materials = {};
+  for (const [name, s] of Object.entries(SURFACES)) {
+    const map = textures[name];
+    materials[name] = grimy(preset.rich === false
       ? new THREE.MeshLambertMaterial({ map, vertexColors: true })
-      : new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: s.roughness, metalness: s.metalness, bumpMap: map, bumpScale: s.bump });
-    material.shadowSide = THREE.DoubleSide; // stops lamp light leaking under walls
-    const mesh = new THREE.Mesh(buildGeometry(boxes, s.metres, name === 'wood', origin), grimy(material, shared, lampCount, maskLamps));
-    mesh.name = `building-${name}`;
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.matrixAutoUpdate = false;
-    scene.add(mesh);
+      : new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: s.roughness, metalness: s.metalness, bumpMap: map, bumpScale: s.bump }), shared, lampCount, maskLamps);
+    materials[name].shadowSide = THREE.DoubleSide; // stops lamp light leaking under walls
   }
 
-  // Just enough light that doorways and furniture are shapes, not nothing.
-  scene.add(new THREE.HemisphereLight(0x9a90c8, 0x66744e, 1.1));
+  // The whole building as bare shapes: depth and shadows.
+  const whole = buildGeometry(level.boxes, 1, false, 0);
+  for (const name of ['normal', 'uv', 'color', 'aFace', 'aLook']) whole.deleteAttribute(name);
+  const solid = new THREE.Mesh(whole, new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2, fog: false, shadowSide: THREE.DoubleSide }));
+  solid.name = 'solid';
+  solid.renderOrder = -1;
+  solid.castShadow = true;
+  solid.matrixAutoUpdate = false;
+  scene.add(solid);
 
-  const update = buildLamps(level, preset, scene, shared);
-  return { scene, update };
+  const rooms = splitByRoom(level).map(({ room, boxes, skip }) => {
+    const group = new THREE.Group(), groups = {};
+    for (const box of boxes) (groups[(KINDS[box.kind] || FALLBACK).mat] ||= []).push(box);
+    for (const [name, list] of Object.entries(groups)) {
+      const mesh = new THREE.Mesh(buildGeometry(list, SURFACES[name].metres, name === 'wood', origin, skip), materials[name]);
+      mesh.name = `room-${room.id}-${name}`;
+      mesh.receiveShadow = true;
+      mesh.matrixAutoUpdate = false;
+      group.add(mesh);
+    }
+    scene.add(group);
+    return { id: room.id, group };
+  });
+  const doors = createDoors(scene, leaves, buildGeometry(leafBoxes, SURFACES.wood.metres, true, 0), materials.wood);
+
+  // Just enough that a doorway a few steps away is a darker shape, not nothing.
+  scene.add(new THREE.HemisphereLight(0x9a90c8, 0x66744e, AMBIENT));
+
+  const visibleRooms = createVisibility(level);
+  const updateLamps = buildLamps(level, preset, scene, shared);
+  return {
+    scene,
+    update(dt, camera) {
+      const moving = doors.update(dt);
+      const seen = visibleRooms(camera);
+      for (const r of rooms) r.group.visible = seen.has(r.id);
+      updateLamps(dt, camera, moving, seen);
+      return seen;
+    },
+  };
 }

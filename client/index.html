@@ -9,14 +9,38 @@
 <body>
   <canvas id="view"></canvas>
   <div id="crosshair"></div>
-  <div id="overlay" class="overlay">
+  <main id="menu" class="screen">
     <h1>PAREMOVAL</h1>
-    <p id="overlay-status">Loading…</p>
-    <p id="overlay-level" class="hint"></p>
-    <p class="hint">WASD move · Mouse look · Shift sprint · Space jump · F flashlight</p>
-    <p class="hint">C crouch, or slide while sprinting · Jump beside a wall to kick off it · Hold W into a ledge to grab it</p>
-    <p class="hint">Esc release mouse · F3 performance</p>
+    <div class="card">
+      <button id="solo" type="button" class="big">Play alone</button>
+      <hr />
+      <label for="name">Your name</label>
+      <input id="name" autocomplete="off" spellcheck="false" placeholder="Employee" />
+      <span class="label">Suit colour</span>
+      <div id="colors"></div>
+      <button id="host" type="button" class="big">Start a crew</button>
+      <form id="join-form">
+        <input id="code" autocomplete="off" spellcheck="false" placeholder="CODE" aria-label="Crew code" />
+        <button id="join" class="big">Join a crew</button>
+      </form>
+      <p id="menu-say" role="status"></p>
+    </div>
+  </main>
+  <div id="pause" class="screen" hidden>
+    <h1>PAREMOVAL</h1>
+    <p id="pause-status" class="go">Click to start</p>
+    <p id="pause-level" class="hint"></p>
+    <section id="crew-panel" hidden>
+      <p class="hint">Friends join with this code</p>
+      <p id="crew-code"></p>
+      <button id="copy" type="button">Copy invite link</button>
+      <ul id="crew-list"></ul>
+    </section>
+    <p class="hint">WASD move · Mouse look · Shift sprint · F flashlight</p>
+    <p class="hint">Space jump · Space again at a ledge to climb it · Hold C to crouch, or to slide while sprinting</p>
+    <p class="hint">Walk into doors to push them · Esc release mouse · F3 performance</p>
   </div>
+  <p id="toast" role="status" hidden></p>
   <pre id="perf" hidden></pre>
   <script type="module" src="./src/main.js"></script>
 </body>

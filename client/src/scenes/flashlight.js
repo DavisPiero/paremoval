@@ -2,35 +2,17 @@
 // chunky torch and gloved hand that hold it, bottom right.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { part } from './parts.js';
 import { getTextures, torchCookie } from './textures.js';
 
 const BEAM = 125;            // brightness of the spotlight
-const BOUNCE = 2.2;         // faint light thrown back off whatever the beam hits
+const BOUNCE = 1.5;         // faint light thrown back off whatever the beam hits
 const RANGE = 24;           // light fades to nothing here; useful to about 18 m
 const HAND = new THREE.Vector3(0.3, -0.25, -0.46); // from the eye: right, up, forward
 const LAG = 13;             // how fast the torch catches up with the view (higher = tighter)
 const MAX_LAG = 0.2;        // radians it may trail behind
 
-// ---- The model: simple solids merged into one mesh with painted-on colours ----
-
-function part(geometry, color, pos, rot = [0, 0, 0], scale = [1, 1, 1]) {
-  const g = geometry.index ? geometry.toNonIndexed() : geometry;
-  g.applyMatrix4(new THREE.Matrix4().compose(
-    new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(...scale)));
-  g.computeVertexNormals();
-  const p = g.attributes.position, n = g.attributes.normal, c = new THREE.Color(color);
-  const col = new Float32Array(p.count * 3), uv = new Float32Array(p.count * 2);
-  for (let i = 0; i < p.count; i++) {
-    c.toArray(col, i * 3);
-    // Texture laid on along whichever way the surface faces. 25 cm per repeat.
-    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
-    const u = ax > ay && ax > az ? p.getZ(i) : p.getX(i), v = ay > ax && ay > az ? p.getZ(i) : p.getY(i);
-    uv[i * 2] = u * 4; uv[i * 2 + 1] = v * 4;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  return g;
-}
+// ---- The model ----
 
 function handModel() {
   const BODY = 0x4d7a70, HEAD = 0xb8683a, DARK = 0x23211f, GLOVE = 0xc4a13a, CUFF = 0xb8b4a4, SUIT = 0xa89a5c;
@@ -96,7 +78,7 @@ export function createFlashlight(scene, camera, preset) {
   group.add(hand);
   scene.add(group);
 
-  let on = true, level = 1, stride = 0, sway = 0, ready = false;
+  let on = true, level = 1, ready = false;
   const lagged = new THREE.Quaternion(), aim = new THREE.Quaternion();
   const v = new THREE.Vector3();
 
@@ -104,10 +86,10 @@ export function createFlashlight(scene, camera, preset) {
     group,
     get on() { return on; },
     toggle() { on = !on; return on; },
-    // Call after the camera has moved. speed = player's ground speed in m/s.
+    // Call after the camera has moved. feel = the camera's CameraFeel: hand and head walk in step.
     // `ahead`: metres to whatever you're looking at. Close up the beam dims, the way
     // an eye adjusts, so a wall in your face isn't a white blob.
-    update(dt, cam = camera, speed = 0, ahead = RANGE) {
+    update(dt, cam, feel, ahead = RANGE) {
       glare += (Math.min(1, Math.max(0.12, ahead / 2.6)) - glare) * (1 - Math.exp(-14 * dt));
       const eye = cam.position, view = cam.quaternion;
       if (!ready) { lagged.copy(view); ready = true; }
@@ -115,10 +97,9 @@ export function createFlashlight(scene, camera, preset) {
       const behind = lagged.angleTo(view);
       if (behind > MAX_LAG) lagged.slerp(view, 1 - MAX_LAG / behind);
 
-      // A small walking sway, and slow breathing when still.
-      sway += (Math.min(1, speed / 5) - sway) * (1 - Math.exp(-8 * dt));
-      stride += dt * (1.6 + speed * 1.55);
-      const sx = Math.sin(stride) * (0.0015 + 0.011 * sway), sy = -Math.abs(Math.cos(stride)) * 0.013 * sway + Math.sin(stride * 0.5) * 0.002;
+      // The arm swings with the stride, sinks on landing and drops away while you mantle.
+      const w = feel.walk * (1 + feel.run * 0.9), swing = Math.sin(feel.stride), breath = Math.sin(feel.breath);
+      const sx = swing * 0.011 * w, sy = -Math.abs(Math.cos(feel.stride)) * 0.014 * w + breath * 0.0022 + feel.dip * 0.12 - feel.climb * 0.2;
 
       // The hand stays nearer the view than the beam does.
       aim.copy(view).slerp(lagged, 0.45);
@@ -126,12 +107,12 @@ export function createFlashlight(scene, camera, preset) {
       group.position.x += sx; group.position.y += sy;
       group.position.applyQuaternion(aim).add(eye);
       group.quaternion.copy(aim);
-      hand.rotation.set(0.13 + sy * 1.5, 0.2 + sx * 1.5, 0.04);
+      hand.rotation.set(0.13 + sy * 1.5, 0.2 + sx * 1.5, 0.04 + feel.lean * 0.6);
 
       // The beam starts beside the eye, inside the player's own body width, so it
       // can't start inside a wall, and crosses the middle of the view a few metres out.
       spot.position.set(0.16, -0.14, 0).applyQuaternion(view).add(eye);
-      v.set(sx * 3, -0.1 + sy * 3, -7).applyQuaternion(lagged).add(eye);
+      v.set(sx * 3.5, -0.1 + sy * 3, -7).applyQuaternion(lagged).add(eye);
       spot.target.position.copy(v);
       spot.target.updateMatrixWorld();
       // Behind the head, so it lights the hand softly instead of burning it out.

@@ -247,6 +247,8 @@ export const THEMES = {
   dormitory: [['bed', 'wall', 3, 5], ['wardrobe', 'wall', 1, 2], ['bedside', 'wall', 1, 3]],
   lounge: [['sofa', 'wall', 2, 3], ['table', 'floor', 1, 1], ['bookcase', 'wall', 1, 2], ['stand', 'wall', 0, 1]],
 
+  shaft: [['crate', 'wall', 1, 3], ['rack', 'wall', 0, 1], ['crateStack', 'wall', 0, 1]],
+
   warehouse: [['rack', 'rows', 3, 6], ['plinth', 'floor', 1, 1], ['crateStack', 'floor', 1, 2], ['crate', 'floor', 1, 3], ['workbench', 'wall', 1, 2]],
   refectory: [['banquet', 'rows', 2, 5], ['plinth', 'floor', 0, 1], ['sideboard', 'wall', 1, 3], ['crate', 'wall', 0, 2]],
   library: [['bookcase', 'rows', 4, 8], ['table', 'floor', 1, 2], ['desk', 'wall', 1, 2], ['bookcase', 'wall', 2, 4], ['sofa', 'wall', 0, 1]],
@@ -256,4 +258,5 @@ export const THEMES_FOR = {
   small: ['study', 'store', 'bedroom', 'snug'],
   medium: ['office', 'dining', 'workshop', 'dormitory', 'lounge'],
   hall: ['warehouse', 'refectory', 'library'],
+  shaft: ['shaft'],
 };

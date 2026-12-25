@@ -4,8 +4,12 @@
 //   node tools/move-bench.mjs
 import { loadPhysics } from '../shared/sim/physics.js';
 import { Sim } from '../shared/sim/sim.js';
-import { TICK_RATE, PLAYER } from '../shared/constants/game.js';
+import { TICK_RATE, PLAYER, DOOR } from '../shared/constants/game.js';
 import { TEST_YARD } from '../shared/levels/test-yard.js';
+import { generateLevel } from '../shared/levels/generate.js';
+import { fits } from '../shared/sim/player-move.js';
+import { seededRandom } from '../shared/sim/math.js';
+import { masher } from './bots.mjs';
 
 const R = await loadPhysics();
 const results = [];
@@ -85,31 +89,142 @@ check('downhill slide keeps its speed', Math.hypot(s.vx, s.vz), 6, 11, ' m/s');
 s = run([0, 0, -10], Math.PI / 2, (t) => ({ forward: 1, sprint: true, crouch: t > 0.5 && t < 0.65, jump: t > 0.7 && t < 0.72 }), 1.1);
 check('jump out of a slide keeps the speed', Math.hypot(s.vx, s.vz), 7.5, 9.5, ' m/s');
 
-// Wall jumps: a bot in the shaft that presses jump whenever it is beside a wall.
-const zigzag = (jumpEvery) => {
-  let last = -1;
+s = run([13, 0, 15], 0, (t) => ({ forward: 1, sprint: true, crouch: t > 0.6 && t < 0.63 }), 1.0);
+check('a quick tap still slides', s.modes.has('slide') ? 1 : 0, 1, 1);
+s = run([0, 0, -10], Math.PI / 2, (t) => ({ forward: 1, sprint: true, crouch: t > 0.4, jump: t > 0.38 && t < 0.4 }), 1.3);
+check('crouch in the air slides on landing', s.mode === 'slide' ? 1 : 0, 1, 1);
+{ // the same slide after a 3 m drop is faster
+  const drop = (y) => run([13, y, 15], 0, () => ({ forward: 1, sprint: true, crouch: true }), 1.6).topSpeed;
+  check('landing in a slide from high up adds speed', drop(4) - 6.6, 1.5, 4.5, ' m/s');
+}
+s = run([14, 0, -9], Math.PI / 2, (t) => ({ forward: 1, sprint: true, yaw: Math.PI / 2 - Math.max(0, Math.min(Math.PI / 2, (t - 0.5) * 6)) }), 0.9);
+check('a sharp turn at a sprint keeps the speed', Math.hypot(s.vx, s.vz), 6.4, 6.7, ' m/s');
+{ // slide, jump, slide, jump... should be the fastest way across a room, but never silly
+  const hop = run([14, 0, -10], Math.PI / 2, (t, p) => ({ forward: 1, sprint: true, crouch: p.y > 0.3 || p.mode === 'slide' ? t % 1.0 > 0.4 : t % 1.0 > 0.6, jump: p.mode === 'slide' && t % 1.0 > 0.9 }), 3.2);
+  const jog = run([14, 0, -10], Math.PI / 2, () => ({ forward: 1, sprint: true }), 3.2);
+  check('chained slides beat sprinting by', jog.x - hop.x, 0.8, 9, ' m');
+  check('chained slides stay under the limit', hop.topSpeed, 8, 11.01, ' m/s');
+}
+
+// --- Mantling: a wide sweep, in a bare room with one ledge ---
+const FLOOR = { kind: 'floor', pos: [0, -0.5, 0], size: [60, 1, 60] };
+function arena(boxes, script, { spawn = [0, 0, 0], yaw = 0, seconds = 3 } = {}) {
+  const sim = new Sim(R, { spawn, spawnYaw: yaw, boxes: [FLOOR, ...boxes] }), p = sim.addPlayer('p');
+  let climbs = 0, was = 'walk', slowest = Infinity;
+  for (let t = 0; t < seconds * TICK_RATE; t++) {
+    sim.setInput('p', { seq: t, forward: 0, right: 0, yaw, pitch: 0, jump: false, sprint: false, crouch: false, light: false, ...script(t / TICK_RATE, p) });
+    sim.step();
+    if (p.mode === 'climb' && was !== 'climb') climbs++;
+    if (was === 'climb' && p.mode !== 'climb') slowest = Math.min(slowest, Math.hypot(p.vel.x, p.vel.z));
+    was = p.mode;
+  }
+  sim.dispose();
+  return { ...p.pos, climbs, exit: slowest, crouched: p.crouched };
+}
+// Presses jump at jumpAt metres from the ledge face, then again `second` seconds later.
+const twoPresses = (face, jumpAt, second, extra = {}) => {
+  let off = null;
   return (t, p) => {
-    const dir = p.wallNX || -1; // away from the last wall, first towards -X
-    const near = dir < 0 ? p.x < -13.85 : p.x > -12.35;
-    const jump = t < 0.02 || (near && !p.grounded && t - last > jumpEvery);
-    if (jump) last = t;
-    return { right: dir, jump }; // yaw 0: right is +X
+    let jump = false;
+    if (off === null && Math.abs(face - p.pos.z) <= jumpAt && t > 0.1) { off = t; jump = true; }
+    else if (off !== null && second !== null && Math.abs(t - off - second) < 1 / 120) jump = true;
+    return { forward: p.pos.z < face - 1 && p.pos.y > 0.5 && p.grounded ? 0 : 1, jump, ...extra };
   };
 };
-s = run([-13.1, 0, 2.5], 0, zigzag(0.15), 3);
-check('zigzag wall jumps climb the shaft', s.maxY, 3.6, 7, ' m');
-s = run([15.5, 0, -10], Math.PI / 2, (t) => ({ // a wall with nothing opposite
-  jump: Math.floor(t * 60) % 6 === 0 }), 1.0);
-check('hammering jump on one wall: one wall jump', s.wallJumps, 1, 1);
-check('one wall is not a ladder', s.maxY, 1, 2.2, ' m');
-
-// Ledges
-s = run([-2, 0, 9], back, (t, p) => ({ forward: p.z < 13 ? 1 : 0, jump: p.z > 11 && p.z < 11.08 }), 2.5);
-check('grabs a 1.6 m ledge', s.y, 1.58, 1.66, ' m');
-s = run([3, 0, 9], back, (t, p) => ({ forward: p.z < 13 ? 1 : 0, jump: p.z > 11.2 && p.z < 11.28 }), 2.5);
-check('grabs a 2.1 m ledge', s.y, 2.08, 2.16, ' m');
+let tries = 0, caught = 0;
+const missed = [];
+for (const height of [1.3, 1.6, 1.9, 2.1, 2.3]) for (const sprint of [false, true]) for (const jumpAt of [0.6, 1, 1.4])
+  for (const second of [0.15, 0.2, 0.3, 0.4]) for (const angle of [0, 0.35, -0.6]) {
+    const face = -4, r = arena([{ kind: 'step', pos: [0, height / 2, face - 3], size: [20, height, 6] }],
+      twoPresses(face, jumpAt, second, { sprint }), { yaw: angle, seconds: 2.6 });
+    tries++;
+    if (r.climbs <= 1 && r.y > height - 0.05) caught++; else missed.push(`${height} m sprint ${sprint} from ${jumpAt} press ${second} angle ${angle}`);
+  }
+check(`mantle sweep: caught, out of ${tries}`, (caught / tries) * 100, 97, 100, ' %');
+if (missed.length) console.log(`missed mantles: ${missed.slice(0, 6).join('; ')}`);
+s = arena([{ kind: 'step', pos: [0, 1, -7], size: [20, 2, 6] }], twoPresses(-4, 1, null));
+check('no second press, no mantle', s.climbs, 0, 0);
+s = arena([{ kind: 'step', pos: [0, 0.95, -7], size: [20, 1.9, 6] }], twoPresses(-4, 1.2, 0.2, { sprint: true }), { seconds: 1.6 });
+check('leaves the top still running', s.exit, 5.5, 7.7, ' m/s');
+s = arena([{ kind: 'wall', pos: [0, 2, -4.1], size: [20, 4, 0.2] }], (t) => ({ forward: 1, jump: Math.floor(t * 60) % 9 === 0 }), { seconds: 6 });
+check('hammering jump on a bare 4 m wall: no climb', s.climbs, 0, 0);
+s = arena([{ kind: 'wall', pos: [0, 2, -4.1], size: [20, 4, 0.2] }, { kind: 'step', pos: [0, 0.95, -5.2], size: [20, 1.9, 2] }], (t) => ({ forward: 1, jump: Math.floor(t * 60) % 9 === 0 }), { seconds: 5 });
+check('cannot mantle something through a wall', s.climbs, 0, 0);
+s = arena([{ kind: 'step', pos: [0, 0.95, -4.45], size: [20, 1.9, 0.5] }, { kind: 'wall', pos: [0, 3, -4.8], size: [20, 6, 0.2] }], twoPresses(-4.2, 0.9, 0.25));
+check('mantles a shelf only 0.5 m deep', s.y, 1.88, 1.96, ' m');
+s = arena([{ kind: 'step', pos: [0, 0.9, -7], size: [20, 1.8, 6] }, { kind: 'ceiling', pos: [0, 2.75, -7], size: [20, 0.1, 6] }], twoPresses(-4, 0.9, 0.25));
+check('mantles into a crawl space, crouched', s.crouched && s.y > 1.75 ? 1 : 0, 1, 1);
+s = arena([{ kind: 'step', pos: [0, 0.9, -7], size: [20, 1.8, 6] }, { kind: 'ceiling', pos: [0, 4.25, -7], size: [20, 4, 6] }], (t) => ({ forward: 1, jump: Math.floor(t * 60) % 9 === 0 }));
+check('will not squeeze into 0.45 m', s.climbs, 0, 0);
+s = arena([{ kind: 'step', pos: [0, 2.35, -3.4], size: [4, 0.3, 4] }], (t) => ({ forward: t > 0.9 ? 1 : 0, jump: t < 0.02 || (t > 0.2 && t < 0.22) }), { spawn: [0, 0, -1.2], seconds: 1.2 });
+check('head clips a shelf edge: slips round it, catches it', s.y, 2.45, 2.56, ' m');
+{ // up a stack of ledges without stopping
+  const stack = Array.from({ length: 6 }, (_, i) => ({ kind: 'step', pos: [0, (i + 1) * 0.95, -4.75 - i * 1.5], size: [6, (i + 1) * 1.9, 1.5] }));
+  const r = arena(stack, (t, p) => ({ forward: p.pos.z > -12.2 ? 1 : 0, sprint: false, jump: p.pos.y < 11.3 && Math.floor(t * 60) % 14 === 0 }), { seconds: 9 });
+  check('climbs six 1.9 m ledges in a row', r.y, 11.35, 11.5, ' m');
+}
 s = run([5, 0, 0], 0, (t, p) => ({ forward: 1, jump: Math.floor(t * 60) % 40 === 0 }), 4);
 check('cannot climb a 3 m wall', s.maxY, 0.9, 2.6, ' m');
+
+// --- Doors: one 1.34 m leaf in a wall ---
+const doorway = (angle = 0) => ({
+  boxes: [FLOOR, { kind: 'wall', pos: [-10.7, 1.5, 0], size: [20, 3, 0.2] }, { kind: 'wall', pos: [10.7, 1.5, 0], size: [20, 3, 0.2] }],
+  doors: [{ height: 2.2, leaves: [{ hinge: [-0.67, 0], along: [1, 0], length: 1.34, angle }] }],
+});
+function door(script, { spawn = [0, 0, 3], angle = 0, seconds = 2 } = {}) {
+  const sim = new Sim(R, { ...doorway(angle), spawn, spawnYaw: 0 }), p = sim.addPlayer('p'), leaf = sim.leaves[0];
+  let fastest = 0, slowest = Infinity, widest = 0;
+  for (let t = 0; t < seconds * TICK_RATE; t++) {
+    sim.setInput('p', { seq: t, yaw: 0, pitch: 0, ...script(t / TICK_RATE, p) });
+    sim.step();
+    fastest = Math.max(fastest, Math.abs(leaf.vel)); widest = Math.max(widest, Math.abs(leaf.angle));
+    if (Math.abs(p.pos.z) < 0.5) slowest = Math.min(slowest, Math.hypot(p.vel.x, p.vel.z));
+  }
+  sim.dispose();
+  return { p, leaf, fastest, slowest, widest };
+}
+const strolled = door(() => ({ forward: 1 })), ran = door(() => ({ forward: 1, sprint: true }));
+check('walking pushes a door open and gets through', strolled.p.pos.z, -7, -2, ' m');
+check('door stays open behind you', Math.abs(strolled.leaf.angle), 0.6, 1.76, ' rad');
+check('sprinting throws it open faster, by', ran.fastest / strolled.fastest, 1.3, 2.5, 'x');
+check('a door costs a sprinter some speed, not all', ran.slowest, 3.5, 6.2, ' m/s');
+check('opens the other way from the other side', Math.sign(door(() => ({ forward: -1 }), { spawn: [0, 0, -3] }).leaf.angle) * Math.sign(strolled.leaf.angle), -1, -1);
+check('pushing near the hinge slows you more', door(() => ({ forward: 1 }), { spawn: [0.28, 0, 1], seconds: 0.5 }).slowest - door(() => ({ forward: 1 }), { spawn: [-0.28, 0, 1], seconds: 0.5 }).slowest, 0.1, 3, ' m/s');
+check('a door left alone does not move', Math.abs(door(() => ({}), { angle: 0.7 }).leaf.angle), 0.69, 0.71, ' rad');
+check('sliding through works too', door((t) => ({ forward: 1, sprint: true, crouch: t > 0.25 }), { spawn: [0, 0, 4] }).p.pos.z, -9, -1.5, ' m');
+
+// --- Panic: bots mashing keys in real buildings. Nothing may break. ---
+let inside = 0, escaped = 0, tooFast = 0, broken = 0, ticks = 0;
+const t0 = performance.now(), BUILDINGS = 40;
+let where = '';
+for (let seed = 1; seed <= BUILDINGS; seed++) {
+  const level = generateLevel(seed), sim = new Sim(R, level), random = seededRandom(seed * 7919);
+  const bots = [0, 1, 2, 3].map((i) => {
+    const room = level.rooms[Math.floor(random() * level.rooms.length)], id = `b${i}`;
+    const at = i ? level.doors.find((d) => d.a === room.id || d.b === room.id).pos : level.spawn;
+    return { id, p: sim.addPlayer(id, at), next: masher(random) };
+  });
+  for (let t = 0; t < 40 * TICK_RATE; t++) {
+    for (const { id, next } of bots) sim.setInput(id, next());
+    sim.step();
+    ticks += bots.length;
+    if (t % 5) continue;
+    for (const { p } of bots) {
+      if (![p.pos.x, p.pos.y, p.pos.z, p.vel.x, p.vel.y, p.vel.z].every(Number.isFinite)) broken++;
+      if (Math.hypot(p.vel.x, p.vel.z) > PLAYER.maxSpeed + 0.05) tooFast++;
+      if (p.pos.y < -0.1 || !level.rooms.some((r) => p.pos.x > r.x && p.pos.x < r.x + r.w && p.pos.z > r.z && p.pos.z < r.z + r.d && p.pos.y < r.h)) escaped++;
+      if (p.mode !== 'climb' && !fits(sim, p.pos.x, p.pos.y, p.pos.z, p.crouched ? PLAYER.crouchHalfHeight : PLAYER.halfHeight)) { inside++; where ||= `building ${seed}: ${p.pos.x.toFixed(2)}, ${p.pos.y.toFixed(2)}, ${p.pos.z.toFixed(2)} ${p.mode}`; }
+    }
+  }
+  if (sim.leaves.some((l) => !Number.isFinite(l.angle) || Math.abs(l.angle) > DOOR.maxAngle + 1e-9)) broken++;
+  sim.dispose();
+}
+check('panic: times stuck inside something', inside, 0, 0);
+if (where) console.log(`first stuck at ${where}`);
+check('panic: times outside the building', escaped, 0, 0);
+check('panic: times over the speed limit', tooFast, 0, 0);
+check('panic: broken numbers', broken, 0, 0);
+check('cost of one player for one step', ((performance.now() - t0) / ticks) * 1000, 0, 120, ' µs');
 
 const w = Math.max(...results.map((r) => r.name.length));
 for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name.padEnd(w)}  ${r.value.padStart(9)}   want ${r.want}`);

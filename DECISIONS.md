@@ -22,3 +22,14 @@ One line each: date, decision, reason.
 - 2026-12-25: No stamina yet. It only matters when something is chasing you, so decide it with the first monster.
 - 2026-12-25: Murky colour with scratchy texture, not black and white (David approved).
 - 2026-12-25: The flashlight switch goes through the input command and the simulation, so friends will see it and monsters can react to it.
+- 2026-12-25: Wall jumping removed (David). Mantling replaces it as the way up, so level design controls where you can climb.
+- 2026-12-25: Mantling is a second press of Space, not automatic (David). Presses up to 0.3 s early count, so it never feels like a missed key.
+- 2026-12-25: Corner correction: clipping a shelf edge with your head slides you round it. Without it, jumps under ledges died.
+- 2026-12-25: Rooms 1.2x bigger in every direction (David): the grid went from 2 m to 2.4 m. Furniture, doors and jump height stay the same size.
+- 2026-12-25: Doors are our own hinge simulation, one angle per leaf, not Rapier bodies. Cheap to send, predict and replay, and it can't explode.
+- 2026-12-25: Doors swing both ways and stay where they stop. Pulling a door towards you would break a run.
+- 2026-12-25: A player is plain data, and one shared capsule measures moves for everyone. Needed to replay inputs after a server correction. So players pass through each other.
+- 2026-12-25: The server plays every input exactly once, in order, instead of the latest one each step. Prediction then matches exactly: 0 corrections at 120 ms round trip.
+- 2026-12-25: Rooms are drawn only if a doorway to them is in view, and lamps only cost time when they can light something in view. Checked on 600 views: the picture is the same.
+- 2026-12-25: If frames stay under 52 fps, the 3D picture shrinks in small steps, and grows back later. A safety net for slow computers; it does nothing at full speed.
+- 2026-12-25: Merge and push at the end of the session without asking (David, for this session).

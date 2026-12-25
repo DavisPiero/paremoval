@@ -13,17 +13,17 @@ export const PLAYER = {
   sprintSpeed: 6.6,      // m/s
   groundAccel: 40,       // m/s² towards the wanted speed on the ground
   groundFriction: 30,    // m/s² slowing down with no input
-  airAccel: 10,          // m/s² of steering in the air
+  airAccel: 16,          // m/s² of steering in the air
   jumpSpeed: 6.4,        // m/s upwards at take-off (clears a 1 m crate)
   gravity: 19,           // m/s² (stronger than Earth: jumps feel snappy, not floaty)
   maxFall: 30,           // m/s
-  coyoteTime: 0.1,       // s after leaving a ledge when a jump still works
-  jumpBuffer: 0.12,      // s a jump press is remembered before landing
+  coyoteTime: 0.12,      // s after leaving a ledge when a jump still works
+  jumpBuffer: 0.15,      // s a jump press is remembered before landing
   stepHeight: 0.3,       // m: walks up steps this tall without jumping
   maxSlope: 45,          // degrees
 
-  // Momentum: going faster than your legs can carry you (after a slide or wall jump)
-  overspeedLoss: 9,      // m/s² of extra speed lost while running on the ground
+  // Momentum: going faster than your legs can carry you (after a slide)
+  overspeedLoss: 7,      // m/s² of extra speed lost while running on the ground
   maxSpeed: 11,          // m/s: nothing you do yourself goes faster than this
 
   // Crouch (total height 0.72 m, so a 0.8 m gap is enough to hide in)
@@ -38,19 +38,30 @@ export const PLAYER = {
   slideFriction: 4.5,    // m/s² lost on flat ground
   slideSteer: 7,         // m/s² of sideways steering
   slideEnd: 3,           // m/s: below this it becomes a crouch
+  slideMinTime: 0.35,    // s: a quick tap of the key still gives a real slide
+  slideLandGain: 0.35,   // landing in a slide turns this share of a hard fall into speed
+  slideLandMax: 2.5,     // m/s: the most that can add
 
-  // Wall jump: press jump in the air next to a wall
-  wallReach: 0.3,        // m from your side to the wall
-  wallJumpUp: 6.2,       // m/s upwards
-  wallJumpAway: 5.2,     // m/s away from the wall
-  wallJumpMinAir: 0.35,  // m off the ground; lower than this, a jump waits for the landing
-
-  // Ledge grab: hold forward into a ledge while in the air
-  ledgeMin: 0.35,        // m above the feet
-  ledgeReach: 1.3,       // m above the feet (from a jump: about 2.3 m from the floor)
-  ledgeDepth: 0.65,      // m ahead of your middle where you end up standing
-  climbTime: 0.2,        // s, plus:
+  // Mantle: press jump again near a ledge while in the air
+  ledgeMin: 0.05,        // m above the feet
+  ledgeReach: 1.5,       // m above the feet (from a jump: about 2.5 m from the floor)
+  ledgeDepths: [0.8, 0.65, 1, 0.5, 1.15], // m ahead of your middle to try standing, best first
+  mantleBuffer: 0.3,     // s: press this early and you still catch the ledge
+  runMemory: 12,         // m/s²: how fast a run stopped by the wall is forgotten before you mantle
+  climbTime: 0.18,       // s, plus:
   climbTimePerMetre: 0.16,
+};
+
+export const DOOR = {
+  thickness: 0.05,       // m
+  gap: 0.03,             // m between the hinge side of a leaf and its frame
+  density: 16,           // kg per metre of width
+  maxAngle: 1.75,        // radians it opens, either way (100 degrees)
+  drag: 1.1,             // per second: how fast a swinging door loses speed
+  friction: 0.5,         // rad/s²: what finally stops it
+  bounce: 0.25,          // speed kept when it hits its stop
+  maxSpin: 12,           // rad/s
+  playerMass: 90,        // kg: a fat man in a hazmat suit
 };
 
 export const LOOK = {

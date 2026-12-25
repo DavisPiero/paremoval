@@ -8,7 +8,7 @@ company. Make the quota by grabbing valuables from haunted buildings, or make a 
 beating a monster and trapping it.
 
 ## What makes it fun
-1. **Moving is a joy.** Slide, wall-jump, vault, dive under a table. Escaping is a skill.
+1. **Moving is a joy.** Slide, vault, climb, dive under a table. David's word is *shmoovment*. Escaping is a skill.
 2. **Chaos with friends.** The best moments are four idiots failing together. Every system
    should make more of these.
 3. **You can fight back.** Harder than running, but a trapped monster pays insanely well.
@@ -32,13 +32,14 @@ beating a monster and trapping it.
 - **Crouch (C):** 0.7 m tall, fits in any gap of 0.8 m. You can't stand up under something.
 - **Slide (C while sprinting):** a burst to about 9 m/s that fades over 7 to 8 m, longer
   downhill. Jump out of it and keep the speed.
-- **Wall jump (Space beside a wall):** never the same wall twice running, so you zigzag.
-- **Ledge grab (hold W into it):** up to about 2.3 m from a jump.
+- **Mantle (Space again, in the air, near a ledge):** up to about 2.5 m from the floor. You
+  keep your run over the top. Pressing a little early still counts. No wall jumping.
+- **Doors** swing both ways when you walk into them; sprinting throws them open.
 - Later: monsters hear sprinting, sliding and landing. Crouching is quiet.
 
 ## Buildings
-- Boxes of different sizes on a 2 m grid: corridors, small rooms, big rooms, tall halls.
-  One storey, with ledges in the tall rooms.
+- Boxes of different sizes on a 2.4 m grid: corridors, small rooms, big rooms, tall halls
+  with ledges, and one **shaft** 12 to 16 m high that you climb by jump and mantle.
 - Extra doors make loops, so a chase rarely dead-ends.
 - Furniture is placed by rules, slightly oversized, with gaps to hide in and tops to climb.
 - Later: calm near the entrance; better loot and more danger deeper in.
@@ -55,8 +56,8 @@ beating a monster and trapping it.
 | Phase | What you can do at the end |
 |---|---|
 | 1. Foundation | Walk, sprint, jump (done) |
-| 2. Parkour and buildings | Slide and wall-jump through endless dark buildings |
-| 3. Hazmat man and multiplayer | Four jiggly friends in one building |
+| 2. Parkour and buildings | Slide and climb through endless dark buildings (done) |
+| 3. Hazmat man and multiplayer | Four jiggly friends in one building (built; needs the server put online) |
 | 4. Loot | Carry valuables, meet a quota, extract. **First playtest** |
 | 5. One monster | One creature, one weapon, the catalyst. If it isn't fun, redesign here |
 | 6. The full loop | Headquarters, contract board, lockers, shop, van ride |

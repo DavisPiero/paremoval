@@ -1,14 +1,15 @@
-// Makes a whole one-storey building from a seed: rooms on a 2 m grid, doors, walls,
+// Makes a whole one-storey building from a seed: rooms on a 2.4 m grid, doors, walls,
 // furniture, hiding places, climbs and lamps. Same seed, same building, everywhere:
 // only seededRandom, and no trigonometry (browsers may round it differently).
 //
 // Steps: 1. corridors  2. rooms packed around them  3. doors  4. shell (floors,
-// ceilings, walls)  5. hall ledges and furniture  6. lamps.
+// ceilings, walls)  5. ledges, climbing shafts and furniture  6. lamps.
 // If a building misses a minimum (rooms, hides, climbs) the next variation is tried.
 import { seededRandom } from '../sim/math.js';
+import { DOOR } from '../constants/game.js';
 import { PIECES, THEMES, THEMES_FOR } from './furniture.js';
 
-const CELL = 2;             // grid size (m)
+const CELL = 2.4;           // grid size (m)
 const T = 0.2;              // wall thickness (m), centred on the grid line
 const SLAB = 0.2;           // floor and ceiling thickness (m)
 const FRAME = 0.08;         // door frame thickness (m)
@@ -16,7 +17,8 @@ const DOOR_H = 2.2;
 const DOOR_CLEAR = 1.3;     // m kept empty on both sides of a door
 const ROUTE = 0.5;          // half of the 1 m walking route kept between doors
 const ACCESS = 1.1;         // m kept empty in front of furniture
-const HEIGHT = { entrance: 4, corridor: 3, small: 3, medium: 4, hall: 6 };
+const HEIGHT = { entrance: 4.8, corridor: 3.6, small: 3.6, medium: 4.8, hall: 7.2 };
+const SHAFT_HEIGHTS = [12, 14, 16]; // the climbing room; it goes up, not out
 const HEADROOM = 1.65;      // m needed above a climb to stand on it
 const MIN = { rooms: 14, hides: 6, hideRooms: 4, climbs: 6 };
 const MAX_ROOMS = 20;
@@ -40,11 +42,12 @@ function attempt(seed, rng) {
   const links = planDoors(plan, rng);
   if (!links) return null;
 
-  const out = { boxes: [], hides: [], climbs: [], lamps: [] };
+  const out = { boxes: [], hides: [], climbs: [], routes: [], lamps: [] };
   const decks = {};
   const rooms = plan.rooms.map((r, id) => describeRoom(r, id, plan, decks, rng));
-  const doors = buildShell(plan, rooms, links, out);
+  const doors = buildShell(plan, rooms, links, out, rng);
   for (const room of rooms) furnish(room, doors.filter((d) => d.a === room.id || d.b === room.id), out, rng);
+  if (out.routes.length !== rooms.filter((r) => r.type === 'shaft').length) return null;
   if (out.hides.length < MIN.hides || out.climbs.length < MIN.climbs) return null;
   if (new Set(out.hides.map((h) => h.room)).size < MIN.hideRooms) return null;
   placeLamps(rooms, out, rng);
@@ -55,7 +58,7 @@ function attempt(seed, rng) {
     spawn: [r4(e.x + e.w / 2), 0, r4(e.z + e.d - 1.6)], spawnYaw: 0,
     boxes: out.boxes,
     rooms: rooms.map(({ id, type, theme, x, z, w, d, h }) => ({ id, type, theme, x, z, w, d, h })),
-    doors, hides: out.hides, climbs: out.climbs, lamps: out.lamps,
+    doors, hides: out.hides, climbs: out.climbs, routes: out.routes, lamps: out.lamps,
   };
 }
 
@@ -112,6 +115,7 @@ function planRooms(rng) {
 
   const halls = int(1, 2);
   for (let i = 0; i < halls; i++) if (!place('hall', int(5, 6), int(4, 5))) place('hall', 5, 4);
+  if (!place('shaft', 3, int(3, 4))) place('shaft', 3, 3);
   const target = most - int(0, 1);
   let mediums = int(4, 5);
   while (rooms.length < target) {
@@ -124,7 +128,7 @@ function planRooms(rng) {
   while (grew) {
     grew = false;
     rooms.forEach((r, id) => {
-      if (r.type === 'corridor' || r.type === 'entrance') return;
+      if (r.type === 'corridor' || r.type === 'entrance' || r.type === 'shaft') return;
       const limit = { small: 9, medium: 16, hall: 42 }[r.type], long = { small: 4, medium: 5, hall: 8 }[r.type];
       for (const [x, z, w, d] of [[r.x - 1, r.z, 1, r.d], [r.x + r.w, r.z, 1, r.d], [r.x, r.z - 1, r.w, 1], [r.x, r.z + r.d, r.w, 1]]) {
         const nw = r.w + (d === r.d && w === 1 && z === r.z ? 1 : 0), nd = nw > r.w ? r.d : r.d + 1;
@@ -187,7 +191,8 @@ function describeRoom(r, id, plan, decks, rng) {
   return {
     id, type: r.type,
     theme: THEMES_FOR[r.type] ? deal() : narrow ? 'passage' : r.type,
-    x: r.x * CELL + plan.origin[0], z: r.z * CELL + plan.origin[1], w: r.w * CELL, d: r.d * CELL, h: HEIGHT[r.type],
+    x: r4(r.x * CELL + plan.origin[0]), z: r4(r.z * CELL + plan.origin[1]), w: r4(r.w * CELL), d: r4(r.d * CELL),
+    h: HEIGHT[r.type] ?? SHAFT_HEIGHTS[Math.floor(rng() * SHAFT_HEIGHTS.length)],
   };
 }
 
@@ -232,8 +237,10 @@ function planDoors({ rooms }, rng) {
   const links = pairs.filter((p) => p.open);
   for (const p of links) {
     const run = p.to - p.from;
+    p.archway = false;
     const wide = rooms[p.a].type === 'corridor' && rooms[p.b].type === 'corridor';
     p.width = run === 1 ? 1.4 : wide ? 2 : [1.4, 1.6, 1.8][Math.floor(rng() * 3)];
+    p.archway = wide && run > 1; // corridor into corridor stays open: long views and long runs
     // Long shared walls: somewhere near the middle. Short ones: the middle.
     const slack = Math.max(0, run - 2);
     p.at = run === 1 ? p.from + 0.5 : p.from + 1 + Math.floor(rng() * (slack + 1));
@@ -243,7 +250,7 @@ function planDoors({ rooms }, rng) {
 
 // ---------------------------------------------------------------- 4: shell
 
-function buildShell({ W, D, rooms: cells, at, origin }, rooms, links, out) {
+function buildShell({ W, D, rooms: cells, at, origin }, rooms, links, out, rng) {
   const [ox, oz] = origin;
   const box = (kind, x0, x1, y0, y1, z0, z1, room) => {
     if (x1 - x0 < 1e-6 || y1 - y0 < 1e-6 || z1 - z0 < 1e-6) return;
@@ -294,9 +301,22 @@ function buildShell({ W, D, rooms: cells, at, origin }, rooms, links, out) {
     put('trim', r, r + FRAME, 0, DOOR_H, f);
     put('trim', l - FRAME, r + FRAME, DOOR_H, DOOR_H + FRAME, f);
     put('wall', l - FRAME, r + FRAME, DOOR_H + FRAME, top, T / 2);
+    // Leaves hang in the middle of the wall and swing both ways. Wide doors are a pair.
+    const leaves = [];
+    if (!door.archway) {
+      const pair = door.width >= 1.6, g = DOOR.gap, length = r4(pair ? door.width / 2 - g * 1.5 : door.width - g * 2);
+      const flip = rng() < 0.5, ajar = rng() < 0.3 ? (rng() < 0.5 ? -1 : 1) * (0.2 + rng() * 0.9) : 0;
+      for (const side of pair ? [1, -1] : [flip ? -1 : 1]) {
+        const u = side > 0 ? l + g : r - g;
+        leaves.push({
+          hinge: isX ? [r4(u + ox), r4(c + oz)] : [r4(c + ox), r4(u + oz)], along: isX ? [side, 0] : [0, side],
+          length, angle: r4(pair && side < 0 ? 0 : ajar),
+        });
+      }
+    }
     doors.push({
       a: door.a, b: door.b, pos: isX ? [r4(m + ox), 0, r4(c + oz)] : [r4(c + ox), 0, r4(m + oz)],
-      axis: isX ? 'z' : 'x', width: door.width, height: DOOR_H,
+      axis: isX ? 'z' : 'x', width: door.width, height: DOOR_H, leaves,
     });
   };
   const sweep = (isX, lines, length, sides) => {
@@ -332,7 +352,7 @@ function furnish(room, doors, out, rng) {
   const inside = (r) => r.x0 >= inner.x0 - 1e-6 && r.x1 <= inner.x1 + 1e-6 && r.z0 >= inner.z0 - 1e-6 && r.z1 <= inner.z1 + 1e-6;
 
   for (const door of doors) {
-    const half = door.width / 2 + 0.15, reach = DOOR_CLEAR + T / 2, [x, , z] = door.pos;
+    const half = door.width / 2 + 0.3, reach = DOOR_CLEAR + T / 2, [x, , z] = door.pos;
     clear.push(door.axis === 'x' ? { x0: x - reach, x1: x + reach, z0: z - half, z1: z + half } : { x0: x - half, x1: x + half, z0: z - reach, z1: z + reach });
     if (door.axis === 'x') goals.push([x < cx ? inner.x0 + ROUTE + 0.15 : inner.x1 - ROUTE - 0.15, z]);
     else goals.push([x, z < cz ? inner.z0 + ROUTE + 0.15 : inner.z1 - ROUTE - 0.15]);
@@ -404,6 +424,7 @@ function furnish(room, doors, out, rng) {
   };
 
   if (room.type === 'hall') addLedges({ room, inner, iw, id, cx, cz, solid, clear, overhead, out, rng, addClimb, tryPut });
+  if (room.type === 'shaft') addShaft({ room, inner, iw, id, cx, cz, overhead, out, rng, addClimb, tryPut });
 
   const wallSides = room.type === 'entrance' ? [1, 3] : [0, 1, 2, 3]; // the van side stays bare
   const againstWall = (make) => {
@@ -442,7 +463,7 @@ function furnish(room, doors, out, rng) {
 
   const cells = (room.w * room.d) / (CELL * CELL);
   for (const [name, where, least, most] of recipe) {
-    const extra = { small: cells > 4 ? 1 : 0, medium: cells > 9 ? 1 : 0.5, hall: 1, corridor: 1, entrance: 1 }[room.type];
+    const extra = { small: cells > 4 ? 1 : 0, medium: cells > 9 ? 1 : 0.5, hall: 1, corridor: 1, entrance: 1, shaft: 1 }[room.type];
     const n = least + Math.round(rng() * (most - least) * extra);
     if (where === 'rows') { inRows(PIECES[name], n); continue; }
     for (let i = 0; i < n; i++) (where === 'wall' ? againstWall : openFloor)(PIECES[name]);
@@ -494,9 +515,43 @@ function addLedges({ inner, iw, id, cx, cz, solid, clear, overhead, out, rng, ad
   }
 }
 
+// The climbing room: a crate, then shelves winding up the walls to the ceiling. Each is
+// one jump and one mantle above the last. out.routes lists the tops in climbing order.
+function addShaft({ room, iw, id, cx, cz, overhead, out, rng, addClimb, tryPut }) {
+  const THICK = 0.25, DEEP = 1.35, LONG = 1.7, FIRST = 2.75; // the first shelf clears the doors
+  const way = rng() < 0.5 ? 1 : -1, slots = [];
+  for (let i = 0; i < 4; i++) {
+    const q = way > 0 ? i : 3 - i, length = q % 2 ? id : iw, n = length > 8.5 ? 3 : 2;
+    // Going round this way, u runs from + to -; the other way, from - to +.
+    for (let k = 0; k < n; k++) slots.push({ q, u: way * ((n - 1) / 2 - k) * (n === 3 ? 2.45 : 2.5) }); // corners never overlap: no bumped heads
+  }
+  const spot = ({ q, u }, v) => { const [x, z] = turn(q, u, v - (q % 2 ? iw : id) / 2); return [cx + x, cz + z]; };
+  const s = 1.2, crate = { w: s, d: s, access: [], hides: [], climbs: [[0, 1, 0]], boxes: [['crate', -s / 2, s / 2, 0, 1, -s / 2, s / 2]] };
+
+  let start = Math.floor(rng() * slots.length), at = null;
+  for (let n = 0; n < slots.length * 3 && !at; n++) {
+    start = (start + 1) % slots.length;
+    const slot = slots[start], [x, z] = spot({ q: slot.q, u: slot.u + (rng() - 0.5) * 0.8 }, DEEP + 0.05 + s / 2);
+    if (tryPut(crate, slot.q, x, z, 0.02)) at = [r4(x), 1, r4(z)];
+  }
+  if (!at) return; // no way up: this building is thrown away and the next variation tried
+
+  const steps = [at];
+  for (let y = FIRST, i = start; y < room.h - 1.9; y += 1.9 + rng() * 0.25, i++) {
+    const slot = slots[i % slots.length], [x, z] = spot(slot, DEEP / 2), side = slot.q % 2 === 1;
+    const w = side ? DEEP : LONG, d = side ? LONG : DEEP;
+    out.boxes.push({ kind: 'ledge', pos: [r4(x), r4(y - THICK / 2), r4(z)], size: [w, THICK, d], room: room.id });
+    overhead.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y: y - THICK });
+    addClimb(x, y, z);
+    steps.push([r4(x), r4(y), r4(z)]);
+  }
+  out.routes.push({ room: room.id, steps });
+}
+
 // ---------------------------------------------------------------- 6: lamps
 
-// Ceiling fixtures about every 6 m. One in five works; the entrance always has light.
+// Ceiling fixtures about every 6 m. One in eight works. The entrance
+// always has light, and so does the top of a shaft, to pull you up.
 function placeLamps(rooms, out, rng) {
   for (const r of rooms) {
     const nx = Math.max(1, Math.round(r.w / 6)), nz = Math.max(1, Math.round(r.d / 6));
@@ -504,9 +559,13 @@ function placeLamps(rooms, out, rng) {
       out.lamps.push({ pos: [r4(r.x + (r.w * (i + 0.5)) / nx), r4(r.h - 0.06), r4(r.z + (r.d * (j + 0.5)) / nz)], room: r.id, on: false });
     }
   }
-  out.lamps[0].on = true;
-  const want = Math.max(2, Math.round(out.lamps.length / 5));
-  for (let on = 1; on < want;) {
+  let on = 0;
+  for (const type of ['entrance', 'shaft']) {
+    const lamp = out.lamps.find((l) => rooms[l.room].type === type);
+    if (lamp) { lamp.on = true; on++; }
+  }
+  const want = Math.max(2, Math.round(out.lamps.length / 8));
+  while (on < want) {
     const lamp = out.lamps[Math.floor(rng() * out.lamps.length)];
     if (!lamp.on) { lamp.on = true; on++; }
   }

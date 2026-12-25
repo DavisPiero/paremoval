@@ -11,6 +11,7 @@ const vertexShader = /* glsl */`
 const fragmentShader = /* glsl */`
   uniform sampler2D tScene;
   uniform vec2 uRes;      // size of the small picture
+  uniform float uPart;    // how much of it is in use (see core/adaptive.js)
   uniform float uSeed;
   uniform float uExposure;
   uniform float uBulge;
@@ -25,6 +26,8 @@ const fragmentShader = /* glsl */`
   vec3 film(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
   vec3 toSRGB(vec3 c) { return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, step(c, vec3(0.0031308))); }
 
+  vec3 shot(vec2 uv) { return texture2D(tScene, min(uv * uPart, uPart - 0.5 / uRes)).rgb; }
+
   void main() {
     vec2 c = vUv - 0.5;
     float r2 = dot(c, c);
@@ -32,7 +35,7 @@ const fragmentShader = /* glsl */`
     vec2 uv = 0.5 + c * (1.0 + uBulge * r2) / (1.0 + uBulge * 0.5);
     // Fringing: nothing in the middle, a pixel or two at the edges.
     vec2 off = c * r2 * 0.012;
-    vec3 col = vec3(texture2D(tScene, uv + off).r, texture2D(tScene, uv).g, texture2D(tScene, uv - off).b);
+    vec3 col = vec3(shot(uv + off).r, shot(uv).g, shot(uv - off).b);
 
     col = film(max(col, 0.0) * uExposure);
 
@@ -42,7 +45,7 @@ const fragmentShader = /* glsl */`
     tint = mix(tint, vec3(1.07, 1.00, 0.84), smoothstep(0.25, 0.85, l));
     col = mix(vec3(l), col, 1.12) * tint;
     col *= 1.0 - smoothstep(0.12, 0.62, r2) * 0.75;      // vignette
-    col = col * 0.985 + vec3(0.0030, 0.0022, 0.0042);     // never quite black
+    col = col * 0.99 + vec3(0.0011, 0.0008, 0.0016);     // a breath above black
     col = toSRGB(clamp(col, 0.0, 1.0));
 
     // Grain, in the small picture's own pixels, strongest in the darks and mids.
@@ -63,6 +66,7 @@ export function createPost(renderer, preset) {
   const uniforms = {
     tScene: { value: target.texture },
     uRes: { value: new THREE.Vector2(1, 1) },
+    uPart: { value: 1 },
     uSeed: { value: 0 },
     uExposure: { value: 1 },
     uBulge: { value: 0.07 },
@@ -78,6 +82,7 @@ export function createPost(renderer, preset) {
   const quadCamera = new THREE.Camera();
 
   const buffer = new THREE.Vector2();
+  let part = 1;
   let bw = 0, bh = 0;
   // Follows the canvas's true pixel size, so it is right whatever the pixel ratio.
   function sync() {
@@ -88,9 +93,20 @@ export function createPost(renderer, preset) {
     const w = Math.max(1, Math.round(bw * k)), h = Math.max(1, Math.round(bh * k));
     target.setSize(w, h);
     uniforms.uRes.value.set(w, h);
+    setPart(part);
+  }
+  // Uses only a corner of the picture. Nothing is rebuilt, so changing it never stutters.
+  function setPart(k) {
+    part = k;
+    const w = Math.round(target.width * k), h = Math.round(target.height * k);
+    target.viewport.set(0, 0, w, h);
+    target.scissor.set(0, 0, w, h);
+    target.scissorTest = k < 1;
+    uniforms.uPart.value = k;
   }
 
   return {
+    setPart,
     // Draws the scene and the film look to the canvas. time is in seconds.
     render(scene, camera, time = 0) {
       sync();

@@ -1,0 +1,14 @@
+# Lets Render (free plan) run the multiplayer server from this repository.
+# Dashboard: New > Blueprint > pick this repo. Then put the address it gives you in GitHub:
+# Settings > Secrets and variables > Actions > Variables > SERVER_URL, and publish again.
+services:
+  - type: web
+    name: paremoval-server
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm run server
+    healthCheckPath: /
+    envVars:
+      - key: ALLOWED_ORIGINS
+        value: https://davispiero.github.io
