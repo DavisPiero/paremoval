@@ -33,7 +33,7 @@ technical plan.
 - Work on a branch. Merge to `main` only when David signs off.
 
 ## How to run and check
-- Play: `./run.sh`, then open http://localhost:8794. Add `?mute` when testing (nothing
+- Play: double-click `Play Paremoval.command` (opens the browser too), or `./run.sh`, then open http://localhost:8794. Add `?mute` when testing (nothing
   makes sound yet, but every future sound must respect it). `?debug` (or F3) shows the
   performance panel. `?graphics=low|medium|high` picks the preset. `?level=yard` is the movement test space;
   `?seed=1234` picks a building (the same number is always the same building). `?test` drops the need
