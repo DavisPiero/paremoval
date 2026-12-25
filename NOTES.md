@@ -1,24 +1,15 @@
-# Hand-off (2026-12-25)
+# Hand-off (2026-12-25, second session)
 
-**Done:** Phase 1 (first-person movement, shared simulation, F3 panel, bench, smoke test).
-Repo public; game live at https://davispiero.github.io/paremoval/, published by GitHub
-Actions. Free hosting only (David).
+**Done:** David's new direction is written into SPEC.md (BRIEF.md is superseded where they
+differ). Phase 2 is built on `phase-2-parkour`: parkour movement, building generator, look.
+Not merged, not pushed.
 
-Phase 1 signed off and merged into main (2026-12-25); the site publishes from main.
+**Waiting on David:** play it, then movement notes or sign-off. Questions are in STATE.md.
 
-**Waiting on David:** the character reference image (into `Reference/`) and a go-ahead on
-the Phase 2 plan below.
-
-## Phase 2 plan (proposed, not started)
-- `client/src/characters/smiler.js`: the character from simple shapes (long head, dot eyes,
-  open grin, hoodie, short limbs), one shared material set, colour from a material.
-- `client/src/characters/animator.js`: arm swing, head wobble, late head turn, landing
-  squash, all driven by the simulation's state (speed, grounded, landing speed), so other
-  players' characters will animate from network data the same way.
-- V key: a third-person check camera, to see yourself.
-- Colour: 8 fixed colours on the start screen, saved in the browser.
-- `shared/levels/rooms.js`: rooms on a 4 m grid with door slots, turned into the same box
-  list the physics uses; a hand-placed test house of 3 rooms and a corridor.
-- Lighting: dark rooms, one ceiling lamp each, fog.
-- Checks: bench still passes, a room check (doors line up, no gaps), `tools/shot.mjs` for
-  character turnaround pictures.
+**Worth knowing**
+- `?level=yard` has the slide gap (right side), wall-jump shaft (left side) and ledges
+  (behind the spawn).
+- Furniture amounts live in `THEMES` in `shared/levels/furniture.js`.
+- If medium graphics are slow: lower `renderHeight`, then `lampLights`, in `graphics.js`.
+- Monster reactions to noise (sprint, slide, landing) are planned for Phase 5.
+- David's reference images are in `Reference/` (git-ignored).

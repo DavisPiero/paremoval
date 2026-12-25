@@ -4,7 +4,7 @@
 import { PLAYER } from '../constants/game.js';
 import { sanitizeInput, emptyInput } from '../schemas/input.js';
 import { eulerToQuat } from './math.js';
-import { createPlayerBody, stepPlayer } from './player-move.js';
+import { createPlayerBody, stepPlayer, feetY } from './player-move.js';
 
 export class Sim {
   constructor(R, level) {
@@ -53,9 +53,18 @@ export class Sim {
   }
 
   step() {
-    for (const [id, p] of this.players) stepPlayer(this.controller, p, this.inputs.get(id));
+    for (const [id, p] of this.players) stepPlayer(this, p, this.inputs.get(id));
     this.world.step();
     this.tick++;
+  }
+
+  // Metres to the level surface this player is looking at (at most `max`).
+  lookDistance(id, max) {
+    const p = this.players.get(id), t = p.body.translation(), c = Math.cos(p.pitch);
+    const eye = { x: t.x, y: feetY(p) + (p.crouched ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight), z: t.z };
+    const dir = { x: -Math.sin(p.yaw) * c, y: Math.sin(p.pitch), z: -Math.cos(p.yaw) * c };
+    const hit = this.world.castRay(new this.R.Ray(eye, dir), max, true, this.R.QueryFilterFlags.ONLY_FIXED);
+    return hit ? hit.timeOfImpact : max;
   }
 
   // Feet position, which is what gets sent over the network later.
@@ -63,10 +72,13 @@ export class Sim {
     const p = this.players.get(id);
     const t = p.body.translation();
     return {
-      x: t.x, y: t.y - PLAYER.halfHeight - PLAYER.radius, z: t.z,
+      x: t.x, y: feetY(p), z: t.z,
       vx: p.vel.x, vy: p.vel.y, vz: p.vel.z,
       yaw: p.yaw, pitch: p.pitch,
-      grounded: p.grounded, landedSpeed: p.landedSpeed, seq: p.lastSeq,
+      grounded: p.grounded, landedSpeed: p.landedSpeed, landings: p.landings,
+      mode: p.mode, crouched: p.crouched, light: p.light,
+      wallJumps: p.wallJumps, wallNX: p.wallN ? p.wallN.x : 0, wallNZ: p.wallN ? p.wallN.z : 0,
+      seq: p.lastSeq,
     };
   }
 }

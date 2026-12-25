@@ -33,6 +33,18 @@ for (let i = 0; i < 6; i++) {
 }
 boxes.push({ kind: 'step', pos: [10, 0.6, 11.425], size: [2, 1.2, 3] });
 
+// Parkour corner. Slide lane: a 0.8 m gap to slide under along x = 13.
+boxes.push({ kind: 'crate', pos: [13, 0.95, 2], size: [3.4, 0.3, 2.5] });
+boxes.push({ kind: 'crate', pos: [11.4, 0.4, 2], size: [0.2, 0.8, 2.5] });
+boxes.push({ kind: 'crate', pos: [14.6, 0.4, 2], size: [0.2, 0.8, 2.5] });
+// Wall-jump shaft: two tall walls 2.6 m apart with a 3.6 m ledge at the end.
+boxes.push({ kind: 'wall', pos: [-14.6, 2.75, 1], size: [0.4, 5.5, 7] });
+boxes.push({ kind: 'wall', pos: [-11.6, 2.75, 1], size: [0.4, 5.5, 7] });
+boxes.push({ kind: 'step', pos: [-13.1, 1.8, -1.5], size: [2.6, 3.6, 2] });
+// Ledges to pull yourself onto: 1.6 m and 2.1 m.
+boxes.push({ kind: 'step', pos: [-2, 0.8, 13.5], size: [3, 1.6, 3] });
+boxes.push({ kind: 'step', pos: [3, 1.05, 13.5], size: [3, 2.1, 3] });
+
 export const TEST_YARD = {
   id: 'test-yard',
   spawn: [0, 0, 2],          // feet position

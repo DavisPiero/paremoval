@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "bench": "node tools/move-bench.mjs",
+    "bench": "node tools/move-bench.mjs && node tools/level-bench.mjs",
+    "shot": "node tools/shot.mjs",
     "smoke": "node tools/smoke.mjs"
   },
   "dependencies": {

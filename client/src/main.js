@@ -1,14 +1,18 @@
-// PAREMOVAL client start-up: physics, the test level, the camera and the loop.
+// PAREMOVAL client start-up: physics, the level, the camera and the loop.
 import * as THREE from 'three';
 import { config } from './core/config.js';
 import { createRenderer } from './core/graphics.js';
+import { CameraFeel } from './core/camera-feel.js';
+import { createPost } from './core/post.js';
 import { startLoop } from './core/loop.js';
 import { Input } from './input/input.js';
+import { buildBuildingScene } from './scenes/building-scene.js';
+import { createFlashlight } from './scenes/flashlight.js';
 import { buildLevelScene } from './scenes/test-scene.js';
 import { PerfPanel } from './ui/perf.js';
 import { loadPhysics } from '../../shared/sim/physics.js';
 import { Sim } from '../../shared/sim/sim.js';
-import { PLAYER } from '../../shared/constants/game.js';
+import { generateLevel } from '../../shared/levels/generate.js';
 import { TEST_YARD } from '../../shared/levels/test-yard.js';
 
 const canvas = document.getElementById('view');
@@ -17,15 +21,22 @@ const status = document.getElementById('overlay-status');
 
 async function boot() {
   const R = await loadPhysics();
-  const level = TEST_YARD;
+  const yard = config.level === 'yard';
+  const level = yard ? TEST_YARD : generateLevel(config.seed);
+  document.getElementById('overlay-level').textContent = yard ? 'Test yard' : `Building no. ${config.seed}`;
   const sim = new Sim(R, level);
   const LOCAL = 'local'; // becomes the server-given player id in Phase 3
   sim.addPlayer(LOCAL);
 
   const { renderer, preset } = createRenderer(canvas, config.graphics);
-  const scene = buildLevelScene(level, preset);
+  const { scene, update: updateScene } = yard
+    ? { scene: buildLevelScene(level, preset), update() {} }
+    : buildBuildingScene(level, preset);
   const camera = new THREE.PerspectiveCamera(75, 1, 0.05, 200);
   camera.rotation.order = 'YXZ'; // turn left/right first, then look up/down
+
+  const flashlight = createFlashlight(scene, camera, preset);
+  const post = createPost(renderer, preset);
 
   const input = new Input(canvas, { requireLock: !config.test });
   input.yaw = level.spawnYaw;
@@ -33,6 +44,7 @@ async function boot() {
 
   function resize() {
     renderer.setSize(innerWidth, innerHeight, false);
+    post.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
   }
@@ -51,6 +63,8 @@ async function boot() {
 
   let prev = sim.playerState(LOCAL);
   let cur = prev;
+  let time = 0;
+  const feel = new CameraFeel(cur);
 
   startLoop({
     step() {
@@ -63,24 +77,30 @@ async function boot() {
     },
     render(alpha, dt) {
       // Position is blended between the last two steps; looking is never delayed.
-      camera.position.set(
-        prev.x + (cur.x - prev.x) * alpha,
-        prev.y + (cur.y - prev.y) * alpha + PLAYER.eyeHeight,
-        prev.z + (cur.z - prev.z) * alpha,
-      );
-      camera.rotation.set(input.pitch, input.yaw, 0);
-      renderer.info.reset();
-      renderer.render(scene, camera);
+      time += dt;
       const speed = Math.hypot(cur.vx, cur.vz);
+      feel.update(cur, input.yaw, dt);
+      feel.apply(
+        camera,
+        prev.x + (cur.x - prev.x) * alpha,
+        prev.y + (cur.y - prev.y) * alpha,
+        prev.z + (cur.z - prev.z) * alpha,
+        input.yaw, input.pitch,
+      );
+      if (flashlight.on !== cur.light) flashlight.toggle();
+      flashlight.update(dt, camera, speed, sim.lookDistance(LOCAL, 5));
+      updateScene(dt, camera);
+      renderer.info.reset();
+      post.render(scene, camera, time);
       perf.frame(dt, renderer,
         `pos     ${cur.x.toFixed(1)} ${cur.y.toFixed(2)} ${cur.z.toFixed(1)}\n` +
-        `speed   ${speed.toFixed(1)} m/s  ${cur.grounded ? 'ground' : 'air'}\n` +
-        `gfx     ${config.graphics}`);
+        `speed   ${speed.toFixed(1)} m/s  ${cur.crouched && cur.mode === 'walk' ? 'crouch' : cur.mode} ${cur.grounded ? 'ground' : 'air'}\n` +
+        `level   ${level.id}\ngfx     ${config.graphics}`);
     },
   });
 
   if (config.test) {
-    window.__game = { state: () => sim.playerState(LOCAL), look: (y, p) => input.look(y, p), fps: () => perf.fps };
+    window.__game = { state: () => sim.playerState(LOCAL), look: (y, p) => input.look(y, p), fps: () => perf.fps, level };
   }
 }
 

@@ -1,5 +1,8 @@
 # PAREMOVAL: architecture and plan
 
+> **The phase plan in section 5 was replaced on 2026-12-25.** The current one is in SPEC.md.
+> The technical sections still hold, but the capture beam is no longer the core mechanic.
+
 Written 2026-12-24 in answer to section 18 of BRIEF.md. Plain language first; the
 technical words are in brackets for whoever builds it.
 

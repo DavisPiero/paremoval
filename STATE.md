@@ -1,32 +1,35 @@
 # PAREMOVAL: state
 
-_Updated 2026-12-25 (Phase 1 signed off)._
+_Updated 2026-12-25 (Phase 2 built, waiting for David to play it)._
 
 ## Where we are
-Phase 1 (foundation) signed off and merged into main (2026-12-25). The repo is public and
-the game is live at https://davispiero.github.io/paremoval/, published from main.
-You can walk, sprint and jump round a grey test yard in first person. The movement rules
-are the shared simulation that the server will also run. The movement bench (13 checks)
-and the headless smoke test pass.
+Phase 1 is live at https://davispiero.github.io/paremoval/ (published from main).
+Phase 2 (parkour and generated buildings) is built on the branch `phase-2-parkour`, not
+merged. You can sprint, slide, wall-jump, crouch and climb through an unlimited supply of
+dark, furnished buildings by flashlight. All benches and the smoke test pass.
 
 ## Next
-Phase 2: the smiling hoodie character from David's reference, colour choice, simple
-animation, one lit test room with a door. Needs the reference image first.
+1. David plays it; tune how moving feels.
+2. After sign-off, Phase 3: the jiggly hazmat man and multiplayer. Phase list in SPEC.md.
 
 ## Open with David
-1. **Character reference image.** The brief mentions it but it wasn't supplied. Put it in
-   `Reference/` (git-ignored).
-2. **Order change.** Recommendation: a rough capture-beam test straight after multiplayer
-   (Phase 3.5), before the truck and procedural levels, because it's the riskiest fun.
-3. **Playtester.** Who plays it first, Arlo? (Planned after Phase 3.5.)
+1. **Does moving feel right?** Slide length, wall-jump strength, automatic ledge grab.
+2. **Darkness.** Too dark, too bright, or right?
+3. **First playtester.** Arlo, at the end of Phase 4?
 
 ## Guesses (until David confirms)
-- Movement numbers (walk 4.2, sprint 6.6, jump 1 m, strong gravity).
-- Field of view 75°, mouse sensitivity 0.0022.
-- No pause: Esc frees the mouse but the world keeps going, as it will in multiplayer.
-- Ports: game 8794 (dev), 8790 (future server).
-- Free server host: Render (David said free only, sleeping is fine; the host is my pick).
+- Every movement number in `shared/constants/game.js`; field of view 75°, widening with speed.
+- Ledge grab (David said "etc"); it happens by itself when you hold forward.
+- Six room colours; an orange and green flashlight held in a mustard glove.
+- 14 to 20 rooms a building, about 24 hiding places, 1 lamp in 5 working.
+- No pause: Esc frees the mouse but the world keeps going.
+- Ports: game 8794 (dev), 8790 (future server). Free server host: Render.
+
+## Known weak spots
+- Corridors and small rooms have 3 m ceilings, so the parkour is mostly in the tall halls.
+- 60 fps on medium is measured on an M1 Max only, not on an ordinary laptop.
+- Hiding does nothing yet, because nothing is looking for you.
 
 ## Unfinished (not faked anywhere)
-Everything after Phase 1: character, rooms, multiplayer, voice, truck, generation,
-creatures, equipment, extraction, progression, sound, settings menu.
+Character, multiplayer, voice, loot, quota, extraction, monsters, weapons, catalyst,
+headquarters, contract board, lockers, shop, van, health, stamina, sound, settings menu.

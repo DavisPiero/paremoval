@@ -12,6 +12,11 @@ export const config = {
   graphics: params.get('graphics') || localStorage.getItem('paremoval.graphics') || 'medium',
   // Test mode: no pointer lock needed, exposes window.__game for the smoke test. (?test)
   test: params.has('test'),
+  // Which level: 'yard' is the movement test space, anything else a generated building. (?level=yard)
+  level: params.get('level') || 'building',
+  // The building's number; the same number is always the same building. (?seed=1234)
+  // Without one, each visit gets a new building. In Phase 3 the server will pick it.
+  seed: Number.parseInt(params.get('seed'), 10) || 1 + Math.floor(Math.random() * 99999),
   // Multiplayer server address, set per build in .env. Not used until Phase 3.
   serverUrl: import.meta.env.VITE_SERVER_URL || 'http://localhost:8790',
 };
