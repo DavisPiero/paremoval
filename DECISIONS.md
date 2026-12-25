@@ -12,4 +12,5 @@ One line each: date, decision, reason.
 - 2026-12-24: Playwright pinned at 1.49.1, which matches the Chromium already cached on this Mac, so no browser download.
 - 2026-12-25: Repo public, game on GitHub Pages, built by GitHub Actions (David). Pages from a private repo needs a paid plan.
 - 2026-12-25: Free hosting only for the multiplayer server, and the server sleeping is fine (David). The client will say when it is waking the server.
-- 2026-12-25: Pages publishes from the Phase 1 branch until it is merged, so the site could go live without merging before sign-off. Remove the branch from `pages.yml` (and its Pages branch rule) at merge.
+- 2026-12-25: Pages publishes from the Phase 1 branch until it is merged, so the site could go live without merging before sign-off. Removed at the merge, same day.
+- 2026-12-25: Phase 1 signed off (David).

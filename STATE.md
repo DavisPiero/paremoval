@@ -1,11 +1,10 @@
 # PAREMOVAL: state
 
-_Updated 2026-12-25._
+_Updated 2026-12-25 (Phase 1 signed off)._
 
 ## Where we are
-Phase 1 (foundation) built on branch `phase-1-foundation`, waiting for David's sign-off.
-The repo is public and the game is live at https://davispiero.github.io/paremoval/
-(published from the Phase 1 branch until it is merged).
+Phase 1 (foundation) signed off and merged into main (2026-12-25). The repo is public and
+the game is live at https://davispiero.github.io/paremoval/, published from main.
 You can walk, sprint and jump round a grey test yard in first person. The movement rules
 are the shared simulation that the server will also run. The movement bench (13 checks)
 and the headless smoke test pass.

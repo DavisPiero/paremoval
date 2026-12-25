@@ -4,11 +4,10 @@
 Repo public; game live at https://davispiero.github.io/paremoval/, published by GitHub
 Actions. Free hosting only (David).
 
-**Waiting on David:** Phase 1 sign-off, the character reference image (into `Reference/`),
-and a go-ahead on the Phase 2 plan below.
+Phase 1 signed off and merged into main (2026-12-25); the site publishes from main.
 
-**At the Phase 1 merge:** take `phase-1-foundation` out of `.github/workflows/pages.yml` and
-delete its Pages branch rule (`gh api -X DELETE repos/DavisPiero/paremoval/environments/github-pages/deployment-branch-policies/<id>`).
+**Waiting on David:** the character reference image (into `Reference/`) and a go-ahead on
+the Phase 2 plan below.
 
 ## Phase 2 plan (proposed, not started)
 - `client/src/characters/smiler.js`: the character from simple shapes (long head, dot eyes,
