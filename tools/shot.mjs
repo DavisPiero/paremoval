@@ -49,7 +49,7 @@ try {
 
   const query = new URLSearchParams({ ...(seed !== 'hq' && { seed }), ...(flags.site && { site: flags.site }), ...(flags.danger && { danger: flags.danger }), ...(flags.graphics && { graphics: flags.graphics }) });
   await page.goto(`${server.resolvedUrls.local[0]}?test&mute&${query}`);
-  await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__game && !window.__game.busy, null, { timeout: 90000 });
   if (flags.at) await page.evaluate((p) => window.__game.teleport(...p), flags.at.split(',').map(Number));
   if (flags.room) await page.evaluate((i) => { const r = window.__game.level.rooms[i]; window.__game.teleport(r.x + r.w / 2, 0, r.z + r.d / 2); }, Number(flags.room));
   await page.evaluate(([a, b]) => window.__game.look(a, b), [flags.turn, flags.pitch].map((d) => (Number(d || 0) * Math.PI) / 180));

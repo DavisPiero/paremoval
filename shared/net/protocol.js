@@ -4,7 +4,7 @@ import { SUITS } from '../constants/goods.js';
 import { ARM_IDS } from '../constants/weapons.js';
 import { sanitizeInput } from '../schemas/input.js';
 
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
 export const MAX_PLAYERS = 4;
 export const SNAP_EVERY = 3;       // simulation steps between updates (3 = 20 a second)
 export const SEND_EVERY = 2;       // steps of input per message to the server

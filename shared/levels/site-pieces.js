@@ -135,6 +135,101 @@ export const SITE_PIECES = {
     return { w: 1.6, d: 1, access: [], hides: [], climbs: [], boxes };
   },
 
+  // ---- Arcade ----
+  // Two or three machines side by side, their pictures still running.
+  games(rng) {
+    const n = pick(rng, [2, 3]), w = n * 0.82, d = 0.9, boxes = [], screens = [];
+    for (let i = 0; i < n; i++) {
+      const x = -w / 2 + 0.41 + i * 0.82, kind = ['game', 'game2', 'game3'][Math.floor(rng() * 3)];
+      boxes.push([kind, x - 0.39, x + 0.39, 0, 0.95, -d / 2, d / 2 - 0.1], [kind, x - 0.39, x + 0.39, 0.95, 1.95, -d / 2, 0.02], ['iron', x - 0.36, x + 0.36, 0.95, 1.02, 0.02, d / 2 - 0.02], ['marquee', x - 0.37, x + 0.37, 1.7, 1.93, 0.02, 0.2], ['iron', x - 0.02, x + 0.02, 1.02, 1.14, 0.2, 0.24]);
+      screens.push([x, 1.36, 0.028, 0.6, 0.5]);
+    }
+    return { w, d, access: ['front'], hides: [], climbs: [[n === 2 ? 0.41 : 0, 1.95, -0.2]], boxes, screens };
+  },
+  hockey() { // crawl under it, slide over it
+    const w = 2.4, d = 1.25;
+    return { w, d, access: ['front'], hides: [[0, 0]], climbs: [[0, UNDER + 0.1, 0]], boxes: [...legs('iron', w, d, UNDER, 0.14), ['game2', -w / 2, w / 2, UNDER, UNDER + 0.07, -d / 2, d / 2], ['enamel', -w / 2 + 0.07, w / 2 - 0.07, UNDER + 0.07, UNDER + 0.1, -d / 2 + 0.07, d / 2 - 0.07]] };
+  },
+  photoBooth() {
+    return { w: 1.1, d: 0.85, access: ['front'], hides: [], climbs: [], lockers: [[0, 0, 2.05]], boxes: [['game', -0.55, 0.55, 0, 2.05, -0.42, 0.34], ['curtain', -0.45, 0.45, 0.1, 1.85, 0.34, 0.42], ['marquee', -0.5, 0.5, 2.05, 2.25, -0.2, 0.42]] };
+  },
+  prizeCounter() {
+    const w = 3, d = 1;
+    return { w, d, access: ['front', 'back'], hides: [[0.2, -0.1]], climbs: [[0, 1.08, 0]], boxes: [['game3', -w / 2, w / 2, 0, 1, d / 2 - 0.12, d / 2], ['enamel', -w / 2, w / 2, 1, 1.08, -d / 2, d / 2], ['game3', -w / 2, -w / 2 + 0.12, 0, 1, -d / 2, d / 2 - 0.12], ['game3', w / 2 - 0.12, w / 2, 0, 1, -d / 2, d / 2 - 0.12]] };
+  },
+  claw() {
+    return { w: 1, d: 1, access: ['front'], hides: [], climbs: [], boxes: [['game', -0.5, 0.5, 0, 0.88, -0.5, 0.5], ['iron', -0.5, 0.5, 0.88, 1.9, -0.5, -0.44], ...[-1, 1].map((a) => ['iron', a * 0.47 - 0.03, a * 0.47 + 0.03, 0.88, 1.9, 0.44, 0.5]), ['marquee', -0.5, 0.5, 1.9, 2.15, -0.5, 0.5]] };
+  },
+  // The band. Most of them really are only machines.
+  bandstand() {
+    const w = 4.4, d = 2, h = 0.45;
+    return { w, d, access: ['front'], hides: [], climbs: [[0.55, h, 0.4]], figures: [[-1.35, h, -0.2], [1.35, h, -0.2]], boxes: [['ledge', -w / 2, w / 2, 0, h, -d / 2, d / 2], ...[-1.35, 1.35].map((x) => ['hidden', x - 0.3, x + 0.3, h, 2.5, -0.45, 0.05]), ['curtain', -w / 2, w / 2, h, 2.9, -d / 2, -d / 2 + 0.08], ['iron', -0.03, 0.03, h, 1.75, 0.1, 0.16]] };
+  },
+  statueMascot() { return { w: 0.95, d: 0.9, access: ['front'], hides: [], climbs: [], figures: [[0, 0.12, 0]], boxes: [['ledge', -0.47, 0.47, 0, 0.12, -0.45, 0.45], ['hidden', -0.3, 0.3, 0.12, 2.2, -0.25, 0.25]] }; },
+
+  // ---- Theatre ----
+  tvSet() {
+    const w = 1.05, d = 0.6;
+    return { w, d, access: ['front'], hides: [], climbs: [[0.2, 1.12, -0.05]], screens: [[-0.12, 0.72, d / 2 - 0.035, 0.64, 0.5, true]], boxes: [...legs('wood', w - 0.1, d - 0.12, 0.36, 0.06), ['cabinet', -w / 2, w / 2, 0.36, 1.12, -d / 2, d / 2 - 0.06], ['frame', -w / 2, w / 2, 0.36, 0.42, d / 2 - 0.06, d / 2], ['frame', -w / 2, w / 2, 1.04, 1.12, d / 2 - 0.06, d / 2], ['frame', 0.27, w / 2, 0.42, 1.04, d / 2 - 0.06, d / 2], ['frame', -w / 2, -w / 2 + 0.06, 0.42, 1.04, d / 2 - 0.06, d / 2]] };
+  },
+  tvStack() { // the studio's monitors
+    const w = 1.7, d = 0.7;
+    return { w, d, access: ['front'], hides: [], climbs: [[0, 1.55, -0.1]], screens: [[-0.42, 0.42, d / 2 - 0.03, 0.62, 0.48, true], [0.42, 0.42, d / 2 - 0.03, 0.62, 0.48], [-0.3, 1.18, 0.2, 0.62, 0.48]], boxes: [['iron', -w / 2, w / 2, 0, 0.08, -d / 2, d / 2], ['cabinet', -w / 2, -0.02, 0.08, 0.78, -d / 2, d / 2 - 0.05], ['cabinet', 0.02, w / 2, 0.08, 0.78, -d / 2, d / 2 - 0.05], ['cabinet', -0.73, 0.13, 0.82, 1.55, -d / 2, 0.18], ['iron', -w / 2, w / 2, 0.78, 0.82, -d / 2, d / 2 - 0.05]] };
+  },
+  seats(rng) {
+    const n = pick(rng, [4, 5]), w = n * 0.62 + 0.1, d = 0.85, boxes = [];
+    for (let i = 0; i < n; i++) { const x = -w / 2 + 0.36 + i * 0.62; boxes.push(['fabric', x - 0.25, x + 0.25, 0.34, 0.48, -0.2, 0.32], ['fabric', x - 0.27, x + 0.27, 0.34, 1.05, -0.36, -0.2]); }
+    for (let i = 0; i <= n; i++) { const x = -w / 2 + 0.05 + i * 0.62; boxes.push(['wood', x - 0.04, x + 0.04, 0, 0.68, -0.3, 0.3]); }
+    return { w, d, access: ['front'], hides: [], climbs: [], boxes };
+  },
+  stageBlock() {
+    const w = 4.2, d = 2.4;
+    return { w, d, access: ['front'], hides: [], climbs: [[0, 0.95, 0], [-1.4, 0.95, 0.3]], boxes: [['ledge', -w / 2, w / 2, 0, 0.95, -d / 2, d / 2], ['curtain', -w / 2, -w / 2 + 0.7, 0.95, 3.6, -d / 2, -d / 2 + 0.12], ['curtain', w / 2 - 0.7, w / 2, 0.95, 3.6, -d / 2, -d / 2 + 0.12]] };
+  },
+  flat(rng) { // painted scenery, propped up from behind
+    const w = pick(rng, [1.6, 2]), d = 0.7;
+    return { w, d, access: ['front'], hides: [], climbs: [], boxes: [['scenery', -w / 2, w / 2, 0, 2.6, 0.2, 0.28], ['wood', -w / 2 + 0.15, -w / 2 + 0.22, 0, 1.9, -0.3, 0.2], ['wood', w / 2 - 0.22, w / 2 - 0.15, 0, 1.9, -0.3, 0.2], ['sack', -0.25, 0.25, 0, 0.2, -0.33, 0.1]] };
+  },
+  costumes(rng) { // a rail with somebody's clothes on it
+    const w = 2, d = 0.7, boxes = [...legs('metal', w, d, 0.08, 0.06), ['metal', -w / 2, -w / 2 + 0.05, 0.08, 1.8, -0.03, 0.03], ['metal', w / 2 - 0.05, w / 2, 0.08, 1.8, -0.03, 0.03], ['metal', -w / 2, w / 2, 1.8, 1.85, -0.03, 0.03]];
+    for (let x = -w / 2 + 0.2; x < w / 2 - 0.2; x += 0.24) { const c = pick(rng, ['curtain', 'fabric', 'sheet', 'sack']); boxes.push([c, x - 0.09, x + 0.09, 0.95 - rng() * 0.25, 1.78, -0.26, 0.26]); }
+    return { w, d, access: ['front'], hides: [], climbs: [], boxes };
+  },
+  vanity() {
+    const w = 1.5, d = 0.8;
+    return { w, d, access: ['front'], hides: [[0, 0]], climbs: [[0.35, UNDER + 0.06, 0.1]], boxes: [...legs('wood', w, d, UNDER, 0.07), ['wood', -w / 2, w / 2, UNDER, UNDER + 0.06, -d / 2, d / 2], ['frame', -0.6, 0.6, UNDER + 0.06, 1.9, -d / 2, -d / 2 + 0.05], ['enamel', -0.52, 0.52, UNDER + 0.14, 1.82, -d / 2 + 0.05, -d / 2 + 0.06]] };
+  },
+
+  // ---- Museum ----
+  showcase(rng) { // the glass went long ago
+    const w = pick(rng, [1.2, 1.8]), d = 0.8, h = 2;
+    return { w, d, access: ['front'], hides: [], climbs: [], boxes: [['cabinet', -w / 2, w / 2, 0, 0.88, -d / 2, d / 2], ...[-1, 1].flatMap((a) => [-1, 1].map((b) => ['frame', a * (w / 2 - 0.025) - 0.025, a * (w / 2 - 0.025) + 0.025, 0.88, h, b * (d / 2 - 0.025) - 0.025, b * (d / 2 - 0.025) + 0.025])), ['cabinet', -w / 2, w / 2, h, h + 0.1, -d / 2, d / 2], ['paper', -0.14, 0.14, 0.6, 0.76, d / 2, d / 2 + 0.01]] };
+  },
+  // What is left on its stand: legs, a back, ribs, a neck and a skull with teeth.
+  skeleton(rng) {
+    const w = 5.2, d = 1.9, h = 0.35, s = rng() < 0.5 ? -1 : 1, b = [['ledge', -w / 2, w / 2, 0, h, -d / 2, d / 2]], put = (x0, x1, y0, y1, z0, z1) => b.push(['bone', Math.min(s * x0, s * x1), Math.max(s * x0, s * x1), y0, y1, z0, z1]);
+    for (const z of [-0.35, 0.35]) { put(-0.55, -0.35, h, 1.35, z - 0.1, z + 0.1); put(-0.75, -0.55, h, h + 0.12, z - 0.14, z + 0.14); put(-0.5, -0.2, 1.35, 1.75, z - 0.12, z + 0.12); put(0.75, 0.85, 1.1, 1.6, z - 0.05, z + 0.05); }
+    for (let i = 0; i < 16; i++) { const x = -2.3 + i * 0.24, y = 1.25 + Math.sin(Math.max(0, i - 3) * 0.17) * 0.75; put(x, x + 0.17, y, y + 0.17, -0.085, 0.085); if (i > 8 && i < 14) for (const z of [-1, 1]) { put(x + 0.03, x + 0.1, y - 0.12, y + 0.03, z > 0 ? 0.085 : -0.45, z > 0 ? 0.45 : -0.085); put(x + 0.03, x + 0.1, y - 0.75, y - 0.12, z * 0.44 - 0.035, z * 0.44 + 0.035); } }
+    put(1.5, 1.8, 2.05, 2.35, -0.13, 0.13); put(1.8, 2.5, 2.2, 2.55, -0.2, 0.2); put(1.85, 2.45, 1.95, 2.05, -0.17, 0.17); for (let i = 0; i < 5; i++) put(1.95 + i * 0.11, 1.99 + i * 0.11, 2.08, 2.2, -0.17, 0.17);
+    return { w, d, access: ['front'], hides: [], climbs: [[-s * 1.6, h, 0.6]], boxes: [...b, ['iron', -0.03, 0.03, h, 1.85, -0.03, 0.03]] };
+  },
+  column() { return { w: 0.9, d: 0.9, access: [], hides: [], climbs: [], boxes: [['stone', -0.42, 0.42, 0, 0.3, -0.42, 0.42], ['stone', -0.3, 0.3, 0.3, 3.1, -0.3, 0.3], ['stone', -0.42, 0.42, 3.1, 3.35, -0.42, 0.42]] }; },
+  statue(rng) {
+    const a = rng() < 0.5 ? -1 : 1;
+    return { w: 0.95, d: 0.9, access: [], hides: [], climbs: [], boxes: [['cabinet', -0.45, 0.45, 0, 0.75, -0.42, 0.42], ['stone', -0.14, 0.14, 0.75, 1.35, -0.13, 0.13], ['stone', -0.23, 0.23, 1.35, 1.95, -0.14, 0.14], ['stone', -0.11, 0.11, 2, 2.28, -0.12, 0.14], ['stone', a * 0.295 - 0.06, a * 0.295 + 0.06, 1.4, 1.95, -0.08, 0.08]] };
+  },
+  rope() { return { w: 2.2, d: 0.4, access: [], hides: [], climbs: [], boxes: [['frame', -1.05, -0.95, 0, 0.95, -0.05, 0.05], ['frame', 0.95, 1.05, 0, 0.95, -0.05, 0.05], ['fabric', -0.95, 0.95, 0.72, 0.79, -0.025, 0.025]] }; },
+  // The museum's lockers: painted coffins, standing open for you.
+  mummies(rng) {
+    const n = pick(rng, [1, 2]), w = n * 1.05, d = 0.8, boxes = [], lockers = [];
+    for (let i = 0; i < n; i++) { const x = -w / 2 + 0.525 + i * 1.05; boxes.push(['gilt', x - 0.44, x + 0.44, 0, 2.1, -d / 2, d / 2 - 0.1], ['gilt2', x - 0.36, x + 0.36, 0.08, 1.5, d / 2 - 0.1, d / 2 - 0.02], ['gilt', x - 0.24, x + 0.24, 1.5, 2, d / 2 - 0.1, d / 2], ['iron', x - 0.13, x - 0.05, 1.74, 1.79, d / 2, d / 2 + 0.02], ['iron', x + 0.05, x + 0.13, 1.74, 1.79, d / 2, d / 2 + 0.02]); lockers.push([x, 0, 2.05]); }
+    return { w, d: d + 0.04, access: ['front'], hides: [], climbs: [], lockers, boxes };
+  },
+  tableCase() { // flat, with drawers of beetles; you fit underneath
+    const w = 1.9, d = 0.95;
+    return { w, d, access: ['front'], hides: [[0, 0]], climbs: [[0, 1.02, 0]], boxes: [...legs('cabinet', w, d, UNDER, 0.09), ['cabinet', -w / 2, w / 2, UNDER, 1.02, -d / 2, d / 2]] };
+  },
+
   // ---- Graveyard ----
   headstone(rng) {
     const w = pick(rng, [0.7, 0.85]), h = pick(rng, [0.95, 1.15, 1.3]);
@@ -173,6 +268,35 @@ export const SITE_PIECES = {
 };
 
 export const SITE_THEMES = {
+  // Arcade
+  aFoyer: [['claw', 'wall', 0, 1], ['bench', 'wall', 0, 1]],
+  aCorridor: [['games', 'wall', 0, 2], ['photoBooth', 'wall', 0, 1], ['claw', 'wall', 0, 1], ['hockey', 'wall', 0, 1]],
+  aStaff: [['lockers', 'wall', 1, 2], ['desk', 'wall', 1, 1], ['bench', 'wall', 0, 1]],
+  aPrizes: [['rack', 'wall', 1, 2], ['crate', 'wall', 1, 2], ['claw', 'wall', 0, 1]],
+  aRepair: [['workbench', 'wall', 1, 1], ['games', 'wall', 1, 1], ['statueMascot', 'wall', 0, 1]],
+  aGames: [['games', 'wall', 2, 4], ['hockey', 'floor', 1, 1], ['claw', 'wall', 1, 1], ['photoBooth', 'wall', 1, 1], ['statueMascot', 'wall', 0, 1]],
+  aParty: [['banquet', 'floor', 1, 2], ['statueMascot', 'wall', 1, 1], ['games', 'wall', 1, 2], ['photoBooth', 'wall', 0, 1]],
+  aFloor: [['games', 'rows', 3, 6], ['hockey', 'floor', 1, 2], ['prizeCounter', 'wall', 1, 1], ['games', 'wall', 1, 2], ['photoBooth', 'wall', 1, 1]],
+  aShow: [['bandstand', 'wall', 1, 1], ['banquet', 'rows', 2, 4], ['games', 'wall', 1, 2], ['plinth', 'floor', 0, 1], ['photoBooth', 'wall', 1, 1]],
+  // Theatre
+  pFoyer: [['bench', 'wall', 1, 2]],
+  pCorridor: [['tvSet', 'wall', 0, 1], ['lockers', 'wall', 0, 1], ['stand', 'wall', 0, 1], ['costumes', 'wall', 0, 1], ['bench', 'wall', 0, 1]],
+  pDressing: [['vanity', 'wall', 1, 2], ['tvSet', 'wall', 1, 1], ['costumes', 'wall', 0, 1], ['wardrobe', 'wall', 0, 1]],
+  pProps: [['rack', 'wall', 1, 1], ['crate', 'wall', 1, 2], ['tvSet', 'wall', 1, 1], ['flat', 'wall', 0, 1]],
+  pStudio: [['tvStack', 'wall', 1, 1], ['desk', 'wall', 1, 2], ['tvSet', 'floor', 1, 1], ['flat', 'wall', 1, 2], ['lockers', 'wall', 1, 1]],
+  pWardrobe: [['costumes', 'wall', 2, 3], ['vanity', 'wall', 1, 2], ['lockers', 'wall', 1, 1], ['tvSet', 'wall', 1, 1]],
+  pBar: [['reception', 'floor', 1, 1], ['sofa', 'wall', 1, 2], ['tvSet', 'wall', 1, 1], ['stand', 'wall', 0, 1]],
+  pStalls: [['stageBlock', 'wall', 1, 1], ['seats', 'rows', 6, 12], ['tvSet', 'wall', 1, 1], ['lockers', 'wall', 1, 1]],
+  pStage: [['flat', 'floor', 2, 3], ['tvStack', 'wall', 1, 1], ['stageBlock', 'floor', 0, 1], ['crateStack', 'floor', 1, 2], ['costumes', 'wall', 1, 1], ['tvSet', 'floor', 1, 1], ['lockers', 'wall', 1, 1]],
+  // Museum
+  mFoyer: [['statue', 'wall', 1, 2], ['bench', 'wall', 0, 1]],
+  mCorridor: [['statue', 'wall', 0, 1], ['showcase', 'wall', 0, 2], ['bench', 'wall', 0, 1], ['mummies', 'wall', 0, 1], ['tableCase', 'wall', 0, 1]],
+  mArchive: [['rack', 'wall', 1, 2], ['tableCase', 'wall', 1, 1], ['crate', 'wall', 0, 2]],
+  mGuard: [['lockers', 'wall', 1, 2], ['desk', 'wall', 1, 1], ['bench', 'wall', 0, 1]],
+  mGallery: [['showcase', 'wall', 2, 3], ['tableCase', 'floor', 1, 2], ['statue', 'wall', 1, 2], ['rope', 'floor', 0, 1], ['mummies', 'wall', 0, 1]],
+  mEgypt: [['mummies', 'wall', 2, 3], ['tableCase', 'floor', 1, 1], ['tableTomb', 'wall', 0, 1], ['showcase', 'wall', 1, 2], ['column', 'wall', 1, 2]],
+  mBones: [['skeleton', 'floor', 1, 1], ['showcase', 'wall', 1, 2], ['column', 'floor', 1, 2], ['plinth', 'floor', 0, 1], ['mummies', 'wall', 1, 1], ['tableCase', 'wall', 1, 1]],
+  mStatues: [['statue', 'rows', 3, 5], ['skeleton', 'floor', 1, 1], ['column', 'wall', 2, 4], ['tableCase', 'wall', 1, 2], ['mummies', 'wall', 1, 1]],
   // Hospital
   hWaiting: [['bench', 'wall', 1, 2]],
   hCorridor: [['gurney', 'wall', 1, 2], ['lockers', 'wall', 0, 1], ['bench', 'wall', 0, 2], ['sink', 'wall', 0, 1]],

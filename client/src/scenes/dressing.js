@@ -55,6 +55,20 @@ const WALLS = {
     if (rnd() < 0.3) { const u = r.from + rnd() * r.length, way = rnd() < 0.5 ? 1 : -1; r.put('chalk', u, 1.5, 0.5, 0.025, 0.066, 0.05); for (const a of [0.7, -0.7]) r.put('chalk', u + way * 0.18, 1.5 + (a > 0 ? 1 : -1) * way * -0.06 * (r.thin === 0 ? -1 : 1), 0.2, 0.025, 0.066, a); } // arrows, and they disagree
     if (r.length > 1.6 && rnd() < 0.1) { const u = (r.from + r.to) / 2; r.put('hole', u, 0.9, 0.8, 1.1, 0.064); for (let k = 0; k < 14; k++) r.put('stone', u + (rnd() - 0.5) * 1.1, 0.35 + rnd() * 1.1, 0.2, 0.08, 0.075, rnd() - 0.5); }
   },
+  arcade(r, rnd) {
+    r.put('band', (r.from + r.to) / 2, 1.1, r.length + 0.2, 0.07, 0.008); r.put('gilt', (r.from + r.to) / 2, 1.2, r.length + 0.2, 0.03, 0.008);
+    for (let u = r.from + 0.5 + rnd() * 2; u < r.to - 0.5; u += 1.8 + rnd() * 3) { const t = (rnd() - 0.5) * 0.16; r.put('paper', u, 1.75, 0.55, 0.78, 0.012, t); r.put(['game', 'game2', 'game3'][Math.floor(rnd() * 3)], u, 1.83, 0.47, 0.5, 0.016, t); r.put('paper', u, 1.83, 0.2, 0.2, 0.02, t + 0.785); } // posters, all of the same smile
+    if (rnd() < 0.3) for (let u = r.from + 0.2; u < r.to; u += 0.28) { const y = 2.55 - Math.abs(Math.sin(u * 1.6)) * 0.22; if (y < r.high - 0.1) r.put(['game', 'gilt', 'game2'][Math.floor(rnd() * 3)], u, y, 0.13, 0.13, 0.012, 0.785); } // bunting from somebody's birthday
+  },
+  theatre(r, rnd) {
+    const step = r.length / Math.max(1, Math.round(r.length / 1.15));
+    for (let u = r.from + step / 2; u < r.to; u += step) { r.put('frame', u - step / 2 + 0.03, 1.72, 0.045, 1.2, 0.022); r.put('skirting', u, 0.55, step * 0.72, 0.62, 0.016); }
+    for (let u = r.from + 0.5 + rnd() * 2; u < r.to - 0.4; u += 2 + rnd() * 3) if (rnd() < 0.7) { r.put('frame', u, 1.72, 0.62, 0.9, 0.03); r.put('paper', u, 1.72, 0.52, 0.8, 0.034); r.put('fabric', u, 1.82, 0.44, 0.46, 0.037); r.put('face', u, 1.86, 0.17, 0.24, 0.04); if (rnd() < 0.35) r.put('hole', u, 1.86, 0.19, 0.26, 0.043); } // tonight's star
+  },
+  museum(r, rnd) {
+    r.put('frame', (r.from + r.to) / 2, 2.3, r.length, 0.04, 0.03);
+    for (let u = r.from + 0.8 + rnd(); u < r.to - 0.6; u += 1.8 + rnd() * 2.2) { const w = 0.7 + rnd() * 0.5, h = 0.6 + rnd() * 0.4, y = 1.72, k = rnd(); r.put('gilt', u, y, w, h, 0.04); r.put('canvas', u, y, w - 0.1, h - 0.1, 0.044); if (k < 0.6) r.put('face', u + (rnd() - 0.5) * 0.2, y + 0.03, 0.16, 0.24, 0.047); else r.put('bone', u, y - 0.08, w * 0.5, 0.05, 0.047, rnd() - 0.5); r.put('paper', u + w / 2 + 0.14, 1.35, 0.13, 0.09, 0.012); if (rnd() < 0.14) for (const a of [0.7, 0.6, 0.8]) r.put('hole', u + a * 0.2 - 0.14, y, 0.02, h * 0.9, 0.05, a - 0.3); }
+  },
   graveyard(r, rnd) {
     if (rnd() < 0.6) { for (let u = r.from; u <= r.to; u += 0.2) { const bent = rnd() < 0.08 ? (rnd() - 0.5) * 0.3 : 0; r.put('iron', u, 0.95, 0.024, 1.9, 0.024, bent, 0.025); r.put('iron', u, 1.93, 0.045, 0.045, 0.02, 0.785, 0.027); } for (const y of [0.22, 1.62]) r.put('iron', (r.from + r.to) / 2, y, r.length, 0.045, 0.02, 0, 0.02); } else for (let u = r.from + rnd(); u < r.to; u += 1 + rnd() * 2.5) r.put('stone', u, 0.35 + rnd() * 0.5, 0.5 + rnd() * 0.3, 0.9, 0.06, (rnd() - 0.5) * 0.24);
     for (let u = r.from; u < r.to; u += 0.5 + rnd()) r.put('bark', u, rnd() * 1.6, 0.03, 0.8 + rnd() * 1.8, 0.05, (rnd() - 0.5) * 0.9);
@@ -86,6 +100,18 @@ const ROOMS = {
     }
     if (room.h > HEAD + 0.3) for (let k = 1.1; k < Math.max(room.w, room.d); k += 1.9) over('trim', k, 0.13, 0.34);
     for (let k = 0; k < 6; k++) lie('stone', 0.08 + rnd() * 0.14, 0.05 + rnd() * 0.025, 0.09);
+  },
+  arcade(room, rnd, { over, lie }) {
+    if (room.type !== 'corridor') for (let k = 1; k < Math.max(room.w, room.d); k += 2.4) over('conduit', k, 0.12, 0.12);
+    for (let k = 0; k < 9; k++) { const t = rnd(); if (t < 0.6) lie('paper', 0.05, 0.004, 0.11); else if (t < 0.85) lie('gilt', 0.03, 0.006, 0.03); else lie('paper', 0.21, 0.005, 0.3); } // tickets and tokens
+  },
+  theatre(room, rnd, { over, lie }) {
+    if (room.w * room.d > 24) for (let k = 0.9; k < Math.max(room.w, room.d); k += 2) over('beam', k, 0.22, 0.16);
+    for (let k = 0; k < 6; k++) if (rnd() < 0.7) lie(rnd() < 0.7 ? 'paper' : 'curtain', 0.21, 0.006, 0.3);
+  },
+  museum(room, rnd, { over, lie }) {
+    if (room.w * room.d > 24) for (let k = 1.2; k < Math.max(room.w, room.d); k += 2.4) over('trim', k, 0.16, 0.24);
+    for (let k = 0; k < 6; k++) { const t = rnd(); if (t < 0.5) lie('paper', 0.15, 0.005, 0.21); else if (t < 0.8) lie('stone', 0.05 + rnd() * 0.08, 0.04, 0.07); else lie('bone', 0.03, 0.03, 0.12 + rnd() * 0.2); }
   },
   graveyard(room, rnd, { box, lie }) {
     const x = room.w > room.d, l = Math.max(room.w, room.d);
@@ -143,14 +169,16 @@ const CRACK = 0, STAR = 1, DRIP = 2, RING = 3, MOULD = 4, CLAW = 5, HAND = 6, TA
 const LIKELY = { // on walls, on floors; the more often it is listed the more there are
   house: [[DRIP, DRIP, RING, CRACK, CLAW, SOOT, HAND], [RING, SCUFF, SCUFF, SOOT, BLOOD]], hospital: [[DRIP, MOULD, HAND, TALLY, CRACK, DRIP, UP], [BLOOD, SCUFF, SCUFF, RING, FEET]],
   construction: [[CRACK, CRACK, STAR, DRIP, SOOT], [FEET, FEET, RING, STAR, SCUFF]], tunnel: [[SOOT, SOOT, MOULD, DRIP, DRIP, CLAW, NAME], [SOOT, RING, SCUFF, MOULD]],
+  arcade: [[DRIP, SOOT, HAND, HAND, SCUFF, TALLY], [RING, RING, SCUFF, SCUFF, FEET, BLOOD]], theatre: [[DRIP, DRIP, SOOT, CRACK, HAND, UP], [SCUFF, SCUFF, RING, FEET, SOOT]], museum: [[CRACK, DRIP, CLAW, CLAW, STAR], [SCUFF, FEET, BLOOD, CLAW]],
   graveyard: [[MOULD, MOULD, DRIP, CRACK, CLAW], [LEAVES, LEAVES, LEAVES, SOOT]], hq: [[DRIP, SOOT, CRACK], [RING, SCUFF, SOOT, FEET]],
 };
 export function buildMarks(level, room, runs) {
   const kinds = LIKELY[level.site]; if (!kinds || room.type === 'lift') return null;
-  const rnd = seededRandom(((level.seed ?? 0) * 6037 + room.id * 313 + 5) >>> 0), pos = [], uv = [], list = [], bad = 0.5 + rnd() * 1.1; // some rooms had it worse
+  const rnd = seededRandom(((level.seed ?? 0) * 6037 + room.id * 313 + 5) >>> 0), pos = [], uv = [], list = [], bad = 0.5 + rnd() * 1.1; let words = rnd() < 0.3 ? 1 : 0; // some rooms had it worse
   const quad = (c, a, b, k) => { const u = (k % 4) / 4, v = 1 - Math.floor(k / 4) / 4 - 0.25, f = rnd() < 0.5 && ![NAME, GRAVE, UP].includes(k), i = pos.length / 3; for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(c[0] + a[0] * s + b[0] * t, c[1] + a[1] * s + b[1] * t, c[2] + a[2] * s + b[2] * t); uv.push(u + (0.01 + 0.98 * ((f ? -s : s) + 1) / 2) / 4, v + (0.01 + 0.98 * (t + 1) / 2) / 4); } list.push(i, i + 1, i + 2, i, i + 2, i + 3); };
   for (const r of runs) for (let n = Math.round(r.length * 0.5 * bad * (0.5 + rnd())); n > 0; n--) {
-    const k = kinds[0][Math.floor(rnd() * kinds[0].length)], half = Math.min(r.length / 2, [DRIP, CRACK, SOOT, MOULD].includes(k) ? 0.4 + rnd() * 0.75 : k === HAND ? 0.17 : 0.3 + rnd() * 0.2), tall = k === DRIP ? half * (1 + rnd()) : half;
+    let k = kinds[0][Math.floor(rnd() * kinds[0].length)]; if ((k === UP || k === NAME) && --words < 0) k = SOOT; // written once, in a room here and there
+    const half = Math.min(r.length / 2, [DRIP, CRACK, SOOT, MOULD].includes(k) ? 0.4 + rnd() * 0.75 : k === HAND ? 0.17 : 0.3 + rnd() * 0.2), tall = k === DRIP ? half * (1 + rnd()) : half;
     const u = r.from + half + rnd() * Math.max(0, r.length - 2 * half), y = k === DRIP ? r.high - tall : k === NAME || k === UP ? 1.95 : k === HAND || k === TALLY ? 1.1 + rnd() * 0.7 : tall + rnd() * Math.max(0, r.high - 2 * tall), t = [DRIP, NAME, UP, TALLY].includes(k) ? 0 : (rnd() - 0.5) * (k === HAND ? 0.8 : 3);
     const c = [0, y, 0], a = [0, Math.sin(t) * half, 0], b = [0, Math.cos(t) * tall, 0], way = r.thin === 0 ? -r.side : r.side; c[r.thin] = r.face + r.side * 0.004; c[r.long] = u; a[r.long] = Math.cos(t) * half * way; b[r.long] = -Math.sin(t) * tall * way; quad(c, a, b, k);
   }

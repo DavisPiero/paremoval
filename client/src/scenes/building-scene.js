@@ -322,7 +322,7 @@ function litRooms(level, lamp, range) {
   return out;
 }
 
-const RANGE = 13;
+const RANGE = 13, SWING = 7; // m: how far a lamp reaches, and how near a door must be to redraw its shadow
 function buildLamps(level, preset, scene, uniforms, place) {
   const colors = place.lampColors || LAMP_COLORS;
   const lamps = (level.lamps || []).map((l, i) => {
@@ -361,7 +361,7 @@ function buildLamps(level, preset, scene, uniforms, place) {
   const live = lamps.filter((l) => l.on), inRoom = new Map();
   for (const l of live) inRoom.set(l.room, [...(inRoom.get(l.room) || []), l]);
   const near = new Set();
-  let time = 0, check = 0;
+  let time = 0, check = 0, rest = 0;
 
   const safe = new Set((level.rooms || []).filter((r) => r.type === 'entrance' || r.type === 'lift').map((r) => r.id));
   return { lamps, update(dt, camera, moving, seen, monsters) {
@@ -418,11 +418,17 @@ function buildLamps(level, preset, scene, uniforms, place) {
         }
       } else if (s.lamp && near.has(s.lamp)) s.fade = Math.min(1, s.fade + dt * 2.5);
       // Doors swing through the light, so their shadow has to follow.
-      if (shadowSize && s.lamp && moving.some((l) => Math.hypot(l.hx - s.light.position.x, l.hz - s.light.position.z) < RANGE)) s.light.shadow.needsUpdate = true;
+      if (shadowSize && s.lamp && moving.some((l) => Math.hypot(l.hx - s.light.position.x, l.hz - s.light.position.z) < SWING)) s.stale = true;
       // Nothing this lamp can reach is in view: switch it off and save its shadow lookups.
       if (s.lamp && (!s.reach || s.reach.lamp !== s.lamp)) s.reach = { lamp: s.lamp, rooms: litRooms(level, s.lamp, RANGE) };
       const wanted = s.lamp && [...s.reach.rooms].some((id) => seen.has(id));
       s.light.intensity = wanted ? place.lamp * s.lamp.power * s.fade * s.lamp.level : 0;
+    }
+    // A lamp's shadow is six pictures. One lamp at a time, the nearest first, and not every frame:
+    // redrawing all of them for every step of a door was the stutter you felt walking through it.
+    if (shadowSize && (rest -= 1) <= 0) {
+      const next = lights.filter((s) => s.stale && s.light.intensity > 0).sort((a, b) => a.light.position.distanceToSquared(camera.position) - b.light.position.distanceToSquared(camera.position))[0];
+      if (next) { next.stale = false; next.light.shadow.needsUpdate = true; rest = 3; }
     }
   } };
 }
@@ -452,7 +458,8 @@ function addSky(scene) {
 }
 
 const WETTABLE = new Set(['tile', 'concrete', 'garage', 'earth', 'lino', 'checker', 'tread']);
-export function buildBuildingScene(level, preset, leaves) {
+export function buildBuildingScene(plan_, preset, leaves) {
+  const level = { ...plan_, boxes: plan_.boxes.filter((b) => b.kind !== 'hidden') }; // solid, and drawn by somebody else (screens.js)
   const place = PLACES[level.site] || PLACES.house, fog = place.fogColor ?? FOG;
   looks = { ...KINDS, ...place.kinds, edging: place.edging };
   finishes = pickFinishes(level);
@@ -475,14 +482,15 @@ export function buildBuildingScene(level, preset, leaves) {
 
   const materials = {};
   const split = splitByRoom(level), used = new Set([...split.flatMap(({ room, boxes }) => boxes.map((b) => lookOf(b, room.id).mat)), 'wood', lookOf({ kind: 'door' }).mat]);
-  for (const [name, s] of Object.entries(SURFACES)) {
-    if (!used.has(name)) continue;
-    const map = textures[name];
-    materials[name] = grimy(preset.rich === false
+  const surface = (name) => {
+    const s = SURFACES[name], map = textures[name];
+    const m = grimy(preset.rich === false
       ? new THREE.MeshLambertMaterial({ map, vertexColors: true })
       : new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 1, metalness: s.metal ?? 0, normalMap: textures.bumps(name), normalScale: new THREE.Vector2(s.bump, s.bump) }), shared, lampCount, maskLamps, preset.rich === false ? {} : { free: !!s.free, arm: textures.shade(name), rough: s.rough, wet: Math.max(s.wet || 0, WETTABLE.has(name) ? place.wet || 0 : 0), metal: s.metal === undefined ? 0 : 1 });
-    materials[name].shadowSide = THREE.DoubleSide; // stops lamp light leaking under walls
-  }
+    m.shadowSide = THREE.DoubleSide; // stops lamp light leaking under walls
+    return m;
+  };
+  for (const name of Object.keys(SURFACES)) if (used.has(name)) materials[name] = surface(name);
 
   // The whole building as bare shapes: depth and shadows.
   const whole = buildGeometry(level.boxes.filter((b) => b.kind !== 'sky'), 1, false, 0);
@@ -498,7 +506,7 @@ export function buildBuildingScene(level, preset, leaves) {
     const group = new THREE.Group(), groups = {};
     for (const box of boxes) (groups[lookOf(box, room.id).mat] ||= []).push(box);
     for (const [name, list] of Object.entries(groups)) {
-      const mesh = new THREE.Mesh(buildGeometry(list, SURFACES[name].metres, name === 'wood' || name === 'paintwood', origin, (b, ...of) => !b.drawn && skip(b, ...of), room.id), materials[name]);
+      const mesh = new THREE.Mesh(buildGeometry(list, SURFACES[name].metres, ['wood', 'paintwood', 'drawn'].includes(name), origin, (b, ...of) => !b.drawn && skip(b, ...of), room.id), materials[name]);
       mesh.name = `room-${room.id}-${name}`;
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
@@ -509,7 +517,7 @@ export function buildBuildingScene(level, preset, leaves) {
     scene.add(group);
     return { id: room.id, group, room };
   });
-  const doors = createDoors(scene, leaves, buildGeometry(leafBoxes, SURFACES.wood.metres, true, 0), materials[lookOf({ kind: 'door' }).mat]);
+  const doors = createDoors(scene, leaves, buildGeometry(leafBoxes, SURFACES[lookOf({ kind: 'door' }).mat].metres, true, 0), surface(lookOf({ kind: 'door' }).mat));
 
   // Just enough that a doorway a few steps away is a darker shape, not nothing.
   scene.add(new THREE.HemisphereLight(0x9a9cb8, 0x6c6a5a, place.ambient));
@@ -522,7 +530,8 @@ export function buildBuildingScene(level, preset, leaves) {
   const light = bounce(level, {
     sky: place.sky ? [0.05, 0.075, 0.085].map((v) => v * (place.moon ?? 1)) : [0, 0, 0],
     colorOf(b) { const k = lookOf(b); c.set(k.color).multiplyScalar(LIFT * 0.27 * (SURFACES[k.mat]?.dull ?? 1)); return [c.r, c.g, c.b].map((v) => Math.min(0.85, v)); },
-    lamps: [...lamps.lamps.filter((l) => l.on).map((l) => ({ x: l.pos.x, y: l.pos.y - 0.2, z: l.pos.z, r: l.color.r, g: l.color.g, b: l.color.b, power: place.lamp * l.power, range: RANGE, decay: 2 })), ...(level.spots3d || [])],
+    lamps: [...lamps.lamps.filter((l) => l.on).map((l) => ({ x: l.pos.x, y: l.pos.y - 0.2, z: l.pos.z, r: l.color.r, g: l.color.g, b: l.color.b, power: place.lamp * l.power, range: RANGE, decay: 2 })), ...(level.spots3d || []),
+      ...(level.site === 'arcade' ? level.screens.map((s, i) => ({ x: s.pos[0] + s.face[0] * 0.25, y: s.pos[1], z: s.pos[2] + s.face[1] * 0.25, r: [0.9, 0.5, 0.7][i % 3], g: [0.45, 0.6, 0.4][i % 3], b: [0.5, 1, 0.95][i % 3], power: 1.1, range: 4.5, decay: 2 })) : [])],
   });
   shared.level = light.level;
   return {

@@ -3,7 +3,7 @@
 // Bots cheat at walking (they are placed next to things) so this tests rules, not routes.
 import { loadPhysics } from '../shared/sim/physics.js';
 import { Job } from '../shared/sim/job.js';
-import { SITE_IDS, SITES } from '../shared/levels/sites.js';
+import { SITE_IDS, SITES, hostOf } from '../shared/levels/sites.js';
 import { GOODS, MONSTERS, MONSTER_IDS } from '../shared/constants/goods.js';
 import { ARMS, GUNS, RELICS } from '../shared/constants/weapons.js';
 import { Monster } from '../shared/sim/monsters.js';
@@ -66,7 +66,7 @@ for (const site of SITE_IDS) {
     // Left alone for a minute, monsters roam without leaving the building or breaking.
     p.hide = -2; p.pos.y = 0;
     const t0 = performance.now();
-    for (let t = 0; t < 3600; t++) { tick(job); steps++; for (const m of job.monsters) if (!Number.isFinite(m.x + m.z) || !(m.is.ghost ? Math.abs(m.x) < 60 && Math.abs(m.z) < 60 : job.sim.level.rooms.some((r) => m.x > r.x && m.x < r.x + r.w && m.z > r.z && m.z < r.z + r.d))) outside++; /* walls do not stop a ghost */ }
+    for (let t = 0; t < 3600; t++) { tick(job); steps++; for (const m of job.monsters) if (!Number.isFinite(m.x + m.z) || !(job.sim.level.rooms.some((r) => m.x > r.x && m.x < r.x + r.w && m.z > r.z && m.z < r.z + r.d))) outside++; }
     cost += performance.now() - t0;
     p.hide = -1;
     // In the first minutes, standing right next to one gets you nothing worse than a fright.
@@ -78,8 +78,9 @@ for (const site of SITE_IDS) {
     const spot = job.grid.at(job.cells.reduce((b, c) => { const [x, z] = job.grid.at(c), d = Math.abs(Math.hypot(x - m.x, z - m.z) - 4) + (job.grid.open(m.x, m.z, x, z) ? 0 : 50); return d < b[1] ? [c, d] : b; }, [0, 1e9])[0]);
     p.pos = { x: spot[0], y: 0.02, z: spot[1] };
     m.yaw = Math.atan2(-(p.pos.x - m.x), -(p.pos.z - m.z));
+    if (m.is.airs) { const s = job.sim.level.screens.find((o) => o.set && !job.grid.inSafe(o.front[0], o.front[2])), c = job.grid.at(job.cells.reduce((b, c) => { const [x, z] = job.grid.at(c), d = Math.abs(Math.hypot(x - s.front[0], z - s.front[2]) - 3); return d < b[1] ? [c, d] : b; }, [0, 1e9])[0]); p.pos = { x: c[0], y: 0.02, z: c[1] }; m.be('aired'); m.wait = 0; }
     let hunted = false; const full = p.health;
-    for (let t = 0; t < 600 && p.health === full; t++) { const [bx] = [Math.sin(t / 8)]; tick(job, { forward: bx > 0 ? 1 : -1, sprint: true, yaw: Math.atan2(m.x - p.pos.x, m.z - p.pos.z) }); /* back turned: the Grub fears the lamp */ hunted ||= m.state === 'hunt'; }
+    for (let t = 0; t < (m.is.airs ? 1500 : 600) && p.health === full; t++) { const [bx] = [Math.sin(t / 8)]; tick(job, { forward: bx > 0 ? 1 : -1, sprint: true, yaw: Math.atan2(m.x - p.pos.x, m.z - p.pos.z) }); /* back turned: the Grub fears the lamp */ hunted ||= m.state === 'hunt'; }
     if (hunted) chased++; if (p.health < full) caughtYou++;
     // Hiding unseen: it forgets you.
     job.monsters.length = 0;
@@ -98,7 +99,7 @@ for (const site of SITE_IDS) {
   check(`${n}: quota met, drives home paid`, met === runs, `${met} of ${runs}, quota ${Math.round((quota / total) * 100)}% of the loot, about $${Math.round(dollars / runs)}`);
   check(`${n}: left alone in the first minutes`, early === 0, early);
   check(`${n}: lockers let you in and out`, hid === runs, `${hid} of ${runs}`);
-  check(`${n}: ${MONSTERS[SITES[site].monster].name} hunts and hits`, chased === runs && caughtYou === runs, `${chased}, ${caughtYou} of ${runs}`);
+  check(`${n}: ${SITES[site].monsters.map((k) => MONSTERS[k].name).join(' or ')} hunts and hits`, chased === runs && caughtYou === runs, `${chased}, ${caughtYou} of ${runs}`);
   check(`${n}: monsters stay inside`, outside === 0, outside);
   check(`${n}: a step is cheap`, cost / steps < 1, `${(cost / steps).toFixed(3)} ms`);
 }
@@ -233,6 +234,23 @@ for (const site of SITE_IDS) {
   check('nobody is ever thrown into a wall', !bad, bad);
   job.removePlayer(1); check('if the carrier leaves you are dropped', !b.carriedBy); job.dispose(); house.dispose();
 }
+// The one in the tunnels comes when you look at it; the one in the graveyard smells blood.
+{
+  const { clearLine } = await import('../shared/sim/interact.js'), tries = { calm: 0, came: 0, clean: 0, smelled: 0 };
+  for (const seed of [1, 3, 5, 7]) for (const site of ['tunnel', 'graveyard']) {
+    const job = new Job(R, { seed, quick: true, start: { kind: 'site', site, seed, danger: 1 } }), p = job.addPlayer('me', {}); for (let i = 0; i < 40; i++) tick(job);
+    job.mood.calm = 0; const m = job.monsters[0], dark = site === 'tunnel', spots = job.cells.map((c) => job.grid.at(c)); let pick = null;
+    for (const a of spots.filter((_, i) => i % 23 === 0)) { for (const b of spots.filter((_, i) => i % 17 === 0)) { const d = Math.hypot(a[0] - b[0], a[1] - b[1]), clear = clearLine(job.sim, { x: a[0], y: 1.5, z: a[1] }, { x: b[0], y: 1.2, z: b[1] }) && clearLine(job.sim, { x: a[0], y: 1.5, z: a[1] }, { x: b[0], y: 0.6, z: b[1] }); if (d > 8.5 && d < 12 && clear === dark) { pick = [a, b]; break; } } if (pick) break; }
+    const [[x, z], [mx, mz]] = pick, hold = (n, input) => { for (let i = 0; i < n; i++) { if (m.state === 'roam' && !m.curious) { Object.assign(m, { x: mx, z: mz, rest: 9, goal: null }); if (!dark) m.yaw = Math.atan2(x - mx, z - mz); } tick(job, input); if (p.health < 40) p.health = 40; } };
+    p.pos = { x, y: 0.02, z }; p.vel = { x: 0, y: 0, z: 0 }; const at = Math.atan2(-(mx - x), -(mz - z));
+    if (dark) { hold(180, { yaw: at + Math.PI, pitch: 0 }); if (m.state === 'roam') tries.calm++; hold(150, { yaw: at, pitch: 0 }); if (['notice', 'hunt', 'gloat'].includes(m.state)) tries.came++; }
+    else { hold(120, {}); if (m.state === 'roam' && !m.curious) tries.clean++; p.health = 30; hold(60, {}); if (m.curious || m.state !== 'roam') tries.smelled++; }
+    job.dispose();
+  }
+  check('Tunnel Dweller: leaves you be if you look away', tries.calm === 4, `${tries.calm} of 4`); check('Tunnel Dweller: comes when you look', tries.came === 4, `${tries.came} of 4`);
+  check('Wendigo: does not smell you unhurt', tries.clean === 4, `${tries.clean} of 4`); check('Wendigo: smells you hurt, through walls', tries.smelled === 4, `${tries.smelled} of 4`);
+}
+
 // Every gun and every artifact, on a monster that stands still.
 {
   const setup = (relic = 'none', kind = 'lodger') => {

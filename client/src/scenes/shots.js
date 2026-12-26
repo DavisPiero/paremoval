@@ -97,6 +97,7 @@ export function createShots(scene, preset) {
         sparks(p, 22, VIOLET, { fast: 3 });
         const m = e[4] && monsters.reduce((a, o) => (!a || Math.hypot(o.x - p.x, o.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? o : a), null);
         if (m) { const { root } = makeArm('nail', mats); if (dir) root.quaternion.setFromUnitVectors(v.set(0, 0, -1), dir); root.scale.setScalar(1.3); scene.add(root); stuck.push({ root, id: m.id, x: (p.x - m.x) * 0.3, y: Math.min(p.y - m.y, 1.5), z: (p.z - m.z) * 0.3, age: 0 }); puff(p, 4, 0.5); }
+      } else if (what === 'slam') { const p = near(e[1], e[2], e[3]); sparks(p, 18, HOT, { fast: 4 }); puff(p, 16, 1.5, 1.1, 1.4);
       } else if (what === 'land') { const p = near(e[1], e[2], e[3]); for (const b of flying) if (b.kind === 'launcher') end(b); sparks(p, 14, HOT, { fast: 3 }); puff(p, 4, 0.7); } else if (what === 'thump') {
         const p = near(e[1], e[2], e[3]); sparks(p, e[0] === 'horn' ? 34 : 14, VIOLET, { fast: e[0] === 'horn' ? 5 : 3 }); if (e[0] === 'horn') { const m = blasts.reduce((a, b) => (a.age > b.age ? a : b)); m.age = 0.12; m.position.copy(p); m.visible = true; puff(p, 5, 0.9); }
       } else if (what === 'dig' || what === 'rise') { const p = near(e[1], 0.15, e[3]); hole(e[1], e[3], what === 'dig' ? 0.62 : 0.7); sparks(p, 40, VIOLET, { fast: 3.4, up: 4, long: 0.7 }); puff(p, 14, 1.3, 1, 1.7); }

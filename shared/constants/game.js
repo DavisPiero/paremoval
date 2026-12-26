@@ -130,18 +130,26 @@ export const CART = {
 
 // How monsters behave as a whole. See shared/sim/director.js.
 export const HUNT = {
-  calm: [120, 95, 70],   // s they leave you alone, by danger
+  calm: [80, 62, 48],     // s they leave you alone, by danger
   keepAway: 9,           // m they keep from you until then
   knows: 0.6,            // s it still guesses right after losing sight of you
   searchTime: 20,        // s it looks around where it lost you
-  hintEvery: 24,         // s without contact before one is told roughly where you are
+  hintEvery: 19,         // s without contact before one is told roughly where you are
   hintOff: [5, 11],      // m: how wrong that is
-  tension: 30,           // s of being hunted before they back off
-  relief: 28,            // s they then stay away
+  tension: 38,           // s of being hunted before they back off
+  relief: 20,            // s they then stay away
   reach: 1.7,            // s from the Lodger touching your locker to its hand closing
   baitNear: 2.4,         // m: loot this close to a set trap is bait
   baitSmell: 24,         // m from which bait draws a wandering monster; an empty trap only gets a sniff
-  baitEvery: 0.45,       // chance that its next walk goes to bait in range
+  baitEvery: 0.55,       // chance that its next walk goes to bait in range
+  turn: 11,              // s one of two hunts you before the other takes over
+  apart: [8.5, 13.5],    // m the one that waits its turn keeps from you
+  creep: 0.5,            // chance that one you have not seen follows you quietly first
+  patience: 6.5,         // s you can stare at the mascot before he comes anyway
+  stared: 1.3,           // s of being looked at before the Dweller comes
+  smell: 26,             // m from which the Wendigo smells somebody who is nearly dead
+  aired: [8, 16],        // s the girl stays in the televisions between visits
+  out: 17,               // s she can stand being outside
   reel: 1.8,             // s it staggers if you burst out in its face
 };
 

@@ -5,7 +5,7 @@ import { Vector3 } from 'three';
 import { JOB, THROW } from '../../../shared/constants/game.js';
 import { GOODS, MONSTERS } from '../../../shared/constants/goods.js';
 import { ARMS, RELICS, SLOTS } from '../../../shared/constants/weapons.js';
-import { SITES } from '../../../shared/levels/sites.js';
+import { SITES, hostOf } from '../../../shared/levels/sites.js';
 import { haul } from '../../../shared/sim/interact.js';
 
 const $ = (id) => document.getElementById(id);
@@ -31,7 +31,7 @@ export function createHud() {
       }
       const next = view.contracts[view.chosen];
       if (!next) return ['On the road', '', wait];
-      const s = SITES[next.site], m = MONSTERS[s.monster];
+      const s = SITES[next.site], m = MONSTERS[hostOf(next.site, next.seed)];
       return [`To: ${s.name}`, `Quota ${cash(next.quota)}\nReported on site: ${m.name}\n${m.tip}`, wait];
     }
     const lift = view.site?.lift;
@@ -59,6 +59,9 @@ export function createHud() {
     get hurt() { return hurt; }, get money() { return money ?? 0; },
     // Black over everything while a place is built.
     cover(on) { $('cover').classList.toggle('on', on); },
+    // The loading screen. place: what comes, tip: something worth knowing there, or null when it is over.
+    loading(place, tip = '') { $('loading').hidden = place === null; if (place !== null) { $('loading-place').textContent = place; $('loading-tip').textContent = tip; } },
+    loaded(share, what) { $('loading-fill').style.transform = `scaleX(${share})`; $('loading-what').textContent = what; },
     // off: a station is open. reach: something is coming in through the locker door.
     update(dt, { view, me, cur, target, mate = '', crew, level, off = false, reach = false, slats = false, camera = null, slot = 0, scope = false, hits = 0, map = false }) {
       clock += dt;

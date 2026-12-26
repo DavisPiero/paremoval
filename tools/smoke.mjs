@@ -28,7 +28,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 
   await page.goto(`${url}?test&mute&debug&level=yard`);
-  await page.waitForFunction(() => window.__game, null, { timeout: 30000 });
+  await page.waitForFunction(() => window.__game && !window.__game.busy, null, { timeout: 90000 });
   await page.waitForTimeout(1500);
   const fps = await page.evaluate(() => window.__game.fps());
   ok(fps > 0, `renders frames (${fps.toFixed(0)} fps in software rendering)`);
@@ -96,7 +96,7 @@ try {
   ok(/fps\s+\d+/.test(panel), 'performance panel shows fps');
 
   await page.goto(`${url}?test&mute&seed=7`);
-  await page.waitForFunction(() => window.__game, null, { timeout: 30000 });
+  await page.waitForFunction(() => window.__game && !window.__game.busy, null, { timeout: 90000 });
   await page.waitForTimeout(1500);
   const b0 = await page.evaluate(() => window.__game.state());
   await page.keyboard.down('KeyW');
@@ -124,12 +124,12 @@ try {
   await page.close(); // software drawing is slow: one game at a time
 
   // Every kind of place loads and draws.
-  for (const site of ['hospital', 'construction', 'tunnel', 'graveyard']) {
+  for (const site of ['hospital', 'construction', 'tunnel', 'arcade', 'theatre', 'museum', 'graveyard']) {
     const p = await browser.newPage({ viewport: { width: 640, height: 360 } });
     p.on('pageerror', (e) => errors.push(`${site}: ${e.message}`));
     p.on('console', (m) => { if (m.type() === 'error') errors.push(`${site}: ${m.text()}`); });
     await p.goto(`${url}?test&mute&graphics=low&seed=3&site=${site}`);
-    const up = await p.waitForFunction(() => window.__game?.draws() > 10 && window.__game.monsters().length > 0, null, { timeout: 30000 }).then(() => true, () => false);
+    const up = await p.waitForFunction(() => window.__game && !window.__game.busy && window.__game.draws() > 10 && window.__game.monsters().length > 0, null, { timeout: 90000 }).then(() => true, () => false);
     ok(up, `${site} loads, with a monster in it`);
     await p.close();
   }
@@ -139,7 +139,7 @@ try {
   job.on('pageerror', (e) => errors.push(`job: ${e.message}`));
   job.on('console', (m) => { if (m.type() === 'error') errors.push(`job: ${m.text()}`); });
   await job.goto(`${url}?test&mute&graphics=low`);
-  await job.waitForFunction(() => window.__game, null, { timeout: 30000 });
+  await job.waitForFunction(() => window.__game && !window.__game.busy, null, { timeout: 90000 });
   // Stands at `from`, looks at `at`, waits for that prompt, and presses E.
   const is = (fn, arg, ms = 6000) => job.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
   const press = async (from, at, want, key = 'KeyE') => {

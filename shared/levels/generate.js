@@ -43,7 +43,7 @@ function attempt(seed, site, rng) {
   const links = planDoors(plan, rng);
   if (!links) return null;
 
-  const out = { boxes: [], hides: [], climbs: [], routes: [], lamps: [], lockers: [] };
+  const out = { boxes: [], hides: [], climbs: [], routes: [], lamps: [], lockers: [], screens: [], figures: [] };
   const decks = {};
   const rooms = plan.rooms.map((r, id) => describeRoom(r, id, plan, decks, rng, S));
   const doors = buildShell(plan, rooms, links, out, rng, S);
@@ -59,7 +59,7 @@ function attempt(seed, site, rng) {
     spawn: lift.spawn, seats: [[-1, 0.7], [1, 0.7], [-1, -0.4], [1, -0.4]], spawnYaw: 0,
     boxes: out.boxes,
     rooms: rooms.map(({ id, type, theme, x, z, w, d, h, sky }) => ({ id, type, theme, x, z, w, d, h, sky })),
-    doors, hides: out.hides, climbs: out.climbs, routes: out.routes, lamps: out.lamps,
+    doors, hides: out.hides, climbs: out.climbs, routes: out.routes, lamps: out.lamps, screens: out.screens, figures: out.figures,
   };
 }
 
@@ -421,6 +421,12 @@ function furnish(room, doors, out, rng) {
       const [px, pz] = turn(q, u, v), [fx, fz] = turn(q, 0, 1), away = piece.d / 2 - v + 0.55;
       out.lockers.push({ pos: [r4(x + px), 0, r4(z + pz)], face: [fx + 0, fz + 0], front: [r4(x + px + fx * away), 0, r4(z + pz + fz * away)], h, room: room.id });
     }
+    // Glass that shows something. set: a television, which somebody can climb out of.
+    for (const [u, y, v, wide, high, set] of piece.screens || []) {
+      const [px, pz] = turn(q, u, v), [fx, fz] = turn(q, 0, 1), away = piece.d / 2 - v + 0.6;
+      out.screens.push({ pos: [r4(x + px), y, r4(z + pz)], face: [fx + 0, fz + 0], front: [r4(x + px + fx * away), 0, r4(z + pz + fz * away)], wide, high, set: !!set, room: room.id });
+    }
+    for (const [u, y, v] of piece.figures || []) { const [px, pz] = turn(q, u, v), [fx, fz] = turn(q, 0, 1); out.figures.push({ pos: [r4(x + px), y, r4(z + pz)], yaw: Math.atan2(-fx, -fz), room: room.id }); }
     for (const [u, v] of piece.hides) { const [px, pz] = turn(q, u, v); out.hides.push({ pos: [r4(x + px), 0, r4(z + pz)], room: room.id }); }
     for (const [u, y, v] of piece.climbs) { const [px, pz] = turn(q, u, v); addClimb(x + px, y, z + pz); }
     return true;

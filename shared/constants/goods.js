@@ -8,6 +8,9 @@ export const LOOT = {
   hospital: [['scope', 'Microscope', 1, 60, 110], ['heart', 'Heart monitor', 3, 130, 210], ['organ', 'Organ jar', 1, 50, 100], ['pills', 'Pill crate', 2, 70, 130], ['skull', 'Teaching skull', 1, 40, 80], ...COMMON],
   construction: [['drill', 'Power drill', 1, 40, 90], ['copper', 'Copper coil', 2, 80, 140], ['safe', 'Site safe', 3, 140, 230], ['blueprint', 'Blueprints', 1, 30, 80], ['jack', 'Gold helmet', 1, 70, 130], ...COMMON],
   tunnel: [['crystal', 'Strange crystal', 1, 70, 140], ['valve', 'Brass valve', 2, 60, 110], ['lantern', 'Miner\'s lantern', 1, 40, 80], ['ore', 'Ore cart lump', 3, 130, 210], ['fossil', 'Fossil', 1, 50, 110], ...COMMON],
+  arcade: [['plush', 'Prize bear', 1, 30, 80], ['tokens', 'Token bucket', 2, 80, 140], ['trophy', 'High score cup', 1, 60, 120], ['machine', 'Claw machine head', 3, 140, 220], ['records', 'Jukebox records', 1, 40, 90], ...COMMON],
+  theatre: [['mask2', 'Stage mask', 1, 50, 110], ['costume', 'Star\'s costume', 2, 70, 130], ['reel', 'Film reel', 1, 50, 100], ['camera', 'Studio camera', 3, 140, 220], ['opera', 'Opera glasses', 1, 40, 90], ...COMMON],
+  museum: [['tooth', 'Dinosaur tooth', 1, 60, 120], ['amber', 'Bug in amber', 1, 70, 130], ['vase2', 'Greek vase', 2, 80, 150], ['egg', 'Fossil egg', 3, 150, 240], ['coin', 'Tray of coins', 1, 50, 110], ...COMMON],
   graveyard: [['urn', 'Burial urn', 1, 50, 110], ['ring', 'Grave rings', 1, 60, 120], ['bust', 'Marble bust', 3, 130, 210], ['skull', 'Someone\'s skull', 1, 40, 80], ['candle', 'Candelabra', 2, 70, 130], ...COMMON],
 };
 export const GOODS = Object.fromEntries([
@@ -31,9 +34,14 @@ export const ownedOf = (view, id) => (SHOP[id].kit ? view.kits : view.up[id] || 
 export const MONSTERS = {
   lodger: { name: 'The Lodger', tip: 'The only one that reaches into lockers. If the door creaks, burst out.', walk: 1.9, run: 6.1, see: 16, hear: 1, hit: 22, tall: 2.3, strength: 100, value: 300, reaches: true },
   matron: { name: 'The Matron', tip: 'Her wounds do not heal. No first aid kit will bring that health back.', walk: 1.7, run: 6.4, see: 18, hear: 0.8, hit: 30, tall: 2.1, strength: 110, value: 380, wounds: true },
-  foreman: { name: 'The Foreman', tip: 'Blind. Hears everything. Stand still or crouch.', walk: 2.1, run: 7.6, see: 0, hear: 1.7, hit: 32, tall: 2.4, strength: 140, value: 400, heavy: true },
-  grub: { name: 'The Grub', tip: 'Hates your light. Never turn your back on it.', walk: 2.6, run: 7.2, see: 14, hear: 1.2, hit: 19, tall: 0.9, strength: 90, value: 250, shy: true },
-  mourner: { name: 'The Mourner', tip: 'Slow, but it walks through walls.', walk: 1.3, run: 3.7, see: 22, hear: 1, hit: 25, tall: 2.2, strength: 100, value: 340, ghost: true },
+  nun: { name: 'The Sister', tip: 'Under the veil she can barely see. Once it is off, she does not lose you.', walk: 1.6, run: 6.2, see: 7, bareSee: 24, keeps: 3.2, hear: 1.3, hit: 28, tall: 2.1, strength: 110, value: 400 },
+  foghorn: { name: 'Foghorn', tip: 'Deaf, but he sees a long way. His siren tells the others where you are.', walk: 2.1, run: 7.3, see: 24, hear: 0, hit: 32, tall: 2.45, strength: 140, value: 420, heavy: true, loud: true },
+  grub: { name: 'The Grub', tip: 'Hates your light. Never turn your back on it.', walk: 2.6, run: 7.2, see: 14, hear: 1.2, hit: 19, tall: 0.78, strength: 90, value: 250, shy: true },
+  mascot: { name: 'Uncle Barnaby', tip: 'He only moves when nobody looks at him. He does not like being stared at for long.', walk: 2.2, run: 8, see: 18, hear: 1, hit: 34, tall: 2.35, strength: 130, value: 460, still: true },
+  rerun: { name: 'The Rerun', tip: 'She comes out of the televisions. When one starts to hiss, get away from it.', walk: 2, run: 5.7, see: 15, hear: 1, hit: 28, tall: 1.8, strength: 100, value: 430, airs: true },
+  exhibit: { name: 'The Exhibit', tip: 'Charges in a straight line and turns badly. Step aside and let it hit the wall.', walk: 2, run: 5, see: 17, hear: 0.9, hit: 34, tall: 2, strength: 130, value: 480, charges: true },
+  dweller: { name: 'The Tunnel Dweller', tip: 'Two red lights in the dark. Do not look at them for long: that is what brings it.', walk: 1.9, run: 6.3, see: 7, hear: 0.6, hit: 26, tall: 1.5, strength: 105, value: 360, stared: true },
+  wendigo: { name: 'The Withered Wendigo', tip: 'It smells blood. The more hurt you are, the further it finds you and the faster it runs.', walk: 1.9, run: 5.5, see: 19, hear: 0.9, hit: 28, tall: 2.5, strength: 135, value: 450, smells: true },
 };
 export const MONSTER_IDS = Object.keys(MONSTERS);
 

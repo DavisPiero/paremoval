@@ -95,3 +95,12 @@ One line each: date, decision, reason.
 - 2026-12-26: Bolts are flown by the rules and drawn separately along the same line; only the trigger is predicted, so a shot never waits for the server. `PROTOCOL` is 7.
 - 2026-12-26: Traps are ember and white-hot instead of green (David). Green is for health and screens.
 - 2026-12-26: Weapons light the room with the lamp's bounce light, not lights of their own: an extra light costs frames even when unused.
+- 2026-12-26: Three new places at once: arcade, theatre, museum (David), each with its own monster, rooms and loot.
+- 2026-12-26: The Foreman became Foghorn: deaf but sees far (David). Noise is safe near him, being seen is not.
+- 2026-12-26: Two monsters never hunt the same person at once; they take turns (David: both at once was too much).
+- 2026-12-26: The Withered Wendigo replaced the Mourner, which is gone from the game with its walking through walls (David). It is still in git before 0.11.0.
+- 2026-12-26: The tunnels have the Grub or the Tunnel Dweller, both on harder contracts (David: in addition to the Grub).
+- 2026-12-26: Uncle Barnaby wears a paper party hat, not the top hat of the reference pictures, so he stays our own design.
+- 2026-12-26: Shocks skip the "hush" and go through a limiter: about 20 dB over the quiet, never above the cap.
+- 2026-12-26: Recordings of commercial pinball machines were left out although the recordings are CC0: the music in them is not ours to use.
+- 2026-12-26: Everything is loaded and drawn once behind a loading screen, and only one lamp casts a shadow at a time. That is what removed the freezes.

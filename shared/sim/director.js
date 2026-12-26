@@ -6,6 +6,7 @@
 import { HUNT, TICK_DT } from '../constants/game.js';
 import { clearLine } from './interact.js';
 import { eyeOf } from './math.js';
+import { yieldTo } from './monsters.js';
 
 const flat = (m, p) => Math.hypot(m.x - p.pos.x, m.z - p.pos.z);
 
@@ -45,7 +46,7 @@ export class Director {
   step() {
     const { job } = this, { monsters, rng } = job, prey = this.prey(), dt = TICK_DT;
     if (!monsters.length) return;
-    const free = monsters.filter((m) => m.state === 'roam');
+    const free = monsters.filter((m) => m.state === 'roam' && !m.is.still);
     if (this.calm > 0) {
       if ((this.calm -= dt) <= 0) { this.calm = 1; this.wake(); return; }
       if ((this.watch -= dt) > 0 || !prey.length || !free.length) return;
@@ -61,12 +62,17 @@ export class Director {
       }
       return;
     }
+    // Two of them take turns: after a while the one that waited comes, and this one falls back.
+    for (const m of monsters) if (m.state === 'hunt' && m.after > HUNT.turn) {
+      const next = monsters.find((o) => o !== m && o.state === 'prowl' && o.target === m.target), p = job.sim.players.get(m.target);
+      if (next && p && flat(m, p) > 2.5 && flat(next, p) < 20) { yieldTo(m, next, job); break; }
+    }
     if (this.relief > 0) { this.relief -= dt; return; }
-    const hunting = monsters.some((m) => m.state === 'hunt' || m.state === 'reach'), close = prey.some((p) => monsters.some((m) => m.state !== 'dazed' && flat(m, p) < 7));
+    const hunting = monsters.some((m) => ['hunt', 'reach', 'windup', 'charge', 'creep'].includes(m.state)), close = prey.some((p) => monsters.some((m) => m.state !== 'dazed' && flat(m, p) < 7));
     this.tension = Math.max(0, this.tension + dt * (hunting ? 1 : close ? 0.5 : -0.5));
     if (this.tension > HUNT.tension && !monsters.some((m) => m.state === 'hunt' && prey.some((p) => flat(m, p) < 6))) {
       this.tension = 0; this.relief = HUNT.relief; this.hint = 5;
-      for (const m of monsters) if (['roam', 'search', 'hunt', 'lurk'].includes(m.state)) { m.be('roam'); m.target = null; m.goal = this.pick(); m.field = null; m.rest = 0; }
+      for (const m of monsters) if (['roam', 'search', 'hunt', 'lurk', 'prowl', 'creep'].includes(m.state)) { m.be('roam'); m.target = null; m.goal = this.pick(); m.field = null; m.rest = 0; }
       return;
     }
     if (hunting) { this.hint = HUNT.hintEvery * 0.6; return; }

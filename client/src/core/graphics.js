@@ -38,6 +38,7 @@ export function createRenderer(canvas, chosen) {
   const preset = presetFor(chosen);
   // No antialiasing on the canvas itself: post.js antialiases the picture it draws into.
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.localClippingEnabled = true; // she is only drawn from the glass outwards (monsters.js)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, preset.pixelRatio));
   renderer.shadowMap.enabled = preset.shadows;
   renderer.shadowMap.type = THREE.PCFShadowMap; // already soft-edged in this Three.js version
