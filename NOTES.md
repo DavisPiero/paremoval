@@ -1,8 +1,8 @@
 # Hand-off (2026-12-26, seventh session)
 
-**Done:** session 2 of the polish plan, on branch `session-2-throwing`. Not merged: David has not signed off.
+**Done:** session 2 of the polish plan, signed off, merged to main and pushed.
 
-**Next:** David's notes on it, sign-off, then put the server online (`render.yaml`) for a first playtest, then session 3 (sounds).
+**Next:** session 3: bowling, bait and the cart ride, then sounds. The server still has to go online (`render.yaml`) before a first playtest.
 Ask the two open questions in STATE.md first.
 
 **Worth knowing**

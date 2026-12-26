@@ -1,17 +1,22 @@
 # PAREMOVAL: state
 
-_Updated 2026-12-26 (polish session 2 built, version 0.7.0, on branch `session-2-throwing`, waiting for David's sign-off)._
+_Updated 2026-12-26 (polish session 2 signed off and merged, version 0.7.0)._
 
 ## Where we are
-Live at https://davispiero.github.io/paremoval/ (0.6.0, published from main). New in 0.7.0: throwing things and friends,
+Live at https://davispiero.github.io/paremoval/ (published from main). New in 0.7.0: throwing things and friends,
 a new trapping animation, a smoother cart, your own face beside your health, and new menu, pause and settings
 screens. **The live site has no multiplayer until the server is online.**
 
 ## The polish plan (David's list, approved 2026-12-26)
 1. **Done:** lamp, damage, character, face display, crouch, character animations.
-2. **Built, to be signed off:** throwing, carrying friends, trapping, cart, quiet start, own face, menus, settings, four quality levels, mods.
-   Then put the server online and hold a **first playtest**.
-3. **Next.** Sounds: free ones (CC0, check each licence), on a page where David keeps or rejects each.
+2. **Done:** throwing, carrying friends, trapping, cart, quiet start, own face, menus, settings, four quality levels, mods.
+   Still to do from it: put the server online and hold a **first playtest**.
+3. **Next.** More fun with throwing (David picked all three on 2026-12-26):
+   - **Bowling:** a thrown friend knocks a monster over.
+   - **Bait:** thrown loot makes a noise where it lands, and monsters go to look.
+   - **Cart ride:** throw a friend into the cart and push them.
+
+   Then sounds: free ones (CC0, check each licence), on a page where David keeps or rejects each.
 4. Places: building events (power cut first, then flooding, a moving elevator), a layout recipe each, lockers with their own view, fog and light beams (with a switch in the settings). No shaft in the graveyard.
 5. Revive by dragging (alone: quota +10%), weapons that drain the battery, artefacts, shop tabs.
 6. Monsters: remodel five, add five, animate all. The Grub eats loot you put down.

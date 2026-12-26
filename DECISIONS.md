@@ -73,3 +73,4 @@ One line each: date, decision, reason.
 - 2026-12-26: Lettering is Jersey 10 (free, OFL). Pixelify Sans was tried first and dropped: its 4 looked like a 9, which is no good for money.
 - 2026-12-26: The trap borrows the lamp's bounce light instead of having its own: an extra light made Medium about a fifth slower even with no trap about.
 - 2026-12-26: The quiet start is 120, 95 or 70 s by danger (was 150, 120, 90) (David).
+- 2026-12-26: Polish session 2 signed off (David). Session 3 starts with three new uses for throwing: bowling a monster over with a friend, loot as bait, and riding in the cart.
