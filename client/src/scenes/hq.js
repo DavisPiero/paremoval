@@ -83,7 +83,7 @@ export function createHq(level, scene, preset) {
   const keeper = createWorker({ outfit: { color: 7, hat: 6 } }, preset);
   scene.add(keeper.root);
   const [kx, ky, kz] = level.keeper;
-  const pose = (x, y, z, yaw) => ({ x, y, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0, mode: 'walk', grounded: true, crouched: false, light: false, landings: 0, landedSpeed: 0, climb: 0 });
+  const pose = (x, y, z, yaw) => ({ x, y, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0, mode: 'walk', grounded: true, crouched: false, landings: 0, landedSpeed: 0, climb: 0 });
   const keeps = pose(kx, ky, kz, -Math.PI / 2);
 
   // ---- Your locker, and the ones that aren't ----

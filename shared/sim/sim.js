@@ -96,9 +96,9 @@ export class Sim {
       vx: p.vel.x, vy: p.vel.y, vz: p.vel.z,
       yaw: p.yaw, pitch: p.pitch,
       grounded: p.grounded, landedSpeed: p.landedSpeed, landings: p.landings,
-      mode: p.mode, crouched: p.crouched, light: p.light,
+      mode: p.mode, crouched: p.crouched,
       climb: p.climb ? p.climb.time / p.climb.duration : 0,
-      hide: p.hide, out: p.out, zapping: p.zapping, health: p.health, battery: p.battery, pushing: !!p.push, push: p.push, vault: !!p.climb?.vault, rise: p.climb?.rise || 0,
+      hide: p.hide, out: p.out, zapping: p.zapping, health: p.health, hurt: this.tick - p.hitTick < 55, weak: p.health < 35, battery: p.battery, pushing: !!p.push, push: p.push, vault: !!p.climb?.vault, rise: p.climb?.rise || 0,
       seq: p.lastSeq,
     };
   }

@@ -56,3 +56,11 @@ One line each: date, decision, reason.
 - 2026-12-26: Only the Lodger can get at you in a locker, and bursting out in time knocks it over. A hiding place nothing can touch is not scary, one that always fails is not a hiding place.
 - 2026-12-26: Loot is priced to fit the quota of each contract, so there is always enough and never a fortune.
 - 2026-12-26: Every sound is made in code. No files to download, nothing to license, and ?mute never even starts the sound engine.
+- 2026-12-26: The suit lamp has no switch and no key (David). Climbing into a locker used to turn it off and nothing turned it back on. It now depends only on whether you are in a locker.
+- 2026-12-26: The Grub's rule is now "never turn your back on it", since the lamp can't be off. It gets a new one (eats loot you put down) with the other monsters.
+- 2026-12-26: Monsters hit about a third softer: 19 to 32 of 100 instead of 28 to 50 (David).
+- 2026-12-26: The helmet front is a pixel display with 15 faces (David). Friends' faces come from what they are doing, plus two new signals from the server: just hit, and badly hurt. `PROTOCOL` is 4.
+- 2026-12-26: Crouching slides the body up through the collar into the helmet (David's idea), done on the graphics chip, instead of squashing the whole figure.
+- 2026-12-26: Work follows David's big polish list in seven sessions; pictures come before big builds, because the character, screens and look were each redone after he first saw them finished.
+- 2026-12-26: Polish session 1 signed off (David). Quota and monster payouts feel right, so they stay.
+- 2026-12-26: Q will be the throw button for everything carried, friends too, further the longer you hold it (David). Building events are in. Face emotes, cursed loot and dares were offered and not picked.

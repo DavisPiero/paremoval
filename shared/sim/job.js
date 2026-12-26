@@ -92,7 +92,7 @@ export class Job {
   seat(id, was) {
     const { level } = this.sim, [x, y, z] = level.spawn, k = this.sim.players.size % 4, [u, v] = level.seats?.[k] || [[0, 1, -1, 2][k], 0];
     const p = this.sim.addPlayer(id, [x + u, y, z + v]);
-    if (was) { p.lastSeq = was.lastSeq; p.light = was.light; }
+    if (was) { p.lastSeq = was.lastSeq; }
     p.health = this.healthMost(); p.battery = this.batteryMost();
     if (this.view.crew[id]) this.view.crew[id].cans = JOB.catalysts + this.view.up.catalyst;
     this.pace(id);
@@ -228,7 +228,7 @@ export class Job {
     } else if (what === 'hide') {
       this.letGo(id);
       const l = sim.level.lockers[arg];
-      p.hide = Number(arg); p.hidAt = sim.tick; p.light = false; p.crouched = false;
+      p.hide = Number(arg); p.hidAt = sim.tick; p.crouched = false;
       p.pos = { x: l.pos[0], y: 0, z: l.pos[2] };
       p.vel.x = p.vel.y = p.vel.z = 0;
       view.hiding.push(p.hide);
@@ -327,7 +327,7 @@ export class Job {
   hit(id, damage, m) {
     const p = this.sim.players.get(id);
     if (!p || p.out > 0) return;
-    p.health -= damage; p.hitBy = m.id;
+    p.health -= damage; p.hitBy = m.id; p.hitTick = this.sim.tick;
     const dx = p.pos.x - m.x, dz = p.pos.z - m.z, d = Math.hypot(dx, dz) || 1;
     this.letGo(id);
     p.vel.x = (dx / d) * 6; p.vel.z = (dz / d) * 6; p.vel.y = 3.5;

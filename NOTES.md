@@ -1,15 +1,15 @@
-# Hand-off (2026-12-26, fifth session)
+# Hand-off (2026-12-26, sixth session)
 
-**Done:** David's redo list, all of it, merged to main and pushed. See STATE.md for what it is now.
+**Done:** session 1 of the polish plan, signed off, merged to main and pushed.
 
-**Waiting on David:** playing it with headphones, and the questions in STATE.md.
+**Next:** session 2. The list is in STATE.md under "Next": five small gameplay requests from David, then menus and
+settings. Ask the two open questions there first. One search for menu and pause screenshots found none: look
+properly, and show David pictures to choose from before building any screen.
 
 **Worth knowing**
-- `npm run tour` photographs every important moment (stations, van, elevator, carrying, cart, trap, locker,
-  reach, hit) into `review/tour-*.png`. `npm run tour -- shop reach` does only those.
-- `?level=van` starts in the van. `?slow` keeps the real waiting times while using `?test`.
-- Numbers to tune: `HUNT` (monsters' patience), `BEAM`, `CART`, `RIDE`, `JOB` in `shared/constants/game.js`.
-- Sounds: recipes in `client/src/core/synth.js`, when they play in `core/foley.js`. `node tools/sound-bench.mjs` checks them.
-- Where the camera goes at a station: `VIEWS` at the top of `client/src/ui/stations.js`.
-- Everything on the screen while playing: `client/src/ui/hud.js`.
-- The server needs nothing new, but old and new versions can't play together (`PROTOCOL` is 3).
+- Faces: pictures and moods in `client/src/scenes/face.js`; `pickMood` decides which one wins.
+- Animations: all in `update()` of `client/src/scenes/worker.js`. Each pose is a number from 0 to 1 in `go`.
+- See them: `node tools/model-shot.mjs faces`, `node tools/model-shot.mjs moves crouch,slide`, `npm run crew`.
+- The crouch is a shader (`slurping`) with its own shadow materials; change one, change both.
+- `PROTOCOL` is 4. Old and new versions can't play together.
+- Sound licences: searches did not settle whether Sonniss files may sit in a public repo. Prefer CC0.

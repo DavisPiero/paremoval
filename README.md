@@ -23,7 +23,7 @@ npm run build       # static build in dist/ for GitHub Pages
 
 Controls: WASD to move, Shift to sprint, Space to jump (hold it to climb and vault), C to crouch
 or slide, E to use things, pick up and hide in lockers, G to put down, left mouse for the zapper,
-F for the flashlight, Esc to free the mouse, F3 for the performance panel.
+Esc to free the mouse, F3 for the performance panel.
 
 ## Layout
 `client/` is the browser game, `shared/` is the simulation the browser and the server both

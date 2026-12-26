@@ -23,12 +23,12 @@ export function createPlayer(spawn, yaw = 0) {
     slideTime: 0,          // seconds into this slide
     sinceLanded: NEVER,
     climb: null,           // the ledge being climbed
-    light: true,           // the lamp on your suit
     pace: 1,               // speed multiplier: what you carry, what boots you bought
     push: null,            // the cart, while you push it (cart.js)
     hide: -1,              // which locker you are in
     out: 0,                // seconds left on the floor
     health: 100, battery: 100, zapping: false,
+    hitTick: -NEVER * 60,  // when something last hurt you, for the face on your helmet
     yaw, pitch: 0,
     landedSpeed: 0,        // downward speed at the last landing (for camera dip, animation)
     landings: 0,           // how many ever; the camera watches it change
@@ -217,7 +217,6 @@ export function stepPlayer(sim, p, input) {
   p.yaw = input.yaw;
   p.pitch = input.pitch;
   p.lastSeq = input.seq;
-  if (input.light) p.light = !p.light;
   p.sinceJumpPress = input.jump ? 0 : Math.min(NEVER, p.sinceJumpPress + dt);
   p.sinceSlide = p.mode === 'slide' ? 0 : Math.min(NEVER, p.sinceSlide + dt);
   p.sinceLanded = Math.min(NEVER, p.sinceLanded + dt);

@@ -44,7 +44,7 @@ technical plan.
   Run it after touching `shared/constants/game.js`, `shared/sim/` or `shared/levels/`.
   `node tools/level-bench.mjs --map 7` prints a map of building 7.
 - Pictures, saved to `review/`: `npm run tour` (every important moment; `npm run tour -- shop reach` for some), `npm run shot -- 7 --site=tunnel --room=4` (a place, or `hq`),
-  `node tools/model-shot.mjs worker|monster|goods [close]` (the models).
+  `node tools/model-shot.mjs worker|monster|goods [close]` (the models), `faces` (every face), `moves [crouch,slide]` (film strips of the animations).
 - Smoke test (headless Chromium, no window, about a minute): `npm run smoke`. It loads the game,
   walks, jumps, slides, loads every kind of place, plays a whole job, checks the console for errors and saves `review/smoke.png`.
 - Multiplayer: `./run.sh` also starts the server (port 8790). `npm run bench:net` (about 25 s) connects
@@ -68,7 +68,7 @@ technical plan.
 - `client/src/input/input.js`: keys and mouse to input commands, pointer lock.
 - `client/src/scenes/`: `building-scene.js` (draws generated buildings), `textures.js`,
   `looks.js` (colours, light and fog per place), `hands.js` (your hands, suit lamp, zapper), `zapper.js`,
-  `test-scene.js` (the yard), `doors.js`, `visibility.js` (which rooms are in view), `worker.js` (the character),
+  `test-scene.js` (the yard), `doors.js`, `visibility.js` (which rooms are in view), `worker.js` (the character and how it moves), `face.js` (the display on its helmet),
   `crew.js` (friends), `monsters.js`, `goods.js` (loot), `cart.js`, `hq.js` (board, shop, locker, van),
   `lift.js` (elevator), `ride.js` (van ride), `grab.js` (the hand in the locker), `panel.js` (anything with writing),
   `bolt.js` (zapper), `beam.js` (carrying), `parts.js` (model helper).

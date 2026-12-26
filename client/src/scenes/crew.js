@@ -54,12 +54,12 @@ export function createCrew(scene, preset) {
         if (s?.zapping) {
           b.bolt.show(from, boltEnd(to, from, dir, monsters, reach(s, JOB.zapRange), JOB.zapRange), camera);
         } else b.bolt.hide();
-        b.level += ((s?.light && !s.hidden ? 1 : 0) - b.level) * (1 - Math.exp(-28 * dt));
+        b.level += ((s && !s.hidden ? 1 : 0) - b.level) * (1 - Math.exp(-28 * dt));
         if (b.level < 0.01) b.level = 0;
         b.light.intensity = LAMP * b.level;
         if (!s || !b.level) continue;
-        const low = s.crouched ? 0.5 : 0; // from the lamp on the chest
-        b.light.position.set(s.x + Math.cos(s.yaw) * 0.2 + dir.x * 0.44, s.y + 0.95 * (1 - low), s.z - Math.sin(s.yaw) * 0.2 + dir.z * 0.44);
+        // From the brow of the helmet, wherever that is just now.
+        b.light.position.set(s.x + dir.x * 0.46, s.y + men.get(b.owner).eyeHeight + 0.12, s.z + dir.z * 0.46);
         b.light.target.position.copy(b.light.position).addScaledVector(dir, 5);
         b.light.target.updateMatrixWorld();
         // Without shadows (Low) a beam would shine through walls, so it ends at what it hits.

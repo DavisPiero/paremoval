@@ -34,6 +34,7 @@ const SHOTS = [
   ['van', 'level=van&slow', '', 2], ['van-back', 'level=van&slow', 'g.look(Math.PI, 0)', 2],
   ['lift-down', `${site()}&slow`, '', 2], ['lift-open', site(), '', 3], ['lift-board', site(), `${near} aim([cx, 0, z + 1.9], [cx, 1.9, z])`, 2], ['lift-outside', site(), `${near} aim([cx, 0, z - 2.6], [cx, 1.3, z + 1])`, 2],
   ['carry', site(), 'const i = j.view.items.find((i) => i.value && !i.by); const r = room(); Object.assign(i, { x: r.x + r.w / 2, y: 0.1, z: r.z + r.d / 2 }); aim([i.x, 0, i.z + 1.2], [i.x, 0.2, i.z])', 0.4, 'KeyE'],
+  ['wall', site(), 'const r = room(); aim([r.x + 0.75, 0, r.z + r.d / 2], [r.x, 1.4, r.z + r.d / 2])', 1],
   ['cart', site(), `${near} j.view.items.filter((i) => i.value).slice(0, 7).forEach((i, k) => { i.slot = k; }); j.touch(); const c = j.view.cart; aim([c.x + Math.sin(c.yaw) * 1.5, 0, c.z + Math.cos(c.yaw) * 1.5], [c.x, 0.6, c.z])`, 0.5],
   ['cart-push', site(), 'const c = j.view.cart; aim([c.x + Math.sin(c.yaw) * 1.5, 0, c.z + Math.cos(c.yaw) * 1.5], [c.x, 0.8, c.z])', 0.4, 'KeyE'],
   ['monster', site(), 'const r = room(); const m = beast(r.x + r.w / 2, r.z + 1.2, "hunt"); aim([r.x + r.w / 2, 0, r.z + Math.min(r.d - 0.6, 5)], [m.x, 1.3, m.z])', 0.25],

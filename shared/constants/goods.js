@@ -27,11 +27,11 @@ export const ownedOf = (view, id) => (SHOP[id].kit ? view.kits : view.up[id] || 
 // What a monster is. Behaviour is in shared/sim/monsters.js, looks in client/src/scenes/monsters.js.
 //   run is a full chase (you sprint at 6.6, slide at about 9). strength: how long to wear down.
 export const MONSTERS = {
-  lodger: { name: 'The Lodger', tip: 'The only one that reaches into lockers. If the door creaks, burst out.', walk: 1.9, run: 6.1, see: 16, hear: 1, hit: 34, tall: 2.3, strength: 100, value: 300, reaches: true },
-  matron: { name: 'The Matron', tip: 'Cannot move while your light is on her.', walk: 1.7, run: 7.4, see: 18, hear: 0.8, hit: 45, tall: 2.1, strength: 110, value: 380, statue: true },
-  foreman: { name: 'The Foreman', tip: 'Blind. Hears everything. Stand still or crouch.', walk: 2.1, run: 7.6, see: 0, hear: 1.7, hit: 50, tall: 2.4, strength: 140, value: 400, heavy: true },
-  grub: { name: 'The Grub', tip: 'Hates your light. Keep it on.', walk: 2.6, run: 7.2, see: 14, hear: 1.2, hit: 28, tall: 0.9, strength: 90, value: 250, shy: true },
-  mourner: { name: 'The Mourner', tip: 'Slow, but it walks through walls.', walk: 1.3, run: 3.7, see: 22, hear: 1, hit: 38, tall: 2.2, strength: 100, value: 340, ghost: true },
+  lodger: { name: 'The Lodger', tip: 'The only one that reaches into lockers. If the door creaks, burst out.', walk: 1.9, run: 6.1, see: 16, hear: 1, hit: 22, tall: 2.3, strength: 100, value: 300, reaches: true },
+  matron: { name: 'The Matron', tip: 'Cannot move while your light is on her.', walk: 1.7, run: 7.4, see: 18, hear: 0.8, hit: 30, tall: 2.1, strength: 110, value: 380, statue: true },
+  foreman: { name: 'The Foreman', tip: 'Blind. Hears everything. Stand still or crouch.', walk: 2.1, run: 7.6, see: 0, hear: 1.7, hit: 32, tall: 2.4, strength: 140, value: 400, heavy: true },
+  grub: { name: 'The Grub', tip: 'Hates your light. Never turn your back on it.', walk: 2.6, run: 7.2, see: 14, hear: 1.2, hit: 19, tall: 0.9, strength: 90, value: 250, shy: true },
+  mourner: { name: 'The Mourner', tip: 'Slow, but it walks through walls.', walk: 1.3, run: 3.7, see: 22, hear: 1, hit: 25, tall: 2.2, strength: 100, value: 340, ghost: true },
 };
 export const MONSTER_IDS = Object.keys(MONSTERS);
 

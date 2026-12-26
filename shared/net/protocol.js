@@ -3,7 +3,7 @@
 import { SUITS } from '../constants/goods.js';
 import { sanitizeInput } from '../schemas/input.js';
 
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 export const MAX_PLAYERS = 4;
 export const SNAP_EVERY = 3;       // simulation steps between updates (3 = 20 a second)
 export const SEND_EVERY = 2;       // steps of input per message to the server
@@ -18,20 +18,20 @@ export const cleanName = (v) => String(v ?? '').replace(/[^\p{L}\p{N} '._-]/gu, 
 export const cleanColor = (v) => (Number.isInteger(v) && v >= 0 && v < COLORS.length ? v : 0);
 export const cleanCode = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, CODE_LENGTH);
 
-export const packInput = (c) => [c.seq, c.forward, c.right, c.yaw, c.pitch, (c.jump ? 1 : 0) | (c.sprint ? 2 : 0) | (c.crouch ? 4 : 0) | (c.light ? 8 : 0) | (c.hold ? 16 : 0) | (c.use ? 32 : 0) | (c.drop ? 64 : 0) | (c.fire ? 128 : 0) | (c.trap ? 256 : 0) | (c.heal ? 512 : 0)];
+export const packInput = (c) => [c.seq, c.forward, c.right, c.yaw, c.pitch, (c.jump ? 1 : 0) | (c.sprint ? 2 : 0) | (c.crouch ? 4 : 0) | (c.hold ? 16 : 0) | (c.use ? 32 : 0) | (c.drop ? 64 : 0) | (c.fire ? 128 : 0) | (c.trap ? 256 : 0) | (c.heal ? 512 : 0)];
 export function unpackInput(a) {
   if (!Array.isArray(a)) return null;
   const bits = a[5] | 0;
-  return sanitizeInput({ seq: a[0], forward: a[1], right: a[2], yaw: a[3], pitch: a[4], jump: !!(bits & 1), sprint: !!(bits & 2), crouch: !!(bits & 4), light: !!(bits & 8), hold: !!(bits & 16), use: !!(bits & 32), drop: !!(bits & 64), fire: !!(bits & 128), trap: !!(bits & 256), heal: !!(bits & 512) });
+  return sanitizeInput({ seq: a[0], forward: a[1], right: a[2], yaw: a[3], pitch: a[4], jump: !!(bits & 1), sprint: !!(bits & 2), crouch: !!(bits & 4), hold: !!(bits & 16), use: !!(bits & 32), drop: !!(bits & 64), fire: !!(bits & 128), trap: !!(bits & 256), heal: !!(bits & 512) });
 }
 
 // What friends see of a player.
 const MODES = ['walk', 'slide', 'climb'];
 const r3 = (v) => Math.round(v * 1000) / 1000;
 export function packPlayer(id, s) {
-  const bits = MODES.indexOf(s.mode) | (s.crouched ? 4 : 0) | (s.grounded ? 8 : 0) | (s.light ? 16 : 0) | (s.zapping ? 32 : 0) | (s.hide >= 0 ? 64 : 0) | (s.out > 0 ? 128 : 0) | (s.vault ? 256 : 0) | (s.pushing ? 512 : 0);
+  const bits = MODES.indexOf(s.mode) | (s.crouched ? 4 : 0) | (s.grounded ? 8 : 0) | (s.hurt ? 16 : 0) | (s.zapping ? 32 : 0) | (s.hide >= 0 ? 64 : 0) | (s.out > 0 ? 128 : 0) | (s.vault ? 256 : 0) | (s.pushing ? 512 : 0) | (s.weak ? 1024 : 0);
   return [id, r3(s.x), r3(s.y), r3(s.z), r3(s.vx), r3(s.vy), r3(s.vz), r3(s.yaw), r3(s.pitch), bits, r3(s.climb), s.landings, r3(s.landedSpeed)];
 }
 export function unpackPlayer([id, x, y, z, vx, vy, vz, yaw, pitch, bits, climb, landings, landedSpeed]) {
-  return { id, x, y, z, vx, vy, vz, yaw, pitch, mode: MODES[bits & 3] || 'walk', crouched: !!(bits & 4), grounded: !!(bits & 8), light: !!(bits & 16), zapping: !!(bits & 32), hidden: !!(bits & 64), down: !!(bits & 128), vault: !!(bits & 256), pushing: !!(bits & 512), climb, landings, landedSpeed };
+  return { id, x, y, z, vx, vy, vz, yaw, pitch, mode: MODES[bits & 3] || 'walk', crouched: !!(bits & 4), grounded: !!(bits & 8), hurt: !!(bits & 16), zapping: !!(bits & 32), hidden: !!(bits & 64), down: !!(bits & 128), vault: !!(bits & 256), pushing: !!(bits & 512), weak: !!(bits & 1024), climb, landings, landedSpeed };
 }

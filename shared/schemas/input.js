@@ -3,7 +3,7 @@
 import { LOOK } from '../constants/game.js';
 
 export function emptyInput() {
-  return { seq: 0, forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, light: false,
+  return { seq: 0, forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false,
     hold: false, use: false, drop: false, fire: false, trap: false, heal: false };
 }
 
@@ -26,7 +26,6 @@ export function sanitizeInput(raw) {
     jump: r.jump === true,
     sprint: r.sprint === true,
     crouch: r.crouch === true,
-    light: r.light === true, // pressed this tick: flip the flashlight
     hold: r.hold === true,   // jump held down: catch the next ledge
     use: r.use === true,     // pressed this tick: E
     drop: r.drop === true,   // pressed this tick: G

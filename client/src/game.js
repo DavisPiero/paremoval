@@ -231,7 +231,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
       if (now !== outfit) { outfit = now; onOutfit(mine); }
     }
     hands.hide(hidden || out || near > 0.05 || !!glide);
-    if (hands.on !== (cur.light && (!out || !!face) && near < 0.5)) hands.toggle(); // a station has its own lamp
+    if (hands.on !== (!hidden && (!out || !!face) && near < 0.5)) hands.toggle(); // a station has its own lamp
     // How far to what you look at: walls, or somebody pale standing in the beam.
     let ahead = sim.lookDistance(me, 10);
     const wall = ahead, fx = -Math.sin(input.yaw), fz = -Math.cos(input.yaw), someone = (x, z) => {

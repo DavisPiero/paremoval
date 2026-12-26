@@ -17,7 +17,7 @@ const results = [], check = (name, ok, value = '') => results.push({ name, ok: !
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const refused = async (options) => { try { const s = (await connect(url, options))(R); s.leave(); return 'let in'; } catch (e) { return e.message; } };
 const id = (n) => `bench-player-number-${n}`;
-const idle = { forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, light: false };
+const idle = { forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false };
 
 const host = (await connect(url, { name: 'Host <b>', outfit: { color: 1 }, as: id(1), seed: 7, site: 'house', lag }))(R);
 check('host gets a 4-letter code', /^[A-Z]{4}$/.test(host.code), host.code);

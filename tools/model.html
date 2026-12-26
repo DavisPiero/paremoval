@@ -1,14 +1,14 @@
 <!DOCTYPE html><body style="margin:0;background:#000"><script type="module">
-// Model viewer for tools/model-shot.mjs: ?what=worker|monster|goods
+// Model viewer for tools/model-shot.mjs: ?what=worker|faces|moves|monster|goods
 import * as THREE from 'three';
 import { PRESETS } from '../client/src/core/graphics.js';
 const q = new URLSearchParams(location.search), what = q.get('what'), preset = PRESETS.medium;
-const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.toneMapping = THREE.ACESFilmicToneMapping; document.body.append(r.domElement);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.toneMapping = THREE.ACESFilmicToneMapping; document.body.append(r.domElement);
 const s = new THREE.Scene(); s.background = new THREE.Color(0x20241f);
 const c = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 50);
 s.add(new THREE.HemisphereLight(0xb8c8d8, 0x4a4a30, 1.1)); const k = new THREE.DirectionalLight(0xfff0d0, 3); k.position.set(-3, 4, -5); k.castShadow = true; s.add(k); const b = new THREE.DirectionalLight(0x9affb0, 1.2); b.position.set(4, 3, 4); s.add(b);
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x30342c })); floor.receiveShadow = true; s.add(floor);
-const still = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true, landings: 0, landedSpeed: 0, mode: 'walk', crouched: false, light: true, climb: 0 };
+const still = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true, landings: 0, landedSpeed: 0, mode: 'walk', crouched: false, climb: 0 };
 const step = [];
 if (what === 'worker') {
   const { createWorker } = await import('../client/src/scenes/worker.js');
@@ -16,6 +16,36 @@ if (what === 'worker') {
   const poses = [{}, { zapping: true }, {}, {}, { vz: -6.6 }, { mode: 'slide', crouched: true, vz: -8 }, { crouched: true }, { grounded: false, vy: 2 }];
   looks.forEach(([outfit, yaw], i) => { const w = createWorker({ name: '', outfit }, preset); s.add(w.root); const at = { ...still, x: 2.6 - (i % 4) * 1.75, z: Math.floor(i / 4) * 2.4, yaw, ...poses[i] }; if (poses[i].vz) { at.vx = -Math.sin(yaw) * -poses[i].vz; at.vz = Math.cos(yaw) * poses[i].vz; } step.push((dt) => w.update(at, dt)); });
   if (q.has('close')) { c.position.set(2.6, 1.15, -4.2); c.lookAt(2.0, 0.86, 0); } else { c.position.set(0, 3.0, -9); c.lookAt(0, 0.75, 0.9); }
+} else if (what === 'faces') {
+  const { createWorker } = await import('../client/src/scenes/worker.js'), { MOOD_NAMES } = await import('../client/src/scenes/face.js');
+  MOOD_NAMES.forEach((mood, i) => { const w = createWorker({ name: '', outfit: { color: i % 8, hat: 0 } }, preset); s.add(w.root); const at = { ...still, x: 1.8 - (i % 5) * 0.9, y: 1.1 - Math.floor(i / 5) * 0.95, z: 0, crouched: true }; step.push((dt) => w.update(at, dt, { mood, bare: true })); });
+  floor.visible = false; c.position.set(0, 0.6, -5.8); c.lookAt(0, 0.6, 0);
+} else if (what === 'moves') {
+  // A film strip: each row one move, eight frames of it.
+  const { createWorker } = await import('../client/src/scenes/worker.js');
+  const T = (t, a) => ({ ...still, ...a }), MOVES = {
+    walk: [0.5, (t) => ({ vz: -4.2 })], run: [0.42, () => ({ vz: -6.6 })], back: [0.5, () => ({ vz: 3.4 })], sidestep: [0.5, () => ({ vx: -4 })],
+    crouch: [0.42, (t) => ({ crouched: t > 0 })], uncrouch: [0.42, (t) => ({ crouched: t < 0 })], scuttle: [0.36, () => ({ crouched: true, vz: -2 })],
+    jump: [0.72, (t) => { const u = Math.max(0, Math.min(0.6, t)); return { y: u * (0.6 - u) * 10, vy: t > 0 && t < 0.6 ? 3 - 10 * u : 0, grounded: t <= 0 || t >= 0.6, landings: t >= 0.6 ? 1 : 0, landedSpeed: 6 }; }],
+    slide: [0.6, (t) => (t > 0 ? { mode: 'slide', crouched: true, vz: -8 } : { vz: -6.6 })], climb: [0.6, (t) => ({ mode: t > 0 && t < 0.55 ? 'climb' : 'walk', rise: 1.6, climb: Math.max(0, Math.min(1, t / 0.55)), y: Math.max(0, Math.min(1, t / 0.45)) * 0.9 })],
+    vault: [0.4, (t) => ({ mode: t > 0 && t < 0.36 ? 'climb' : 'walk', vault: true, climb: Math.max(0, Math.min(1, t / 0.36)), vz: -6, y: Math.sin(Math.max(0, Math.min(1, t / 0.36)) * Math.PI) * 0.7 })],
+    carry: [0.5, () => ({ vz: -3.6 }), { beam: true }], push: [0.5, () => ({ vz: -3.9, pushing: true })], zap: [0.3, () => ({ zapping: true })], out: [0.8, (t) => ({ down: t > 0, hurt: t > 0 && t < 0.1 })],
+  };
+  const want = (q.get('only') || Object.keys(MOVES).join()).split(','), rows = want.length, cols = 8, tw = 180, th = 190, zoom = q.has('only') ? 5.6 : 7;
+  r.setSize(cols * tw, rows * th); r.autoClear = false; r.setScissorTest(true); c.aspect = tw / th; c.fov = 24; c.updateProjectionMatrix(); s.background = null; r.setClearColor(0x20241f);
+  want.forEach((name, row) => {
+    const [long, f, extra] = MOVES[name], w = createWorker({ name: '', outfit: { color: row % 8, hat: [0, 1, 2, 0, 5, 0, 7, 0][row % 8] } }, preset); s.add(w.root);
+    const at = (t) => ({ ...still, yaw: 0.9, ...(({ vz = 0, vx = 0, ...o }) => ({ ...o, vx: Math.sin(0.9) * vz + Math.cos(0.9) * vx, vz: Math.cos(0.9) * vz - Math.sin(0.9) * vx }))(f(t)) });
+    for (let i = 60; i > 0; i--) w.update(at(-i / 60), 1 / 60, extra);
+    let done = 0;
+    for (let col = 0; col < cols; col++) {
+      const until = Math.round((col / (cols - 1)) * long * 60); while (done < until) w.update(at(++done / 60), 1 / 60, extra);
+      c.position.set(0, 1.4, -zoom); c.lookAt(0, zoom > 6 ? 1.15 : 0.8, 0);
+      r.setViewport(col * tw, (rows - 1 - row) * th, tw, th); r.setScissor(col * tw, (rows - 1 - row) * th, tw, th); r.clear(); r.render(s, c);
+    }
+    w.dispose();
+  });
+  document.title = 'ready'; await new Promise(() => {});
 } else if (what === 'monster') {
   const { createMonster } = await import('../client/src/scenes/monsters.js');
   ['lodger', 'matron', 'foreman', 'grub', 'mourner'].forEach((kind, i) => { const m = createMonster(kind, preset); s.add(m.root); step.push((dt, t) => m.update({ x: 4 - i * 2, y: 0, z: 0, yaw: 0.25 * (i - 2), state: i % 2 ? 'hunt' : 'roam', speed: 3, left: 1 }, dt)); });

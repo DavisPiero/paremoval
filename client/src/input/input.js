@@ -2,7 +2,7 @@
 // (shared/schemas/input.js). Nothing else in the game reads the keyboard.
 import { LOOK } from '../../../shared/constants/game.js';
 
-const ONCE = ['jump', 'light', 'use', 'drop', 'trap', 'heal']; // count once per press
+const ONCE = ['jump', 'use', 'drop', 'trap', 'heal']; // count once per press
 const BINDS = {
   forward: ['KeyW', 'ArrowUp'],
   back: ['KeyS', 'ArrowDown'],
@@ -11,7 +11,6 @@ const BINDS = {
   jump: ['Space'],
   sprint: ['ShiftLeft', 'ShiftRight'],
   crouch: ['KeyC'], // not Ctrl: Ctrl+W would close the browser tab
-  light: ['KeyF'],
   use: ['KeyE'],
   drop: ['KeyG'],
   trap: ['KeyQ'],
@@ -70,7 +69,6 @@ export class Input {
       jump: !!this.queued.jump,
       sprint: this.held('sprint'),
       crouch: this.held('crouch'),
-      light: !!this.queued.light,
       hold: this.held('jump'),
       use: !!this.queued.use,
       drop: !!this.queued.drop,
