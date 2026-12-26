@@ -1,7 +1,7 @@
 // The settings screen: Graphics, Sound, Controls, Mods. Opened from the main menu and from
 // pause; whatever is behind it stays in view, so you see each change as you make it.
 import { presetFor } from '../core/graphics.js';
-import { FEATURES, LEVELS, MODS, settings } from '../core/settings.js';
+import { CHOICES, FEATURES, LEVELS, MODS, SLIDERS, settings } from '../core/settings.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
@@ -30,6 +30,12 @@ export function createSettings() {
     return row;
   };
 
+  const choice = (id, now) => {
+    const row = el('div', 'row pick'), [name, options] = CHOICES[id], all = el('span', 'options'); all.setAttribute('role', 'radiogroup'); all.setAttribute('aria-label', name);
+    for (const o of options) { const b = el('button', '', o); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', o === now); b.onclick = () => { settings.set({ tune: { ...settings.all.tune, [id]: o } }); paint(); }; all.append(b); }
+    row.append(el('b', '', name), all); return row;
+  };
+
   const PAGES = {
     graphics() {
       const { quality, features } = settings.all, pick = el('div', 'levels'), now = presetFor(settings.all);
@@ -39,11 +45,13 @@ export function createSettings() {
         b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', id === quality);
         for (let k = 0; k < 4; k++) bars.append(el('u', k <= i ? 'on' : ''));
         b.prepend(bars);
-        b.onclick = () => { settings.set({ quality: id, features: {} }); paint(id); };
+        b.onclick = () => { settings.set({ quality: id, features: {}, tune: {} }); paint(id); };
         pick.append(b);
       });
-      const custom = Object.keys(features).length > 0;
+      const custom = Object.keys(features).length + Object.keys(settings.all.tune).length > 0;
       return [pick, el('p', 'note', custom ? 'Your own mix. Pick a level to reset it.' : 'Slow or jerky? Go one level down.'),
+        ...Object.entries(SLIDERS).map(([id, [name, least, most]]) => slider(name, now.tune[id], least, most, 5, (v) => settings.set({ tune: { ...settings.all.tune, [id]: v } }))),
+        ...Object.keys(CHOICES).map((id) => choice(id, now.tune[id])),
         ...Object.entries(FEATURES).map(([id, [name, what]]) => toggle(name, what, now.features[id], ['Off', 'On'], (on) => settings.set({ features: { ...settings.all.features, [id]: on } })))];
     },
     sound: () => [slider('Volume', settings.all.volume, 0, 100, 5, (volume) => settings.set({ volume })), slider('Music', settings.all.music, 0, 100, 5, (music) => settings.set({ music })), el('p', 'note', 'M switches all sound off and on while you play.')],
@@ -52,7 +60,7 @@ export function createSettings() {
       for (const [key, what] of KEYS) list.append(el('dt', '', key), el('dd', '', what));
       return [slider('Mouse speed', settings.all.mouse, 20, 300, 5, (mouse) => settings.set({ mouse })), list];
     },
-    mods: () => [el('p', 'note', 'Mods change how the whole game looks. Mix them however you like.'),
+    mods: () => [el('p', 'note', 'Mods change how the whole game looks.'),
       ...Object.entries(MODS).map(([id, [name, what]]) => toggle(name, what, !!settings.all.mods[id], ['Install', 'Installed'], (on) => settings.set({ mods: { ...settings.all.mods, [id]: on } })))],
   };
   // Redraws the page, and gives the keyboard back to the button that was pressed.

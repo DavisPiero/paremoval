@@ -218,8 +218,8 @@ try {
   await front.click('#pause-settings');
   for (const [tab, find] of [['Sound', 'input[type=range]'], ['Controls', '.keys dt'], ['Mods', '.toggle'], ['Graphics', '.level']]) { await front.click(`#settings-tabs button:text("${tab}")`); await front.waitForSelector(`#settings-page ${find}`, { timeout: 5000 }); }
   // Every switch, one after the other, while the game runs behind it.
-  await front.click('.level:text("low")'); await front.click('.toggle:has-text("Smooth edges")'); await front.click('.toggle:has-text("Shadows") >> nth=0'); await front.waitForTimeout(1500);
-  ok(await front.evaluate(() => { const s = JSON.parse(localStorage.getItem('paremoval.settings')); return s.quality === 'low' && s.features.smooth && s.features.shadows; }), 'quality and its switches change in the middle of a game, and are kept');
+  await front.click('.level:text("low")'); await front.click('.toggle:has-text("Smooth edges")'); await front.click('.pick:has-text("Shadows") button:text-is("medium")'); await front.waitForTimeout(1500);
+  ok(await front.evaluate(() => { const s = JSON.parse(localStorage.getItem('paremoval.settings')); return s.quality === 'low' && s.features.smooth === false && s.tune.shadows === 'medium'; }), 'quality and its switches change in the middle of a game, and are kept');
   await front.click('#settings-tabs button:text("Mods")'); await front.click('.toggle:has-text("Old film")'); await front.keyboard.press('Escape');
   ok(await front.locator('#settings').isHidden() && await front.locator('#pause').isVisible(), 'Esc goes back to pause');
   await front.close();

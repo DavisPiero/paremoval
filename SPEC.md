@@ -36,7 +36,7 @@ beating a monster and trapping it.
   and calls them off after a long chase, so fear comes in waves.
 - A locker is safe from all of them but the **Lodger**, who reaches in. Burst out to knock it over.
 - Each has one clear rule, told on the way there.
-- The **Matron** tears the bandages off her face the first time she sees you (David).
+- The **Matron**'s wounds don't heal: first aid can't bring back health she took, until the job ends or you are knocked out (David). She tears the bandages off her face the first time she sees you (David).
 
 ## Movement (numbers in `shared/constants/game.js`, measured by `npm run bench`)
 - Walk 4.2 m/s, sprint 6.6 m/s, full speed in a tenth of a second. Jump clears 1 m.
@@ -59,6 +59,11 @@ beating a monster and trapping it.
 - Later: calm near the entrance; better loot and more danger deeper in.
 
 ## Look
+- **Pen and ink** (David): heavy cross-hatching that thickens as the light falls, and drawn outlines round everything. Never removed, only
+  turned down. Surfaces are halfway between photographed and hand-drawn. Muted colour, deep black beyond the lamp.
+- **A cheap old camera** (David): a very slight bulge and colour split. Has a switch.
+- **Five places nobody can mix up:** panelled nicotine house, sick green hospital with a broken hung ceiling, bare-stud building site,
+  black brick tunnels with rails, moonlit graveyard with iron railings.
 - Gritty "friendslop": near-dark, murky colour, scratchy surfaces, film grain. **The lamp
   on your suit is the main light.** Your hands hold the zapper, never a torch.
 - **The character:** a round, plain hazmat suit with two air bottles and a bobbing pink antenna. The front of

@@ -15,6 +15,7 @@ import { buildBuildingScene } from './scenes/building-scene.js';
 import { createCart } from './scenes/cart.js';
 import { createCrew } from './scenes/crew.js';
 import { createSelf } from './scenes/face.js';
+import { GI } from './scenes/gi.js';
 import { createGoods } from './scenes/goods.js';
 import { createGrab } from './scenes/grab.js';
 import { createHands } from './scenes/hands.js';
@@ -62,9 +63,9 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   // Everything that belongs to one place.
   function build() {
     const { sim } = session, { level } = sim;
-    const { scene, update, dispose, ground, paint } = (level.rooms ? buildBuildingScene : buildLevelScene)(level, preset, sim.leaves);
+    const { scene, update, dispose, ground, paint, view } = (level.rooms ? buildBuildingScene : buildLevelScene)(level, preset, sim.leaves);
     return {
-      level, scene, update, dispose, ground, paint,
+      level, scene, update, dispose, ground, paint, view,
       hands: createHands(scene, camera, preset),
       crew: session.code ? createCrew(scene, preset) : null,
       monsters: createMonsters(scene, preset), goods: createGoods(scene, preset), traps: createTraps(scene), cart: createCart(scene, preset),
@@ -78,7 +79,11 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     dispose?.();
     scene.traverse((o) => {
       o.geometry?.dispose();
-      for (const m of [o.material].flat()) m?.dispose();
+      o.skeleton?.dispose();
+      for (const m of [o.material].flat()) if (m) { // signs and screens are drawn for one place; the photographed surfaces are shared, and stay
+        for (const k of ['map', 'emissiveMap']) if (m[k]?.isCanvasTexture || m[k]?.isDataTexture) m[k].dispose();
+        m.dispose();
+      }
       if (o.isLight || o.isInstancedMesh) o.dispose();
     });
   }
@@ -114,6 +119,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, preset.pixelRatio));
     renderer.shadowMap.enabled = preset.shadows;
     post.configure(preset, s.mods);
+    GI.uHatch.value.set(preset.hatch, preset.fine ? 1 : 0); place.view?.(preset.view);
     resize();
     if (structureOf(preset) !== was && !moved) { clear(place); place = build(); }
   });
@@ -286,7 +292,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     hud.update(dt, { view, me, cur, target, mate: cur.carrying ? others.filter((o) => o.state.carried).sort((a, b) => near_(a) - near_(b))[0]?.name : '', crew: session.crew, level: sim.level, off: !!stations.kind, reach: grabbed >= 0, slats: hidden && !glide, camera });
 
     // In a locker your eyes get used to the dark, so you can watch what is out there.
-    renderer.toneMappingExposure += ((grabbed >= 0 ? 3 : hidden && !glide ? 20 : 1) - renderer.toneMappingExposure) * (1 - Math.exp(-(hidden && grabbed < 0 ? 2.5 : 8) * dt));
+    renderer.toneMappingExposure += ((grabbed >= 0 ? 3 : hidden && !glide ? 32 : 1) - renderer.toneMappingExposure) * (1 - Math.exp(-(hidden && grabbed < 0 ? 2.5 : 8) * dt));
     renderer.info.reset();
     post.render(place.scene, camera, time, Math.max(scare, hud.hurt, out ? 0.8 : 0));
     adaptive.frame(dt);
@@ -303,7 +309,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     window.__game = {
       get level() { return session.sim.level; }, get scene() { return place.scene; }, get crew() { return place.crew; }, get feel() { return feel; }, get target() { return target; }, get busy() { return moved || fading > 0; }, get station() { return stations.kind; }, get place() { return place; }, sfx, stations,
       session, camera, settings, self, state: () => session.sim.playerState(me), look: (y, p) => input.look(y, p), fps: () => perf.fps,
-      doors: () => session.sim.leaves.map((l) => l.angle), draws: () => renderer.info.render.calls, rooms: () => seen?.size, view: () => session.view, monsters: () => session.monsters,
+      doors: () => session.sim.leaves.map((l) => l.angle), draws: () => renderer.info.render.calls, memory: () => ({ ...renderer.info.memory }), rooms: () => seen?.size, view: () => session.view, monsters: () => session.monsters,
       // Draws this view n times and waits for the graphics chip to finish. Milliseconds per frame.
       measure(n) {
         const gl = renderer.getContext(), px = new Uint8Array(4), wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), { scene } = place;

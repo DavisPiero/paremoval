@@ -94,7 +94,7 @@ export class Job {
     const p = this.sim.addPlayer(id, [x + u, y, z + v]);
     if (was) { p.lastSeq = was.lastSeq; }
     p.health = this.healthMost(); p.battery = this.batteryMost();
-    if (this.view.crew[id]) this.view.crew[id].traps = JOB.traps + this.view.up.catalyst;
+    if (this.view.crew[id]) { this.view.crew[id].traps = JOB.traps + this.view.up.catalyst; this.view.crew[id].wound = 0; }
     this.pace(id);
     return p;
   }
@@ -159,6 +159,8 @@ export class Job {
   // ---- Players ----
 
   healthMost() { return JOB.health + 25 * this.view.up.suit; }
+  // What a first aid kit can bring somebody back to: the Matron's wounds stay open for the rest of the job.
+  healTo(id) { return Math.max(1, this.healthMost() - (this.view.crew[id]?.wound || 0)); }
   batteryMost() { return JOB.battery * (1 + 0.5 * this.view.up.battery); }
   pace(id) {
     const p = this.sim.players.get(id), held = heldBy(this.view, id), { up, items } = this.view;
@@ -200,7 +202,7 @@ export class Job {
     }
     if (p.carriedBy && input.jump) this.letGo(p.carriedBy);
     if (p.out > 0) return;
-    if (input.heal && view.kits > 0 && p.health < this.healthMost() && view.stage.kind === 'site') { view.kits--; p.health = Math.min(this.healthMost(), p.health + JOB.kitHeals); this.touch(); }
+    if (input.heal && view.kits > 0 && p.health < this.healTo(id) && view.stage.kind === 'site') { view.kits--; p.health = Math.min(this.healTo(id), p.health + JOB.kitHeals); this.touch(); }
     if (p.toss && (held || p.carries)) this.letGo(id, p.toss);
     if (input.set) this.set(id, p);
     if (input.use) this.use(id, p);
@@ -408,6 +410,7 @@ export class Job {
   hit(id, damage, m) {
     const p = this.sim.players.get(id);
     if (!p || p.out > 0) return;
+    if (m.is.wounds && this.view.crew[id]) this.view.crew[id].wound = (this.view.crew[id].wound || 0) + damage;
     p.health -= damage; p.hitBy = m.id; p.hitTick = this.sim.tick;
     const dx = p.pos.x - m.x, dz = p.pos.z - m.z, d = Math.hypot(dx, dz) || 1;
     if (p.carriedBy) this.letGo(p.carriedBy);
@@ -454,7 +457,7 @@ export class Job {
       if (p.out > 0) continue;
       if (view.site?.strikes >= JOB.strikes) return this.finish(false);
       const [x, y, z] = sim.level.spawn;
-      p.out = 0; p.health = this.healthMost(); p.pos = { x, y, z }; p.yaw = 0;
+      p.out = 0; if (view.crew[id]) view.crew[id].wound = 0; p.health = this.healthMost(); p.pos = { x, y, z }; p.yaw = 0;
       this.pace(id);
       this.touch();
     }

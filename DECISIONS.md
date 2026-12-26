@@ -82,3 +82,9 @@ One line each: date, decision, reason.
 - 2026-12-26: The Matron's reveal takes 1.6 s, and the lamp can't freeze her until the bandages are off. Otherwise your lamp froze her first and nobody ever saw it.
 - 2026-12-26: On a slow computer the corner shading and glow go before the picture gets much blurrier, and it returns to full quality step by step.
 - 2026-12-26: Set aside, not dropped: bowling with friends, noisy loot, riding in the cart.
+- 2026-12-26: The Matron no longer freezes in the light (David): it took away the threat. Her wounds can't be healed instead. Her run went from 7.4 to 6.4, since you can't stop her any more.
+- 2026-12-26: Mods are only film grain and old film (David). Old film has grey whites: the bright ones hurt his eyes.
+- 2026-12-26: Textures are photographs brushed flat, inked and scratched by our own script (David wanted a cross between the old drawn ones and the photographs).
+- 2026-12-26: Edges are smoothed in the last pass instead of with real antialiasing, and outlines come from depth there. High and Ultra became 3 to 4 times faster than 0.8.0.
+- 2026-12-26: What sets the places apart (dressing.js) is only drawn, so it is flat, very low or overhead. Layouts, routes and rules did not change.
+- 2026-12-26: Speed is compared with old and new taking turns (ab-bench). Single runs were wrong by up to eight times while other programs were busy.

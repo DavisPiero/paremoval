@@ -127,6 +127,9 @@ for (const site of SITE_IDS) {
     job.stow(can); check('into the cart', can.slot === 0 && haul(v, job.sim.level).all === can.value);
   }
   p.health = 40; v.kits = 1; tick(job, { heal: true }); check('H uses a first aid kit', p.health === 90 && v.kits === 0);
+  p.health = 100; job.hit('me', MONSTERS.matron.hit, { x: 0, z: 0, is: MONSTERS.matron }); v.kits = 2; tick(job, { heal: true });
+  check('no kit heals what the Matron did', p.health === 100 - MONSTERS.matron.hit && v.kits === 2, p.health);
+  p.health = 20; tick(job, { heal: true }); check('but it heals the rest', p.health === 70 && v.kits === 1, p.health); v.kits = 0;
   for (let k = 0; k < JOB.strikes; k++) { job.hit('me', 999, { x: 0, z: 0, is: MONSTERS.lodger }); for (let i = 0; i < 60 * (JOB.outTime + 0.2); i++) tick(job); }
   for (let i = 0; i < 40; i++) tick(job);
   check('three knock-outs lose the contract', v.stage.kind === 'hq' && v.last && !v.last.paid);
