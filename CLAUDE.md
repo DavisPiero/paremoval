@@ -35,7 +35,7 @@ technical plan.
 ## How to run and check
 - Play: double-click `Play Paremoval.command` (opens the browser too), or `./run.sh`, then open http://localhost:8794. Add `?mute` when testing: the sound engine
   is then never started. Every sound goes through `core/sound.js`, which respects it. M switches sound in the game. `?debug` (or F3) shows the
-  performance panel. `?graphics=low|medium|high` picks the preset. `?level=yard` is the movement test space;
+  performance panel. `?graphics=low|medium|high|ultra` picks the quality for this visit (otherwise the settings screen decides). `?level=yard` is the movement test space;
   `?seed=1234` goes straight into a building (the same number is always the same building),
   `?site=house|hospital|construction|tunnel|graveyard` picks the kind and `?danger=1..3` how hard. `?test` drops the need
   for pointer lock and exposes `window.__game`; it also skips the waiting in vans and elevators (`&slow` keeps it). `?level=van` starts in the van.
@@ -60,7 +60,7 @@ technical plan.
 ## Code map
 - `client/src/main.js`: menu, then a session, then `game.js`, which draws it, runs the loop and
   rebuilds the scene when the crew drives somewhere.
-- `client/src/core/`: `config.js` (URL switches, env), `graphics.js` (presets, renderer),
+- `client/src/core/`: `config.js` (URL switches, env), `graphics.js` (quality levels, renderer), `settings.js` (what the player chose, kept in the browser; mods),
   `loop.js` (fixed step), `camera-feel.js` (footsteps, landing, slide, mantle, view width),
   `post.js` (grain, colour, danger at the edges), `adaptive.js` (shrinks the picture on slow computers),
   `synth.js` (every sound as a recipe), `sound.js` (plays them, placed and muffled), `foley.js` (which sound when).
@@ -69,10 +69,10 @@ technical plan.
 - `client/src/scenes/`: `building-scene.js` (draws generated buildings), `textures.js`,
   `looks.js` (colours, light and fog per place), `hands.js` (your hands, suit lamp, zapper), `zapper.js`,
   `test-scene.js` (the yard), `doors.js`, `visibility.js` (which rooms are in view), `worker.js` (the character and how it moves), `face.js` (the display on its helmet),
-  `crew.js` (friends), `monsters.js`, `goods.js` (loot), `cart.js`, `hq.js` (board, shop, locker, van),
+  `crew.js` (friends), `monsters.js`, `goods.js` (loot), `trap.js` (the catalyst at work), `front.js` (the scene behind the menu), `cart.js`, `hq.js` (board, shop, locker, van),
   `lift.js` (elevator), `ride.js` (van ride), `grab.js` (the hand in the locker), `panel.js` (anything with writing),
   `bolt.js` (zapper), `beam.js` (carrying), `parts.js` (model helper).
-- `client/src/ui/`: `menu.js`, `hud.js` (all text over the game), `stations.js` (the three screens at headquarters), `icons.js`, `perf.js` (F3 panel), `style.css`.
+- `client/src/ui/`: `menu.js`, `settings.js` (the settings screen), `hud.js` (all text over the game), `stations.js` (the three screens at headquarters), `icons.js`, `perf.js` (F3 panel), `style.css`.
 - `shared/sim/`: `sim.js` (world, players, step), `player-move.js` (walk, sprint, jump,
   crouch, slide, mantle), `doors.js` (hinges), `physics.js` (loads Rapier), `math.js` (euler to quaternion, seeded random).
 - `shared/sim/job.js` (stages, money, loot, health, hiding: owns the Sim), `interact.js` (what E does),

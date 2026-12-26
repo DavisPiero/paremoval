@@ -207,7 +207,8 @@ let cache = null; // one set, shared by every scene built with the same preset
 // Each is painted the first time something asks for it, so a place only pays for its own.
 // strokes is data, not colour: R = pencil strokes one way, G = the other way, B = large grime clouds.
 export function getTextures(preset) {
-  if (cache && cache.preset === preset) return cache.set;
+  const key = `${preset.textureSize}.${preset.anisotropy}`;
+  if (cache?.key === key) return cache.set;
   const size = preset.textureSize ?? 1024;
   const set = {};
   Object.entries(paint).forEach(([name, draw], i) => {
@@ -240,7 +241,7 @@ export function getTextures(preset) {
   strokes.magFilter = THREE.LinearFilter;
   strokes.needsUpdate = true;
   set.strokes = finish(strokes, preset, false);
-  cache = { preset, set };
+  cache = { key, set };
   return set;
 }
 

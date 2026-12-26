@@ -1,15 +1,18 @@
-// The front menu and the screen you get when you press Esc. Names, colour, crew codes.
+// The front menu and the screen you get when you press Esc. Names, colour, crew codes. Buttons
+// are on the left; the right is the world: scenes/front.js here, the game itself behind pause.
 import { SUITS } from '../../../shared/constants/goods.js';
 import { CODE_LENGTH, COLORS, cleanCode, cleanName, NAME_LENGTH } from '../../../shared/net/protocol.js';
 
 import { cleanOutfit } from '../../../shared/sim/job.js';
+import { createSettings } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
 const css = (n) => `#${n.toString(16).padStart(6, '0')}`;
 
-export function createMenu({ hasServer, join, solo, crew, onLock }) {
+export function createMenu({ hasServer, join, solo, crew, onLock, scene = true }) {
   const menu = $('menu'), pause = $('pause'), say = (text, bad = false) => { $('menu-say').textContent = text; $('menu-say').classList.toggle('bad', bad); };
-  let busy = false, outfit = { color: 0, hat: 0 }, toastTimer;
+  let busy = false, outfit = { color: 0, hat: 0 }, toastTimer, front = null, facts = () => null, sure = false;
+  const sheet = createSettings();
   try { outfit = cleanOutfit({ ...outfit, ...JSON.parse(localStorage.getItem('paremoval.outfit')) }); } catch { /* keep the standard issue */ }
   const keepOutfit = (o) => { outfit = { ...o }; localStorage.setItem('paremoval.outfit', JSON.stringify(outfit)); };
 
@@ -20,17 +23,31 @@ export function createMenu({ hasServer, join, solo, crew, onLock }) {
     b.type = 'button';
     b.style.background = css(c);
     b.setAttribute('aria-label', `${SUITS[i][0]} suit`);
-    b.onclick = () => { keepOutfit({ ...outfit, color: i }); paint(); };
+    b.onclick = () => { keepOutfit({ ...outfit, color: i }); paint(); front?.dress(outfit); front?.feel('happy'); };
     $('colors').append(b);
   });
   const paint = () => [...$('colors').children].forEach((b, i) => b.setAttribute('aria-pressed', i === outfit.color));
   paint();
 
-  if (join) $('code').value = cleanCode(join);
+  // The scene comes a moment after the buttons, so the menu itself is there at once.
+  if (scene) setTimeout(async () => {
+    try {
+      const { createFront } = await import('../scenes/front.js');
+      if (menu.hidden || busy) return;
+      front = createFront($('front')); front.dress(outfit); $('front').classList.add('on');
+    } catch (err) { console.warn('No menu picture:', err); } // the buttons still work
+  }, 30);
+  // He has opinions about the buttons.
+  for (const [id, mood] of Object.entries({ solo: 'scared', host: 'whee', 'join-open': 'happy', 'menu-settings': 'sneaky' })) for (const e of ['pointerenter', 'focus']) $(id).addEventListener(e, () => front?.feel(mood));
+
+  const openJoin = (on) => { $('join-form').hidden = !on; $('join-open').setAttribute('aria-expanded', on); };
+  $('join-open').onclick = () => { openJoin($('join-form').hidden); if (!$('join-form').hidden) $('code').focus(); };
+  $('menu-settings').onclick = () => sheet.open(() => $('menu-settings').focus());
+  if (join) { $('code').value = cleanCode(join); openJoin(true); }
   $('code').maxLength = CODE_LENGTH;
   $('code').oninput = () => { $('code').value = cleanCode($('code').value); };
   if (!hasServer) {
-    for (const id of ['host', 'join', 'code']) $(id).disabled = true;
+    for (const id of ['host', 'join-open', 'join', 'code']) $(id).disabled = true;
     say('Playing with friends is not set up on this site yet. Playing alone works.');
   }
 
@@ -55,7 +72,13 @@ export function createMenu({ hasServer, join, solo, crew, onLock }) {
   $('host').onclick = () => start('host');
   $('join-form').onsubmit = (e) => { e.preventDefault(); start('join'); };
 
-  pause.onclick = (e) => { if (!e.target.closest('button')) onLock(); };
+  $('continue').onclick = () => onLock();
+  $('pause-settings').onclick = () => sheet.open(() => $('pause-settings').focus());
+  // Leaving a job half done costs you what you gathered, so it asks once.
+  $('quit').onclick = () => {
+    if (!sure && facts()?.working) { sure = true; $('quit').textContent = 'Sure? This job is lost'; $('quit').classList.add('sure'); return; }
+    location.href = location.pathname;
+  };
   $('copy').onclick = async () => {
     const link = new URL(location.href);
     link.search = `?join=${$('crew-code').textContent}`;
@@ -74,13 +97,27 @@ export function createMenu({ hasServer, join, solo, crew, onLock }) {
     place(title) { $('pause-level').textContent = title; },
     playing(code) {
       menu.hidden = true;
-      pause.hidden = false;
+      sheet.close();
+      front?.dispose(); front = null; $('front').remove();
+      $('copy').hidden = !code;
       $('crew-panel').hidden = !code;
       if (code) $('crew-code').textContent = code;
     },
     toast,
-    show() { pause.hidden = false; $('pause-status').textContent = 'CLICK TO CONTINUE'; },
-    hide() { pause.hidden = true; },
+    // facts: () => { money, day, working }, for the staff file.
+    about(f) { facts = f; },
+    show(fresh = false) {
+      const f = facts();
+      sure = false; $('quit').textContent = 'Quit to menu'; $('quit').classList.remove('sure');
+      $('pause-title').textContent = fresh ? 'Ready?' : 'Break';
+      $('continue').textContent = fresh ? 'Clock in' : 'Continue';
+      $('pause-status').textContent = fresh ? '' : 'The world does not wait for you.';
+      $('file-name').textContent = cleanName($('name').value);
+      if (f) { $('file-money').textContent = `$${f.money.toLocaleString('en-US')}`; $('file-day').textContent = f.day; }
+      pause.hidden = false;
+      $('continue').focus({ preventScroll: true });
+    },
+    hide() { pause.hidden = true; sheet.close(); },
     // Who is here now, and who was a moment ago.
     crew(now, was) {
       $('crew-list').replaceChildren(...now.map((c) => {

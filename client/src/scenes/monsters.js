@@ -111,7 +111,7 @@ export function createMonster(kind, preset) {
       let turn = (m.yaw - yaw) % (Math.PI * 2); if (turn > Math.PI) turn -= Math.PI * 2; else if (turn < -Math.PI) turn += Math.PI * 2;
       yaw += turn * (1 - Math.exp(-12 * dt));
       chase = ease(chase, m.state === 'hunt' ? 1 : 0, 5, dt); dazed = ease(dazed, m.state === 'dazed' ? 1 : 0, 6, dt);
-      scream = ease(scream, m.state === 'notice' ? 1 : 0, 12, dt); gloat = ease(gloat, m.state === 'gloat' ? 1 : 0, 9, dt);
+      scream = ease(scream, m.state === 'notice' || m.state === 'trapped' ? 1 : 0, 12, dt); gloat = ease(gloat, m.state === 'gloat' ? 1 : 0, 9, dt);
       if (m.state !== wasState) { wasState = m.state; stateFor = 0; }
       stateFor += dt;
       reachIn = ease(reachIn, m.state === 'reach' ? 1 : 0, 7, dt); lurk = ease(lurk, m.state === 'lurk' ? 1 : 0, 4, dt); reel = ease(reel, m.state === 'reel' ? 1 : 0, 12, dt);
@@ -123,7 +123,7 @@ export function createMonster(kind, preset) {
       root.rotation.y = yaw;
       material.emissiveIntensity = zap * 0.35 + dazed * 0.05;
       for (const e of eyes) e.visible = m.state !== 'dazed';
-      glint.color.setHex(['hunt', 'notice', 'reach'].includes(m.state) ? 0xff5030 : 0xd8ffc0);
+      glint.color.setHex(['hunt', 'notice', 'reach', 'trapped'].includes(m.state) ? 0xff5030 : 0xd8ffc0);
 
       if (kind === 'grub') {
         for (let i = 0; i < 7; i++) {
@@ -173,11 +173,19 @@ export function createMonsters(scene, preset) {
   const now = new Map();
   return {
     now,
-    update(dt, list) {
+    // pull(id): how far one has been sucked into a catalyst (trap.js), or null.
+    update(dt, list, pull = () => null) {
       for (const [id, m] of now) if (!list.some((o) => o.id === id)) { m.dispose(); now.delete(id); }
       for (const m of list) {
         if (!now.has(m.id)) { now.set(m.id, createMonster(m.kind, preset)); scene.add(now.get(m.id).root); }
         now.get(m.id).update(m, dt);
+        const p = m.state === 'trapped' && pull(m.id);
+        if (p) { // drawn out long and thin, spun, and down the hole
+          const { root } = now.get(m.id), { k } = p, go = k ** 2.2, thin = (1 - go) ** 1.3 * (1 - 0.35 * Math.sin(k * Math.PI)), shake = Math.sin(k * 90) * 0.05 * (1 - k);
+          root.position.set(m.x + (p.x - m.x) * go + shake, m.y + Math.sin(Math.min(1, k * 1.5) * Math.PI) * 0.35 + (p.y - m.y) * go, m.z + (p.z - m.z) * go);
+          root.scale.set(Math.max(0.02, thin), Math.max(0.02, (1 - go) * (1 + 0.55 * Math.sin(k * Math.PI))), Math.max(0.02, thin));
+          root.rotation.y += k * k * 19;
+        }
       }
     },
   };

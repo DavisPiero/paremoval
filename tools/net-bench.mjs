@@ -34,12 +34,13 @@ check('names are cleaned', host.crew[0].name === 'Host b', host.crew[0].name);
 // Everyone plays in real time.
 const minds = crew.map((_, i) => masher(seededRandom(100 + i))), cost = [];
 let mode = 'play', ticks = 0;
+const keys = crew.map(() => ({})); // extra keys held by one player, for the checks on friends
 const room = server.rooms.get(host.code), step = room.step.bind(room);
 room.step = () => { const t = performance.now(); step(); cost.push(performance.now() - t); };
 let next = performance.now();
 const clock = setInterval(() => {
   while (next <= performance.now()) {
-    crew.forEach((c, i) => c.step(mode === 'play' ? minds[i]() : { ...idle }));
+    crew.forEach((c, i) => c.step(mode === 'play' ? minds[i]() : { ...idle, ...keys[i] }));
     ticks++; next += 1000 / 60;
   }
 }, 4);
@@ -76,6 +77,28 @@ else check('everyone agrees where the thing was dropped', crew.every((c) => Math
 crew[1].order({ do: 'dress', outfit: { color: 5, hat: 3 } }); await wait(400);
 check('orders only work at headquarters', room.job.view.crew[crew[1].you].outfit.color !== 5);
 check('everyone sees the same cart', crew.every((c) => Math.hypot(c.view.cart.x - room.job.view.cart.x, c.view.cart.z - room.job.view.cart.z) < 0.05));
+
+// Picking up a friend and throwing them: both must see what the server sees, without jerks.
+{
+  const [a, b] = crew, A = hp, B = room.sim.players.get(b.you), jobs = room.job, ahead = () => Math.hypot(B.pos.x - A.pos.x, B.pos.z - A.pos.z);
+  jobs.letGo(a.you); jobs.letGo(b.you); jobs.view.cart.x += 40; jobs.touch();
+  for (const [n, c] of crew.entries()) if (n > 1) { const p = room.sim.players.get(c.you); Object.assign(p.pos, { x: 0.9 - 1.8 * (n - 2), z: 1.2 }); }
+  Object.assign(A.pos, { x: 0, y: 0, z: 0.2 }); Object.assign(B.pos, { x: 0, y: 0, z: -1.2 }); Object.assign(A.vel, { x: 0, y: 0, z: 0 }); Object.assign(B.vel, { x: 0, y: 0, z: 0 });
+  keys[0] = { pitch: -0.35 }; await wait(900);
+  keys[0] = { pitch: -0.35, use: true }; await wait(150); keys[0] = {}; await wait(700);
+  check('E picks up a friend online', A.carries === b.you && B.carriedBy === a.you && a.sim.players.get('me').carries === b.you && !!b.sim.players.get('me').carriedBy, `${ahead().toFixed(2)} m in front`);
+  // Swing them about: what the friend sees of themselves must stay smooth and close.
+  let jerk = 0, out = 0, last = null; const until = performance.now() + 1600, mine = b.sim.players.get('me').pos;
+  while (performance.now() < until) { keys[0] = { yaw: Math.sin((until - performance.now()) / 250) * 0.5 }; await wait(16); if (last) jerk = Math.max(jerk, Math.hypot(mine.x - last.x, mine.z - last.z)); last = { ...mine }; out = Math.max(out, gap(mine, B.pos)); }
+  check('being carried is smooth for them', jerk < 0.35 && out < 1.2, `biggest step ${(jerk * 100).toFixed(0)} cm, at most ${(out * 100).toFixed(0)} cm behind`);
+  keys[0] = {}; await wait(500);
+  const start = { ...B.pos }, well = B.health; keys[0] = { throw: true, pitch: 0.15 }; await wait(1000); keys[0] = { pitch: 0.15 }; await wait(2200);
+  check('Q throws them', !A.carries && !B.carriedBy && !b.sim.players.get('me').carriedBy && gap(B.pos, start) > 1.5, `${gap(B.pos, start).toFixed(1)} m`);
+  const agree = Math.max(gap(b.sim.players.get('me').pos, B.pos), gap(a.others().find((o) => o.id === b.you).state, B.pos));
+  check('everyone agrees where they landed', agree < 0.05, `${(agree * 100).toFixed(1)} cm`);
+  check('landing does not hurt', B.health === well, `${B.health} health`);
+  jobs.view.cart.x -= 40; jobs.touch(); keys[0] = {}; await wait(200);
+}
 
 // Speeding: five times the inputs must not move anyone five times as fast.
 const cheat = crew[3], from = { ...truth(cheat) }, base = cheat.seqBase;

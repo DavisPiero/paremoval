@@ -1,7 +1,8 @@
 // Things held in the zapper's beam, and things falling after you let go. A held thing hangs
 // on a spring in front of you, so it lags, swings and bumps into walls. body is plain data:
 // { x, y, z, vx, vy, vz, loose } with x, y, z its middle.
-import { BEAM, PLAYER, TICK_DT } from '../constants/game.js';
+import { BEAM, PLAYER, THROW, TICK_DT } from '../constants/game.js';
+import { rayLeaves } from './doors.js';
 import { eyeOf, gazeOf } from './math.js';
 
 const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 };
@@ -15,8 +16,24 @@ function hits(sim, x, y, z, r) {
   return !!sim.world.intersectionWithShape({ x, y, z }, UPRIGHT, sim.balls.get(r), sim.R.QueryFilterFlags.ONLY_FIXED);
 }
 
+// How fast something leaves the beam. held: seconds Q was down. [slow, fast]: from THROW.
+export function throwSpeed(p, held, [slow, fast], weight) {
+  const g = gazeOf(p), v = (slow + (fast - slow) * Math.min(1, held / THROW.full)) * THROW.byWeight[weight - 1];
+  return { x: g.x * v + p.vel.x * 0.6, y: (g.y + THROW.up) * v, z: g.z * v + p.vel.z * 0.6 };
+}
+
+// Shut doors stop things, and so do the elevator's.
+function doors(sim, b, r) {
+  const v = Math.hypot(b.vx, b.vz), far = v * TICK_DT + r, back = b.loose ? -0.3 : 0;
+  if (v < 0.01) return;
+  if (rayLeaves(sim.leaves, b, { x: b.vx / v, y: 0, z: b.vz / v }, far) < far) { b.vx *= back; b.vz *= back; }
+  const { gate } = sim, off = gate ? b.z - gate.z : 0;
+  if (gate?.shut && Math.abs(b.x - gate.x) < 1.5 && Math.abs(off) < far && off * b.vz < 0) b.vz *= back;
+}
+
 // Moves along each axis in turn; whatever is in the way takes that part of the speed.
 function move(sim, b, r) {
+  doors(sim, b, r);
   const free = hits(sim, b.x, b.y, b.z, r); // lifted off a shelf it still touches: let it out
   let floor = false;
   for (const [at, v] of [['x', 'vx'], ['z', 'vz'], ['y', 'vy']]) {
@@ -31,9 +48,10 @@ function move(sim, b, r) {
 }
 
 // One step in the beam. Returns false when it has slipped off.
-export function stepHeld(sim, p, b, weight, upgrade = 0) {
+// low: how far its middle must stay above your feet.
+export function stepHeld(sim, p, b, weight, upgrade = 0, low = sizeOf(weight) + 0.05) {
   const eye = eyeOf(p), g = gazeOf(p), dt = TICK_DT, far = BEAM.far + weight * 0.14;
-  const tx = eye.x + g.x * far, ty = Math.max(p.pos.y + sizeOf(weight) + 0.05, eye.y + g.y * far - BEAM.drop), tz = eye.z + g.z * far;
+  const tx = eye.x + g.x * far, ty = Math.max(p.pos.y + low, eye.y + g.y * far - BEAM.drop), tz = eye.z + g.z * far;
   const w = BEAM.pull[weight - 1] * (1 + BEAM.upgrade * upgrade), stiff = w * w, damp = 2 * BEAM.damp * w;
   b.vx += (stiff * (tx - b.x) - damp * (b.vx - p.vel.x * 0.5)) * dt;
   b.vy += (stiff * (ty - b.y) - damp * b.vy) * dt;

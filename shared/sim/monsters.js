@@ -137,6 +137,7 @@ export function stepMonster(m, job) {
   const { sim, grid, mood } = job, dt = TICK_DT, is = m.is, calm = mood.calm > 0;
   m.time += dt;
   m.zapped = Math.max(0, m.zapped - dt);
+  if (m.state === 'trapped') return; // on its way into the can (job.js)
   if (m.state === 'dazed') {
     if (m.time > JOB.dazeTime) { m.strength = m.most * 0.5; m.be('roam'); }
     return;
@@ -307,7 +308,7 @@ export function zap(p, monsters, sim) {
   const eye = eyeOf(p), g = gazeOf(p);
   let best = null, near = JOB.zapRange;
   for (const m of monsters) {
-    if (m.state === 'dazed') continue;
+    if (m.state === 'dazed' || m.state === 'trapped') continue;
     // The nearest point on its body to where you aim.
     const d = Math.max(0.1, Math.hypot(m.x - eye.x, m.z - eye.z)), aimY = eye.y + (g.y / Math.max(0.05, Math.hypot(g.x, g.z))) * d;
     const to = { x: m.x, y: Math.max(m.y + 0.15, Math.min(m.y + m.is.tall, aimY)), z: m.z };

@@ -8,8 +8,8 @@ export const config = {
   muted: params.has('mute'),
   // Show the performance panel from the start. (?debug, or press F3)
   debug: params.has('debug'),
-  // Graphics preset: low | medium | high. (?graphics=low)
-  graphics: params.get('graphics') || localStorage.getItem('paremoval.graphics') || 'medium',
+  // Graphics level for this visit: low | medium | high | ultra. (?graphics=low) Otherwise the settings screen decides.
+  graphics: params.get('graphics'),
   // Test mode: no pointer lock needed, exposes window.__game for the smoke test. (?test)
   test: params.has('test'),
   // Tests skip the waiting in vans and elevators. (?slow) leaves it in, to look at it.

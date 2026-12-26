@@ -12,8 +12,9 @@
   <div id="crosshair"></div>
   <div id="hud" hidden>
     <div id="hud-body">
-      <p id="hud-life"><i>+</i><b id="hud-health"></b><small id="hud-health-most"></small></p>
-      <p id="hud-power"><svg viewBox="0 0 12 18" aria-hidden="true"><path d="M7 0 0 10h5l-1 8 8-11H7z" /></svg><b id="hud-battery"></b><small id="hud-battery-most"></small></p>
+      <span id="hud-self"><canvas id="hud-face" aria-hidden="true"></canvas></span>
+      <div id="hud-stats"><p id="hud-life"><i>+</i><b id="hud-health"></b><small id="hud-health-most"></small></p>
+      <p id="hud-power"><svg viewBox="0 0 12 18" aria-hidden="true"><path d="M7 0 0 10h5l-1 8 8-11H7z" /></svg><b id="hud-battery"></b><small id="hud-battery-most"></small></p></div>
     </div>
     <div id="hud-cash">
       <p><b id="hud-money"></b><small id="hud-quota"></small></p>
@@ -23,53 +24,73 @@
     <p id="reach" hidden><kbd>E</kbd> Burst out!</p>
     <p id="note" role="status" hidden></p>
     <div id="card" hidden><h2 id="card-title"></h2><p id="card-text"></p><p id="card-key"></p></div>
-    <p id="hud-load"></p>
+    <p id="hud-carry"><span id="hud-load"></span><span id="load-key" hidden><kbd>Q</kbd> throw</span></p>
+    <div id="throw" hidden><i id="throw-bar"></i></div>
     <div id="slots" hidden>
       <div id="slot-gun"><svg viewBox="0 0 40 40"><path d="M6 22h12l3-4h7m-3 0 9-6m-9 6 11 0M10 22l-2 9h6l2-9" /></svg><kbd>Mouse</kbd></div>
-      <div id="slot-can"><svg viewBox="0 0 40 40"><path d="M12 10h16v5H12zM14 15h12v14H14zM12 29h16v5H12zM17 10V6h6v4" /></svg><b id="slot-cans"></b><kbd>Q</kbd></div>
+      <div id="slot-can"><svg viewBox="0 0 40 40"><path d="M12 10h16v5H12zM14 15h12v14H14zM12 29h16v5H12zM17 10V6h6v4" /></svg><b id="slot-cans"></b><kbd>E</kbd></div>
       <div id="slot-kit"><svg viewBox="0 0 40 40"><path d="M7 13h26v19H7zM15 13V8h10v5M20 17v11M14.500 22.500h11" /></svg><b id="slot-kits"></b><kbd>H</kbd></div>
     </div>
   </div>
   <div id="ko" hidden><h2>Out cold</h2><p id="ko-time"></p></div>
   <section id="station" hidden aria-label="Station"><div id="station-body"></div></section>
   <div id="cover"></div>
-  <main id="menu" class="screen crt">
-    <h1 data-text="PAREMOVAL">PAREMOVAL</h1>
-    <p class="sub">PARANORMAL REMOVAL CO. / STAFF TERMINAL<span class="caret"></span></p>
-    <div class="card">
-      <button id="solo" type="button" class="big">Play alone</button>
-      <hr />
-      <label for="name">Your name</label>
-      <input id="name" autocomplete="off" spellcheck="false" placeholder="Employee" />
-      <span class="label">Suit colour</span>
-      <div id="colors"></div>
-      <button id="host" type="button" class="big">Start a crew</button>
-      <form id="join-form">
-        <input id="code" autocomplete="off" spellcheck="false" placeholder="CODE" aria-label="Crew code" />
-        <button id="join" class="big">Join a crew</button>
-      </form>
+  <main id="menu" class="screen">
+    <canvas id="front" aria-hidden="true"></canvas>
+    <div class="rail">
+      <h1>PARE<br>MOVAL</h1>
+      <p class="sub">We get rid of it. Mostly.</p>
+      <nav id="menu-main">
+        <button id="solo" type="button">Play alone</button>
+        <button id="host" type="button">Start a crew</button>
+        <button id="join-open" type="button" aria-expanded="false" aria-controls="join-form">Join a crew</button>
+        <form id="join-form" hidden>
+          <input id="code" autocomplete="off" spellcheck="false" placeholder="CODE" aria-label="Crew code" />
+          <button id="join">Join</button>
+        </form>
+        <button id="menu-settings" type="button">Settings</button>
+      </nav>
       <p id="menu-say" role="status"></p>
     </div>
+    <div id="badge">
+      <label for="name">Employee</label>
+      <input id="name" autocomplete="off" spellcheck="false" placeholder="Your name" />
+      <div id="colors" role="group" aria-label="Suit colour"></div>
+    </div>
   </main>
-  <div id="pause" class="screen crt" hidden>
-    <h1 data-text="PAREMOVAL">PAREMOVAL</h1>
-    <p id="pause-status" class="go">CLICK TO START</p>
-    <p id="pause-level" class="hint"></p>
-    <section id="crew-panel" hidden>
-      <p class="hint">Friends join with this code</p>
-      <p id="crew-code"></p>
-      <button id="copy" type="button">Copy invite link</button>
-      <ul id="crew-list"></ul>
-    </section>
-    <dl id="keys">
-      <dt>WASD</dt><dd>move</dd><dt>Shift</dt><dd>sprint</dd>
-      <dt>Space</dt><dd>jump, hold it to climb and vault</dd><dt>C</dt><dd>crouch, or slide at a sprint</dd>
-      <dt>E</dt><dd>use, pick up, push the cart, hide</dd><dt>G</dt><dd>let go of what you hold</dd>
-      <dt>Left mouse</dt><dd>zapper</dd><dt>Q</dt><dd>trap a stunned monster</dd>
-      <dt>H</dt><dd>first aid kit</dd>
-      <dt>M</dt><dd>sound on or off</dd><dt>Esc</dt><dd>let go of the mouse</dd>
-    </dl>
+  <div id="pause" class="screen" hidden>
+    <div class="rail">
+      <h2 id="pause-title">Paused</h2>
+      <p id="pause-status" class="sub"></p>
+      <nav>
+        <button id="continue" type="button">Continue</button>
+        <button id="pause-settings" type="button">Settings</button>
+        <button id="copy" type="button" hidden>Copy invite link</button>
+        <button id="quit" type="button">Quit to menu</button>
+      </nav>
+    </div>
+    <aside id="file">
+      <canvas id="pause-face" aria-hidden="true"></canvas>
+      <dl>
+        <dt>Employee</dt><dd id="file-name"></dd>
+        <dt>Place</dt><dd id="pause-level"></dd>
+        <dt>Bank</dt><dd id="file-money"></dd>
+        <dt>Day</dt><dd id="file-day"></dd>
+      </dl>
+      <section id="crew-panel" hidden>
+        <p>Friends join with this code</p>
+        <p id="crew-code"></p>
+        <ul id="crew-list"></ul>
+      </section>
+    </aside>
   </div>
+  <section id="settings" class="screen" hidden aria-label="Settings">
+    <div class="sheet">
+      <header><h2>Settings</h2><button id="settings-back" type="button">Back</button></header>
+      <div id="settings-tabs" role="tablist"></div>
+      <div id="settings-page"></div>
+    </div>
+  </section>
   <p id="toast" role="status" hidden></p>
   <pre id="perf" hidden></pre>
   <script type="module" src="./src/main.js"></script>

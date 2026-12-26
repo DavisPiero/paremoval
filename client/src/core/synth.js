@@ -49,7 +49,8 @@ export const RECIPES = {
   buzzer: [0.8, (k) => { const o = k.osc(square), l = k.low(); return (t) => l(o(196), 1100) * 0.7 * Math.min(1, (0.8 - t) * 30, t * 60); }],
   engine: [2, (k) => { const o = k.osc(saw), o2 = k.osc(saw), l = k.low(), n = k.low(); return (t) => l(o(41) * 0.7 + o2(61.5) * 0.4, 230 + 60 * Math.sin(t * TAU * 2)) * 1.3 + n(k.noise(), 420) * 0.9; }, { loop: true }],
   bump: [0.5, (k) => { const l = k.low(), r = k.ring(); return (t) => l(k.noise(), 260) * env(t, 0.004, 0.08) * 4 + r(k.noise() * env(t, 0.002, 0.03), 640, 14) * 0.6; }],
-  cart: [1, (k) => { const r = k.ring(), l = k.low(), o = k.osc(); return (t) => { const c = t % 0.25; return l(k.noise(), 380) * 0.9 + r(k.noise() * env(c, 0.001, 0.006) * 1.6, 1500, 18) * 0.4 + o(1240 + 90 * Math.sin(t * TAU * 2)) * 0.05 * Math.max(0, Math.sin(t * TAU * 2)); }; }, { loop: true }],
+  // Rubber on concrete: an even rumble, with nothing in it that ticks (David heard clicks).
+  cart: [2, (k) => { const l = k.low(), m = k.low(), h = k.high(); return (t) => m(l(k.noise(), 210), 420) * 1.6 + h(m(k.noise(), 700), 260) * 0.16; }, { loop: true }],
 
   // The zapper and its beam.
   zap: [0.6, (k) => { const o = k.osc(saw), h = k.high(); let g = 0; return (t) => { if (k.rnd() < 0.004) g = 1; g *= 0.996; return clip((o(118 + 4 * k.noise()) * 0.5 + h(k.noise(), 2600) * (0.25 + g)) * 0.9); }; }, { loop: true }],

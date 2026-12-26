@@ -10,14 +10,18 @@ import { loadPhysics } from '../../shared/sim/physics.js';
 const canvas = document.getElementById('view');
 const input = new Input(canvas, { requireLock: !config.test });
 // Signs in the world are painted with these, so they must be here first.
-const fonts = Promise.all(['700 20px "Barlow Condensed"', '20px VT323'].map((f) => document.fonts.load(f))).catch(() => {});
+const fonts = Promise.all(['700 20px "Barlow Condensed"', '20px VT323', '20px "Jersey 10"'].map((f) => document.fonts.load(f))).catch(() => {});
 const physics = loadPhysics(); // starts now, so it is ready by the time you have chosen
 physics.catch(() => {});
 
+// Browsers refuse the mouse for a second after Esc: then the screen simply stays.
+function lock() { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* same */ } }
+
 const menu = createMenu({
   hasServer: !!config.serverUrl,
+  scene: !config.test,
   join: config.join,
-  onLock: () => canvas.requestPointerLock(),
+  onLock: lock,
   async solo({ outfit }) {
     const start = config.start(config.seed);
     await fonts;
@@ -39,16 +43,19 @@ const menu = createMenu({
 let game = null;
 function play(session) {
   if (game) return;
-  game = startGame(session, input, canvas, { onOutfit: menu.keepOutfit, onPlace: menu.place, say: menu.toast, onUnlocked: menu.show });
+  game = startGame(session, input, canvas, { onOutfit: menu.keepOutfit, onPlace: menu.place, say: menu.toast, onUnlocked: () => menu.show() });
+  menu.about(() => ({ money: session.view.money, day: session.view.day, working: session.view.stage.kind === 'site' }));
   menu.playing(session.code);
-  if (config.test) menu.hide();
+  if (config.test) return menu.hide();
+  menu.show(true);
+  lock(); // straight in, if the browser still counts your click
 }
 
 // Pointer lock: click to play, Esc to get the mouse back.
 // A station at headquarters needs the mouse too, so there the menu stays away.
 // There is no pause: with a crew the world keeps going, so it does alone too.
-document.addEventListener('pointerlockchange', () => { if (game && !game.station) (input.locked ? menu.hide : menu.show)(); });
-document.addEventListener('pointerlockerror', () => { if (game && !game.station) menu.show(); });
+document.addEventListener('pointerlockchange', () => { if (game && !game.station) (input.locked ? menu.hide() : menu.show()); });
+document.addEventListener('pointerlockerror', () => { if (game && !game.station && document.getElementById('pause').hidden) menu.show(); });
 
 if (config.test && !config.join && !config.host) menu.start('solo');
 else if (config.test) menu.start(config.join ? 'join' : 'host');

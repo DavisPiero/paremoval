@@ -64,3 +64,13 @@ One line each: date, decision, reason.
 - 2026-12-26: Work follows David's big polish list in seven sessions; pictures come before big builds, because the character, screens and look were each redone after he first saw them finished.
 - 2026-12-26: Polish session 1 signed off (David). Quota and monster payouts feel right, so they stay.
 - 2026-12-26: Q will be the throw button for everything carried, friends too, further the longer you hold it (David). Building events are in. Face emotes, cursed loot and dares were offered and not picked.
+- 2026-12-26: E traps, Q throws everything, G is gone (David). A stunned monster only takes over E while you have a catalyst left.
+- 2026-12-26: Trapping takes 2.1 s and the monster is harmless from the first moment, so the animation can be long without being unfair.
+- 2026-12-26: Friends can be carried and thrown. The carried player's position comes from the carrier's beam on the server; their own computer only smooths it. `PROTOCOL` is 5.
+- 2026-12-26: Shut doors stop carried and thrown things (David). They used to pass straight through.
+- 2026-12-26: The cart's "click" had three causes: a tick four times a second in its sound, a rattle faster than the screen can show, and turning that started and stopped at once. All three replaced.
+- 2026-12-26: "Mods" are changes to the picture (David), not mission modifiers. They live in post.js, so they cost almost nothing and can't change the rules.
+- 2026-12-26: Lettering is Jersey 10 (free, OFL). Pixelify Sans was tried first and dropped: its 4 looked like a 9, which is no good for money.
+- 2026-12-26: The trap borrows the lamp's bounce light instead of having its own: an extra light made Medium about a fifth slower even with no trap about.
+- 2026-12-26: The quiet start is 120, 95 or 70 s by danger (was 150, 120, 90) (David).
+- 2026-12-26: Polish session 2 signed off (David). Session 3 starts with three new uses for throwing: bowling a monster over with a friend, loot as bait, and riding in the cart.

@@ -23,9 +23,10 @@ beating a monster and trapping it.
 2. **Van ride:** you stand in the back while it bumps along. Skip it with E when everyone is ready.
 3. **The elevator** takes you down, and is the only way out. The first room is safe.
 4. **The site:** hold things in the zapper's beam (one at a time, they lag and swing), or fill the
-   **cart**. For the first minutes the monsters keep away. Then they hunt.
-5. **Monsters (optional, good money):** stun one with the zapper, press Q to trap it in a
-   catalyst (two each), and carry it out.
+   **cart**. **Q throws** what you carry, further the longer you hold it; heavy things fly less. For the first minutes the monsters keep away. Then they hunt.
+   **Friends too:** pick one up with E, throw them with Q. They can look round and shoot, and jump to wriggle free. Landing never hurts. Shut doors stop anything carried or thrown.
+5. **Monsters (optional, good money):** stun one with the zapper, press E to throw a
+   catalyst under it (two each): the can opens, sucks it in and slams shut. Carry it out.
 6. **Extract:** get the quota into the elevator and pull the lever. It is loud and takes ten
    seconds. Anyone left behind costs money. The van home shows your payslip.
 
@@ -62,8 +63,10 @@ beating a monster and trapping it.
   the helmet is a pixel display whose face reacts like a virtual pet. To crouch he sucks his body into the helmet. **No human head, ever** (David). Suit colour and hat are chosen in the locker.
 - **Nothing on screen may make it hard to see** (David): no static, wobble or blur. Danger only
   darkens and reddens the edges.
-- **Screens:** the game itself uses big slanted lettering straight on the picture; menus and stations
-  use green, yellow and white terminal panels.
+- **Screens** (David): a bit robotic and pixely, never modern, always legible. Pixel lettering, square corners,
+  green, yellow and white. Menus are a list on the left with something alive on the right. Your own face sits beside your health.
+- **Settings:** graphics (Low, Medium, High, Ultra, each part can be switched), sound, controls, and
+  mods, which change how the picture looks and never the rules. The controls are only shown there.
 - **Sound** does much of the scaring: every monster can be told by its steps. All of it is made in code.
 - R.E.P.O. and Content Warning are the references for mood, feel and structure. Monsters,
   characters, logo and screen design are our own.
@@ -79,7 +82,7 @@ beating a monster and trapping it.
 | 5. The redo | New character, stations, elevator, cart, beam, trapping, fairer and scarier monsters, van ride, sound (built) |
 | 6. First playtest | Fix what confused or bored people |
 | 7. Voice | Talk to friends nearby |
-| 8. More | More monsters, locations, settings |
+| 8. More | More monsters, locations |
 
 ## Not building
 - An open world, driving, or outdoor scenery seen from the van.

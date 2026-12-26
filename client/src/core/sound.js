@@ -6,7 +6,7 @@ import { RATE, RECIPES, render } from './synth.js';
 const FAR = 26; // m: nothing is heard beyond this
 
 export function createSound(muted) {
-  let ctx = null, master = null, off = muted || localStorage.getItem('paremoval.quiet') === '1';
+  let ctx = null, master = null, volume = 0.8, off = muted || localStorage.getItem('paremoval.quiet') === '1';
   const buffers = {}, loops = new Map(), ear = { x: 0, y: 0, z: 0, yaw: 0 };
   let queue = Object.keys(RECIPES), voices = 0;
 
@@ -17,7 +17,7 @@ export function createSound(muted) {
     const squash = ctx.createDynamicsCompressor();
     squash.threshold.value = -14; squash.ratio.value = 6; squash.attack.value = 0.003; squash.release.value = 0.2;
     master = ctx.createGain();
-    master.gain.value = off ? 0 : 0.8;
+    master.gain.value = off ? 0 : volume;
     master.connect(squash).connect(ctx.destination);
   }
   for (const e of ['pointerdown', 'keydown']) addEventListener(e, start, { once: true });
@@ -45,7 +45,9 @@ export function createSound(muted) {
 
   return {
     get off() { return off; },
-    toggle() { off = !off; localStorage.setItem('paremoval.quiet', off ? '1' : '0'); if (master) master.gain.setTargetAtTime(off ? 0 : 0.8, ctx.currentTime, 0.03); return off; },
+    // 0 to 1, from the settings screen.
+    set volume(v) { volume = v; if (master && !off) master.gain.setTargetAtTime(v, ctx.currentTime, 0.03); },
+    toggle() { off = !off; localStorage.setItem('paremoval.quiet', off ? '1' : '0'); if (master) master.gain.setTargetAtTime(off ? 0 : volume, ctx.currentTime, 0.03); return off; },
     // Once a frame, with the camera. Also prepares one more sound, so nothing stutters later.
     listen(camera, yaw) {
       Object.assign(ear, { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw });

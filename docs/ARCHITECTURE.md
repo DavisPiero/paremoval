@@ -149,7 +149,7 @@ ends with something you can play and a test that proves it.
 | **6. Procedural buildings** | A new house every mission from rooms, doors, props, loot | the same seed gives the same building on every client (checked by a test) |
 | **7. Creatures and combat** | Investigate, find, weaken and capture a creature | creature bench: capture time with 1, 2 and 4 bots |
 | **8. Extraction and progression** | Full loop: HQ → contract → truck → mission → back → shop | a bot plays a whole loop |
-| **9. Polish** | More creatures, places, sound, settings | FPS on Low/Medium/High measured on your machine |
+| **9. Polish** | More creatures, places, sound, settings | FPS on every quality level measured on your machine |
 
 ★ **First playtest:** after Phase 3.5, put it in front of one person who has never
 seen it (Arlo?) and ask where they first got stuck.

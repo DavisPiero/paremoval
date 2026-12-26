@@ -2,7 +2,7 @@
 // crouch, slide and mantle.
 // The same code runs on the client (prediction) and the server (authority), so a player
 // is plain data: no physics objects inside, and copying one copies everything.
-import { PLAYER, TICK_DT } from '../constants/game.js';
+import { PLAYER, THROW, TICK_DT } from '../constants/game.js';
 import { stepPush } from './cart.js';
 import { pushLeaves } from './doors.js';
 
@@ -25,6 +25,11 @@ export function createPlayer(spawn, yaw = 0) {
     climb: null,           // the ledge being climbed
     pace: 1,               // speed multiplier: what you carry, what boots you bought
     push: null,            // the cart, while you push it (cart.js)
+    wind: 0,               // seconds Q has been held
+    toss: 0,               // Q let go this step: how long it had been held
+    carries: 0,            // the friend in your beam
+    carriedBy: 0,          // whose beam you are in
+    tow: null,             // the friend in your beam, as a hanging body (carry.js)
     hide: -1,              // which locker you are in
     out: 0,                // seconds left on the floor
     health: 100, battery: 100, zapping: false,
@@ -221,6 +226,10 @@ export function stepPlayer(sim, p, input) {
   p.sinceSlide = p.mode === 'slide' ? 0 : Math.min(NEVER, p.sinceSlide + dt);
   p.sinceLanded = Math.min(NEVER, p.sinceLanded + dt);
 
+  if (input.throw) { p.wind = Math.min(THROW.full, p.wind + dt); p.toss = 0; } else { p.toss = p.wind; p.wind = 0; }
+
+  // Hanging in a friend's beam: they move you (job.js). You can look and shoot.
+  if (p.carriedBy) { p.vel.x = p.vel.y = p.vel.z = 0; p.mode = 'walk'; p.climb = null; p.crouched = false; p.grounded = false; p.sinceGrounded = p.sinceJumpPress = NEVER; return; }
   // In a locker or on the floor you can only look.
   if (p.hide >= 0 || p.out > 0) { p.vel.x = p.vel.y = p.vel.z = 0; p.mode = 'walk'; p.climb = null; p.grounded = true; return; }
   if (p.push) { stepPush(sim, p, input); return; }

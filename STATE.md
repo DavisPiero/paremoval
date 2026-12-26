@@ -1,45 +1,42 @@
 # PAREMOVAL: state
 
-_Updated 2026-12-26 (polish session 1 signed off and merged, version 0.6.0)._
+_Updated 2026-12-26 (polish session 2 signed off and merged, version 0.7.0)._
 
 ## Where we are
-Live at https://davispiero.github.io/paremoval/ (published from main). New in 0.6.0: a cleaner character with a face
-display and new animations, a lamp that is always on, and monsters that hit a third softer. Alone it works
-everywhere; **the live site has no multiplayer until the server is online**.
+Live at https://davispiero.github.io/paremoval/ (published from main). New in 0.7.0: throwing things and friends,
+a new trapping animation, a smoother cart, your own face beside your health, and new menu, pause and settings
+screens. **The live site has no multiplayer until the server is online.**
 
 ## The polish plan (David's list, approved 2026-12-26)
 1. **Done:** lamp, damage, character, face display, crouch, character animations.
-2. **Next.** Small things David asked for on 2026-12-26, then the screens:
-   - Quiet start a little shorter (`HUNT.calm`, now 150, 120, 90 s; suggest 120, 95, 70).
-   - The cart feels "clicky": make it smooth. Find the cause first (steps, turning, camera or sound).
-   - **Q throws** whatever you carry; hold it longer to throw further. Q is trapping now, so that has to move
-     (suggest E, which is already "use"). Check with David.
-   - Pick up a friend and throw them, with the same button.
-   - Your own live face next to your health.
-   - Main menu, pause, settings (graphics, sound, controls, mods), four quality levels, pixel-robot screens.
-     Find menu references and show David 2 or 3 pictures before building.
-   - Then a **first playtest**.
-3. Sounds: free ones (CC0, check each licence), on a page where David keeps or rejects each.
-4. Places: building events (power cuts, flooding, a moving elevator; David wants these), a layout recipe each, lockers with their own view, fog and light beams. No shaft in the graveyard.
+2. **Done:** throwing, carrying friends, trapping, cart, quiet start, own face, menus, settings, four quality levels, mods.
+   Still to do from it: put the server online and hold a **first playtest**.
+3. **Next.** More fun with throwing (David picked all three on 2026-12-26):
+   - **Bowling:** a thrown friend knocks a monster over.
+   - **Bait:** thrown loot makes a noise where it lands, and monsters go to look.
+   - **Cart ride:** throw a friend into the cart and push them.
+
+   Then sounds: free ones (CC0, check each licence), on a page where David keeps or rejects each.
+4. Places: building events (power cut first, then flooding, a moving elevator), a layout recipe each, lockers with their own view, fog and light beams (with a switch in the settings). No shaft in the graveyard.
 5. Revive by dragging (alone: quota +10%), weapons that drain the battery, artefacts, shop tabs.
 6. Monsters: remodel five, add five, animate all. The Grub eats loot you put down.
-7. Van ride with something to do, PROJECT REALISM.
+7. Van ride with something to do, PROJECT REALISM (as a mod in the settings).
 
 ## Open with David
-1. Trapping moves from Q to E so Q can throw: all right?
-2. Which building events first? Suggest the power cut: it needs the least and suits the lamp.
+1. Are the five mods the right ones? Film grain, Chunky pixels, Old film, Night vision, Toy box.
+2. Night vision makes the dark easier to see in. Fun, or cheating?
 
 ## Guesses (until David confirms)
-- Which face shows when, and all 15 designs. Falling asleep takes 25 s of standing still.
-- The new damage: Grub 19, Lodger 22, Mourner 25, Matron 30, Foreman 32.
-- The lamp still goes dark while you look at a station's screen and inside lockers.
-- Hats, prices, payouts, elevator names, "Stronger beam", health coming back to half after 20 s.
+- Throwing: full strength after 0.9 s; a light thing flies up to about 15 m, a heavy one 7 m, a friend 7 m. A carrier walks 18% slower.
+- The menu scene (worker in a hospital corridor, the Lodger behind), its line "We get rid of it. Mostly." and all wording.
+- What each quality level contains, and which parts have a switch.
+- Which face shows when. The damage numbers. Hats, prices, elevator names.
 - Lever: 10 s countdown, $50 for each person left behind. The cart holds 18 things.
 
 ## Known weak spots
 - Nobody new has played it. Monster difficulty is tested by bots only.
-- Speed is measured on an M1 Max only. Multiplayer is tested on one computer, not over the internet.
-- The animation for dragging a friend comes with the revive (session 5).
+- Speed is measured on an M1 Max only: High runs at about 60 frames a second there, Ultra at about 40.
+- Multiplayer is tested on one computer, not over the internet. No one has listened to the new cart and trap sounds yet.
 
 ## Unfinished (not faked anywhere)
-Voice, more weapons, stamina, settings (only M for sound), and everything in sessions 2 to 7.
+Voice, more weapons, stamina, fog and light beams, PROJECT REALISM, and everything in sessions 3 to 7.

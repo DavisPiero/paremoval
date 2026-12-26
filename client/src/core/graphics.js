@@ -1,4 +1,4 @@
-// Low / Medium / High presets: resolution, antialiasing, shadows, lamps, textures.
+// Low / Medium / High / Ultra: resolution, antialiasing, shadows, lamps, textures.
 import * as THREE from 'three';
 
 export const PRESETS = {
@@ -12,10 +12,25 @@ export const PRESETS = {
   low: { pixelRatio: 0.75, renderHeight: 540, samples: 0, shadows: false, shadowSize: 0, lampLights: 2, lampShadowSize: 0, textureSize: 512, anisotropy: 2, rich: false },
   medium: { pixelRatio: 1, renderHeight: 810, samples: 4, shadows: true, shadowSize: 1024, lampLights: 2, lampShadowSize: 256, textureSize: 1024, anisotropy: 4, rich: true },
   high: { pixelRatio: 2, renderHeight: 1200, samples: 4, shadows: true, shadowSize: 2048, lampLights: 4, lampShadowSize: 512, textureSize: 1024, anisotropy: 8, rich: true },
+  ultra: { pixelRatio: 2, renderHeight: 1800, samples: 8, shadows: true, shadowSize: 4096, lampLights: 5, lampShadowSize: 1024, textureSize: 2048, anisotropy: 16, rich: true },
 };
 
-export function createRenderer(canvas, presetName) {
-  const preset = PRESETS[presetName] || PRESETS.medium;
+// The level with the switches from the settings screen applied. features says what is on.
+export function presetFor({ quality, features = {} }) {
+  const p = { ...(PRESETS[quality] || PRESETS.medium) }, on = { shadows: p.shadows, lampShadows: p.shadows && p.lampShadowSize > 0, smooth: p.samples > 0, rich: p.rich, auto: true, ...features };
+  p.shadows = on.shadows; if (on.shadows) p.shadowSize ||= 1024;
+  if (!on.shadows) on.lampShadows = false;
+  p.lampShadowSize = on.lampShadows ? p.lampShadowSize || 256 : 0;
+  p.samples = on.smooth ? p.samples || 4 : 0;
+  p.rich = on.rich;
+  p.features = on;
+  return p;
+}
+// Changes that need the place built again; everything else can change under your feet.
+export const structureOf = (p) => [p.shadows, p.shadowSize, p.lampShadowSize, p.lampLights, p.rich, p.textureSize].join();
+
+export function createRenderer(canvas, chosen) {
+  const preset = presetFor(chosen);
   // No antialiasing on the canvas itself: post.js antialiases the picture it draws into.
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, preset.pixelRatio));

@@ -187,8 +187,8 @@ try {
   });
   await press([plan.stand[0], 0, plan.stand[2]], plan.item, 'item');
   ok(await is(() => /\$/.test(document.getElementById('hud-load').textContent)), 'E picks things up in the beam');
-  await job.keyboard.press('KeyG');
-  ok(await is(() => document.getElementById('hud-load').textContent === ''), 'G lets go');
+  await job.keyboard.down('KeyQ'); const bar = await is(() => !document.getElementById('throw').hidden); await job.waitForTimeout(500); await job.keyboard.up('KeyQ');
+  ok(bar && await is(() => document.getElementById('hud-load').textContent === ''), 'holding Q winds up, letting go throws');
   await press(plan.stand, plan.locker, 'hide');
   ok(await is(() => window.__game.state().hide === 0 && !document.getElementById('slats').hidden), 'E hides you in a locker');
   await job.waitForTimeout(500);
@@ -196,8 +196,8 @@ try {
   ok(await is(() => window.__game.state().hide < 0), 'E climbs out');
   // A stunned monster and a catalyst.
   await job.evaluate(([x, , z]) => { const j = window.__game.session.job, m = j.monsters[0]; Object.assign(m, { x: x + 0.5, y: 0, z: z + 0.5 }); m.be('dazed'); }, plan.stand);
-  await press(plan.stand, [plan.stand[0] + 0.5, 0.6, plan.stand[2] + 0.5], 'trap', 'KeyQ');
-  ok(await is(() => window.__game.view().items.some((i) => i.kind === 'caught') && window.__game.monsters().length === 0), 'Q traps a stunned monster');
+  await press(plan.stand, [plan.stand[0] + 0.5, 0.6, plan.stand[2] + 0.5], 'trap');
+  ok(await is(() => window.__game.view().items.some((i) => i.kind === 'caught') && window.__game.monsters().length === 0), 'E traps a stunned monster');
   // The precious thing goes in the cart, and the lever takes it up.
   await press(plan.spawn, [plan.spawn[0], 0.15, plan.spawn[2] - 0.05], 'item');
   await press(plan.spawn, plan.cart, 'load');
@@ -212,8 +212,16 @@ try {
   await front.goto(`${url}?mute&seed=7`);
   await front.screenshot({ path: 'review/menu.png' });
   await front.click('#solo');
-  await front.waitForSelector('#pause:not([hidden])', { timeout: 30000 });
-  ok(await front.locator('#menu').isHidden(), 'the menu starts a game alone');
+  ok(await front.waitForFunction(() => document.getElementById('menu').hidden && !document.getElementById('hud').hidden, null, { timeout: 60000 }).then(() => true, () => false), 'the menu starts a game alone');
+  await front.evaluate(() => document.exitPointerLock());
+  await front.waitForSelector('#pause:not([hidden])', { timeout: 10000 });
+  await front.click('#pause-settings');
+  for (const [tab, find] of [['Sound', 'input[type=range]'], ['Controls', '.keys dt'], ['Mods', '.toggle'], ['Graphics', '.level']]) { await front.click(`#settings-tabs button:text("${tab}")`); await front.waitForSelector(`#settings-page ${find}`, { timeout: 5000 }); }
+  // Every switch, one after the other, while the game runs behind it.
+  await front.click('.level:text("low")'); await front.click('.toggle:has-text("Smooth edges")'); await front.click('.toggle:has-text("Shadows") >> nth=0'); await front.waitForTimeout(1500);
+  ok(await front.evaluate(() => { const s = JSON.parse(localStorage.getItem('paremoval.settings')); return s.quality === 'low' && s.features.smooth && s.features.shadows; }), 'quality and its switches change in the middle of a game, and are kept');
+  await front.click('#settings-tabs button:text("Mods")'); await front.click('.toggle:has-text("Old film")'); await front.keyboard.press('Escape');
+  ok(await front.locator('#settings').isHidden() && await front.locator('#pause').isVisible(), 'Esc goes back to pause');
   await front.close();
   ok(errors.length === 0, `no errors in the console${errors.length ? ': ' + errors.join(' | ') : ''}`);
 } catch (e) {

@@ -98,7 +98,7 @@ export class Sim {
       grounded: p.grounded, landedSpeed: p.landedSpeed, landings: p.landings,
       mode: p.mode, crouched: p.crouched,
       climb: p.climb ? p.climb.time / p.climb.duration : 0,
-      hide: p.hide, out: p.out, zapping: p.zapping, health: p.health, hurt: this.tick - p.hitTick < 55, weak: p.health < 35, battery: p.battery, pushing: !!p.push, push: p.push, vault: !!p.climb?.vault, rise: p.climb?.rise || 0,
+      hide: p.hide, out: p.out, zapping: p.zapping, health: p.health, hurt: this.tick - p.hitTick < 55, weak: p.health < 35, battery: p.battery, pushing: !!p.push, carried: !!p.carriedBy, carrying: !!p.carries, wind: p.wind, push: p.push, vault: !!p.climb?.vault, rise: p.climb?.rise || 0,
       seq: p.lastSeq,
     };
   }

@@ -220,7 +220,7 @@ export function createWorker({ name, outfit }, preset) {
   const jig = { up: new Spring(240, 7.5, 0.3), fwd: new Spring(170, 9, 0.36), side: new Spring(170, 9, 0.36), nod: new Spring(120, 8, 0.4), bob: new Spring(190, 4.5, 0.9), sway: new Spring(170, 4, 0.9), flap: new Spring(110, 7, 1.6), gulp: new Spring(260, 11, 0.35) };
   const go = { crouch: 0, slide: 0, climb: 0, vault: 0, air: 0, fall: 0, walk: 0, run: 0, down: 0, hold: 0, carry: 0, push: 0, scare: 0 }; // each pose, 0 to 1
   let heading = null, stride = 0, landings = null, last = null, time = Math.random() * 9, spin = 0, ax = 0, ay = 0, az = 0;
-  let pleased = 0, dizzy = 0, idle = 0, wasLow = false, straining = 0, flop = 0, fx = 0, fz = -1, headHigh = HEAD;
+  let flung = false, pleased = 0, dizzy = 0, idle = 0, wasLow = false, straining = 0, flop = 0, fx = 0, fz = -1, headHigh = HEAD;
   dress(outfit || { color: 0, hat: 0 });
 
   return {
@@ -250,7 +250,7 @@ export function createWorker({ name, outfit }, preset) {
       }
       const to = (k, on, rate) => { go[k] = ease(go[k], on, rate, dt); };
       to('crouch', low ? 1 : 0, low ? 8.5 : 13); to('slide', s.mode === 'slide' ? 1 : 0, 12); to('climb', s.mode === 'climb' ? 1 : 0, 16);
-      to('vault', s.mode === 'climb' && s.vault ? 1 : 0, 16); to('air', !s.grounded && onFoot ? 1 : 0, 11); to('fall', !s.grounded && onFoot && s.vy < -3 ? 1 : 0, 6);
+      to('vault', s.mode === 'climb' && s.vault ? 1 : 0, 16); to('air', !s.grounded && onFoot ? 1 : 0, 11); to('fall', !s.grounded && onFoot && (s.vy < -3 || s.carried) ? 1 : 0, 6);
       to('walk', s.grounded && onFoot ? Math.min(1, speed / 3) : 0, 11); to('run', s.grounded && onFoot && !low ? Math.max(0, Math.min(1, (speed - 4.4) / 1.8)) : 0, 8);
       to('down', s.down ? 1 : 0, 7); to('hold', s.zapping ? 1 : beam ? 0.85 : 0, 14); to('carry', beam ? 1 : 0, 8); to('push', s.pushing ? 1 : 0, 10); to('scare', scare, 6);
       const { crouch, slide, climb, vault, air, fall, walk, run, down, hold, carry, push } = go;
@@ -267,8 +267,9 @@ export function createWorker({ name, outfit }, preset) {
       if (s.down && flop === 0) { flop = 1; jig.up.v -= 3; } else if (!s.down) flop = 0;
       idle = speed > 0.3 || Math.abs(turn) > 0.03 || low || beam || scare || !s.grounded ? 0 : idle + dt;
       pleased = Math.max(0, pleased - dt); dizzy = Math.max(0, dizzy - dt); straining = Math.max(0, straining - dt);
-      face.update(dt, { down: s.down, hurt: s.hurt, dizzy: dizzy > 0, sucking: straining > 0, zapping: s.zapping, scared: scare > 0.5, sliding: s.mode === 'slide', climbing: s.mode === 'climb', pushing: s.pushing, holding: beam, weak: s.weak, pleased: pleased > 0, crouched: low, idle }, mood);
+      face.update(dt, { down: s.down, hurt: s.hurt, dizzy: dizzy > 0, sucking: straining > 0, zapping: s.zapping, scared: scare > 0.5, sliding: s.mode === 'slide' || s.carried || flung, climbing: s.mode === 'climb', pushing: s.pushing, holding: beam, weak: s.weak, pleased: pleased > 0, crouched: low, idle }, mood);
 
+      if (s.carried) flung = true; else if (s.grounded) flung = false; // in a beam, then through the air: arms and legs everywhere
       const step = Math.sin(stride), swing = Math.cos(stride), bounce = Math.abs(swing), breath = Math.sin(time * (2.2 + go.scare * 3));
       if (dt > 0) {
         jig.up.step(-ay * 0.0014 + (bounce - 0.5) * (0.1 + 0.06 * run) * walk * (1 - crouch) + breath * 0.012, dt);

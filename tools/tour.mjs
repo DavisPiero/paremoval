@@ -26,7 +26,8 @@ const HELP = () => {
 };
 const site = (extra = '') => `seed=${flags.seed}&site=${flags.site}${extra}`;
 const near = 'const l = g.level.lift, cx = (l.x0 + l.x1) / 2, z = l.z0;';
-// name, address, what to do in the page (g = the game, j = the job), seconds to wait, key to press after.
+// name, address, what to do in the page (g = the game, j = the job), seconds to wait, key to press after, seconds
+// after that (a list makes several pictures), key to hold from 1 s after to the second picture.
 const SHOTS = [
   ['hq', '', '', 1], ['hq-van', '', 'g.teleport(3.9, 0, 0.6); g.look(Math.PI, 0)', 1], ['hq-lockers', '', 'aim([9.6, 0, 1.2], [13, 1.2, -0.4])', 1], ['hq-counter', '', 'aim([-1.6, 0, 1.6], [-6, 1.2, -0.2])', 1],
   ['station-board', '', 'g.stations.open("board", g.place.hq)', 1], ['station-shop', '', 'j.money = j.view.money = 900; g.stations.open("shop", g.place.hq)', 1], ['station-locker', '', 'g.stations.open("locker", g.place.hq)', 1],
@@ -34,12 +35,13 @@ const SHOTS = [
   ['van', 'level=van&slow', '', 2], ['van-back', 'level=van&slow', 'g.look(Math.PI, 0)', 2],
   ['lift-down', `${site()}&slow`, '', 2], ['lift-open', site(), '', 3], ['lift-board', site(), `${near} aim([cx, 0, z + 1.9], [cx, 1.9, z])`, 2], ['lift-outside', site(), `${near} aim([cx, 0, z - 2.6], [cx, 1.3, z + 1])`, 2],
   ['carry', site(), 'const i = j.view.items.find((i) => i.value && !i.by); const r = room(); Object.assign(i, { x: r.x + r.w / 2, y: 0.1, z: r.z + r.d / 2 }); aim([i.x, 0, i.z + 1.2], [i.x, 0.2, i.z])', 0.4, 'KeyE'],
+  ['throw', site(), 'const i = j.view.items.find((i) => i.value && !i.by); const r = room(); Object.assign(i, { x: r.x + r.w / 2, y: 0.1, z: r.z + r.d / 2 }); aim([i.x, 0, i.z + 1.2], [i.x, 0.2, i.z]); setTimeout(() => g.look(0, 0.7), 900)', 0.4, 'KeyE', [1.6, 2.2, 2.5], 'KeyQ'],
   ['wall', site(), 'const r = room(); aim([r.x + 0.75, 0, r.z + r.d / 2], [r.x, 1.4, r.z + r.d / 2])', 1],
   ['cart', site(), `${near} j.view.items.filter((i) => i.value).slice(0, 7).forEach((i, k) => { i.slot = k; }); j.touch(); const c = j.view.cart; aim([c.x + Math.sin(c.yaw) * 1.5, 0, c.z + Math.cos(c.yaw) * 1.5], [c.x, 0.6, c.z])`, 0.5],
   ['cart-push', site(), 'const c = j.view.cart; aim([c.x + Math.sin(c.yaw) * 1.5, 0, c.z + Math.cos(c.yaw) * 1.5], [c.x, 0.8, c.z])', 0.4, 'KeyE'],
   ['monster', site(), 'const r = room(); const m = beast(r.x + r.w / 2, r.z + 1.2, "hunt"); aim([r.x + r.w / 2, 0, r.z + Math.min(r.d - 0.6, 5)], [m.x, 1.3, m.z])', 0.25],
   ['trap', site(), 'const r = room(); const m = beast(r.x + r.w / 2, r.z + 1.2, "dazed"); aim([r.x + r.w / 2, 0, r.z + 3.3], [m.x, 0.7, m.z])', 0.6],
-  ['trapped', site(), 'const r = room(); const m = beast(r.x + r.w / 2, r.z + 1.2, "dazed"); aim([r.x + r.w / 2, 0, r.z + 3], [m.x, 0.7, m.z])', 0.3, 'KeyQ'],
+  ['trapped', site(), 'const r = room(); const m = beast(r.x + r.w / 2, r.z + 1.2, "dazed"); aim([r.x + r.w / 2, 0, r.z + 3], [m.x, 0.7, m.z])', 0.3, 'KeyE', [0.2, 0.6, 1.1, 1.45, 1.75, 2.6]],
   ['locker', site(), 'const k = g.level.lockers[0]; const p = [k.pos[0] + k.face[0] * 1.1, 0, k.pos[2] + k.face[1] * 1.1]; aim(p, [k.pos[0], 1.3, k.pos[2]])', 0.3, 'KeyE', 1.6],
   ['reach', site(), 'const k = g.level.lockers[0]; const p = [k.pos[0] + k.face[0] * 1.1, 0, k.pos[2] + k.face[1] * 1.1]; aim(p, [k.pos[0], 1.3, k.pos[2]]); setTimeout(() => { const m = beast(k.pos[0] + k.face[0] * 0.95, k.pos[2] + k.face[1] * 0.95, "reach", { locker: 0, took: false, target: g.session.me }); }, 1300)', 0.3, 'KeyE', 2.35],
 ['hit', site(), 'const r = room(); aim([r.x + r.w / 2, 0, r.z + r.d / 2], [r.x, 1, r.z]); beast(r.x + r.w / 2 + 0.9, r.z + r.d / 2 + 0.5, "hunt", { target: g.session.me, sees: true, lost: 0 })', 0.14],
@@ -55,7 +57,7 @@ try {
   await server.listen();
   browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
   mkdirSync(join(root, 'review'), { recursive: true });
-  for (const [name, query, code, wait, key, after = 0.7] of SHOTS) {
+  for (const [name, query, code, wait, key, after = 0.7, hold] of SHOTS) {
     if (words.length && !words.some((w) => name.includes(w))) continue;
     const page = await browser.newPage({ viewport: { width, height } });
     page.on('pageerror', (e) => bad.push(`${name}: ${e.message}`));
@@ -66,9 +68,16 @@ try {
     await page.evaluate(HELP);
     await page.evaluate((c) => new Function('g', 'j', c)(window.__game, window.__game.session.job), code).catch((e) => bad.push(`${name}: ${e.message.split('\n')[0]}`));
     await page.waitForTimeout(wait * 1000);
-    if (key) { await page.keyboard.press(key); await page.waitForTimeout(after * 1000); }
-    await page.screenshot({ path: join(root, 'review', `tour-${name}.png`) });
-    console.log(`saved review/tour-${name}.png`);
+    if (key) await page.keyboard.press(key);
+    const began = Date.now(), times = [after].flat(), until = (s) => page.waitForTimeout(Math.max(0, began + s * 1000 - Date.now()));
+    if (hold) { await until(1); await page.keyboard.down(hold); }
+    for (const [n, when] of times.entries()) {
+      if (key) await until(when);
+      if (hold && n === 1) await page.keyboard.up(hold);
+      const file = `review/tour-${name}${times.length > 1 ? `-${n + 1}` : ''}.png`;
+      await page.screenshot({ path: join(root, file) });
+      console.log(`saved ${file}`);
+    }
     await page.close();
   }
 } catch (e) { bad.push(e.message); } finally { await browser?.close(); await server?.close(); rmSync(cacheDir, { recursive: true, force: true }); }
