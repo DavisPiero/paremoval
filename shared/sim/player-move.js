@@ -33,6 +33,11 @@ export function createPlayer(spawn, yaw = 0) {
     hide: -1,              // which locker you are in
     out: 0,                // seconds left on the floor
     health: 100, battery: 100, zapping: false,
+    arm: null,             // what is in your hands (constants/weapons.js); the rest of this is weapons.js
+    wait: 0, spin: 0, flat: false, rest: 0, noise: 0, // s until it fires again; minigun, 0 to 1; button must come up first; s until mask or drill work again; m it was heard from
+    dragging: 1,           // share of your speed the minigun leaves you
+    masked: 0,             // s the mask stays on
+    dig: null,             // under the floor with the drill: { x, z, tx, tz, time, long }
     hitTick: -NEVER * 60,  // when something last hurt you, for the face on your helmet
     yaw, pitch: 0,
     landedSpeed: 0,        // downward speed at the last landing (for camera dip, animation)
@@ -217,6 +222,15 @@ function stepSlide(sim, p, wishX, wishZ) {
   p.vel.z = (nz / len) * after;
 }
 
+// Under the floor, in a straight line, and up out of it.
+function stepDig(p) {
+  const d = p.dig, k = Math.min(1, (d.time += TICK_DT) / d.long);
+  p.vel.x = p.vel.y = p.vel.z = 0; p.mode = 'walk'; p.climb = null; p.crouched = false; p.grounded = true;
+  p.pos.x = d.x + (d.tx - d.x) * k; p.pos.z = d.z + (d.tz - d.z) * k; p.pos.y = 0;
+  if (k < 1) return;
+  p.dig = null; p.vel.y = 5.2; p.grounded = false; p.sinceGrounded = p.sinceJumpPress = NEVER;
+}
+
 export function stepPlayer(sim, p, input) {
   const dt = TICK_DT;
   p.yaw = input.yaw;
@@ -230,6 +244,7 @@ export function stepPlayer(sim, p, input) {
 
   // Hanging in a friend's beam: they move you (job.js). You can look and shoot.
   if (p.carriedBy) { p.vel.x = p.vel.y = p.vel.z = 0; p.mode = 'walk'; p.climb = null; p.crouched = false; p.grounded = false; p.sinceGrounded = p.sinceJumpPress = NEVER; return; }
+  if (p.dig) { stepDig(p); return; }
   // In a locker or on the floor you can only look.
   if (p.hide >= 0 || p.out > 0) { p.vel.x = p.vel.y = p.vel.z = 0; p.mode = 'walk'; p.climb = null; p.grounded = true; return; }
   if (p.push) { stepPush(sim, p, input); return; }
@@ -263,11 +278,11 @@ export function stepPlayer(sim, p, input) {
   if (p.mode === 'slide') {
     stepSlide(sim, p, wishX, wishZ);
   } else if (p.grounded) {
-    let speed = PLAYER.walkSpeed * p.pace;
+    let speed = PLAYER.walkSpeed * p.pace * p.dragging;
     if (p.crouched) speed = PLAYER.crouchSpeed * p.pace;
     else if (input.sprint && input.forward > 0) {
       // Extra speed from a slide wears off instead of vanishing.
-      speed = Math.max(PLAYER.sprintSpeed * p.pace, hSpeed - PLAYER.overspeedLoss * dt);
+      speed = Math.max(PLAYER.sprintSpeed * p.pace * p.dragging, hSpeed - PLAYER.overspeedLoss * dt);
     }
     steerTo(p.vel, wishX * speed, wishZ * speed, (hasInput ? PLAYER.groundAccel : PLAYER.groundFriction) * dt);
   } else if (hasInput) {

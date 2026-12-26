@@ -10,7 +10,7 @@ import { SUITS } from '../../../shared/constants/goods.js';
 import { createFace } from './face.js';
 import { rounded, smooth } from './parts.js';
 import { getTextures } from './textures.js';
-import { zapperParts } from './zapper.js';
+import { armMaterials, makeArm } from './arms.js';
 
 const SUIT = 0xffffff; // takes the player's colour
 const RUBBER = 0x17181b, GLOVE = 0x22252a, STEEL = 0x98a2a6, DULL = 0x565f66, GOLD = 0xc9a227, ORANGE = 0xd0772c, PATCH = 0xe8e2c8;
@@ -171,7 +171,7 @@ class Spring {
 
 let shared = null;
 export function createWorker({ name, outfit }, preset) {
-  shared ||= { torso: mergeGeometries(torsoParts()), head: mergeGeometries(headParts()), ...limbs(), zapper: mergeGeometries(zapperParts()), hats: [], stalk: rope(RUBBER, (t) => V(t * t * 0.03, t * 0.26, 0), 0.011, 12), blades: mergeGeometries([box(0xd83a3a, 0.24, 0.012, 0.05, [0.12, 0.44, 0], [0.35, 0, 0], 0.006), box(0xe8c832, 0.24, 0.012, 0.05, [-0.12, 0.44, 0], [-0.35, 0, 0], 0.006), ball(STEEL, [0, 0.44, 0], 0.02)]), bulb: new THREE.SphereGeometry(1, 20, 14), visor: visor() };
+  shared ||= { torso: mergeGeometries(torsoParts()), head: mergeGeometries(headParts()), ...limbs(), hats: [], stalk: rope(RUBBER, (t) => V(t * t * 0.03, t * 0.26, 0), 0.011, 12), blades: mergeGeometries([box(0xd83a3a, 0.24, 0.012, 0.05, [0.12, 0.44, 0], [0.35, 0, 0], 0.006), box(0xe8c832, 0.24, 0.012, 0.05, [-0.12, 0.44, 0], [-0.35, 0, 0], 0.006), ball(STEEL, [0, 0.44, 0], 0.02)]), bulb: new THREE.SphereGeometry(1, 20, 14), visor: visor() };
   const textures = getTextures(preset), material = skinMaterial(preset, textures), suck = { value: 0 }, body3 = bodyMaterials(preset, textures, suck), face = createFace();
   const pink = new THREE.MeshStandardMaterial({ color: 0xff7f9a, roughness: 0.35, emissive: 0xff4a70, emissiveIntensity: 0.55 });
   const glow = new THREE.MeshBasicMaterial({ color: 0xfff0c8 });
@@ -181,8 +181,9 @@ export function createWorker({ name, outfit }, preset) {
   const armR = make(shared.armR), armL = make(shared.armL), foreR = make(shared.foreR), foreL = make(shared.foreL);
   foreR.position.y = foreL.position.y = -0.19;
   armR.add(foreR); armL.add(foreL);
-  const gun = make(shared.zapper); // its barrel points down the forearm, away from the elbow
-  gun.position.set(0, -0.28, -0.02); gun.rotation.x = -Math.PI / 2; gun.scale.setScalar(1.15);
+  const gun = new THREE.Group(), mats = armMaterials(preset), armory = {}; let armed = null, arm = null; // its barrel points down the forearm, away from the elbow
+  gun.position.set(0, -0.3, -0.02); gun.rotation.x = -Math.PI / 2; gun.scale.setScalar(1.15);
+  const take = (kind) => { if (kind === armed) return; armed = kind; if (arm) arm.root.visible = false; arm = kind ? (armory[kind] ||= makeArm(kind, mats)) : null; if (arm) { arm.root.visible = true; gun.add(arm.root); } };
   foreR.add(gun);
   const belly = make(shared.torso, body3.m);
   belly.customDepthMaterial = body3.depth; belly.customDistanceMaterial = body3.distance;
@@ -223,11 +224,13 @@ export function createWorker({ name, outfit }, preset) {
   let flung = false, pleased = 0, dizzy = 0, idle = 0, wasLow = false, straining = 0, flop = 0, fx = 0, fz = -1, headHigh = HEAD;
   dress(outfit || { color: 0, hat: 0 });
 
+  let swung = 9;
   return {
     root, material, dress, face,
     get eyeHeight() { return headHigh; }, // m above its feet: where the helmet is now
-    tip: new THREE.Vector3(), // where the zapper's prongs are, in the world
-    // s: what the server says. extra: { beam: holding something, scare: something is close, bare: no zapper, mood: force a face }
+    tip: new THREE.Vector3(), // where the muzzle of what it holds is, in the world
+    swing() { swung = 0; }, // a club comes down
+    // s: what the server says. extra: { beam: holding something, scare: something is close, bare: empty-handed, mood: force a face }
     update(s, dt, { beam = false, scare = 0, bare = false, mood = null } = {}) {
       dt = Math.min(dt, 0.04); time += dt;
       if (heading === null) { heading = s.yaw; landings = s.landings; last = s; }
@@ -304,7 +307,7 @@ export function createWorker({ name, outfit }, preset) {
       antenna.rotation.set(jig.bob.x, 0, jig.sway.x + Math.sin(time * 5) * 0.05);
       if (blades) { spin = (spin + dt * (4 + speed * 5 + air * 25)) % (Math.PI * 200); blades.rotation.y = spin; }
 
-      // Right arm: the zapper, low by default, up when it works. Left arm: along for the ride.
+      // Right arm: the weapon, low by default, up when it works. Left arm: along for the ride.
       // Tucked in, only the hands stick out from under the helmet.
       const free = (1 - Math.max(climb, slide * 0.7, push, down)) * (1 - crouch), sy = SHOULDER + squash * 0.1 - (SHOULDER - 0.3) * crouch, sx = 0.35 - 0.07 * crouch;
       const pull = climb * (1 - vault), reach = 2.7 - 2.3 * Math.min(1, s.climb * 1.25), wind = Math.sin(time * 17) * fall;
@@ -316,7 +319,9 @@ export function createWorker({ name, outfit }, preset) {
       armL.rotation.set(step * 1.0 * walk * fz * free - run * 0.5 * free + pull * reach + vault * 0.35 + push * 1.15 + slide * 0.7 + carry * 1.05 * free + crouch * (0.95 - step * 0.25 * walk) + lying * 0.2 - wind * 0.8, 0,
         -0.42 - Math.abs(jig.flap.x) * (0.9 + fall * 0.5) * free - slide * 1.3 + push * 0.3 - crouch * 0.25 - vault * 0.35 - lying * 1.3 + pull * 0.35 + carry * 0.3 * free, 'YXZ');
       foreL.rotation.set((0.3 + walk * 0.6 + run * 0.4) * free + push * 0.1 + carry * 0.35 * free + crouch * 0.4, 0, 0.18);
-      gun.visible = !bare && push < 0.5 && climb < 0.5;
+      gun.visible = !bare && push < 0.5 && climb < 0.5; take(bare ? null : s.arm || null);
+      if ((swung += dt) < 0.45) { const k = Math.sin(Math.min(1, swung / 0.45) * Math.PI); armR.rotation.x += 2.2 * k * (swung < 0.12 ? 1 : 0.75) - swung * 2; armR.rotation.z -= 0.5 * k; }
+      arm?.update(dt, s.spin || (s.zapping && s.arm === 'minigun' ? 1 : 0), s.zapping ? 2.4 : 1.15);
 
       // Feet: swing the way it is going, lift on the way forward, stay flat on the way back.
       for (const { g, thigh, side } of legs) {
@@ -329,8 +334,8 @@ export function createWorker({ name, outfit }, preset) {
       headHigh = (HEAD - drop) * (1 - slide * 0.5) * (1 - down * 0.7);
       tag?.position.set(0, headHigh + 0.62 + down * 0.45, 0);
       root.updateMatrixWorld();
-      gun.localToWorld(this.tip.set(0, 0, -0.33));
+      gun.localToWorld(arm ? this.tip.copy(arm.tip) : this.tip.set(0, 0, -0.1));
     },
-    dispose() { root.removeFromParent(); face.dispose(); for (const m of [material, body3.m, body3.depth, body3.distance, pink, glow]) m.dispose(); tag?.material.map.dispose(); tag?.material.dispose(); },
+    dispose() { root.removeFromParent(); face.dispose(); for (const a of Object.values(armory)) a.root.traverse((o) => { if (o.material && o.material !== mats.solid) o.material.dispose(); }); for (const m of [mats.solid, mats.glow, material, body3.m, body3.depth, body3.distance, pink, glow]) m.dispose(); tag?.material.map.dispose(); tag?.material.dispose(); },
   };
 }

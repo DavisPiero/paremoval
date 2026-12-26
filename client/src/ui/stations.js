@@ -3,6 +3,7 @@
 // Nothing is decided here: every choice goes to the job as an order.
 import * as THREE from 'three';
 import { HATS, MONSTERS, SHOP, SUITS, ownedOf, priceOf } from '../../../shared/constants/goods.js';
+import { GUNS, SLOTS } from '../../../shared/constants/weapons.js';
 import { SITES } from '../../../shared/levels/sites.js';
 import { HAT_ICONS } from './icons.js';
 
@@ -11,15 +12,20 @@ const cash = (n) => `$${n.toLocaleString('en-US')}`;
 const el = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; };
 // Where the camera goes: position, yaw, pitch, view width.
 const VIEWS = { board: [[0, 1.42, -3.2], 0, 0.02, 60], shop: [[-4.25, 1.72, -0.2], Math.PI / 2, -0.42, 56], locker: [[10.25, 1.16, 0.05], -Math.PI / 2 - 0.27, -0.02, 54] };
-const WARES = Object.keys(SHOP);
+const SHELVES = { guns: ['Weapons', Object.keys(GUNS).filter((k) => GUNS[k].price)], gear: ['Upgrades', Object.keys(SHOP)] };
+// What a gun is like, in three bars. Each from 0 to 1.
+const GUN_BARS = [['Damage a second', (g) => Math.min(1, (g.hurt * g.bolts) / g.every / 62)], ['Reach', (g) => Math.min(1, g.far / 60)], ['Bang per battery', (g) => Math.min(1, (g.hurt * g.bolts) / g.cost / 1.9)]];
 
 export function createStations({ order, sfx, onClose }) {
   const root = $('station'), body = $('station-body'), mouse = new THREE.Vector2(9, 9), ray = new THREE.Raycaster();
-  let kind = null, item = 0, tab = 'suit', hover = -1, view = null, me = null, painted = '', hq = null;
+  let kind = null, item = 0, shelf = 'guns', tab = 'suit', hover = -1, view = null, me = null, painted = '', hq = null;
 
   const close = () => { if (!kind) return; kind = null; root.hidden = true; hq?.show(null); sfx.play('tick', { gain: 0.5 }); onClose(); };
-  const buy = () => { const id = WARES[item], owned = ownedOf(view, id); if (owned >= SHOP[id].most || view.money < priceOf(id, owned)) { sfx.play('no', { gain: 0.5 }); return; } order({ do: 'buy', what: id }); sfx.play('buy', { gain: 0.6 }); };
-  const page = (by) => { item = (item + by + WARES.length) % WARES.length; hq?.show('shop', WARES[item]); sfx.play('tick', { gain: 0.6 }); };
+  const wares = () => SHELVES[shelf][1];
+  const buy = () => { const id = wares()[item], gun = GUNS[id], owned = gun ? 0 : ownedOf(view, id); if (gun ? view.guns.includes(id) || view.money < gun.price : owned >= SHOP[id].most || view.money < priceOf(id, owned)) { sfx.play('no', { gain: 0.5 }); return; } order({ do: 'buy', what: id }); sfx.play('buy', { gain: 0.6 }); };
+  const page = (by) => { item = (item + by + wares().length) % wares().length; hq?.show('shop', wares()[item]); sfx.play('tick', { gain: 0.6 }); };
+  const turnTo = (s) => { shelf = s; item = 0; page(0); };
+  const pack = (id) => { const { load } = view.crew[me]; if (load.includes(id) ? load.length < 2 : load.length >= SLOTS) { sfx.play('no', { gain: 0.5 }); return; } order({ do: 'pack', what: id }); sfx.play('stow', { gain: 0.5 }); };
   const take = (n) => { if (!view.contracts[n]) return; order({ do: 'contract', n }); sfx.play('paper', { gain: 0.7 }); };
   const wear = (o) => { order({ do: 'dress', outfit: { ...view.crew[me].outfit, ...o } }); sfx.play('zip', { gain: 0.6 }); };
 
@@ -48,21 +54,34 @@ export function createStations({ order, sfx, onClose }) {
       body.replaceChildren(el('div', 'spacer'), info, back());
     },
     shop() {
-      const id = WARES[item], g = SHOP[id], owned = ownedOf(view, id), full = owned >= g.most, price = priceOf(id, owned), top = g.levels.at(-1), low = g.kit ? 0 : g.levels[0] * 0.6, wide = (v) => `${Math.max(3, ((v - low) / (top - low)) * 100)}%`;
+      const tabs = el('div', 'tabs'); for (const [k, [name]] of Object.entries(SHELVES)) { const b = el('button', `plate tab${shelf === k ? ' on' : ''}`, name); b.onclick = () => turnTo(k); tabs.append(b); }
+      const arrows = () => { const row = el('div', 'arrows'); for (const by of [-1, 1]) { const b = el('button', 'arrow', by < 0 ? '&#9664;' : '&#9654;'); b.setAttribute('aria-label', by < 0 ? 'Previous item' : 'Next item'); b.onclick = () => page(by); row.append(b); } return row; };
+      if (shelf === 'guns') {
+        const id = wares()[item], g = GUNS[id], own = view.guns.includes(id), short = view.money < g.price;
+        const info = el('div', 'plate ware', `<h3>${g.name}<small>${item + 1} / ${wares().length}</small></h3><p>${g.what}</p>${GUN_BARS.map(([name, f]) => `<div class="gauge"><span>${name}</span><div class="bar"><i style="width:${Math.max(4, f(g) * 100)}%"></i></div></div>`).join('')}<div class="pips"><span>${own ? 'Yours. Pack it at your locker' : 'One for everybody in the crew'}</span></div>`);
+        const b = el('button', `plate buy${own || short ? ' cannot' : ''}`, own ? 'Already yours' : short ? `${cash(g.price)} &middot; you are ${cash(g.price - view.money)} short` : `Buy for ${cash(g.price)}`); b.onclick = buy; info.append(b);
+        body.replaceChildren(el('div', 'wallet', `Bank <b>${cash(view.money)}</b>`), tabs, arrows(), el('div', 'spacer'), info, back()); return;
+      }
+      const id = wares()[item], g = SHOP[id], owned = ownedOf(view, id), full = owned >= g.most, price = priceOf(id, owned), top = g.levels.at(-1), low = g.kit ? 0 : g.levels[0] * 0.6, wide = (v) => `${Math.max(3, ((v - low) / (top - low)) * 100)}%`;
       const wallet = el('div', 'wallet', `Bank <b>${cash(view.money)}</b>`), row = el('div', 'arrows');
       for (const by of [-1, 1]) { const b = el('button', 'arrow', by < 0 ? '&#9664;' : '&#9654;'); b.setAttribute('aria-label', by < 0 ? 'Previous item' : 'Next item'); b.onclick = () => page(by); row.append(b); }
-      const info = el('div', 'plate ware', `<h3>${g.name}<small>${item + 1} / ${WARES.length}</small></h3><p>${g.what}</p>
+      const info = el('div', 'plate ware', `<h3>${g.name}<small>${item + 1} / ${wares().length}</small></h3><p>${g.what}</p>
         <div class="stat"><span>${g.stat}</span><span>${g.levels[owned]}${full ? '' : ` <em>&#8594; ${g.levels[owned + 1]}</em>`}</span></div>
         <div class="bar"><i class="next" style="width:${wide(g.levels[Math.min(g.most, owned + 1)])}"></i><i style="width:${wide(g.levels[owned])}"></i></div>
         <div class="pips">${Array.from({ length: g.most }, (_, i) => `<i class="${i < owned ? 'on' : ''}"></i>`).join('')}<span>${full ? 'Sold out' : g.kit ? `${owned} in the bag` : owned ? `Level ${owned}` : 'Not owned'}</span></div>`);
       const b = el('button', `plate buy${full || view.money < price ? ' cannot' : ''}`, full ? 'Nothing left to buy' : view.money < price ? `${cash(price)} &middot; you are ${cash(price - view.money)} short` : `Buy for ${cash(price)}`);
       b.onclick = buy;
       info.append(b);
-      body.replaceChildren(wallet, row, el('div', 'spacer'), info, back());
+      body.replaceChildren(wallet, tabs, row, el('div', 'spacer'), info, back());
     },
     locker() {
       const o = view.crew[me].outfit, tabs = el('div', 'tabs'), grid = el('div', 'grid');
-      for (const [id, name] of [['suit', 'Suits'], ['hat', 'Hats']]) { const b = el('button', `plate tab${tab === id ? ' on' : ''}`, name); b.onclick = () => { tab = id; painted = ''; sfx.play('tick', { gain: 0.6 }); }; tabs.append(b); }
+      for (const [id, name] of [['suit', 'Suits'], ['hat', 'Hats'], ['guns', 'Weapons']]) { const b = el('button', `plate tab${tab === id ? ' on' : ''}`, name); b.onclick = () => { tab = id; painted = ''; sfx.play('tick', { gain: 0.6 }); }; tabs.append(b); }
+      if (tab === 'guns') {
+        const { load } = view.crew[me], side = el('div', 'side'); grid.classList.add('guns');
+        for (const id of Object.keys(GUNS).filter((k) => view.guns.includes(k))) { const on = load.includes(id), b = el('button', `tile${on ? ' on' : ''}`, `<img src="./icons/${id}.webp" alt=""><span>${GUNS[id].name}</span><small>${on ? `Slot ${load.indexOf(id) + 1}` : 'Left here'}</small>`); b.setAttribute('aria-pressed', on); b.onclick = () => pack(id); grid.append(b); }
+        side.append(el('h2', '', 'Your locker'), tabs, grid, el('p', 'plate', `${load.length} of ${SLOTS} packed. Leave a slot empty if you hope to find something old.`), back()); body.replaceChildren(side); return;
+      }
       const colour = css(SUITS[o.color][1]);
       (tab === 'suit' ? SUITS.map(([name, c]) => [name, `<svg viewBox="0 0 60 70"><path d="M30 6c14 0 22 10 22 24v22c0 8-6 13-22 13S8 60 8 52V30C8 16 16 6 30 6z" fill="${css(c)}"/><rect x="14" y="19" width="32" height="15" rx="7.5" fill="#050d0a" stroke="#17181b" stroke-width="3"/><ellipse cx="25" cy="26.5" rx="2.4" ry="3" fill="#e8fff2"/><ellipse cx="35" cy="26.5" rx="2.4" ry="3" fill="#e8fff2"/><path d="M8 46h44" stroke="#17181b" stroke-width="4"/></svg>`]) : HATS.map((name, i) => [name, HAT_ICONS[i](colour)]))
         .forEach(([name, icon], i) => { const on = (tab === 'suit' ? o.color : o.hat) === i, b = el('button', `tile${on ? ' on' : ''}`, `${icon}<span>${name}</span>`); b.setAttribute('aria-pressed', on); b.onclick = () => wear(tab === 'suit' ? { color: i } : { hat: i }); grid.append(b); });
@@ -77,7 +96,7 @@ export function createStations({ order, sfx, onClose }) {
     open(what, scene) {
       kind = what; hq = scene; hover = -1; painted = ''; mouse.set(9, 9);
       root.hidden = false; root.className = what;
-      hq.show(what, WARES[item]);
+      hq.show(what, wares()[item]);
       sfx.play(what === 'locker' ? 'creak' : what === 'board' ? 'paper' : 'ding', { gain: 0.4, rate: what === 'shop' ? 1.4 : 1.2 });
     },
     // Every frame while open. Buttons are rebuilt only when something they show has changed.
@@ -91,7 +110,7 @@ export function createStations({ order, sfx, onClose }) {
         root.style.cursor = hover >= 0 ? 'pointer' : 'default';
         hq.show('board', undefined, hover);
       } else root.style.cursor = 'default';
-      const now = JSON.stringify([kind, hover, item, tab, view.money, view.up, view.kits, view.chosen, view.crew[me]?.outfit]);
+      const now = JSON.stringify([kind, hover, item, shelf, tab, view.guns, view.crew[me]?.load, view.money, view.up, view.kits, view.chosen, view.crew[me]?.outfit]);
       if (now === painted) return;
       painted = now;
       const had = document.activeElement?.className;

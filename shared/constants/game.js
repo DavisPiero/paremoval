@@ -80,10 +80,7 @@ export const JOB = {
   outFee: 50,            // dollars each time, and for each person the elevator leaves behind
   strikes: 3,            // this many knock-outs and the contract is lost
   battery: 100,
-  zapDrain: 25,          // battery a second while firing
-  zapFill: 9,            // battery a second while not
-  zapRange: 9,           // m
-  zapPower: 22,          // monster strength a second
+  zapFill: 9,            // battery a second while not firing
   dazeTime: 9,           // s a beaten monster lies still
   traps: 3,              // each person takes this many on a job
   trapReach: 3.6,        // m: how close to a stunned monster E works

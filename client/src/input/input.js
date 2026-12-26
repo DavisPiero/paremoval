@@ -1,6 +1,7 @@
 // Keyboard and mouse become one input command per simulation tick
 // (shared/schemas/input.js). Nothing else in the game reads the keyboard.
 import { LOOK } from '../../../shared/constants/game.js';
+import { SLOTS } from '../../../shared/constants/weapons.js';
 
 const ONCE = ['jump', 'use', 'throw', 'heal', 'set']; // count once per press
 const BINDS = {
@@ -24,7 +25,13 @@ export class Input {
     this.requireLock = requireLock;
     this.down = new Set();
     this.forget();
-    this.firing = false;   // left mouse button: the zapper
+    this.firing = false;   // left mouse button: what is in your hand
+    this.aiming = false;   // right mouse button: a scope, or put the map away
+    this.slot = 0;         // which of your five, 0 to 4
+    this.bag = [];         // what is in them, so the wheel can skip the empty ones
+    this.cursor = null;    // { x, y } while the drill's map is open: the mouse moves this instead of your head
+    this.clicked = false;
+    this.zoom = 1;         // a scope slows the mouse down
     this.still = false;    // true while the screen is covered: keys do nothing
     this.yaw = 0;
     this.pitch = 0;
@@ -33,16 +40,20 @@ export class Input {
     addEventListener('keydown', (e) => {
       if (!this.active) return;
       if (!e.repeat) for (const once of ONCE) if (BINDS[once].includes(e.code)) this.queued[once] = true;
+      const n = /^Digit([1-9])$/.exec(e.code); if (n && n[1] <= SLOTS) this.slot = n[1] - 1;
       this.down.add(e.code);
       if (Object.values(BINDS).flat().includes(e.code)) e.preventDefault();
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
-    addEventListener('blur', () => { this.down.clear(); this.firing = false; });
+    addEventListener('blur', () => { this.down.clear(); this.firing = this.aiming = false; });
+    addEventListener('wheel', (e) => { if (this.active && Date.now() - (this.rolled || 0) > 70 && e.deltaY) { this.rolled = Date.now(); this.roll(Math.sign(e.deltaY)); } }, { passive: true });
+    addEventListener('contextmenu', (e) => { if (this.active) e.preventDefault(); });
     // The click that takes the mouse is not a shot: it lands before the mouse is ours.
-    addEventListener('mousedown', (e) => { if (e.button === 0 && this.active) this.firing = true; });
-    addEventListener('mouseup', (e) => { if (e.button === 0) this.firing = false; });
+    addEventListener('mousedown', (e) => { if (!this.active) return; if (e.button === 2) this.aiming = true; if (e.button === 0) { if (this.cursor) this.clicked = true; else this.firing = true; } });
+    addEventListener('mouseup', (e) => { if (e.button === 0) this.firing = false; if (e.button === 2) this.aiming = false; });
     addEventListener('mousemove', (e) => {
       if (!this.locked) return;
+      if (this.cursor) { this.cursor.x += e.movementX; this.cursor.y += e.movementY; return; }
       this.look(-e.movementX * this.sensitivity, -e.movementY * this.sensitivity);
     });
   }
@@ -51,7 +62,10 @@ export class Input {
   get locked() { return document.pointerLockElement === this.canvas; }
   get active() { return (this.locked || !this.requireLock) && !this.still; }
 
+  roll(by) { for (let i = 1; i < SLOTS; i++) { const n = (this.slot + by * i + SLOTS * i) % SLOTS; if (this.bag[n]) { this.slot = n; return; } } }
+
   look(dYaw, dPitch) {
+    dYaw /= this.zoom; dPitch /= this.zoom;
     this.yaw = (this.yaw + dYaw) % (Math.PI * 2);
     this.pitch = Math.min(LOOK.maxPitch, Math.max(-LOOK.maxPitch, this.pitch + dPitch));
   }
@@ -74,7 +88,8 @@ export class Input {
       throw: !!this.queued.throw || this.held('throw'), // a quick tap still counts as one step
       heal: !!this.queued.heal,
       set: !!this.queued.set,
-      fire: this.active && this.firing,
+      fire: this.active && this.firing && !this.cursor,
+      slot: this.slot,
     };
     this.forget();
     return cmd;

@@ -36,7 +36,7 @@ export const loadMonsters = () => Promise.all(KINDS.map(load));
 
 function hide(preset) {
   getTextures(preset); // the pencil strokes
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: 0x7affb0, emissiveIntensity: 0 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: 0xff8a40, emissiveIntensity: 0 });
   return lit(m, 'monster', (shader) => {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <color_fragment>', `vec2 grimeAt = abs( vRestN.x ) > abs( vRestN.z ) ? vRest.zy : vRest.xy;
@@ -124,7 +124,7 @@ export function createMonster(kind, preset) {
       stride += speed * dt * (heavy ? 2.1 : tall ? 2.0 : kind === 'grub' ? 3.4 : 2.4); go = ease(go, Math.min(1, speed / 2), 10, dt); sway = ease(sway, turn / Math.max(dt, 0.004), 5, dt); lean = ease(lean, speed, 4, dt);
       const s = Math.sin(stride), c = Math.cos(stride), idle = Math.sin(time * 1.3), jolt = () => Math.random() - 0.5, shake = zap * jolt() * 0.12 + scream * jolt() * 0.04;
       root.position.set(m.x + shake, m.y, m.z + shake); root.rotation.set(0, yaw, 0);
-      material.emissiveIntensity = zap * 0.35 + dazed * 0.05;
+      material.emissiveIntensity = zap * 0.22 + dazed * 0.03;
       glint.color.setHex(['hunt', 'notice', 'reach', 'trapped'].includes(m.state) ? 0xff5030 : 0xd8ffc0);
       if (!j.head) return;
       for (const e of eyes) e.visible = m.state !== 'dazed';

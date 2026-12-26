@@ -84,8 +84,12 @@ export class Sim {
     const c = Math.cos(p.pitch);
     const eye = { x: p.x, y: p.y + (p.crouched ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight), z: p.z };
     const dir = { x: -Math.sin(p.yaw) * c, y: Math.sin(p.pitch), z: -Math.cos(p.yaw) * c };
-    const hit = this.world.castRay(new this.R.Ray(eye, dir), max, true, this.R.QueryFilterFlags.ONLY_FIXED);
-    return rayLeaves(this.leaves, eye, dir, hit ? hit.timeOfImpact : max);
+    return this.ray(eye, dir, max);
+  }
+  // Metres from a point, along a direction, to the first wall or door.
+  ray(from, dir, max) {
+    const hit = this.world.castRay(new this.R.Ray(from, dir), max, true, this.R.QueryFilterFlags.ONLY_FIXED);
+    return rayLeaves(this.leaves, from, dir, hit ? hit.timeOfImpact : max);
   }
 
   // What others need to see of a player, and what the camera needs of your own.
@@ -98,7 +102,7 @@ export class Sim {
       grounded: p.grounded, landedSpeed: p.landedSpeed, landings: p.landings,
       mode: p.mode, crouched: p.crouched,
       climb: p.climb ? p.climb.time / p.climb.duration : 0,
-      hide: p.hide, out: p.out, zapping: p.zapping, health: p.health, hurt: this.tick - p.hitTick < 55, weak: p.health < 35, battery: p.battery, pushing: !!p.push, carried: !!p.carriedBy, carrying: !!p.carries, wind: p.wind, push: p.push, vault: !!p.climb?.vault, rise: p.climb?.rise || 0,
+      hide: p.hide, out: p.out, zapping: p.zapping, health: p.health, hurt: this.tick - p.hitTick < 55, weak: p.health < 35, battery: p.battery, pushing: !!p.push, carried: !!p.carriedBy, carrying: !!p.carries, wind: p.wind, push: p.push, arm: p.arm, wait: p.wait, spin: p.spin, flat: p.flat, masked: p.masked, rest: p.rest, dig: p.dig, vault: !!p.climb?.vault, rise: p.climb?.rise || 0,
       seq: p.lastSeq,
     };
   }

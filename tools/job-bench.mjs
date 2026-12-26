@@ -5,6 +5,7 @@ import { loadPhysics } from '../shared/sim/physics.js';
 import { Job } from '../shared/sim/job.js';
 import { SITE_IDS, SITES } from '../shared/levels/sites.js';
 import { GOODS, MONSTERS, MONSTER_IDS } from '../shared/constants/goods.js';
+import { ARMS, GUNS, RELICS } from '../shared/constants/weapons.js';
 import { Monster } from '../shared/sim/monsters.js';
 import { pushHome } from './bots.mjs';
 import { JOB } from '../shared/constants/game.js';
@@ -85,7 +86,7 @@ for (const site of SITE_IDS) {
     const l = job.sim.level.lockers[0];
     if (use(job, [l.pos[0] + l.face[0] * 0.3, 1.3, l.pos[2] + l.face[1] * 0.3]) && p.hide >= 0) { tick(job, { forward: 1 }); tick(job, { use: true }); if (p.hide < 0 && fits(job.sim, p.pos.x, p.pos.y + 0.02, p.pos.z, PLAYER.halfHeight)) hid++; }
     // Every item can be picked up and banked, and home we go.
-    for (const it of [...v.items]) { items++; if (it.kind === 'medkit') { if (use(job, [it.x, it.y + 0.15, it.z], () => !v.items.includes(it))) reached++; continue; } if (use(job, [it.x, it.y + 0.15, it.z], () => it.by === 'me')) { reached++; job.stow(it); } }
+    for (const it of [...v.items]) { items++; if (it.kind === 'medkit' || RELICS[it.kind]) { if (use(job, [it.x, it.y + 0.15, it.z], () => !v.items.includes(it))) reached++; continue; } if (use(job, [it.x, it.y + 0.15, it.z], () => it.by === 'me')) { reached++; job.stow(it); } }
     const sum = haul(v, job.sim.level).aboard;
     use(job, lift.lever);
     for (let i = 0; i < 90 && v.stage.kind !== 'hq'; i++) tick(job);
@@ -232,6 +233,59 @@ for (const site of SITE_IDS) {
   check('nobody is ever thrown into a wall', !bad, bad);
   job.removePlayer(1); check('if the carrier leaves you are dropped', !b.carriedBy); job.dispose(); house.dispose();
 }
+// Every gun and every artifact, on a monster that stands still.
+{
+  const setup = (relic = 'none', kind = 'lodger') => {
+    const job = new Job(R, { seed: 3, quick: true, start: { kind: 'site', site: 'house', seed: 3, relic }, saved: { guns: Object.keys(GUNS) } }), p = job.addPlayer('me', {}), v = job.view;
+    for (let i = 0; i < 40; i++) tick(job);
+    job.mood.calm = 0; job.mood.hint = 1e9;
+    // A straight open stretch of floor, about 5 m.
+    let at = null; for (const k of job.cells) { const [x, z] = job.grid.at(k); if ([1, 2, 3, 4, 5, 6].every((q) => job.grid.open(x, z, x + q, z)) && job.grid.open(x + 5, z, x + 7.5, z)) { at = [x, z]; break; } }
+    job.monsters = [new Monster(1, kind, at[0] + 5, at[1], job.rng)]; const m = job.monsters[0]; m.yaw = Math.PI / 2;
+    const stand = (x = at[0]) => { p.pos = { x, y: 0.02, z: at[1] }; p.vel = { x: 0, y: 0, z: 0 }; aim(p, [m.x, m.y + 1.2, m.z]); };
+    const give = (a) => { v.crew.me.bag = [a, null, null, null, null]; };
+    stand(); return { job, p, v, m, at, stand, give };
+  };
+  const times = [];
+  for (const g of Object.keys(GUNS)) {
+    const { job, p, m, at, stand, give } = setup(); give(g); let t = 0, shots = 0, was = 100;
+    for (; t < 60 * 20 && m.state !== 'dazed'; t++) { m.x = at[0] + 5; m.z = at[1]; m.y = 0; p.health = 100; stand(); tick(job, { fire: true }); if (p.battery < was - 0.5) shots++; was = p.battery; }
+    times.push(`${g} ${(t / 60).toFixed(1)}`); check(`${GUNS[g].name} stuns a monster on its own`, m.state === 'dazed', `${(t / 60).toFixed(1)} s, ${shots} shots, ${p.battery.toFixed(0)} battery left`); job.dispose();
+  }
+  { const { job, p, m, stand, give } = setup(); give('shotgun'); stand(); const x = m.x; m.be('dazed'); for (let i = 0; i < 40; i++) tick(job, { fire: i < 20 }); check('the shotgun shoves it back', m.x > x + 0.5, `${(m.x - x).toFixed(1)} m`);
+    p.pos.y = 0.02; p.wait = 0; p.battery = 100; let top = 0; for (let i = 0; i < 40; i++) { tick(job, { fire: i < 3, pitch: -1.5 }); top = Math.max(top, p.pos.y); } check('and at the floor it launches you', top > 0.9, `${top.toFixed(1)} m`); job.dispose(); }
+  { const { job, p, m, at, stand, give } = setup(); m.x = at[0] + 5; give('pistol'); stand(); p.pitch = 0; const wall = job.sim.lookDistance('me', 60); m.x = at[0] - 40; let end = null; job.arsenal.news.length = 0; for (let i = 0; i < 60; i++) tick(job, { fire: i < 14, pitch: 0 }); end = job.arsenal.flying.length; check('bolts stop at walls', !end && wall < 60, `wall at ${wall.toFixed(1)} m`); job.dispose(); }
+  { const { job, m, stand, give } = setup(); give('staff'); stand(); let n = 0; for (; n < 900 && m.state !== 'dazed'; n++) { m.x = job.sim.players.get('me').pos.x + 5; stand(); tick(job, { fire: true }); } check('the staff burns one down', m.state === 'dazed', `${(n / 60).toFixed(1)} s`);
+    const p = job.sim.players.get('me'); for (let i = 0; i < 90; i++) tick(job, {}); let top = 0; for (let i = 0; i < 60; i++) { tick(job, { fire: i < 3, pitch: -1.5 }); top = Math.max(top, p.pos.y); } check('its blast throws you up, unhurt', top > 1.2 && p.health > 0, `${top.toFixed(1)} m`); job.dispose(); }
+  { const { job, v, m, stand, give, at } = setup(); give('nail'); stand(); for (let i = 0; i < 60; i++) tick(job, { fire: i < 14 }); const held = m.state === 'dazed' && m.pin > 0; for (let i = 0; i < 60 * 15; i++) tick(job); const still = m.pin > 0; for (let i = 0; i < 40; i++) tick(job, { yaw: 0, pitch: 1 });
+    check('the nail holds it as long as you look', held && still); check('look away and it comes, and the nail is yours to fetch', m.state === 'notice' || m.state === 'hunt', m.state); check('the nail lies there', v.items.some((i) => i.kind === 'nail') && !v.crew.me.bag.includes('nail')); job.dispose(); }
+  { const { job, p, v, m, stand, give, at } = setup(); give('mask'); stand(); tick(job); for (let i = 0; i < 14; i++) tick(job, { fire: false }); tick(job, { fire: true }); const on = p.masked > 0; for (let i = 0; i < 60 * 8; i++) tick(job, { forward: i % 240 < 120 ? 1 : -1 }); const d = Math.hypot(m.x - p.pos.x, m.z - p.pos.z);
+    check('in the mask it follows you and does nothing', on && m.state === 'follow' && p.health === 100 && d < 3.2, `${m.state}, ${d.toFixed(1)} m behind`); for (let i = 0; i < 60 * 14 && p.masked; i++) tick(job); for (let i = 0; i < 90; i++) tick(job); check('and then it comes off', !p.masked && (['notice', 'hunt', 'gloat'].includes(m.state)), m.state); job.dispose(); }
+  { const { job, p, m, stand, give } = setup(); give('horn'); stand(m.x - 1.6); for (let i = 0; i < 14; i++) tick(job); const x = m.x; tick(job, { fire: true }); check('the hammer deafens what it hits', m.deaf > 10 && m.state === 'reel'); for (let i = 0; i < 30; i++) tick(job); check('and sends it flying', m.x > x + 0.6, `${(m.x - x).toFixed(1)} m`); job.dispose(); }
+  { const { job, p, v, m, stand, give } = setup(); give('bone'); stand(m.x - 1.6); for (let i = 0; i < 14; i++) tick(job); tick(job, { fire: true }); check('the bone hits', m.strength < m.most, m.strength.toFixed(0)); m.strength = m.most; m.be('roam'); m.shoveX = m.shoveZ = 0; m.x = p.pos.x + 4; for (let i = 0; i < 50; i++) { m.x = p.pos.x + 4; stand(p.pos.x); tick(job, { throw: true, pitch: 0.05 }); } tick(job, { pitch: 0.05 }); let low = m.strength; for (let i = 0; i < 60; i++) { tick(job); low = Math.min(low, m.strength); } check('thrown, it hits harder', low < m.most - 35 && v.items.some((i) => i.kind === 'bone'), low.toFixed(0)); job.dispose(); }
+  { const { job, v, m, at, stand, give } = setup(); give('launcher'); stand(); for (let i = 0; i < 40; i++) { m.x = at[0] + 5; tick(job, { fire: i < 15 }); } const first = m.state === 'dazed' && m.snared; for (let i = 0; i < 80; i++) tick(job); stand(); for (let i = 0; i < 60; i++) tick(job, { fire: i < 3 }); check('the launcher: one hit holds it, the next cans it', first && m.state === 'trapped' && v.crew.me.traps === 1, `${m.state}, ${v.crew.me.traps} traps left`);
+    for (let i = 0; i < 60 * JOB.trapTime; i++) tick(job); check('and the trap is there to carry', v.items.some((i) => i.kind === 'caught')); job.dispose(); }
+  let came = 0, digs = 0, bad = 0;
+  for (const site of SITE_IDS) { const job = new Job(R, { seed: 9, quick: true, start: { kind: 'site', site, seed: 9, relic: 'borer' } }), p = job.addPlayer('me', {}); for (let i = 0; i < 40; i++) tick(job); job.monsters.length = 0; job.view.crew.me.bag[1] = 'borer';
+    for (const r of job.sim.level.rooms) { if (r.type === 'lift') continue; p.rest = 0; p.out = 0; p.pos = { x: job.sim.level.spawn[0], y: 0.02, z: job.sim.level.spawn[2] }; for (let i = 0; i < 20; i++) tick(job, { slot: 1 }); digs++; job.order('me', { do: 'drill', x: r.x + r.w / 2, z: r.z + r.d / 2 }); const was = !!p.dig; for (let i = 0; i < 60 * 9 && p.dig; i++) tick(job, { slot: 1 }); if (was && Math.hypot(p.pos.x - r.x - r.w / 2, p.pos.z - r.z - r.d / 2) < 2.6) came++; for (let i = 0; i < 40; i++) tick(job, { slot: 1 }); if (!fits(job.sim, p.pos.x, p.pos.y + 0.02, p.pos.z, PLAYER.halfHeight) || p.pos.y < -0.1) bad++; }
+    job.order('me', { do: 'drill', x: NaN, z: 'x' }); job.order('me', { do: 'drill', x: 1e9, z: 0 }); if (p.dig) bad++; job.dispose(); }
+  check('the drill comes up in any room', came === digs && !bad, `${came} of ${digs}, ${bad} bad`);
+  // Rarity, and that one can be reached, picked up, and is gone afterwards.
+  let had = 0, seen = new Set(), got = 0; const N = 60;
+  for (let seed = 1; seed <= N; seed++) { const job = new Job(R, { seed, quick: true, start: { kind: 'site', site: SITE_IDS[seed % 5], seed } }), p = job.addPlayer('me', {}), i = job.view.items.find((o) => RELICS[o.kind]); for (let k = 0; k < 40; k++) tick(job); if (i) { had++; seen.add(i.kind); const told = /Ancient energy/.test(job.view.note.text); job.monsters.length = 0; if (use(job, [i.x, i.y + 0.15, i.z], () => job.view.crew.me.bag.includes(i.kind)) && told && job.view.ancient === 'found') got++; job.finish(true); if (job.view.crew.me.bag.some((b) => RELICS[b])) got--; } job.dispose(); }
+  check('most quiet buildings have no artifact', had > N * 0.15 && had < N * 0.45, `${had} of ${N}, ${seen.size} kinds`); check('the ones that do say so, let you take it, and keep it', got === had, `${got} of ${had}`);
+}
+// Buying and packing guns.
+{
+  const job = new Job(R, { seed: 5, quick: true, saved: { money: 9000, guns: ['smg', 'nonsense'] } }), v = job.view; job.addPlayer('me', {});
+  check('guns you own are remembered, nonsense is not', v.guns.join() === 'pistol,smg');
+  for (const g of Object.keys(GUNS)) job.order('me', { do: 'buy', what: g });
+  check('the shop sells every gun once', v.guns.length === 7 && v.money === 9000 - Object.entries(GUNS).filter(([g]) => g !== 'smg').reduce((n, [, g]) => n + g.price, 0), v.money);
+  check('five slots, no more', v.crew.me.bag.length === 5 && v.crew.me.load.length === 5, v.crew.me.bag.join());
+  job.order('me', { do: 'pack', what: 'minigun' }); const full = v.crew.me.load.length === 5; job.order('me', { do: 'pack', what: 'smg' }); job.order('me', { do: 'pack', what: 'minigun' });
+  check('the locker decides what you take', full && v.crew.me.bag.includes('minigun') && !v.crew.me.bag.includes('smg')); check('and it is kept', job.save.load.includes('minigun') && job.save.guns.length === 7); job.dispose();
+}
+
 // Lockers: everyone else gives up, the Lodger reaches in, and bursting out saves you.
 for (const kind of MONSTER_IDS) {
   const run = (burst) => {

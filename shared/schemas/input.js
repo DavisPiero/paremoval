@@ -1,10 +1,11 @@
 // One player's input for one simulation tick. This is the exact shape the
 // client sends to the server, so the server can replay it.
 import { LOOK } from '../constants/game.js';
+import { SLOTS } from '../constants/weapons.js';
 
 export function emptyInput() {
   return { seq: 0, forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false,
-    hold: false, use: false, throw: false, fire: false, heal: false, set: false };
+    hold: false, use: false, throw: false, fire: false, heal: false, set: false, slot: 0 };
 }
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -32,5 +33,6 @@ export function sanitizeInput(raw) {
     fire: r.fire === true,   // left mouse button held
     heal: r.heal === true,   // pressed this tick: H, use a first aid kit
     set: r.set === true,     // pressed this tick: T, set a trap
+    slot: clamp(Math.floor(num(r.slot)), 0, SLOTS - 1), // which of your five slots is in your hands
   };
 }

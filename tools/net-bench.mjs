@@ -17,7 +17,7 @@ const results = [], check = (name, ok, value = '') => results.push({ name, ok: !
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const refused = async (options) => { try { const s = (await connect(url, options))(R); s.leave(); return 'let in'; } catch (e) { return e.message; } };
 const id = (n) => `bench-player-number-${n}`;
-const idle = { forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false };
+const idle = { forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, slot: 0 };
 
 const host = (await connect(url, { name: 'Host <b>', outfit: { color: 1 }, as: id(1), seed: 7, site: 'house', lag }))(R);
 check('host gets a 4-letter code', /^[A-Z]{4}$/.test(host.code), host.code);
@@ -101,6 +101,22 @@ check('everyone sees the same cart', crew.every((c) => Math.hypot(c.view.cart.x 
   check('everyone agrees where they landed', agree < 0.05, `${(agree * 100).toFixed(1)} cm`);
   check('landing does not hurt', B.health === well, `${B.health} health`);
   jobs.view.cart.x -= 40; jobs.touch(); keys[0] = {}; await wait(200);
+}
+
+// Weapons: what you fire is what the server fires, and everybody hears of it.
+{
+  const [a, b] = crew, A = hp, jobs = room.job;
+  a.news(); b.news();
+  for (const [kind, ms] of [['pistol', 900], ['smg', 700], ['shotgun', 1100], ['minigun', 1500], ['staff', 1100]]) {
+    A.battery = 100; jobs.view.crew[a.you].bag = [kind, null, null, null, null]; jobs.touch(); await wait(700); a.news(); b.news();
+    const before = a.corrections.count, seen = { a: 0, b: 0 }, count = () => { seen.a += a.news().filter((e) => e[0] === 'shot' && e[2] === kind).length; seen.b += b.news().filter((e) => e[0] === 'shot' && e[2] === kind).length; };
+    keys[0] = { fire: true, slot: 0, pitch: 0.1 }; for (let t = 0; t < ms; t += 100) { await wait(100); count(); }
+    keys[0] = { slot: 0, pitch: 0.1 }; await wait(600); count();
+    check(`${kind}: shooter and friends see the same shots`, seen.a > 0 && seen.a === seen.b, `${seen.a} and ${seen.b}`);
+    // It refills while the news travels, so yours is always a moment ahead.
+    check(`${kind}: battery agrees and nothing jerks`, Math.abs(a.sim.players.get('me').battery - A.battery) < 0.8 + lag * 0.02 && a.corrections.count - before <= 2, `${a.sim.players.get('me').battery.toFixed(1)} and ${A.battery.toFixed(1)}, ${a.corrections.count - before} corrections`);
+  }
+  keys[0] = {};
 }
 
 // Speeding: five times the inputs must not move anyone five times as fast.

@@ -37,8 +37,24 @@ const SOUNDS = {
   // The cart: hard rubber wheels on concrete, a loose basket, and one wheel that wants oil.
   cart: loop([1316, 1317], 5, { hits: 1, low: 5200 }), basket: loop([1287], 3, { high: 300 }), wheel: hits([2516, 2517, 343], 0.7, { hits: 2 }),
   stow: hits([792, 793, 796], 0.7, { hits: 2 }),
-  // The zapper.
-  zap: [loop([950], 2.2), loop([134], 2.2, { gain: 0.5 })], zapOn: hits([134], 0.5, { hits: 3 }), beam: loop([2118], 3), hum: loop([64], 3, { low: 900 }),
+  // The company's guns: a real shot, with the crack of a beam laid over it.
+  gunPistol: [hits([1997, 1998, 1999], 0.32, { hits: 1, rate: 1.15 }), hits([134], 0.22, { hits: 3, rate: 1.5, gain: 0.75 })],
+  gunSmg: [hits([437], 0.16, { hits: 6, rate: 1.25 }), hits([134], 0.12, { hits: 3, rate: 1.8, gain: 0.5 })],
+  gunRifle: [hits([2853, 2854], 0.3, { hits: 2, rate: 1.2 }), hits([134], 0.16, { hits: 3, rate: 1.3, gain: 0.55 })],
+  gunMinigun: [hits([437], 0.12, { hits: 6, rate: 0.95 }), hits([134], 0.1, { hits: 3, rate: 1.2, gain: 0.5 })],
+  gunShotgun: [hits([532], 0.85, { hits: 3, rate: 0.85 }), hits([134], 0.35, { hits: 3, rate: 0.7, gain: 0.6 })],
+  gunDeagle: [hits([438], 0.75, { hits: 2, rate: 0.85 }), hits([134], 0.3, { hits: 3, rate: 0.8, gain: 0.6 })],
+  gunSniper: [one([397], 1.5, { rate: 0.8, hall: 0.9 }), hits([134], 0.45, { hits: 3, rate: 0.6, gain: 0.6 })],
+  gunEmpty: hits([1994, 1984], 0.25, { hits: 1 }), gunDraw: hits([1984, 1985], 0.4, { hits: 2 }), spin: loop([791], 2, { rate: 1.3 }), boltHit: hits([529], 0.2, { hits: 5, rate: 1.1 }),
+  // Artifacts.
+  staffShot: [hits([1340, 1341], 0.9, { hits: 1, rate: 0.7 }), one([1482], 1, { back: true, gain: 0.5 })], staffBoom: [one([1807, 1808], 1.7, { rate: 0.75, hall: 0.8 }), hits([1340], 1, { hits: 1, rate: 0.5, gain: 0.6 })],
+  nailShot: [hits([528], 0.4, { hits: 3, rate: 0.6 }), hits([1771], 0.6, { hits: 1, rate: 1.6, gain: 0.5 })], nailIn: [hits([1266], 0.8, { hits: 2, rate: 0.7 }), one([1482], 1.2, { gain: 0.35 })],
+  boneHit: [hits([596, 1408, 1409], 0.35, { hits: 2, rate: 0.8 }), one([2459, 2460, 2461], 0.4, { rate: 0.7 })], swing: hits([13], 0.35, { hits: 5, rate: 1.4, high: 500 }),
+  hornHit: [one([1048, 1049], 1.5, { rate: 0.62, hall: 1, drive: 2 }), one([261], 1.5, { gain: 0.6, hall: 1 }), one([2453], 0.5, { rate: 0.6 })],
+  drill: loop([184], 3, { rate: 0.7 }), launch: [hits([528], 0.5, { hits: 3, rate: 0.35 }), one([1808], 0.8, { rate: 1.1, gain: 0.6 })],
+  maskOn: one([3255, 3256], 1.8, { rate: 0.6, back: true, hall: 1.2 }), ancient: [one([1482], 4, { rate: 0.5, hall: 2 }), one([1484], 3, { rate: 0.6, back: true, gain: 0.5 })],
+  // Electricity in a sprung trap, and the beam that carries things.
+  zap: [loop([950], 2.2), loop([134], 2.2, { gain: 0.5 })], beam: loop([2118], 3), hum: loop([64], 3, { low: 900 }),
   grab: hits([3061, 3062], 0.35, { hits: 2 }), drop: hits([3063, 3062], 0.4, { hits: 2 }),
   // The traps.
   trapSet: [hits([795], 0.8, { hits: 2 }), hits([3442, 3443], 0.4, { hits: 1, at: 0.55 })], trapSnap: [hits([53, 1266], 0.9, { hits: 1 }), hits([134], 0.8, { hits: 2, gain: 0.9 })],

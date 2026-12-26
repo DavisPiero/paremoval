@@ -41,6 +41,13 @@ const SHOTS = [
   ['cart', site(), `${near} j.view.items.filter((i) => i.value).slice(0, 7).forEach((i, k) => { i.slot = k; }); j.touch(); const c = j.view.cart; aim([c.x + Math.sin(c.yaw) * 1.5, 0, c.z + Math.cos(c.yaw) * 1.5], [c.x, 0.6, c.z])`, 0.5],
   ['cart-push', site(), 'const c = j.view.cart; aim([c.x + Math.sin(c.yaw) * 1.5, 0, c.z + Math.cos(c.yaw) * 1.5], [c.x, 0.8, c.z])', 0.4, 'KeyE'],
   ['monster', site(), 'const r = room(); const m = beast(r.x + r.w / 2, r.z + 1.2, "hunt"); aim([r.x + r.w / 2, 0, r.z + Math.min(r.d - 0.6, 5)], [m.x, 1.3, m.z])', 0.25],
+  // Artifacts: lying there, being picked up, the drill's map and the trip, the mask, a nailed monster, two weapons' damage.
+  ['relic', site('&relic=staff'), 'const i = j.view.items.find((i) => i.kind === "staff"); const r = room(); Object.assign(i, { x: r.x + r.w / 2, y: 0.02, z: r.z + r.d / 2 }); aim([i.x, 0, i.z + 1.7], [i.x, 0.6, i.z])', 1.2, 'KeyE', [0.05, 0.9]],
+  ['relic-shelf', site('&relic=mask'), 'const i = j.view.items.find((i) => i.kind === "mask"); const r = room(); Object.assign(i, { x: r.x + r.w / 2, y: 0.02, z: r.z + r.d / 2 }); aim([i.x + 0.4, 0, i.z + 1.5], [i.x, 0.5, i.z])', 1.2],
+  ['ancient', `${site('&relic=nail')}&slow`, '', 7.2],
+  ['drill', site('&relic=none'), 'j.monsters.length = 0; const r = room(); j.view.crew.me.bag = ["borer", "pistol", null, null, null]; aim([r.x + r.w / 2, 0, r.z + r.d / 2], [r.x, 1, r.z]); setTimeout(() => { g.input.firing = true; }, 500); setTimeout(() => { g.input.cursor.x = -120; g.input.cursor.y = -160; }, 800); setTimeout(() => { g.input.clicked = true; }, 1600)', 1.3, 'KeyF', [0.05, 0.62, 1.3, 2.05, 2.5, 3.1]],
+  ['shop-gun', '', 'j.view.money = 2600; g.stations.open("shop", g.place.hq); setTimeout(() => { for (let i = 0; i < 5; i++) document.querySelectorAll(".arrow")[1].click(); }, 500)', 1.6],
+  ['station-guns', '', 'j.view.guns = ["pistol", "smg", "shotgun", "deagle", "rifle", "minigun"]; j.view.crew.me.load = ["pistol", "shotgun", "deagle"]; j.touch(); g.stations.open("locker", g.place.hq); setTimeout(() => document.querySelectorAll(".tab")[2].click(), 600)', 1.6],
   ['trap', site(), 'const r = room(); const m = beast(r.x + r.w / 2, r.z + 1.2, "dazed"); aim([r.x + r.w / 2, 0, r.z + 3.3], [m.x, 0.7, m.z])', 0.6],
   ['trapped', site(), 'const r = room(); const m = beast(r.x + r.w / 2, r.z + 1.2, "dazed"); aim([r.x + r.w / 2, 0, r.z + 3], [m.x, 0.7, m.z])', 0.3, 'KeyE', [0.2, 0.6, 1.1, 1.45, 1.75, 2.6]],
   ['locker', site(), 'const k = g.level.lockers[0]; const p = [k.pos[0] + k.face[0] * 1.1, 0, k.pos[2] + k.face[1] * 1.1]; aim(p, [k.pos[0], 1.3, k.pos[2]])', 0.3, 'KeyE', 1.6],

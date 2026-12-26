@@ -103,10 +103,11 @@ export class Room {
       this.sentDoors[i] = [l.angle, l.vel];
       doors.push([i, l.angle, l.vel]);
     });
+    const news = this.job.arsenal.news; this.job.arsenal.news = [];
     const things = this.job.moving(), cart = this.job.view.cart?.by ? [this.job.view.cart.x, this.job.view.cart.z, this.job.view.cart.yaw] : 0;
     const crew = [...this.members.values()].filter((m) => m.here).map((m) => packPlayer(m.id, this.sim.playerState(m.id)));
     for (const m of this.members.values()) {
-      if (m.here) m.send('s', { n: this.job.view.no, t: this.sim.tick, m: monsters, me: this.sim.players.get(m.id), p: crew.filter((c) => c[0] !== m.id), d: doors, i: things, c: cart });
+      if (m.here) m.send('s', { n: this.job.view.no, t: this.sim.tick, m: monsters, me: this.sim.players.get(m.id), p: crew.filter((c) => c[0] !== m.id), d: doors, i: things, c: cart, w: news.length ? news : undefined });
     }
   }
 

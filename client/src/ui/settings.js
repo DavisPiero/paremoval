@@ -6,7 +6,7 @@ import { CHOICES, FEATURES, LEVELS, MODS, SLIDERS, settings } from '../core/sett
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
 const KEYS = [['W A S D', 'Move'], ['Mouse', 'Look'], ['Shift', 'Sprint'], ['Space', 'Jump. Hold it to climb and vault'], ['C', 'Crouch. Slide, if you are sprinting'],
-  ['E', 'Use, pick up, trap a stunned monster, push the cart, hide'], ['Q', 'Throw what you carry. Hold it to throw harder'], ['Left mouse', 'Zapper'], ['T', 'Set a trap on the floor. Loot beside it is bait'], ['H', 'First aid kit'], ['M', 'Sound on or off'], ['Esc', 'Pause']];
+  ['E', 'Use, pick up, trap a stunned monster, push the cart, hide'], ['Q', 'Throw what you carry. Hold it to throw harder'], ['Left mouse', 'Fire, swing, wear it, open the drill\'s map'], ['Right mouse', 'Look through a scope'], ['1 to 5, wheel', 'What is in your hand'], ['T', 'Set a trap on the floor. Loot beside it is bait'], ['H', 'First aid kit'], ['M', 'Sound on or off'], ['Esc', 'Pause']];
 const TABS = { graphics: 'Graphics', sound: 'Sound', controls: 'Controls', mods: 'Mods' };
 
 export function createSettings() {

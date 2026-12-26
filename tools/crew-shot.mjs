@@ -55,8 +55,17 @@ try {
   await b.waitForTimeout(900);
 
   await b.mouse.down(); await b.waitForTimeout(300); await shot('zap');
-  ok(await a.waitForFunction(() => window.__game.session.others()[0].state.zapping, null, { timeout: 3000 }).then(() => true, () => false), 'David sees Arlo fire the zapper');
+  ok(await a.waitForFunction(() => window.__game.session.others()[0].state.zapping, null, { timeout: 3000 }).then(() => true, () => false), 'David sees Arlo fire');
   await b.mouse.up();
+  // Every kind of weapon in Arlo's hands, at work.
+  { const { job } = game.rooms.get(code), who = [...job.sim.players.keys()][1], hold = async (kind) => { job.sim.players.get(who).battery = 100; job.sim.players.get(who).rest = 0; job.view.crew[who].bag = [kind, null, null, null, null]; job.touch(); Object.assign(job.sim.players.get(who).pos, { x: 0.2, y: 0, z: -1.7 }); await b.waitForTimeout(300); await face(b); await b.evaluate(() => { const g = window.__game; g.look(-1.15, -g.state().pitch); }); await b.waitForTimeout(500); };
+    for (const kind of (process.env.ARMS || 'smg,rifle,shotgun,deagle,sniper,minigun,staff,bone,nail,launcher,horn,borer').split(',')) {
+      await hold(kind); await shot(`arm-${kind}`);
+      if (['minigun', 'staff', 'horn'].includes(kind)) { await b.mouse.down(); await b.waitForTimeout(kind === 'minigun' ? 1100 : 60); await a.waitForTimeout(90); await a.screenshot({ path: `review/crew-fire-${kind}.png` }); await b.mouse.up(); }
+    }
+    await hold('mask'); await b.mouse.down(); await b.waitForTimeout(200); await b.mouse.up(); await b.waitForTimeout(500); await shot('masked'); await b.screenshot({ path: 'review/crew-masked-own.png' });
+    await b.mouse.down(); await b.waitForTimeout(200); await b.mouse.up(); await hold('pistol');
+  }
   ok(await a.evaluate(() => window.__game.view().crew[window.__game.session.others()[0].id].outfit.hat === 1), 'David sees what Arlo wears');
 
   // Arlo holds something, then pushes the cart. David sees both. (The test reaches into the server to lay it at Arlo's feet.)

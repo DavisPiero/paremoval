@@ -5,10 +5,13 @@ import { io } from 'socket.io-client';
 import { Sim } from '../../../shared/sim/sim.js';
 import { levelFor, unpackMonster } from '../../../shared/sim/job.js';
 import { newBody, sizeOf, stepHeld, stepLoose, throwSpeed } from '../../../shared/sim/carry.js';
+import { trigger } from '../../../shared/sim/weapons.js';
+import { eyeOf, gazeOf } from '../../../shared/sim/math.js';
+import { RELICS } from '../../../shared/constants/weapons.js';
 import { heldBy } from '../../../shared/sim/interact.js';
 import { GOODS } from '../../../shared/constants/goods.js';
 import { emptyInput } from '../../../shared/schemas/input.js';
-import { MATE, THROW, TICK_DT, TICK_RATE } from '../../../shared/constants/game.js';
+import { JOB, MATE, THROW, TICK_DT, TICK_RATE } from '../../../shared/constants/game.js';
 import { PROTOCOL, SEND_EVERY, packInput, unpackPlayer } from '../../../shared/net/protocol.js';
 
 const BEHIND = 7;        // steps friends are shown in the past
@@ -65,6 +68,7 @@ class NetSession {
     this.onLink = () => {};
     this.onStage = () => {};
     this.outbox = [];
+    this.heard = []; this.shots = 0;
     this.enter(welcome);
 
     const later = (work) => (data) => (this.lag ? setTimeout(() => work(data), this.lag) : work(data));
@@ -100,6 +104,7 @@ class NetSession {
     this.view = this.mine(w.view);
     this.gate();
     this.pending = [];
+    this.heard = [];
     this.auth = w.doors.map((d) => [...d]); // doors as the server last told us
     this.sim.leaves.forEach((l, i) => { [l.angle, l.vel] = w.doors[i]; });
     this.sim.players.set(ME, structuredClone(w.me));
@@ -134,6 +139,11 @@ class NetSession {
     cmd.seq = ++this.seqBase;
     sim.setInput(ME, cmd);
     sim.step();
+    this.pull(cmd, (kind) => { // your own shots never wait for the server
+      const p = sim.players.get(ME);
+      if (kind === 'launcher' && !this.view.crew[ME].traps) return;
+      this.heard.push([kind === 'mask' ? 'mask' : RELICS[kind]?.reach ? 'swing' : 'shot', ME, kind, ++this.shots, eyeOf(p), gazeOf(p)]);
+    });
     this.carry();
     for (const clock of [this.view.ride, this.view.site?.lift]) if (clock?.left > 0) clock.left -= TICK_DT;
     this.pending.push({ cmd, after: this.brief(), doors: sim.leaves.map((l) => l.angle) });
@@ -145,6 +155,14 @@ class NetSession {
       if (this.lag) setTimeout(() => this.socket.emit('in', list), this.lag); else this.socket.emit('in', list);
     }
   }
+
+  // The trigger, exactly as the server will play it.
+  pull(cmd, fired = () => {}) {
+    const { view } = this, p = this.sim.players.get(ME), kind = trigger(p, cmd, view.crew[ME]?.bag, JOB.battery * (1 + 0.5 * view.up.battery), JOB.zapFill, view.stage.kind !== 'van');
+    if (kind) fired(kind);
+  }
+  // What weapons did since the last picture. Yours come from here, everybody else's from the server.
+  news() { const n = this.heard; this.heard = []; return n; }
 
   // What you hold is simulated here too, so it answers your mouse at once. So is what you
   // throw, until it lands: the server's news of it is a tenth of a second old.
@@ -205,11 +223,12 @@ class NetSession {
 
   brief() {
     const p = this.sim.players.get(ME);
-    return { x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z, mode: p.mode, hide: p.hide, pace: p.pace, out: p.out, push: p.push ? p.push.yaw + p.push.load : null, mate: p.carries || p.carriedBy };
+    return { x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z, mode: p.mode, hide: p.hide, pace: p.pace, out: p.out, push: p.push ? p.push.yaw + p.push.load : null, mate: p.carries || p.carriedBy, battery: p.battery, masked: p.masked > 0, dig: !!p.dig };
   }
 
-  snapshot({ n, t, me, p, d, m, i, c }) {
+  snapshot({ n, t, me, p, d, m, i, c, w = [] }) {
     if (n !== this.view.no) return; // about somewhere we have left
+    for (const e of w) if (e[1] !== this.you || !['shot', 'swing', 'mask'].includes(e[0])) this.heard.push(['dig', 'rise'].includes(e[0]) && e[1] === this.you ? [e[0], ME, ...e.slice(2)] : e);
     this.monsterLog.push({ t, list: m.map(unpackMonster) });
     while (this.monsterLog.length > 30) this.monsterLog.shift();
     this.thingLog.push({ t, list: i, cart: c });
@@ -233,7 +252,7 @@ class NetSession {
       this.meLog.push({ t, ...me.pos });
       while (this.meLog.length > 30) this.meLog.shift();
       while (this.pending.length && this.pending[0].cmd.seq <= me.lastSeq) this.pending.shift();
-      Object.assign(me, { pos: q.pos, yaw: q.yaw, pitch: q.pitch, wind: q.wind });
+      Object.assign(me, { pos: q.pos, yaw: q.yaw, pitch: q.pitch, wind: q.wind, arm: q.arm, wait: q.wait, spin: q.spin, flat: q.flat, rest: q.rest, battery: q.battery, zapping: q.zapping, masked: q.masked });
       this.sim.players.set(ME, me);
       return;
     }
@@ -243,9 +262,9 @@ class NetSession {
     while (this.pending.length && this.pending[0].cmd.seq <= me.lastSeq) was = this.pending.shift();
     if (!was || was.cmd.seq !== me.lastSeq) { if (this.pending.length) return; }
     const off = was ? Math.hypot(was.after.x - me.pos.x, was.after.y - me.pos.y, was.after.z - me.pos.z) : 1;
-    const wrong = off > 0.002 || was.after.mode !== me.mode || was.after.hide !== me.hide || was.after.mate !== (me.carries || me.carriedBy) || was.after.pace !== me.pace || (was.after.out > 0) !== (me.out > 0) || (was.after.push === null) !== !me.push || (me.push && Math.abs(was.after.push - me.push.yaw - me.push.load) > 0.002) || Math.hypot(was.after.vx - me.vel.x, was.after.vy - me.vel.y, was.after.vz - me.vel.z) > 0.02;
+    const wrong = off > 0.002 || was.after.mode !== me.mode || was.after.hide !== me.hide || was.after.mate !== (me.carries || me.carriedBy) || was.after.pace !== me.pace || Math.abs(was.after.battery - me.battery) > 0.6 || was.after.masked !== me.masked > 0 || was.after.dig !== !!me.dig || (was.after.out > 0) !== (me.out > 0) || (was.after.push === null) !== !me.push || (me.push && Math.abs(was.after.push - me.push.yaw - me.push.load) > 0.002) || Math.hypot(was.after.vx - me.vel.x, was.after.vy - me.vel.y, was.after.vz - me.vel.z) > 0.02;
     const now_ = this.sim.players.get(ME);
-    now_.health = me.health; now_.battery = me.battery; now_.out = me.out; now_.zapping = me.zapping;
+    now_.health = me.health; now_.out = me.out;
     if (!wrong && !this.auth.some((a, i) => Math.abs(a[0] - was.doors[i]) > 0.01)) return;
 
     // Start again from the server's truth and replay the inputs it hasn't seen.
@@ -255,6 +274,7 @@ class NetSession {
     for (const e of this.pending) {
       sim.setInput(ME, e.cmd);
       sim.step();
+      this.pull(e.cmd);
       e.after = this.brief();
       e.doors = sim.leaves.map((l) => l.angle);
     }
