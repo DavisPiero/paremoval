@@ -1,23 +1,33 @@
-// Checks every sound without playing any: not silent, not clipped, no broken numbers, no
-// click at the start, end or loop join.   node tools/sound-bench.mjs
-import { RATE, RECIPES, render } from '../client/src/core/synth.js';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+// Checks the sounds without playing any: every file is there, every take lies inside its file,
+// is loud enough and does not clip, and everything the game asks for exists. Needs ffmpeg.
+//   node tools/sound-bench.mjs
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { SOUNDS } from '../client/src/core/sounds.js';
 
-let failed = 0, slowest = 0, total = 0;
+const DIR = 'client/public/sounds', RATE = 22050;
+let failed = 0, bytes = 0;
 const fail = (m) => { failed++; console.log(`FAIL ${m}`); };
-for (const name of Object.keys(RECIPES)) {
-  const t = performance.now(), b = render(name), ms = performance.now() - t, { loop } = RECIPES[name][2] || {};
-  slowest = Math.max(slowest, ms); total += ms;
-  let peak = 0, sum = 0, step = 0;
-  for (let i = 0; i < b.length; i++) { if (!Number.isFinite(b[i])) { fail(`${name}: broken number at ${(i / RATE).toFixed(2)} s`); break; } peak = Math.max(peak, Math.abs(b[i])); sum += b[i] * b[i]; if (i) step = Math.max(step, Math.abs(b[i] - b[i - 1])); }
-  const loud = Math.sqrt(sum / b.length);
-  if (peak > 0.86 || peak < 0.8) fail(`${name}: peak ${peak.toFixed(2)}`);
-  if (loud < 0.012) fail(`${name}: hardly a sound, ${loud.toFixed(3)}`);
-  if (loop ? Math.abs(b.at(-1) - b[0]) > step * 1.2 + 0.02 : Math.abs(b.at(-1)) > 0.02) fail(`${name}: clicks at the ${loop ? 'join' : 'end'}`);
+const read = (name) => { const b = execFileSync('ffmpeg', ['-v', 'error', '-i', `${DIR}/${name}.mp3`, '-ac', '1', '-ar', RATE, '-f', 'f32le', '-'], { maxBuffer: 1 << 28 }); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+for (const [name, { at }] of Object.entries(SOUNDS)) {
+  if (!existsSync(`${DIR}/${name}.mp3`)) { fail(`${name}: no file`); continue; }
+  bytes += statSync(`${DIR}/${name}.mp3`).size;
+  const wave = read(name);
+  at.forEach(([from, len], i) => {
+    if ((from + len) * RATE > wave.length + RATE * 0.06) fail(`${name} take ${i}: runs past the end of its file`);
+    let peak = 0; for (let k = Math.floor(from * RATE); k < Math.min(wave.length, (from + len) * RATE); k++) peak = Math.max(peak, Math.abs(wave[k]));
+    if (peak < 0.03) fail(`${name} take ${i}: hardly a sound, ${peak.toFixed(3)}`);
+    // An mp3 comes back a little louder than it went in; everything is played quieter than that.
+    if (peak > 1.4) fail(`${name} take ${i}: clips, ${peak.toFixed(2)}`);
+  });
 }
-// Every sound asked for anywhere must exist.
+if (!existsSync(`${DIR}/theme.mp3`)) fail('no theme'); else bytes += statSync(`${DIR}/theme.mp3`).size;
 const files = (d) => readdirSync(d).flatMap((f) => (statSync(`${d}/${f}`).isDirectory() ? files(`${d}/${f}`) : f.endsWith('.js') ? [`${d}/${f}`] : []));
-for (const f of files('client/src')) for (const [, name] of readFileSync(f, 'utf8').matchAll(/(?:sfx|sound)\.(?:play|loop)\('(\w+)'/g)) if (!RECIPES[name]) fail(`${f} asks for "${name}", which is not in synth.js`);
-console.log(`${Object.keys(RECIPES).length} sounds, slowest ${slowest.toFixed(0)} ms to make, ${total.toFixed(0)} ms in all`);
+const used = new Set();
+for (const f of files('client/src')) if (!f.endsWith('/sounds.js')) { const text = readFileSync(f, 'utf8'); for (const [, name] of text.matchAll(/(?:sfx|sound)\.(?:play|loop)\('(\w+)'/g)) { used.add(name); if (!SOUNDS[name]) fail(`${f} asks for "${name}", which does not exist`); } for (const name of Object.keys(SOUNDS)) if (new RegExp(`['"]${name}['"]`).test(text)) used.add(name); }
+for (const kind of ['lodger', 'matron', 'foreman', 'grub', 'mourner']) for (const what of ['Call', 'Talk']) { used.add(kind + what); if (!SOUNDS[kind + what]) fail(`no ${kind}${what}`); }
+const idle = Object.keys(SOUNDS).filter((n) => !used.has(n));
+if (idle.length) console.log(`never used: ${idle.join(', ')}`);
+console.log(`${Object.keys(SOUNDS).length} sounds, ${(bytes / 1e6).toFixed(1)} MB with the theme`);
 console.log(failed ? `${failed} check(s) failed` : 'all sounds are fine');
 process.exit(failed ? 1 : 0);

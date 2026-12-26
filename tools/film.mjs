@@ -1,0 +1,46 @@
+// A film strip of something quick, seen through your own eyes: the game's clock is stopped and
+// moved on by hand, so every frame is exact. Headless and muted.
+//   node tools/film.mjs mantle|vault|cart|rip|trap|sprung   -> review/film-<name>.jpg
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createServer } from 'vite';
+import { chromium } from 'playwright';
+
+const ROOM = 'const r = [...g.level.rooms].filter((r) => r.type !== "entrance" && r.type !== "lift").sort((a, b) => b.w * b.d - a.w * a.d)[0], x = r.x + r.w / 2, z = r.z + r.d / 2; j.mood.calm = 0; j.monsters.length = 1; const m = j.monsters[0];';
+// address, set up in the page, keys held, [frames before the first picture, frames between, pictures], a key to press n frames in
+const FILMS = {
+  mantle: ['level=yard', 'g.teleport(3, 0, 9.6); g.look(Math.PI - g.state().yaw, 0.12 - g.state().pitch)', ['KeyW'], [16, 2, 15], [14, 'Space']],
+  vault: ['level=yard', 'g.teleport(4, 0, 7.4); g.look(0 - g.state().yaw, -0.1 - g.state().pitch)', ['KeyW', 'ShiftLeft'], [20, 2, 15], [20, 'Space']],
+  cart: ['seed=7&site=house', 'const c = j.view.cart; g.teleport(c.x + Math.sin(c.yaw) * 1.5, 0, c.z + Math.cos(c.yaw) * 1.5); g.look(c.yaw - g.state().yaw, -0.45 - g.state().pitch)', [], [4, 6, 6], [2, 'KeyE']],
+  rip: ['seed=7&site=hospital', `${ROOM} Object.assign(m, { x, z: r.z + 1.2, yaw: Math.PI, think: 0 }); g.teleport(x, 0, r.z + 3.4); g.look(-g.state().yaw, 0.02 - g.state().pitch)`, [], [3, 9, 12]],
+  // Stunned by the zapper, one trap thrown: it folds up round the thing.
+  trap: ['seed=7&site=hospital', `${ROOM} Object.assign(m, { x, z: z - 1.2 }); m.be('dazed'); g.teleport(x, 0, z + 1.9); g.look(-g.state().yaw, -0.12 - g.state().pitch)`, [], [6, 11, 15], [3, 'KeyE']],
+  // Not stunned: it walks into one you set earlier.
+  sprung: ['seed=7&site=hospital', `${ROOM} Object.assign(m, { x, z: r.z + 0.8 }); g.teleport(x, 0, z + 0.6); g.look(-g.state().yaw, -0.3 - g.state().pitch); setTimeout(() => {}, 0); window.walkIn = () => { const t = j.view.traps[0]; if (t) { m.x = t.x; m.z = t.z - 0.3; m.be('roam'); } }`, [], [8, 10, 12], [3, 'KeyT']],
+};
+const [name = 'mantle', graphics = 'high'] = process.argv.slice(2), [query, code, keys, [first, gap, count], press] = FILMS[name];
+const cacheDir = mkdtempSync(join(tmpdir(), 'paremoval-film-'));
+const server = await createServer({ configFile: 'vite.config.js', root: 'client', cacheDir, logLevel: 'error', server: { port: 8796, hmr: false, watch: null } }); await server.listen();
+const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+try {
+  const page = await browser.newPage({ viewport: { width: 800, height: 450 } });
+  page.on('pageerror', (e) => console.log('ERROR', e.message)); page.on('console', (m) => { if (m.type() === 'error') console.log(m.text().slice(0, 500)); });
+  await page.addInitScript(() => {
+    const real = window.requestAnimationFrame.bind(window), queue = []; let stopped = false, clock = 0;
+    window.requestAnimationFrame = (f) => (stopped ? queue.push(f) : real((t) => { clock = t; if (stopped) queue.push(f); else f(t); }));
+    window.stopClock = () => { stopped = true; }; window.tick = (n) => { for (; n > 0; n--) { clock += 1000 / 60; for (const f of queue.splice(0)) f(clock); } };
+  });
+  await page.goto(`${server.resolvedUrls.local[0]}?test&mute&graphics=${graphics}&${query}`);
+  await page.waitForFunction(() => window.__game && !window.__game.busy, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+  await page.evaluate(() => window.stopClock()); await page.waitForTimeout(100);
+  await page.evaluate((c) => new Function('g', 'j', c)(window.__game, window.__game.session.job), code);
+  for (const k of keys) await page.keyboard.down(k);
+  const frames = []; let at = 0;
+  const go = async (to) => { if (press && at < press[0] && to >= press[0]) { await page.evaluate((n) => window.tick(n), press[0] - at); at = press[0]; await page.keyboard.down(press[1]); } await page.evaluate((n) => window.tick(n), to - at); at = to; };
+  for (let i = 0; i < count; i++) { if (i === 2) await page.evaluate(() => window.walkIn?.()); await go(first + i * gap); frames.push((await page.screenshot({ type: 'jpeg', quality: 92 })).toString('base64')); }
+  const sheet = await browser.newPage({ viewport: { width: 1938, height: Math.ceil(count / 3) * 366 } });
+  await sheet.setContent(`<body style="margin:0;background:#000;display:grid;grid-template-columns:repeat(3,640px);gap:6px">${frames.map((f) => `<img width=640 height=360 src="data:image/jpeg;base64,${f}">`).join('')}`);
+  await sheet.screenshot({ path: `review/film-${name}.jpg`, type: 'jpeg', quality: 90 });
+  console.log(`saved review/film-${name}.jpg`);
+} finally { await browser.close(); await server.close(); rmSync(cacheDir, { recursive: true, force: true }); }

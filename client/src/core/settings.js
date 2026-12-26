@@ -10,6 +10,8 @@ export const FEATURES = {
   lampShadows: ['Room lamp shadows', 'So do the lamps in the building'],
   smooth: ['Smooth edges', 'Takes the stairs off slanted lines'],
   rich: ['Rich surfaces', 'Shine, bumps and scratches'],
+  corners: ['Soft corners', 'Creases and corners get darker, as they do in life'],
+  glow: ['Glow', 'Bright lamps bleed into the air'],
   auto: ['Keep it fast', 'Shrinks the picture if the game slows down'],
 };
 export const MODS = {
@@ -20,12 +22,12 @@ export const MODS = {
   toy: ['Toy box', 'Loud, cheerful colours. Somehow worse.'],
 };
 
-let data = { quality: 'medium', features: {}, volume: 80, mouse: 100, mods: { grain: true } };
+let data = { quality: 'medium', features: {}, volume: 80, music: 70, mouse: 100, mods: { grain: true } };
 try {
   const saved = JSON.parse(localStorage.getItem(KEY)) || {};
   const flags = (o, known) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => Object.hasOwn(known, k) && typeof v === 'boolean'));
   const number = (v, least, most, other) => (Number.isFinite(v) ? Math.min(most, Math.max(least, v)) : other);
-  data = { quality: LEVELS.includes(saved.quality) ? saved.quality : data.quality, features: flags(saved.features, FEATURES), volume: number(saved.volume, 0, 100, data.volume), mouse: number(saved.mouse, 20, 300, data.mouse), mods: { ...data.mods, ...flags(saved.mods, MODS) } };
+  data = { quality: LEVELS.includes(saved.quality) ? saved.quality : data.quality, features: flags(saved.features, FEATURES), volume: number(saved.volume, 0, 100, data.volume), music: number(saved.music, 0, 100, data.music), mouse: number(saved.mouse, 20, 300, data.mouse), mods: { ...data.mods, ...flags(saved.mods, MODS) } };
 } catch { /* broken settings start fresh */ }
 if (LEVELS.includes(config.graphics)) { data.quality = config.graphics; data.features = {}; } // ?graphics=low
 

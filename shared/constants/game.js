@@ -85,9 +85,12 @@ export const JOB = {
   zapRange: 9,           // m
   zapPower: 22,          // monster strength a second
   dazeTime: 9,           // s a beaten monster lies still
-  catalysts: 2,          // empty ones each person takes on a job
+  traps: 3,              // each person takes this many on a job
   trapReach: 3.6,        // m: how close to a stunned monster E works
-  trapTime: 2.1,         // s from throwing the catalyst to the lid slamming shut
+  trapTime: 2.1,         // s from throwing a trap at a stunned monster to the lid slamming shut
+  trapReachSet: 1.25,    // m in front of you: where T puts one down
+  trapBite: 0.62,        // m from its middle: a monster this close sets it off (big ones a bit more)
+  snareTime: 22,         // s a trap that caught nothing keeps a monster stunned: time to run there
 };
 
 // How long the trips take (s). quick: for tests.
@@ -139,6 +142,9 @@ export const HUNT = {
   tension: 30,           // s of being hunted before they back off
   relief: 28,            // s they then stay away
   reach: 1.7,            // s from the Lodger touching your locker to its hand closing
+  baitNear: 2.4,         // m: loot this close to a set trap is bait
+  baitSmell: 24,         // m from which bait draws a wandering monster; an empty trap only gets a sniff
+  baitEvery: 0.45,       // chance that its next walk goes to bait in range
   reel: 1.8,             // s it staggers if you burst out in its face
 };
 

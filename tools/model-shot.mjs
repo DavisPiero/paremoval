@@ -3,7 +3,7 @@
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 const [what = 'worker', close] = process.argv.slice(2);
-const web = await createServer({ configFile: false, root: '.', server: { port: 8799, hmr: false, watch: null }, logLevel: 'error' });
+const web = await createServer({ configFile: false, root: '.', publicDir: 'client/public', server: { port: 8799, hmr: false, watch: null }, logLevel: 'error' });
 await web.listen();
 const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 try {
@@ -12,5 +12,5 @@ try {
   if (what === 'moves') await page.setViewportSize({ width: 1440, height: (close || ' '.repeat(14).replaceAll(' ', ',')).split(',').length * 190 });
   await page.goto(`${web.resolvedUrls.local[0]}tools/model.html?what=${what}${close ? `&close&only=${close}` : ''}`);
   await page.waitForFunction(() => document.title === 'ready', null, { timeout: 30000 });
-  await page.screenshot({ path: `review/model-${what}${close && what !== 'moves' ? '-close' : ''}.png` });
+  await page.screenshot({ path: `review/model-${what}${close && what !== 'moves' ? `-${close}` : ''}.png` });
 } finally { await browser.close(); await web.close(); }

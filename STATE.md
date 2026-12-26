@@ -1,42 +1,40 @@
 # PAREMOVAL: state
 
-_Updated 2026-12-26 (polish session 2 signed off and merged, version 0.7.0)._
+_Updated 2026-12-26 (session 3, looks and sound, merged at David's request, version 0.8.0)._
 
 ## Where we are
-Live at https://davispiero.github.io/paremoval/ (published from main). New in 0.7.0: throwing things and friends,
-a new trapping animation, a smoother cart, your own face beside your health, and new menu, pause and settings
-screens. **The live site has no multiplayer until the server is online.**
+Live at https://davispiero.github.io/paremoval/ (published from main). New in 0.8.0: real recordings for every sound,
+a theme song, photographed materials, bounced light, five remodelled monsters, traps you can set and bait, a redone
+headquarters, new climbing arms. **The live site has no multiplayer until the server is online.**
 
-## The polish plan (David's list, approved 2026-12-26)
-1. **Done:** lamp, damage, character, face display, crouch, character animations.
-2. **Done:** throwing, carrying friends, trapping, cart, quiet start, own face, menus, settings, four quality levels, mods.
-   Still to do from it: put the server online and hold a **first playtest**.
-3. **Next.** More fun with throwing (David picked all three on 2026-12-26):
-   - **Bowling:** a thrown friend knocks a monster over.
-   - **Bait:** thrown loot makes a noise where it lands, and monsters go to look.
-   - **Cart ride:** throw a friend into the cart and push them.
-
-   Then sounds: free ones (CC0, check each licence), on a page where David keeps or rejects each.
-4. Places: building events (power cut first, then flooding, a moving elevator), a layout recipe each, lockers with their own view, fog and light beams (with a switch in the settings). No shaft in the graveyard.
+## Next
+1. David listens and plays: nobody has heard the new sounds or the theme yet.
+2. Put the server online (needs a free Render account from David), then a **first playtest** with someone new.
+3. Set aside from session 3: **bowling** (a thrown friend knocks a monster over), **bait noise** (thrown loot draws monsters), **cart ride**.
+4. Places: building events (power cut first, then flooding, a moving elevator), a layout recipe each, lockers with their own view, fog and light beams (with a switch). No shaft in the graveyard.
 5. Revive by dragging (alone: quota +10%), weapons that drain the battery, artefacts, shop tabs.
-6. Monsters: remodel five, add five, animate all. The Grub eats loot you put down.
+6. Monsters: add five more. The Grub eats loot you put down.
 7. Van ride with something to do, PROJECT REALISM (as a mod in the settings).
 
 ## Open with David
-1. Are the five mods the right ones? Film grain, Chunky pixels, Old film, Night vision, Toy box.
-2. Night vision makes the dark easier to see in. Fun, or cheating?
+1. Do the sounds and the theme song work? Which ones should go?
+2. Are the five mods the right ones? Film grain, Chunky pixels, Old film, Night vision, Toy box.
+3. Night vision makes the dark easier to see in. Fun, or cheating?
 
 ## Guesses (until David confirms)
-- Throwing: full strength after 0.9 s; a light thing flies up to about 15 m, a heavy one 7 m, a friend 7 m. A carrier walks 18% slower.
-- The menu scene (worker in a hospital corridor, the Lodger behind), its line "We get rid of it. Mostly." and all wording.
-- What each quality level contains, and which parts have a switch.
-- Which face shows when. The damage numbers. Hats, prices, elevator names.
+- Traps: three each, T sets one, a sprung one holds a monster 22 s, bait is loot within 2.4 m and is smelled from 24 m.
+- The Matron's reveal: 1.6 s, and the lamp can't freeze her during it. The Mourner's face is upside down.
+- Headquarters: neon sign, monster posters, safety sign and their jokes, the lounge.
+- Throwing: full strength after 0.9 s; a light thing flies about 15 m, a heavy one 7 m, a friend 7 m. A carrier walks 18% slower.
+- The menu scene and its line "We get rid of it. Mostly.", and all wording.
+- What each quality level contains. Which face shows when. Damage numbers, hats, prices, elevator names.
 - Lever: 10 s countdown, $50 for each person left behind. The cart holds 18 things.
 
 ## Known weak spots
 - Nobody new has played it. Monster difficulty is tested by bots only.
-- Speed is measured on an M1 Max only: High runs at about 60 frames a second there, Ultra at about 40.
-- Multiplayer is tested on one computer, not over the internet. No one has listened to the new cart and trap sounds yet.
+- Speed is measured on an M1 Max only, never on a weak computer. The new look costs more per frame than 0.7.0 did.
+- The first load is bigger: about 20 MB of sounds, textures and monsters.
+- Multiplayer is tested on one computer, not over the internet. Setting traps online has no check of its own.
 
 ## Unfinished (not faked anywhere)
-Voice, more weapons, stamina, fog and light beams, PROJECT REALISM, and everything in sessions 3 to 7.
+Voice, more weapons, stamina, fog and light beams, PROJECT REALISM, and everything under Next.

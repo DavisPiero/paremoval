@@ -9,7 +9,7 @@ export const LOOT = {
   graveyard: [['urn', 'Burial urn', 1, 50, 110], ['ring', 'Grave rings', 1, 60, 120], ['bust', 'Marble bust', 3, 130, 210], ['skull', 'Someone\'s skull', 1, 40, 80], ['candle', 'Candelabra', 2, 70, 130], ...COMMON],
 };
 export const GOODS = Object.fromEntries([
-  ...Object.values(LOOT).flat(), ['medkit', 'First aid kit', 1, 0, 0], ['caught', 'Full catalyst', 3, 0, 0],
+  ...Object.values(LOOT).flat(), ['medkit', 'First aid kit', 1, 0, 0], ['caught', 'Full trap', 3, 0, 0],
 ].map(([id, name, weight]) => [id, { id, name, weight }]));
 
 // stat: what the bar in the shop shows, at none, one, two... bought.
@@ -18,7 +18,7 @@ export const SHOP = {
   beam: { name: 'Stronger beam', what: 'Heavy things swing less and slow you down less.', stat: 'Beam strength', levels: [100, 122, 144, 166], price: 700, most: 3 },
   suit: { name: 'Thicker suit', what: 'More health for the whole crew.', stat: 'Health', levels: [100, 125, 150, 175], price: 500, most: 3 },
   boots: { name: 'Good boots', what: 'Everybody runs a little faster.', stat: 'Speed', levels: [100, 104, 108], price: 800, most: 2 },
-  catalyst: { name: 'Spare catalyst', what: 'One more each, on every job.', stat: 'Catalysts each', levels: [2, 3, 4], price: 900, most: 2 },
+  catalyst: { name: 'Spare trap', what: 'One more each, on every job.', stat: 'Traps each', levels: [3, 4, 5], price: 900, most: 2 },
   medkit: { name: 'First aid kit', what: 'Press H to patch yourself up. The crew shares them.', stat: 'Kits in the bag', levels: [0, 1, 2, 3, 4, 5], price: 80, most: 5, kit: true },
 };
 export const priceOf = (id, owned) => (SHOP[id].kit ? SHOP[id].price : Math.round((SHOP[id].price * (1 + 0.6 * owned)) / 10) * 10);

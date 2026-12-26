@@ -50,7 +50,7 @@ const use = (job, at, done = () => true) => {
   job.order('me', { do: 'contract', n: 1 }); check('contract taken', v.chosen === 1);
   use(job, spot('van')); check('the van sets off', v.stage.kind === 'van');
   for (let i = 0; i < 60; i++) tick(job); check('and arrives at the site', v.stage.kind === 'site' && v.stage.site === v.contracts[1].site);
-  check('two catalysts each', v.crew.me.cans === 2);
+  check('three traps each', v.crew.me.traps === 3);
   job.dispose();
 }
 
@@ -116,7 +116,7 @@ for (const site of SITE_IDS) {
   p.pos = { x: m.x + 1.2, y: 0.02, z: m.z }; tick(job, { use: true });
   const pulling = m.state === 'trapped' && v.traps.length === 1; for (let i = 0; i < 60 * JOB.trapTime + 2; i++) { tick(job); p.health = 100; }
   const can = v.items.find((i) => i.kind === 'caught');
-  check('E traps a stunned monster', pulling && !v.traps.length && can && !job.monsters.length && v.crew.me.cans === 1, can?.value);
+  check('E traps a stunned monster', pulling && !v.traps.length && can && !job.monsters.length && v.crew.me.traps === 2, can?.value);
   if (can) {
     use(job, [can.x, can.y + 0.15, can.z], () => can.by === 'me'); check('a full one is heavy', can.by === 'me' && p.pace < 0.9, p.pace.toFixed(2));
     const b = job.bodies.get(can.id), yaw = p.yaw; let most = 0;
@@ -131,6 +131,44 @@ for (const site of SITE_IDS) {
   for (let i = 0; i < 40; i++) tick(job);
   check('three knock-outs lose the contract', v.stage.kind === 'hq' && v.last && !v.last.paid);
   job.dispose();
+}
+
+// Traps set by hand: walked into, wasted, baited, and under a monster that is really stunned.
+{
+  const job = new Job(R, { seed: 3, quick: true, start: { kind: 'site', site: 'house', seed: 3 } }), v = job.view, p = job.addPlayer('me', {});
+  for (let i = 0; i < 40; i++) tick(job);
+  const m = job.monsters[0], c = job.grid.at(job.cells.find((k) => { const [x, z] = job.grid.at(k); return Math.hypot(x - m.x, z - m.z) > 14 && [0, 1, 2, 3].every((q) => job.grid.open(x, z, x + Math.cos(q * 1.57) * 1.6, z + Math.sin(q * 1.57) * 1.6)); }));
+  p.pos = { x: c[0], y: 0.02, z: c[1] }; tick(job, { yaw: 0 }); tick(job, { yaw: 0, set: true });
+  const t = v.traps[0]; check('T sets a trap on the floor', t?.state === 'set' && v.crew.me.traps === 2 && Math.abs(t.y) < 0.1, t && Math.hypot(t.x - c[0], t.z - c[1]).toFixed(2));
+  use(job, [t.x, t.y + 0.1, t.z], () => v.traps.length === 0); check('E picks it up again', !v.traps.length && v.crew.me.traps === 3);
+  p.pos = { x: c[0], y: 0.02, z: c[1] }; tick(job, { yaw: 0, set: true });
+  const u = v.traps[0]; p.pos = { x: c[0], y: 0.02, z: c[1] + 0.6 };
+  Object.assign(m, { x: u.x, z: u.z }); tick(job, { yaw: 0 });
+  check('a monster on its feet springs it: stunned, and the crew hears', m.state === 'dazed' && m.snared && u.state === 'sprung' && v.alarm?.n === 1 && /Trap sprung/.test(v.note.text));
+  for (let i = 0; i < 60 * (JOB.dazeTime + 3); i++) { p.health = 100; tick(job, { yaw: 0 }); }
+  check('it holds longer than the zapper does', m.state === 'dazed');
+  p.pos = { x: u.x + 1, y: 0.02, z: u.z }; tick(job, { use: true }); check('and it takes another trap to catch it', m.state === 'trapped' && v.crew.me.traps === 1);
+  for (let i = 0; i < 60 * JOB.trapTime + 3; i++) tick(job); check('caught, and both traps are gone', !v.traps.length && v.items.some((i) => i.kind === 'caught'));
+  job.dispose();
+}
+{
+  const job = new Job(R, { seed: 4, quick: true, start: { kind: 'site', site: 'house', seed: 4 } }), v = job.view, p = job.addPlayer('me', {}), m = job.monsters[0];
+  for (let i = 0; i < 40; i++) tick(job);
+  m.be('dazed'); job.addTrap({ x: m.x + 0.4, z: m.z, by: 'me', state: 'set' }); tick(job);
+  check('a set trap closes by itself on a stunned monster', m.state === 'trapped' && v.traps[0].state === 'catch');
+  job.dispose();
+  let walked = 0, plain = 0; const RUNS = 8;
+  for (const bait of [true, false]) for (let k = 0; k < RUNS; k++) { // a monster left alone with a trap 6 to 18 m away, for two minutes
+    const j = new Job(R, { seed: 20 + k, quick: true, start: { kind: 'site', site: 'hospital', seed: 20 + k } }), n = j.monsters[0]; j.addPlayer('me', {});
+    for (let i = 0; i < 30; i++) tick(j);
+    j.mood.calm = 0; j.mood.hint = 1e9;
+    const cell = j.cells.filter((q) => { const [x, z] = j.grid.at(q), d = Math.hypot(x - n.x, z - n.z); return d > 6 && d < 18; }), [x, z] = j.grid.at(cell[Math.floor(cell.length / 2)]);
+    j.addTrap({ x, z, by: 'me', state: 'set' }); if (bait) Object.assign(j.view.items[0], { x: x + 0.8, y: 0, z, value: 50 }); else for (const i of j.view.items) if (Math.hypot(i.x - x, i.z - z) < 3) i.x += 500;
+    for (let i = 0; i < 60 * 120 && j.view.traps[0]?.state === 'set'; i++) tick(j);
+    if (j.view.alarm) { if (bait) walked++; else plain++; }
+    j.dispose();
+  }
+  check('bait brings them to a trap', walked >= RUNS * 0.6 && walked > plain, `${walked} of ${RUNS} with loot beside it, ${plain} without`);
 }
 
 // Throwing. The same thing from the same spot: a tap, half, and all the way. Then into the cart, and at a shut door.

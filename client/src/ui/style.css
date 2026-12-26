@@ -97,6 +97,8 @@ kbd { display: inline-block; min-width: 1em; padding: 0 0.3em; border-radius: 0;
 #reach { font-size: 58px; color: #ff5a48; animation: shiver 0.12s steps(2) infinite; }
 @keyframes shiver { 50% { margin-left: 5px; margin-top: -3px; } }
 #note { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); max-width: 80vw; font-size: 42px; color: var(--yellow); text-align: center; } #note.fresh { animation: pop 0.22s ease-out; }
+#alarm { position: fixed; left: 0; top: 0; margin: 0; display: flex; flex-direction: column; align-items: center; font-size: 26px; color: var(--yellow); } #alarm i { width: 20px; height: 20px; background: #ff5a48; transform: rotate(45deg); margin-bottom: 8px; animation: blink 0.7s steps(1) infinite; }
+#alarm[hidden] { display: none; }
 @keyframes pop { from { opacity: 0; margin-top: 14px; } }
 #card { position: absolute; left: 7vw; bottom: 11vh; max-width: 34em; animation: pop 0.5s ease-out; } #card h2 { text-align: left; font: inherit; font-size: clamp(40px, 6vw, 76px); color: var(--yellow); }
 #card-text { margin-top: 10px; font-size: 35px; line-height: 1.1; white-space: pre-line; color: var(--white); } #card-key { margin-top: 16px; font-size: 28px; color: var(--orange); }

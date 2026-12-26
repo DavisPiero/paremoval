@@ -6,7 +6,7 @@ import { FEATURES, LEVELS, MODS, settings } from '../core/settings.js';
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
 const KEYS = [['W A S D', 'Move'], ['Mouse', 'Look'], ['Shift', 'Sprint'], ['Space', 'Jump. Hold it to climb and vault'], ['C', 'Crouch. Slide, if you are sprinting'],
-  ['E', 'Use, pick up, trap a monster, push the cart, hide'], ['Q', 'Throw what you carry. Hold it to throw harder'], ['Left mouse', 'Zapper'], ['H', 'First aid kit'], ['M', 'Sound on or off'], ['Esc', 'Pause']];
+  ['E', 'Use, pick up, trap a stunned monster, push the cart, hide'], ['Q', 'Throw what you carry. Hold it to throw harder'], ['Left mouse', 'Zapper'], ['T', 'Set a trap on the floor. Loot beside it is bait'], ['H', 'First aid kit'], ['M', 'Sound on or off'], ['Esc', 'Pause']];
 const TABS = { graphics: 'Graphics', sound: 'Sound', controls: 'Controls', mods: 'Mods' };
 
 export function createSettings() {
@@ -46,7 +46,7 @@ export function createSettings() {
       return [pick, el('p', 'note', custom ? 'Your own mix. Pick a level to reset it.' : 'Slow or jerky? Go one level down.'),
         ...Object.entries(FEATURES).map(([id, [name, what]]) => toggle(name, what, now.features[id], ['Off', 'On'], (on) => settings.set({ features: { ...settings.all.features, [id]: on } })))];
     },
-    sound: () => [slider('Volume', settings.all.volume, 0, 100, 5, (volume) => settings.set({ volume })), el('p', 'note', 'M switches all sound off and on while you play.')],
+    sound: () => [slider('Volume', settings.all.volume, 0, 100, 5, (volume) => settings.set({ volume })), slider('Music', settings.all.music, 0, 100, 5, (music) => settings.set({ music })), el('p', 'note', 'M switches all sound off and on while you play.')],
     controls() {
       const list = el('dl', 'keys');
       for (const [key, what] of KEYS) list.append(el('dt', '', key), el('dd', '', what));

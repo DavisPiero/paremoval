@@ -13,6 +13,7 @@ import { pushLeaves } from './doors.js';
 const G = 0.3;             // walking grid (m)
 const THINK = 0.3;         // s between new routes
 const NOTICE = 0.7;        // s it stands and screams before a chase: your head start
+const BARING = 1.6;       // s the Matron's first one lasts: the bandages have to come off
 
 export class WalkGrid {
   constructor(level) {
@@ -139,7 +140,7 @@ export function stepMonster(m, job) {
   m.zapped = Math.max(0, m.zapped - dt);
   if (m.state === 'trapped') return; // on its way into the can (job.js)
   if (m.state === 'dazed') {
-    if (m.time > JOB.dazeTime) { m.strength = m.most * 0.5; m.be('roam'); }
+    if (m.time > (m.snared ? JOB.snareTime : JOB.dazeTime)) { m.strength = m.most * 0.5; m.snared = false; m.be('roam'); }
     return;
   }
   if (m.zapped && calm) mood.wake();
@@ -152,7 +153,7 @@ export function stepMonster(m, job) {
   if (thinking) m.think = THINK * (0.8 + m.rng() * 0.4);
   if (is.statue || is.shy) {
     if ((m.look = (m.look || 0) - dt) <= 0) { m.look = 0.08; m.lit = torchOn(m, sim, is.statue ? 0.86 : 0.93, is.statue ? 20 : 11) ? 1 : 0; }
-    held = is.statue && m.lit > 0 && !calm;
+    held = is.statue && m.bare && m.lit > 0 && !calm; // light only stops her once the bandages are off: nobody misses that
     if (is.shy && m.lit && m.state !== 'flee') { m.be('flee'); m.goal = null; m.think = 0; }
   }
 
@@ -187,7 +188,7 @@ export function stepMonster(m, job) {
   let goal = null, speed = 0;
   if (m.state === 'notice') {
     if (prey) facing(m, prey.pos.x, prey.pos.z, 0.2);
-    if (m.time > NOTICE) m.be('hunt');
+    if (m.time > (m.kind === 'matron' && !m.bare ? BARING : NOTICE)) { m.bare = true; m.be('hunt'); }
   } else if (m.state === 'gloat' || m.state === 'reel') {
     if (m.time > (m.state === 'reel' ? HUNT.reel : 2.2)) { m.lost = 0; if (prey && !(prey.out > 0) && prey.hide < 0 && !inSafe(grid, prey.pos)) m.be('hunt'); else { m.be('roam'); m.target = null; m.goal = null; } }
   } else if (m.state === 'flee') {
@@ -256,7 +257,7 @@ export function stepMonster(m, job) {
   } else { // roam
     if (m.rest > 0) m.rest -= dt;
     else {
-      if (!m.goal) { m.goal = mood.pick(); m.field = null; m.curious = false; }
+      if (!m.goal) { job.asking = m; m.goal = mood.pick(); job.asking = null; m.field = null; m.curious = false; }
       goal = m.goal; speed = is.walk * (m.curious ? 1.8 : 1);
       if (Math.hypot(goal[0] - m.x, goal[1] - m.z) < 0.9 || m.time > 25) {
         if (m.curious) startSearch(m, job, m.x, m.z);
@@ -303,6 +304,10 @@ export function stepMonster(m, job) {
   pushLeaves(sim.leaves, b, fx, fz, () => {}); // doors never stop it, only slow the reveal
 }
 
+// Down it goes. snared: by a trap it walked into, which holds longer but is not a real stun:
+// the trap that did it is spent.
+export function stun(m, snared = false) { m.be('dazed'); m.snared = snared; m.speed = 0; m.target = null; m.sees = false; m.y = 0; }
+
 // A player's zapper: wears down the first monster in the beam. Returns true if it bites.
 export function zap(p, monsters, sim) {
   const eye = eyeOf(p), g = gazeOf(p);
@@ -320,6 +325,6 @@ export function zap(p, monsters, sim) {
   if (!best) return false;
   best.strength -= JOB.zapPower * TICK_DT;
   best.zapped = 0.25;
-  if (best.strength <= 0) { best.strength = 0; best.be('dazed'); best.speed = 0; best.target = null; best.sees = false; best.y = 0; }
+  if (best.strength <= 0) { best.strength = 0; stun(best); }
   return true;
 }

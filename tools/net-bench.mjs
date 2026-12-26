@@ -55,6 +55,9 @@ const own = Math.max(...crew.map((c) => gap(c.sim.players.get('me').pos, truth(c
 check('your own position matches the server', own < 0.01, `${(own * 100).toFixed(2)} cm`);
 const seenBy = Math.max(...crew.flatMap((c) => c.others().map((o) => gap(o.state, room.sim.players.get(o.id).pos))));
 check('friends are seen where they are', crew.every((c) => c.others().length === 3) && seenBy < 0.01, `${(seenBy * 100).toFixed(2)} cm`);
+// A door still swinging is seen a moment late by everyone, so wait until they hang still.
+for (let n = 0; n < 100 && room.sim.leaves.some((l) => l.vel !== 0); n++) await wait(100);
+await wait(400);
 const doors = Math.max(...crew.flatMap((c) => c.sim.leaves.map((l, i) => Math.abs(l.angle - room.sim.leaves[i].angle))));
 check('all doors agree', doors < 0.01, `${doors.toFixed(4)} rad`);
 const pushed = room.sim.leaves.filter((l, i) => Math.abs(l.angle - host.sim.level.doors.flatMap((d) => d.leaves)[i].angle) > 0.05).length;

@@ -1,5 +1,6 @@
 // The elevator you arrive in and leave by: folding gate, the shaft sliding past, the lever,
 // and a board that counts what is aboard. Every kind of place has its own.
+import { lit } from './gi.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { haul } from '../../../shared/sim/interact.js';
@@ -26,7 +27,7 @@ function shaftTexture(color) {
 
 export function createLift(level, scene) {
   const { lift } = level, cx = (lift.x0 + lift.x1) / 2, z = lift.z0, style = STYLES[level.site] || STYLES.house, W = 1, H = 2.2;
-  const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 }), make = (parts) => { const m = new THREE.Mesh(mergeGeometries(parts), paint); m.castShadow = m.receiveShadow = true; return m; };
+  const paint = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 })), make = (parts) => { const m = new THREE.Mesh(mergeGeometries(parts), paint); m.castShadow = m.receiveShadow = true; return m; };
 
   // Two halves that fold to the sides.
   const leaf = [rod(style.gate, [0, 0.02, 0], [W, 0.02, 0], 0.018), rod(style.gate, [0, H - 0.04, 0], [W, H - 0.04, 0], 0.018), ...[0.02, 0.27, 0.52, 0.77, 0.98].map((x) => rod(style.gate, [x * W, 0, 0], [x * W, H - 0.03, 0], 0.014))];

@@ -1,5 +1,6 @@
 // The back of the van on its way somewhere: the road going by in the windows, street lamps
 // sweeping through, and every pothole. Looks only; the ride itself is in shared/sim/job.js.
+import { lit } from './gi.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BOLD, panel, write } from './panel.js';
@@ -9,7 +10,7 @@ const box = (c, w, h, d, x, y, z, r = 0.02, rot) => smooth(rounded(w, h, d, r), 
 const LAMPS = 2.3; // s between street lamps
 
 export function createRide(level, scene) {
-  const room = level.rooms[0], back = room.z + room.d, front = room.z, paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 });
+  const room = level.rooms[0], back = room.z + room.d, front = room.z, paint = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 }));
   const add = (parts) => { const m = new THREE.Mesh(mergeGeometries(parts), paint); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
   // Doors at the back, a hatch to the cab at the front, straps, and a shelf of somebody's life.
   add([...[-1, 1].flatMap((s) => [box(0x4a504a, 1.16, 1.98, 0.04, s * 0.6, 1.04, back - 0.03), box(0x2a2d2c, 0.7, 0.05, 0.05, s * 0.58, 1.78, back - 0.05), box(0x2a2d2c, 0.7, 0.05, 0.05, s * 0.58, 1.26, back - 0.05), ...[-1, 1].map((k) => box(0x2a2d2c, 0.05, 0.55, 0.05, s * 0.58 + k * 0.34, 1.52, back - 0.05)), box(0x98a2a6, 0.05, 0.36, 0.05, s * 0.08, 1.0, back - 0.07)]),

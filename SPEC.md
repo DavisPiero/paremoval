@@ -25,8 +25,9 @@ beating a monster and trapping it.
 4. **The site:** hold things in the zapper's beam (one at a time, they lag and swing), or fill the
    **cart**. **Q throws** what you carry, further the longer you hold it; heavy things fly less. For the first minutes the monsters keep away. Then they hunt.
    **Friends too:** pick one up with E, throw them with Q. They can look round and shoot, and jump to wriggle free. Landing never hurts. Shut doors stop anything carried or thrown.
-5. **Monsters (optional, good money):** stun one with the zapper, press E to throw a
-   catalyst under it (two each): the can opens, sucks it in and slams shut. Carry it out.
+5. **Monsters (optional, good money):** three **traps** each. Stun a monster with the zapper and press E: the trap
+   bites, folds up round it into a sealed catalyst, and you carry it out. Or set one anywhere with **T**, with loot beside it
+   as bait: a monster that walks in is stunned and an alarm calls you, but that trap is spent, so bring another.
 6. **Extract:** get the quota into the elevator and pull the lever. It is loud and takes ten
    seconds. Anyone left behind costs money. The van home shows your payslip.
 
@@ -35,6 +36,7 @@ beating a monster and trapping it.
   and calls them off after a long chase, so fear comes in waves.
 - A locker is safe from all of them but the **Lodger**, who reaches in. Burst out to knock it over.
 - Each has one clear rule, told on the way there.
+- The **Matron** tears the bandages off her face the first time she sees you (David).
 
 ## Movement (numbers in `shared/constants/game.js`, measured by `npm run bench`)
 - Walk 4.2 m/s, sprint 6.6 m/s, full speed in a tenth of a second. Jump clears 1 m.
@@ -61,13 +63,16 @@ beating a monster and trapping it.
   on your suit is the main light.** Your hands hold the zapper, never a torch.
 - **The character:** a round, plain hazmat suit with two air bottles and a bobbing pink antenna. The front of
   the helmet is a pixel display whose face reacts like a virtual pet. To crouch he sucks his body into the helmet. **No human head, ever** (David). Suit colour and hat are chosen in the locker.
+- **Pencil cross-hatching** lies over everything. It is the look of the game (David): never remove it.
+- **Light:** real light bounces between surfaces, so a red rug tints the wall beside it.
+- **Speed before models** (David): 60 frames a second on a weak computer comes before detail. Only monsters may be detailed.
 - **Nothing on screen may make it hard to see** (David): no static, wobble or blur. Danger only
   darkens and reddens the edges.
 - **Screens** (David): a bit robotic and pixely, never modern, always legible. Pixel lettering, square corners,
   green, yellow and white. Menus are a list on the left with something alive on the right. Your own face sits beside your health.
 - **Settings:** graphics (Low, Medium, High, Ultra, each part can be switched), sound, controls, and
   mods, which change how the picture looks and never the rules. The controls are only shown there.
-- **Sound** does much of the scaring: every monster can be told by its steps. All of it is made in code.
+- **Sound** does much of the scaring: every monster can be told by its steps. Real recordings (CC0 only, listed in CREDITS.md) and our own theme song.
 - R.E.P.O. and Content Warning are the references for mood, feel and structure. Monsters,
   characters, logo and screen design are our own.
 - Monsters: many, different per location, each with its own ability and design.

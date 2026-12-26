@@ -74,3 +74,11 @@ One line each: date, decision, reason.
 - 2026-12-26: The trap borrows the lamp's bounce light instead of having its own: an extra light made Medium about a fifth slower even with no trap about.
 - 2026-12-26: The quiet start is 120, 95 or 70 s by danger (was 150, 120, 90) (David).
 - 2026-12-26: Polish session 2 signed off (David). Session 3 starts with three new uses for throwing: bowling a monster over with a friend, loot as bait, and riding in the cart.
+- 2026-12-26: All sounds are real recordings now, CC0 only (David: the made-in-code ones "suck"). Freesound and OpenGameArt forbid robots, so nothing is fetched from them.
+- 2026-12-26: Catalysts became traps you can set anywhere and bait (David). A trap that catches an unstunned monster only stuns it and calls you; you need another to keep it. `PROTOCOL` is 6.
+- 2026-12-26: No detailed props: speed and play come before models (David). Downloaded prop models were tried and thrown out. Monsters are the exception: 26,000 triangles near, 5,500 far.
+- 2026-12-26: The pencil hatching is part of the game's identity (David). It lives inside `lit()`, stuck to surfaces, so it never swims.
+- 2026-12-26: Bounced light is worked out once per place in the background and stored on a grid, so it costs almost nothing while playing. It does not follow swinging doors.
+- 2026-12-26: The Matron's reveal takes 1.6 s, and the lamp can't freeze her until the bandages are off. Otherwise your lamp froze her first and nobody ever saw it.
+- 2026-12-26: On a slow computer the corner shading and glow go before the picture gets much blurrier, and it returns to full quality step by step.
+- 2026-12-26: Set aside, not dropped: bowling with friends, noisy loot, riding in the cart.

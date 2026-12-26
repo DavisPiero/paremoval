@@ -2,10 +2,17 @@
 // then the game.
 import { config } from './core/config.js';
 import { startGame } from './game.js';
+import { settings } from './core/settings.js';
+import { getSound } from './core/sound.js';
 import { Input } from './input/input.js';
 import { soloSession } from './net/solo-session.js';
 import { createMenu } from './ui/menu.js';
 import { loadPhysics } from '../../shared/sim/physics.js';
+
+// The theme plays on the menu, as soon as the browser allows any sound (the first click or key).
+const sound = getSound(config.muted);
+settings.watch((s) => { sound.volume = s.volume / 100; sound.musicVolume = s.music / 100; });
+sound.music(0.8);
 
 const canvas = document.getElementById('view');
 const input = new Input(canvas, { requireLock: !config.test });
