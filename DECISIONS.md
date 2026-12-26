@@ -62,3 +62,5 @@ One line each: date, decision, reason.
 - 2026-12-26: The helmet front is a pixel display with 15 faces (David). Friends' faces come from what they are doing, plus two new signals from the server: just hit, and badly hurt. `PROTOCOL` is 4.
 - 2026-12-26: Crouching slides the body up through the collar into the helmet (David's idea), done on the graphics chip, instead of squashing the whole figure.
 - 2026-12-26: Work follows David's big polish list in seven sessions; pictures come before big builds, because the character, screens and look were each redone after he first saw them finished.
+- 2026-12-26: Polish session 1 signed off (David). Quota and monster payouts feel right, so they stay.
+- 2026-12-26: Q will be the throw button for everything carried, friends too, further the longer you hold it (David). Building events are in. Face emotes, cursed loot and dares were offered and not picked.

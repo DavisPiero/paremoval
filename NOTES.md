@@ -1,9 +1,10 @@
 # Hand-off (2026-12-26, sixth session)
 
-**Done:** session 1 of the polish plan, on branch `session-1-character`. Not merged or pushed: waits for sign-off.
+**Done:** session 1 of the polish plan, signed off, merged to main and pushed.
 
-**Next:** session 2, menus and settings. Start by asking the open questions in STATE.md, then find real menu and
-pause screenshots (one search found none) and show David pictures to choose from before building.
+**Next:** session 2. The list is in STATE.md under "Next": five small gameplay requests from David, then menus and
+settings. Ask the two open questions there first. One search for menu and pause screenshots found none: look
+properly, and show David pictures to choose from before building any screen.
 
 **Worth knowing**
 - Faces: pictures and moods in `client/src/scenes/face.js`; `pickMood` decides which one wins.
