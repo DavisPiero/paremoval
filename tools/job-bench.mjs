@@ -73,10 +73,10 @@ for (const site of SITE_IDS) {
     // Standing in the open near it: it notices, chases, and gets you.
     const m = job.monsters[0]; m.be('roam'); m.goal = null; m.rest = 5; m.lit = 0;
     const spot = job.grid.at(job.cells.reduce((b, c) => { const [x, z] = job.grid.at(c), d = Math.abs(Math.hypot(x - m.x, z - m.z) - 4) + (job.grid.open(m.x, m.z, x, z) ? 0 : 50); return d < b[1] ? [c, d] : b; }, [0, 1e9])[0]);
-    p.pos = { x: spot[0], y: 0.02, z: spot[1] }; p.light = false;
+    p.pos = { x: spot[0], y: 0.02, z: spot[1] };
     m.yaw = Math.atan2(-(p.pos.x - m.x), -(p.pos.z - m.z));
     let hunted = false; const full = p.health;
-    for (let t = 0; t < 600 && p.health === full; t++) { const [bx] = [Math.sin(t / 8)]; tick(job, { forward: bx > 0 ? 1 : -1, sprint: true, yaw: p.yaw }); hunted ||= m.state === 'hunt'; }
+    for (let t = 0; t < 600 && p.health === full; t++) { const [bx] = [Math.sin(t / 8)]; tick(job, { forward: bx > 0 ? 1 : -1, sprint: true, yaw: Math.atan2(m.x - p.pos.x, m.z - p.pos.z) }); /* back turned: the Grub fears the lamp */ hunted ||= m.state === 'hunt'; }
     if (hunted) chased++; if (p.health < full) caughtYou++;
     // Hiding unseen: it forgets you.
     job.monsters.length = 0;
@@ -138,7 +138,7 @@ for (const kind of MONSTER_IDS) {
     job.monsters = [new Monster(1, kind, 0, 0, job.rng)]; job.mood.calm = 0;
     const m = job.monsters[0], k = 0, l = job.sim.level.lockers[k], [x, z] = job.mood.around(l.front[0], l.front[2], 3, 5);
     Object.assign(m, { x, z }); m.be('hunt'); m.target = 'me'; m.sees = true; m.sawAt = job.sim.tick; m.last = [l.front[0], l.front[2]]; m.lost = 0;
-    p.hide = k; p.hidAt = job.sim.tick; p.light = false; p.pos = { x: l.pos[0], y: 0, z: l.pos[2] }; job.view.hiding.push(k);
+    p.hide = k; p.hidAt = job.sim.tick; p.pos = { x: l.pos[0], y: 0, z: l.pos[2] }; job.view.hiding.push(k);
     let state = '';
     for (let t = 0; t < 60 * 14 && p.health === 100; t++) {
       const out = burst && m.state === 'reach' && m.time > 0.6;
@@ -157,7 +157,7 @@ for (const kind of MONSTER_IDS) {
   for (let seed = 1; seed <= 12; seed++) {
     const job = new Job(R, { seed, quick: true, start: { kind: 'site', site: 'house', seed } }), p = job.addPlayer('me', {});
     for (let i = 0; i < 40; i++) tick(job);
-    const m = job.monsters[0]; job.mood.calm = 0; job.mood.hint = 99; p.light = false;
+    const m = job.monsters[0]; job.mood.calm = 0; job.mood.hint = 99;
     const last = job.mood.around(m.x, m.z, 5, 8);
     let away; do away = job.mood.around(last[0], last[1], 16, 25); while (Math.hypot(away[0] - m.x, away[1] - m.z) < 14); // really gone, not standing behind it
     m.be('hunt'); m.target = 'me'; m.sees = true; m.last = last; m.lost = 0; m.sawAt = job.sim.tick;

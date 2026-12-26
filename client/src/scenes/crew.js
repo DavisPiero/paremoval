@@ -54,7 +54,7 @@ export function createCrew(scene, preset) {
         if (s?.zapping) {
           b.bolt.show(from, boltEnd(to, from, dir, monsters, reach(s, JOB.zapRange), JOB.zapRange), camera);
         } else b.bolt.hide();
-        b.level += ((s?.light && !s.hidden ? 1 : 0) - b.level) * (1 - Math.exp(-28 * dt));
+        b.level += ((s && !s.hidden ? 1 : 0) - b.level) * (1 - Math.exp(-28 * dt));
         if (b.level < 0.01) b.level = 0;
         b.light.intensity = LAMP * b.level;
         if (!s || !b.level) continue;

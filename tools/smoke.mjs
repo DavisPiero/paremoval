@@ -104,11 +104,19 @@ try {
   await page.keyboard.up('KeyW');
   const b1 = await page.evaluate(() => window.__game.state());
   ok(Math.hypot(b1.x - b0.x, b1.z - b0.z) > 1 && Math.abs(b1.y) < 0.1, 'walks inside generated building no. 7');
-  const lightBefore = b1.light;
-  await page.keyboard.press('KeyF');
-  const switched = await page.waitForFunction((was) => window.__game.state().light !== was, lightBefore, { timeout: 5000 }).then(() => true, () => false);
-  ok(switched, 'F switches the suit lamp');
-  await page.keyboard.press('KeyF');
+  // The suit lamp can never be off out in the open, and comes back after a locker.
+  const lamp = () => page.evaluate(() => window.__game.place.hands.on);
+  const aside = await page.evaluate(() => { const g = window.__game, s = g.state(), k = g.level.lockers[0]; g.teleport(k.pos[0] + k.face[0] * 1.1, 0, k.pos[2] + k.face[1] * 1.1); const p = g.session.sim.players.get(g.session.me).pos; g.look(Math.atan2(-(k.pos[0] - p.x), -(k.pos[2] - p.z)) - s.yaw, -0.1 - s.pitch); return [s.x, s.y, s.z, s.yaw]; });
+  await page.waitForTimeout(500);
+  const lit = await lamp();
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction(() => window.__game.state().hide >= 0 && !window.__game.place.hands.on, null, { timeout: 5000 }).catch(() => {});
+  const inside = await page.evaluate(() => window.__game.state().hide >= 0);
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('KeyE');
+  const back = await page.waitForFunction(() => window.__game.state().hide < 0 && window.__game.place.hands.on, null, { timeout: 5000 }).then(() => true, () => false);
+  ok(lit && inside && back, 'the suit lamp is on, and on again after a locker');
+  await page.evaluate(([x, y, z, yaw]) => { const g = window.__game; g.teleport(x, y, z); g.look(yaw - g.state().yaw, 0); }, aside);
   await page.waitForTimeout(300);
 
   mkdirSync('review', { recursive: true });

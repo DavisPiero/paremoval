@@ -21,7 +21,7 @@ function run(spawn, yaw, script, seconds) {
   const modes = new Set();
   for (let t = 0; t < seconds * TICK_RATE; t++) {
     const now = sim.playerState('p');
-    const input = { seq: t, forward: 0, right: 0, yaw, pitch: 0, jump: false, sprint: false, crouch: false, light: false, ...script(t / TICK_RATE, now) };
+    const input = { seq: t, forward: 0, right: 0, yaw, pitch: 0, jump: false, sprint: false, crouch: false, ...script(t / TICK_RATE, now) };
     sim.setInput('p', input);
     sim.step();
     const after = sim.playerState('p');
@@ -112,7 +112,7 @@ function arena(boxes, script, { spawn = [0, 0, 0], yaw = 0, seconds = 3 } = {}) 
   const sim = new Sim(R, { spawn, spawnYaw: yaw, boxes: [FLOOR, ...boxes] }), p = sim.addPlayer('p');
   let climbs = 0, was = 'walk', slowest = Infinity;
   for (let t = 0; t < seconds * TICK_RATE; t++) {
-    sim.setInput('p', { seq: t, forward: 0, right: 0, yaw, pitch: 0, jump: false, sprint: false, crouch: false, light: false, ...script(t / TICK_RATE, p) });
+    sim.setInput('p', { seq: t, forward: 0, right: 0, yaw, pitch: 0, jump: false, sprint: false, crouch: false, ...script(t / TICK_RATE, p) });
     sim.step();
     if (p.mode === 'climb' && was !== 'climb') climbs++;
     if (was === 'climb' && p.mode !== 'climb') slowest = Math.min(slowest, Math.hypot(p.vel.x, p.vel.z));

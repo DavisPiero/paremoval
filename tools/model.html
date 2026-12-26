@@ -8,7 +8,7 @@ const s = new THREE.Scene(); s.background = new THREE.Color(0x20241f);
 const c = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 50);
 s.add(new THREE.HemisphereLight(0xb8c8d8, 0x4a4a30, 1.1)); const k = new THREE.DirectionalLight(0xfff0d0, 3); k.position.set(-3, 4, -5); k.castShadow = true; s.add(k); const b = new THREE.DirectionalLight(0x9affb0, 1.2); b.position.set(4, 3, 4); s.add(b);
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x30342c })); floor.receiveShadow = true; s.add(floor);
-const still = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true, landings: 0, landedSpeed: 0, mode: 'walk', crouched: false, light: true, climb: 0 };
+const still = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: true, landings: 0, landedSpeed: 0, mode: 'walk', crouched: false, climb: 0 };
 const step = [];
 if (what === 'worker') {
   const { createWorker } = await import('../client/src/scenes/worker.js');

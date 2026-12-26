@@ -116,7 +116,7 @@ export function createHands(scene, camera, preset) {
     // wall: metres to the first solid thing. held: { x, y, z } of what hangs in the beam. cart: its place while you push it.
     update(dt, cam, feel, { ahead = RANGE, s = {}, monsters = [], wall = ahead, held = null, cart = null } = {}) {
       time += dt;
-      glare += (Math.min(1, Math.max(0.12, ahead / 2.6)) - glare) * (1 - Math.exp(-14 * dt));
+      glare += (Math.min(1, Math.max(0.3, ahead / 2.2)) - glare) * (1 - Math.exp(-14 * dt));
       const eye = cam.position, view = cam.quaternion;
       if (!ready) { lagged.copy(view); ready = true; }
       lagged.slerp(view, 1 - Math.exp(-LAG * dt));

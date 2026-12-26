@@ -3,7 +3,7 @@ import { PLAYER } from '../shared/constants/game.js';
 import { cartFits } from '../shared/sim/cart.js';
 import { fits } from '../shared/sim/player-move.js';
 
-const idle = { forward: 0, right: 0, pitch: 0, jump: false, sprint: false, crouch: false, light: false };
+const idle = { forward: 0, right: 0, pitch: 0, jump: false, sprint: false, crouch: false };
 
 // Climbs from the floor up a list of tops [[x, y, z], ...]: face the next one, run,
 // jump, then press jump a second time in the air. Returns { ok, step, of, seconds }.

@@ -98,10 +98,10 @@ export function noiseOf(p) {
 
 const inSafe = (grid, o) => grid.inSafe(o.x, o.z);
 
-// Is somebody's torch on it?
+// Is somebody's lamp on it? (It is always on, except in a locker.)
 function torchOn(m, sim, narrow, far) {
   for (const p of sim.players.values()) {
-    if (!p.light || p.hide >= 0 || p.out > 0) continue;
+    if (p.hide >= 0 || p.out > 0) continue;
     const eye = eyeOf(p), mid = { x: m.x, y: m.y + m.is.tall * 0.6, z: m.z }, d = Math.hypot(mid.x - eye.x, mid.y - eye.y, mid.z - eye.z);
     if (d > far) continue;
     const g = gazeOf(p);
@@ -112,7 +112,7 @@ function torchOn(m, sim, narrow, far) {
 
 function canSee(m, p, sim, hunting) {
   if (!m.is.see || p.hide >= 0 || p.out > 0) return false;
-  const d = flat(m, p.pos), far = m.is.see * (p.light ? 1 : 0.7) * (p.crouched ? 0.55 : 1);
+  const d = flat(m, p.pos), far = m.is.see * (p.crouched ? 0.55 : 1);
   if (d > far) return false;
   const ahead = (-(p.pos.x - m.x) * Math.sin(m.yaw) - (p.pos.z - m.z) * Math.cos(m.yaw)) / (d || 1);
   if (!hunting && ahead < 0.25 && d > 1.6) return false;
