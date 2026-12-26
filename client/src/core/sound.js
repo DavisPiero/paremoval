@@ -139,10 +139,10 @@ function createSound(muted) {
       c.src.start(0, c.from, c.len);
     },
     // A sound that goes on for as long as you keep asking for it.
-    loop(name, gain, { at = null, rate = 1, reach = FAR, key = name } = {}) {
+    loop(name, gain, { at = null, rate = 1, reach = FAR, key = name, over = false } = {}) {
       if (!ctx || off || gain <= 0 || !buffers[name]) return;
       let l = loops.get(key);
-      if (!l) { l = Object.assign(chain(name, true), { key, level: 0, want: 0, side: 0, idle: 0, rate }); l.gain.gain.value = 0; l.src.playbackRate.value = rate; l.src.start(0, l.from + Math.random() * l.len); loops.set(key, l); }
+      if (!l) { l = Object.assign(chain(name, true, over), { key, level: 0, want: 0, side: 0, idle: 0, rate }); l.gain.gain.value = 0; l.src.playbackRate.value = rate; l.src.start(0, l.from + Math.random() * l.len); loops.set(key, l); }
       const p = place(at, reach);
       l.want = Math.max(l.want, gain * p.gain); l.side = p.pan; l.rate = rate;
     },

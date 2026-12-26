@@ -3,13 +3,13 @@
 //   { ball, r, rot } egg   { from, to, r } limb   { box, size, round, rot }   { hoop, r: [ring, thick] }
 //   color, stuff (its wrinkles), bone (what moves it), k (how softly it melts, m)
 //   spread: how far the arms are held out while sculpting   cut: carves away instead   paint: only colours what is there (0..1)
-const arc = (n, f) => Array.from({ length: n }, (_, i) => f(n > 1 ? i / (n - 1) : 0, i));
-const limb = (pts, r, more) => pts.slice(1).map((p, i) => ({ from: pts[i], to: p, r: Array.isArray(r) ? [r[i], r[i + 1]] : r, ...more }));
-const both = (f) => [1, -1].map((s) => f(s, s > 0 ? 'R' : 'L'));
-const BONE = 0xcfc29a, STAIN = 0x8a7040, INK = 0x070506, MEAT = 0x7a1a1a, GUM = 0x4a1014;
+export const arc = (n, f) => Array.from({ length: n }, (_, i) => f(n > 1 ? i / (n - 1) : 0, i));
+export const limb = (pts, r, more) => pts.slice(1).map((p, i) => ({ from: pts[i], to: p, r: Array.isArray(r) ? [r[i], r[i + 1]] : r, ...more }));
+export const both = (f) => [1, -1].map((s) => f(s, s > 0 ? 'R' : 'L'));
+export const BONE = 0xcfc29a, STAIN = 0x8a7040, INK = 0x070506, MEAT = 0x7a1a1a, GUM = 0x4a1014;
 
 // A hand hanging down from the wrist [x, y, z]; grip bones bend all its fingers.
-function hand([x, y, z], side, S, { long = 0.13, r = 0.011, palm = 0.036, color, nail = STAIN, stuff = 'skin', claw = 0.03 }) {
+export function hand([x, y, z], side, S, { long = 0.13, r = 0.011, palm = 0.036, color, nail = STAIN, stuff = 'skin', claw = 0.03 }) {
   const b = `hand${S}`, g = `grip${S}`, h = palm * 2.2;
   return [
     { ball: [x, y - h * 0.5, z], r: [palm * 0.55, h * 0.62, palm * 1.05], color, stuff, bone: b, k: 0.02 },
@@ -21,8 +21,8 @@ function hand([x, y, z], side, S, { long = 0.13, r = 0.011, palm = 0.036, color,
   ];
 }
 // A row of teeth along a curve. at(u) -> [x, y, z], u from -1 to 1. down: which way they point.
-const teeth = (n, at, long, wide, down, bone, seed = 1) => arc(n, (t, i) => { const u = t * 2 - 1, [x, y, z] = at(u), l = long * (0.7 + 0.55 * Math.abs(Math.sin(i * 7.3 + seed))) * (Math.sin(i * 3.1 + seed) > 0.93 ? 0.3 : 1), lean = Math.sin(i * 5.7 + seed) * 0.005; return { from: [x, y, z], to: [x + lean, y + down * l, z - 0.002 + lean * 0.4], r: [wide, wide * 0.55], color: i % 3 ? BONE : 0xa8904c, stuff: 'tooth', bone, k: 0.0025 }; });
-const spine = (list, more) => list.map(([y, z, r]) => ({ ball: [0, y, z], r: [r * 1.1, r * 0.8, r], k: 0.025, ...more }));
+export const teeth = (n, at, long, wide, down, bone, seed = 1) => arc(n, (t, i) => { const u = t * 2 - 1, [x, y, z] = at(u), l = long * (0.7 + 0.55 * Math.abs(Math.sin(i * 7.3 + seed))) * (Math.sin(i * 3.1 + seed) > 0.93 ? 0.3 : 1), lean = Math.sin(i * 5.7 + seed) * 0.005; return { from: [x, y, z], to: [x + lean, y + down * l, z - 0.002 + lean * 0.4], r: [wide, wide * 0.55], color: i % 3 ? BONE : 0xa8904c, stuff: 'tooth', bone, k: 0.0025 }; });
+export const spine = (list, more) => list.map(([y, z, r]) => ({ ball: [0, y, z], r: [r * 1.1, r * 0.8, r], k: 0.025, ...more }));
 
 export const BEASTS = {
   // A man stretched until he nearly stopped being one, in what is left of somebody's pyjamas.

@@ -1,8 +1,9 @@
-// Sculpts the monsters. Each is a list of soft shapes (tools/monster-shapes.mjs) melted into
+// Sculpts the monsters. Each is a list of soft shapes (tools/monster-shapes.mjs, far-monsters.mjs) melted into
 // one body, cut, painted, wrinkled, and given a skeleton. Writes client/public/monsters/<name>.bin
 // and prints the size.   node tools/sculpt.mjs [names]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { MeshoptSimplifier } from 'meshoptimizer';
+import { FAR_BEASTS } from './far-monsters.mjs';
 import { BEASTS } from './monster-shapes.mjs';
 await MeshoptSimplifier.ready;
 
@@ -148,7 +149,7 @@ function slim(m, layer) {
 // ---- To a file: a line of JSON, then the numbers. ----
 mkdirSync('client/public/monsters', { recursive: true });
 const only = process.argv.slice(2);
-for (const [name, make] of Object.entries(BEASTS)) {
+for (const [name, make] of Object.entries({ ...BEASTS, ...FAR_BEASTS })) {
   if (only.length && !only.includes(name)) continue;
   const t = performance.now(), { bones, layers, size: whole = 1 } = make(), chunks = [], head = { bones: bones.map(([n, up, ...at]) => [n, up, ...at.map((v) => +(v * whole).toFixed(4))]), layers: [] }; let at = 0;
   const put = (a) => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), pad = (4 - (b.length % 4)) % 4, from = at; chunks.push(b, Buffer.alloc(pad)); at += b.length + pad; return from; };

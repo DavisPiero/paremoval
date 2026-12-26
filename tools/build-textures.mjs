@@ -15,6 +15,7 @@ const MATERIALS = {
   metal: ['blue_metal_plate', 0, 165], rust: ['rusty_metal_02', 0.6, 145], tread: ['metal_plate', 0.3, 130], corrugated: ['corrugated_iron_02', 0.3, 145],
   fabric: ['hessian_230', 0.1, 160], carpet: ['dirty_carpet', 0.3, 130], leather: ['brown_leather', 0.3, 140],
   earth: ['brown_mud_leaves_01', 0.9, 120], soil: ['excavated_soil_wall', 0.8, 125], hedge: ['forest_leaves_03', 0.9, 110],
+  snow: ['snow_02', 0.3, 165], ice: ['marble_01', 0.2, 150], rock: ['rock_wall_08', 0.25, 125], straw: ['thatch_roof_angled', 0.6, 130],
 };
 // Halfway between a photograph and the hand-scratched surfaces the game started with: the fine
 // detail is brushed into flat dabs, the tones cut down to a few, the hollows inked, and pen strokes go on top.

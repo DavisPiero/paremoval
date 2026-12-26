@@ -354,7 +354,7 @@ function buildLamps(level, preset, scene, uniforms, place) {
     scene.add(light);
     lights.push({ light, lamp: null, fade: 0 });
   }
-  if (!lamps.length) return { update() {}, lamps };
+  if (!lamps.length) return { update() {}, out() {}, lamps };
 
   const glass = fittings(scene, lamps, lit), c = new THREE.Color();
   const roomOf = new Map((level.rooms || []).map((r) => [r.id, r]));
@@ -364,15 +364,17 @@ function buildLamps(level, preset, scene, uniforms, place) {
   let time = 0, check = 0, rest = 0;
 
   const safe = new Set((level.rooms || []).filter((r) => r.type === 'entrance' || r.type === 'lift').map((r) => r.id));
-  return { lamps, update(dt, camera, moving, seen, monsters) {
+  const out = new Map(); // rooms where something has put the lamps out, and until when
+  return { lamps, out(room, secs) { out.set(room, time + secs); }, update(dt, camera, moving, seen, monsters) {
     time += dt;
+    for (const [r, until] of out) if (time > until) out.delete(r);
     let changed = false;
     lamps.forEach((l, i) => {
       if (!l.on) return;
       // Lamps stutter when one of them is near, and all but die when it stands underneath.
       let near = 99;
       if (!safe.has(l.room)) for (const m of monsters) near = Math.min(near, Math.hypot(m.x - l.pos.x, m.z - l.pos.z));
-      if (l.flicker === 'steady' && near > 7 && l.level === 1) return;
+      if (l.flicker === 'steady' && near > 7 && l.level === 1 && !out.has(l.room)) return;
       const t = time + l.phase;
       let v = l.flicker === 'steady' ? 1 : 0.93 + 0.07 * Math.sin(t * 31);
       if (near < 7) v *= near < 2.6 ? 0.06 + 0.1 * (Math.sin(t * 43) > 0.6) : Math.sin(t * 39) * Math.sin(t * 17.7) > 0.25 - near * 0.05 ? 1 : 0.2;
@@ -381,6 +383,7 @@ function buildLamps(level, preset, scene, uniforms, place) {
         const burst = Math.sin(t * 0.9) + Math.sin(t * 0.37 + 1.3) > 1.05;
         if (burst) v *= Math.sin(t * 47) * Math.sin(t * 29.3) > 0.1 ? 0.12 : 0.85;
       }
+      if (out.has(l.room)) { const left = out.get(l.room) - time; v = left < 0.5 && Math.sin(t * 61) > 0.3 ? 0.5 : 0; } // stuttering as they come back
       if (Math.abs(v - l.level) < 0.01) return;
       l.level = v;
       glass.set(i, c.copy(l.color).multiplyScalar(9 * v));
@@ -457,6 +460,32 @@ function addSky(scene) {
   scene.add(dome);
 }
 
+// Snow coming down, or sparks going up: one draw call that goes wherever you go. Snow stays out of
+// rooms with a roof (a small picture of the plan says where they are).
+function drifting(level, scene, { color, fall, wind, size, open }) {
+  const N = 900, S = 128, place = new Float32Array(N * 3), rnd = seededRandom(91), px = new Uint8Array(S * S * 4), rooms = level.rooms;
+  for (let i = 0; i < N * 3; i++) place[i] = rnd();
+  const x0 = Math.min(...rooms.map((r) => r.x)), z0 = Math.min(...rooms.map((r) => r.z)), w = Math.max(...rooms.map((r) => r.x + r.w)) - x0, d = Math.max(...rooms.map((r) => r.z + r.d)) - z0;
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const x = x0 + ((i + 0.5) / S) * w, z = z0 + ((j + 0.5) / S) * d; if (rooms.some((r) => r.type !== 'lift' && (!open || r.sky) && x > r.x && x < r.x + r.w && z > r.z && z < r.z + r.d)) px[(j * S + i) * 4] = 255; }
+  const map = new THREE.DataTexture(px, S, S); map.needsUpdate = true;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(place, 3));
+  const u = { uTime: { value: 0 }, uEye: { value: new THREE.Vector3() }, uColor: { value: new THREE.Color(color) }, uMap: { value: map }, uPlace: { value: new THREE.Vector4(x0, z0, 1 / w, 1 / d) } };
+  const dots = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, fog: false,
+    vertexShader: `uniform float uTime; uniform vec3 uEye; uniform sampler2D uMap; uniform vec4 uPlace; varying float vSeen;
+      void main() {
+        vec3 span = vec3( 16.0, 5.0, 16.0 ), p = position * span; float k = position.x * 40.0;
+        p += vec3( ${wind.toFixed(2)} * uTime + sin( uTime * 0.9 + k ) * 0.35, ${(-fall).toFixed(2)} * uTime * ( 0.7 + position.z * 0.6 ), 0.4 * ${wind.toFixed(2)} * uTime + cos( uTime * 0.7 + k ) * 0.35 );
+        vec3 from = vec3( uEye.x - 8.0, 0.0, uEye.z - 8.0 ); p = from + mod( p - from, span );
+        vec4 at = viewMatrix * vec4( p, 1.0 ); float far = length( at.xyz );
+        vSeen = step( 0.5, texture2D( uMap, ( p.xz - uPlace.xy ) * uPlace.zw ).r ) * smoothstep( 0.4, 1.2, far ) * ( 1.0 - smoothstep( 4.5, 8.0, far ) );
+        gl_Position = projectionMatrix * at; gl_PointSize = vSeen > 0.0 ? max( 1.5, ${size.toFixed(3)} * 700.0 * ( 0.6 + position.y * 0.8 ) / max( 0.3, far ) ) : 0.0;
+      }`,
+    fragmentShader: 'uniform vec3 uColor; varying float vSeen; void main() { float r = length( gl_PointCoord - 0.5 ); if ( r > 0.5 || vSeen <= 0.0 ) discard; gl_FragColor = vec4( uColor, vSeen * 0.8 * ( 1.0 - smoothstep( 0.2, 0.5, r ) ) ); }',
+  }));
+  dots.name = 'drift'; dots.frustumCulled = false; dots.matrixAutoUpdate = false; scene.add(dots);
+  return { update(dt, eye) { u.uTime.value = (u.uTime.value + dt) % 3600; u.uEye.value.copy(eye); }, dispose() { map.dispose(); } };
+}
+
 const WETTABLE = new Set(['tile', 'concrete', 'garage', 'earth', 'lino', 'checker', 'tread']);
 export function buildBuildingScene(plan_, preset, leaves) {
   const level = { ...plan_, boxes: plan_.boxes.filter((b) => b.kind !== 'hidden') }; // solid, and drawn by somebody else (screens.js)
@@ -483,7 +512,11 @@ export function buildBuildingScene(plan_, preset, leaves) {
   const materials = {};
   const split = splitByRoom(level), used = new Set([...split.flatMap(({ room, boxes }) => boxes.map((b) => lookOf(b, room.id).mat)), 'wood', lookOf({ kind: 'door' }).mat]);
   const surface = (name) => {
-    const s = SURFACES[name], map = textures[name];
+    const s = SURFACES[name]; if (s.glow) { // coals: nearly black crust, and what shows between it
+      const m = new THREE.MeshBasicMaterial({ vertexColors: true, map: used.has('rock') ? textures.rock : null });
+      if (m.map) { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', 'float ash = dot( texture2D( map, vMapUv * 2.3 ).rgb, vec3( 0.333 ) ), crust = smoothstep( 0.15, 0.03, ash ); diffuseColor.rgb = mix( vec3( 0.05, 0.022, 0.018 ) * ( 0.2 + 3.0 * ash ), diffuseColor.rgb * 1.5, crust );'); }; m.customProgramCacheKey = () => 'coals'; }
+      return m;
+    } const map = textures[name];
     const m = grimy(preset.rich === false
       ? new THREE.MeshLambertMaterial({ map, vertexColors: true })
       : new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 1, metalness: s.metal ?? 0, normalMap: textures.bumps(name), normalScale: new THREE.Vector2(s.bump, s.bump) }), shared, lampCount, maskLamps, preset.rich === false ? {} : { free: !!s.free, arm: textures.shade(name), rough: s.rough, wet: Math.max(s.wet || 0, WETTABLE.has(name) ? place.wet || 0 : 0), metal: s.metal === undefined ? 0 : 1 });
@@ -531,12 +564,16 @@ export function buildBuildingScene(plan_, preset, leaves) {
     sky: place.sky ? [0.05, 0.075, 0.085].map((v) => v * (place.moon ?? 1)) : [0, 0, 0],
     colorOf(b) { const k = lookOf(b); c.set(k.color).multiplyScalar(LIFT * 0.27 * (SURFACES[k.mat]?.dull ?? 1)); return [c.r, c.g, c.b].map((v) => Math.min(0.85, v)); },
     lamps: [...lamps.lamps.filter((l) => l.on).map((l) => ({ x: l.pos.x, y: l.pos.y - 0.2, z: l.pos.z, r: l.color.r, g: l.color.g, b: l.color.b, power: place.lamp * l.power, range: RANGE, decay: 2 })), ...(level.spots3d || []),
-      ...(level.site === 'arcade' ? level.screens.map((s, i) => ({ x: s.pos[0] + s.face[0] * 0.25, y: s.pos[1], z: s.pos[2] + s.face[1] * 0.25, r: [0.9, 0.5, 0.7][i % 3], g: [0.45, 0.6, 0.4][i % 3], b: [0.5, 1, 0.95][i % 3], power: 1.1, range: 4.5, decay: 2 })) : [])],
+      ...(level.site === 'arcade' ? level.screens.map((s, i) => ({ x: s.pos[0] + s.face[0] * 0.25, y: s.pos[1], z: s.pos[2] + s.face[1] * 0.25, r: [0.9, 0.5, 0.7][i % 3], g: [0.45, 0.6, 0.4][i % 3], b: [0.5, 1, 0.95][i % 3], power: 1.1, range: 4.5, decay: 2 })) : []),
+      // Fire and glowing machinery light the room they stand in. Only the big pieces.
+      ...level.boxes.filter((b) => place.glow?.[b.kind] && (b.size[0] * b.size[2] > 0.3 || b.size[1] > 1.2)).flatMap((b) => { const [r, g, l] = place.glow[b.kind], tall = b.size[1] > 1.2, one = (x, y) => ({ x, y, z: b.pos[2], r, g, b: l, power: tall ? 5 : 7, range: 7, decay: 2 }); return tall ? [one(b.pos[0] - 0.7, b.pos[1]), one(b.pos[0] + 0.7, b.pos[1])] : [one(b.pos[0], b.pos[1] + 0.75)]; })],
   });
   shared.level = light.level;
+  const drift = place.drift && drifting(level, scene, place.drift);
   return {
     scene, light,
-    dispose() { light.dispose(); plan.texture.dispose(); },
+    dispose() { drift?.dispose(); light.dispose(); plan.texture.dispose(); },
+    dark: lamps.out, // (room, seconds)
     view(k) { scene.fog.density = place.fog / k; },
     // The colour of what stands round about here, for the light your lamp throws back.
     paint(x, z, up, into) { const r = (level.rooms || []).find((o) => x > o.x - 0.2 && x < o.x + o.w + 0.2 && z > o.z - 0.2 && z < o.z + o.d + 0.2), k = lookOf({ kind: up ? 'floor' : 'wall' }, r?.id); return into.set(k.color); },
@@ -548,7 +585,7 @@ export function buildBuildingScene(plan_, preset, leaves) {
       const far = 2.3 / scene.fog.density, { x, z } = camera.position; // past this the dark has swallowed it
       for (const { id, group, room: r } of rooms) group.visible = (seen.has(id) || towers.includes(id)) && Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.z - z, 0, z - r.z - r.d)) < far;
       lamps.update(dt, camera, moving, seen, monsters);
-      light.update(dt);
+      light.update(dt); drift?.update(dt, camera.position);
       return seen;
     },
   };

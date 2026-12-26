@@ -44,9 +44,9 @@ box(2, 'wall', 1.1 - h, 1.1 + h, -0.1, 3.9, 6 + h, 12 - h); box(2, 'wall', 6.7 -
 
 const spots = [];
 // Contracts: papers pinned to a wooden board (drawn in client/src/scenes/hq.js).
-box(0, 'wood', -2.1, 2.1, 0.75, 3.05, -5.9, -5.82);
-for (const y of [0.65, 3.05]) box(0, 'crate', -2.2, 2.2, y, y + 0.1, -5.9, -5.76);
-for (const x of [-2.2, 2.1]) box(0, 'crate', x, x + 0.1, 0.75, 3.05, -5.9, -5.76);
+box(0, 'wood', -3, 3, 0.75, 3.05, -5.9, -5.82);
+for (const y of [0.65, 3.05]) box(0, 'crate', -3.1, 3.1, y, y + 0.1, -5.9, -5.76);
+for (const x of [-3.1, 3]) box(0, 'crate', x, x + 0.1, 0.75, 3.05, -5.9, -5.76);
 spots.push({ id: 'open:board', pos: [0, 1.75, -5.8] });
 // The shop: a counter you stand at, and shelves behind it.
 box(0, 'wood', -6.3, -5.55, 0, 0.98, -2.5, 2.1); box(0, 'crate', -6.4, -5.45, 0.98, 1.06, -2.6, 2.2);

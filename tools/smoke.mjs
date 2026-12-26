@@ -124,7 +124,7 @@ try {
   await page.close(); // software drawing is slow: one game at a time
 
   // Every kind of place loads and draws.
-  for (const site of ['hospital', 'construction', 'tunnel', 'arcade', 'theatre', 'museum', 'graveyard']) {
+  for (const site of ['hospital', 'construction', 'tunnel', 'arcade', 'theatre', 'museum', 'graveyard', 'fair', 'snow', 'ship', 'underworld']) {
     const p = await browser.newPage({ viewport: { width: 640, height: 360 } });
     p.on('pageerror', (e) => errors.push(`${site}: ${e.message}`));
     p.on('console', (m) => { if (m.type() === 'error') errors.push(`${site}: ${m.text()}`); });

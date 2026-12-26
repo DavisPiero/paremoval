@@ -57,11 +57,11 @@ export function createScreens(level, scene, preset) {
       time += dt; uTime.value = time % 600;
       for (const b of band) { b.root.visible = seen.has(b.room); if (b.root.visible || !b.posed) b.posed = b.update(b.f, dt); }
       if (!mesh) return;
-      const her = monsters.find((m) => m.state === 'tune' || m.state === 'emerge'), at = her && list.reduce((a, s) => (s.set && (!a || Math.hypot(s.pos[0] - her.x, s.pos[2] - her.z) < Math.hypot(a.pos[0] - her.x, a.pos[2] - her.z)) ? s : a), null);
+      const her = monsters.find((m) => (m.state === 'tune' || m.state === 'emerge') && m.kind !== 'clown'), at = her && list.reduce((a, s) => (s.set && (!a || Math.hypot(s.pos[0] - her.x, s.pos[2] - her.z) < Math.hypot(a.pos[0] - her.x, a.pos[2] - her.z)) ? s : a), null);
       list.forEach((s, i) => {
         const own = (i * 0.618) % 1;
         if (!s.set && level.site === 'arcade') state.setXYZ(i, Math.floor(((i * 7) % 8) + (own > 0.7 ? Math.floor(time / 5 + own * 9) : 0)) % 8, Math.sin(time * 9 + i * 5) > 0.97 ? 0.35 : 1.15, own * 40);
-        else { const hiss = s === at; state.setXYZ(i, STATIC, hiss ? 1.6 + Math.sin(time * 31) * 0.5 : own < 0.25 ? 0.22 : 0.025, own * 40); }
+        else { const hiss = s === at, ship = level.site === 'ship'; state.setXYZ(i, STATIC, hiss ? 1.6 + Math.sin(time * 31) * 0.5 : own < (ship ? 0.6 : 0.25) ? (ship ? 0.4 : 0.22) : 0.025, own * 40); }
       });
       state.needsUpdate = true;
       if (glow) { glow.intensity = at ? 7 + Math.sin(time * 47) * Math.sin(time * 13) * 4 : 0; if (at) glow.position.set(at.pos[0] + at.face[0] * 0.5, at.pos[1] + 0.1, at.pos[2] + at.face[1] * 0.5); }

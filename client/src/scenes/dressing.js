@@ -69,6 +69,30 @@ const WALLS = {
     r.put('frame', (r.from + r.to) / 2, 2.3, r.length, 0.04, 0.03);
     for (let u = r.from + 0.8 + rnd(); u < r.to - 0.6; u += 1.8 + rnd() * 2.2) { const w = 0.7 + rnd() * 0.5, h = 0.6 + rnd() * 0.4, y = 1.72, k = rnd(); r.put('gilt', u, y, w, h, 0.04); r.put('canvas', u, y, w - 0.1, h - 0.1, 0.044); if (k < 0.6) r.put('face', u + (rnd() - 0.5) * 0.2, y + 0.03, 0.16, 0.24, 0.047); else r.put('bone', u, y - 0.08, w * 0.5, 0.05, 0.047, rnd() - 0.5); r.put('paper', u + w / 2 + 0.14, 1.35, 0.13, 0.09, 0.012); if (rnd() < 0.14) for (const a of [0.7, 0.6, 0.8]) r.put('hole', u + a * 0.2 - 0.14, y, 0.02, h * 0.9, 0.05, a - 0.3); }
   },
+  fair(r, rnd) {
+    const n = Math.max(1, Math.round(r.length / 0.9)), w = r.length / n;
+    for (let i = 0; i < n; i++) r.put('stripe', r.from + (i + 0.5) * w, r.high / 2, w * 0.5, r.high, 0.012);
+    r.put('gilt', (r.from + r.to) / 2, 1.08, r.length + 0.2, 0.06, 0.03);
+    for (let u = r.from + 0.15; u < r.to; u += 0.45) { const y = Math.min(r.high - 0.15, 2.72 - Math.abs(Math.sin(u * 1.4)) * 0.2); r.put(rnd() < 0.72 ? 'bulb' : 'hole', u, y, 0.05, 0.065, 0.05); } // a string of bulbs, some of them gone
+    for (let u = r.from + 0.6 + rnd() * 2; u < r.to - 0.5; u += 2.2 + rnd() * 3) { r.put('paper', u, 1.72, 0.56, 0.8, 0.016); r.put('hole', u, 1.72, 0.49, 0.73, 0.018); r.put('paper', u, 1.72, 0.47, 0.71, 0.02); for (let k = 0; k < 7; k++) r.put('face', u, 1.62 + k * 0.05, 0.3 * Math.sin(0.5 + k * 0.36), 0.052, 0.024); for (const s of [-1, 1]) { r.put('hole', u + s * 0.062, 1.84, 0.03, 0.075, 0.028); r.put('hole', u + s * 0.062, 1.84, 0.055, 0.03, 0.028); for (let k = 0; k < 4; k++) r.put('stripe', u + s * (0.155 + k * 0.012), 1.8 + k * 0.032, 0.05 - k * 0.008, 0.034, 0.024); r.put('hole', u + s * 0.095, 1.735, 0.03, 0.045, 0.028); } r.put('hole', u, 1.7, 0.17, 0.045, 0.028); r.put('stripe', u, 1.775, 0.036, 0.036, 0.03); for (let k = -3; k < 4; k++) r.put('paper', u + k * 0.022, 1.705, 0.015, 0.024, 0.031); } // he is on tonight. He is always on
+  },
+  snow(r, rnd) {
+    if (r.high < 3.5) { for (let u = r.from + 0.3; u < r.to; u += 1.2) r.put('stud', u, r.high / 2, 0.07, r.high, 0.05); if (rnd() < 0.6) { const u = r.from + 0.4 + rnd() * (r.length - 0.8); r.put('paper', u, 1.6, 0.5, 0.38, 0.055, 0.03); for (let k = 0; k < 4; k++) r.put('hole', u - 0.15 + k * 0.1, 1.52 + rnd() * 0.16, 0.02, 0.02, 0.06); } return; } // a map, and where they were last seen
+    for (let u = r.from + rnd() * 0.5; u < r.to; u += 0.4 + rnd() * 0.7) { const l = 0.25 + rnd() * 0.9; r.put('ice', u, r.high - l / 2, 0.05 + rnd() * 0.09, l, 0.055, (rnd() - 0.5) * 0.05); const w = 0.5 + rnd() * 0.5; r.put('snow', u, 0.05, w, 0.12, 0.07); r.put('snow', u + 0.05, 0.13, w * 0.55, 0.09, 0.055); }
+    r.put('snow', (r.from + r.to) / 2, r.high - 0.08, r.length + 0.2, 0.16, 0.06);
+  },
+  ship(r, rnd) {
+    const grown = rnd() < 0.35;
+    for (let u = r.from + 0.1; u < r.to; u += 1.25) { r.put('hull2', u, r.high / 2, 0.16, r.high, 0.06); r.put('hull', u, r.high / 2, 0.05, r.high, 0.062, 0, 0); }
+    for (let u = r.from + 0.72; u < r.to; u += 1.25) { const k = rnd(); r.put('hull', u, 1.5, 0.9, 0.7, 0.03); r.put('hull2', u, 0.65, 0.9, 0.62, 0.02); if (k < 0.22) for (let j = 0; j < 4; j++) r.put('iron', u, 1.32 + j * 0.12, 0.6, 0.05, 0.045); else if (k < 0.34) { r.put('iron', u, 1.5, 0.36, 0.26, 0.045); r.put('glow', u - 0.08, 1.54, 0.05, 0.03, 0.05); r.put('ember', u + 0.06, 1.54, 0.05, 0.03, 0.05); } }
+    r.put('glow', (r.from + r.to) / 2, 0.24, r.length, 0.018, 0.034);
+    if (grown) for (let k = 0; k < r.length * 5; k++) { const u = r.from + rnd() * r.length, y = rnd() * r.high; r.put('resin', u, y, 0.05 + rnd() * 0.09, 0.4 + rnd() * 1.3, 0.05 + rnd() * 0.04, (rnd() - 0.5) * 1.3); }
+  },
+  underworld(r, rnd) {
+    for (let u = r.from + rnd() * 0.5; u < r.to; u += 0.55 + rnd() * 0.8) { r.put('basalt', u, rnd() * r.high, 0.5 + rnd() * 0.6, 0.7 + rnd() * 1.4, 0.03 + rnd() * 0.03, 0); if (rnd() < 0.2) { let x = u, y = rnd() * 1.6; for (let k = 0; k < 4; k++) { const a = (rnd() - 0.5) * 1.1; r.put('ember', x, y + 0.15, 0.018, 0.34, 0.064, a); x += (r.thin === 0 ? 1 : -1) * Math.sin(a) * 0.32; y += 0.31; } } }
+    if (rnd() < 0.3) for (let u = r.from + 0.2; u < r.to; u += 0.3) { r.put('bone', u, 2.05, 0.17, 0.2, 0.075); for (const s of [-1, 1]) r.put('hole', u + s * 0.04, 2.06, 0.045, 0.05, 0.079); r.put('hole', u, 1.985, 0.08, 0.02, 0.079); } // everybody who worked late
+    else if (rnd() < 0.5) for (let u = r.from + 0.5 + rnd(); u < r.to; u += 1.5 + rnd() * 2) for (let y = r.high; y > 1.2 + rnd(); y -= 0.12) r.put('iron', u, y, Math.round(y / 0.12) % 2 ? 0.05 : 0.018, 0.1, 0.02, 0, 0.05);
+  },
   graveyard(r, rnd) {
     if (rnd() < 0.6) { for (let u = r.from; u <= r.to; u += 0.2) { const bent = rnd() < 0.08 ? (rnd() - 0.5) * 0.3 : 0; r.put('iron', u, 0.95, 0.024, 1.9, 0.024, bent, 0.025); r.put('iron', u, 1.93, 0.045, 0.045, 0.02, 0.785, 0.027); } for (const y of [0.22, 1.62]) r.put('iron', (r.from + r.to) / 2, y, r.length, 0.045, 0.02, 0, 0.02); } else for (let u = r.from + rnd(); u < r.to; u += 1 + rnd() * 2.5) r.put('stone', u, 0.35 + rnd() * 0.5, 0.5 + rnd() * 0.3, 0.9, 0.06, (rnd() - 0.5) * 0.24);
     for (let u = r.from; u < r.to; u += 0.5 + rnd()) r.put('bark', u, rnd() * 1.6, 0.03, 0.8 + rnd() * 1.8, 0.05, (rnd() - 0.5) * 0.9);
@@ -112,6 +136,23 @@ const ROOMS = {
   museum(room, rnd, { over, lie }) {
     if (room.w * room.d > 24) for (let k = 1.2; k < Math.max(room.w, room.d); k += 2.4) over('trim', k, 0.16, 0.24);
     for (let k = 0; k < 6; k++) { const t = rnd(); if (t < 0.5) lie('paper', 0.15, 0.005, 0.21); else if (t < 0.8) lie('stone', 0.05 + rnd() * 0.08, 0.04, 0.07); else lie('bone', 0.03, 0.03, 0.12 + rnd() * 0.2); }
+  },
+  fair(room, rnd, { over, lie }) {
+    if (!room.sky) for (let k = 0.45; k < Math.max(room.w, room.d); k += 0.9) over('stripe', k, 0.03, 0.45);
+    for (let k = 0; k < 12; k++) { const t = rnd(); if (t < 0.45) lie('straw', 0.02, 0.01, 0.2 + rnd() * 0.3); else if (t < 0.7) lie('paper', 0.05, 0.004, 0.11); else if (t < 0.9) lie(['stripe', 'game2', 'gilt'][Math.floor(rnd() * 3)], 0.04, 0.004, 0.04); else lie('stripe', 0.12, 0.05, 0.1); }
+  },
+  snow(room, rnd, { over, lie }) {
+    if (!room.sky) { for (let k = 0.6; k < Math.max(room.w, room.d); k += 1.2) over('stud', k, 0.12, 0.08); for (let k = 0; k < 4; k++) lie(rnd() < 0.5 ? 'paper' : 'snow', 0.3, 0.008, 0.3); return; }
+    for (let k = 0; k < 3; k++) if (rnd() < 0.5) lie('ice', 0.15 + rnd() * 0.2, 0.06, 0.12);
+  },
+  ship(room, rnd, { over, lie }) {
+    for (let k = 0.62; k < Math.max(room.w, room.d); k += 1.25) over('hull2', k, 0.16, 0.2); for (let k = 0.5; k < Math.min(room.w, room.d); k += 1.1) over('conduit', k, 0.05, 0.05 + rnd() * 0.07, 0, true);
+    for (let k = 0; k < 6; k++) { const t = rnd(); if (t < 0.6) lie('resin', 0.05 + rnd() * 0.08, 0.05, 0.4 + rnd() * 0.8); else lie('iron', 0.05, 0.03, 0.09); }
+  },
+  underworld(room, rnd, { box, over, lie }) {
+    if (room.w * room.d > 20) for (let k = 0.8; k < Math.max(room.w, room.d); k += 1.6 + rnd()) over('basalt', k, 0.2 + rnd() * 0.3, 0.4 + rnd() * 0.4);
+    for (let n = Math.round(room.w * room.d * 0.05); n > 0; n--) { let x = room.x + 0.8 + rnd() * (room.w - 1.6), z = room.z + 0.8 + rnd() * (room.d - 1.6), a = rnd() * 6.28; for (let k = 0; k < 6; k++) { const l = 0.25 + rnd() * 0.45; if (x < room.x + 0.4 || x > room.x + room.w - 0.4 || z < room.z + 0.4 || z > room.z + room.d - 0.4) break; box('ember', [x + Math.sin(a) * l / 2, 0.003, z + Math.cos(a) * l / 2], [0.055 - k * 0.007, 0.01, l + 0.03], [0, a, 0]); x += Math.sin(a) * l; z += Math.cos(a) * l; a += (rnd() - 0.5) * 1.5; } } // the floor is not very thick
+    for (let k = 0; k < 7; k++) lie(rnd() < 0.5 ? 'basalt' : 'bone', 0.04 + rnd() * 0.08, 0.05, 0.08 + rnd() * 0.24);
   },
   graveyard(room, rnd, { box, lie }) {
     const x = room.w > room.d, l = Math.max(room.w, room.d);
@@ -170,6 +211,7 @@ const LIKELY = { // on walls, on floors; the more often it is listed the more th
   house: [[DRIP, DRIP, RING, CRACK, CLAW, SOOT, HAND], [RING, SCUFF, SCUFF, SOOT, BLOOD]], hospital: [[DRIP, MOULD, HAND, TALLY, CRACK, DRIP, UP], [BLOOD, SCUFF, SCUFF, RING, FEET]],
   construction: [[CRACK, CRACK, STAR, DRIP, SOOT], [FEET, FEET, RING, STAR, SCUFF]], tunnel: [[SOOT, SOOT, MOULD, DRIP, DRIP, CLAW, NAME], [SOOT, RING, SCUFF, MOULD]],
   arcade: [[DRIP, SOOT, HAND, HAND, SCUFF, TALLY], [RING, RING, SCUFF, SCUFF, FEET, BLOOD]], theatre: [[DRIP, DRIP, SOOT, CRACK, HAND, UP], [SCUFF, SCUFF, RING, FEET, SOOT]], museum: [[CRACK, DRIP, CLAW, CLAW, STAR], [SCUFF, FEET, BLOOD, CLAW]],
+  fair: [[DRIP, DRIP, HAND, SOOT, CLAW, NAME], [FEET, SCUFF, LEAVES, BLOOD, RING]], snow: [[CRACK, CRACK, STAR, CLAW, HAND], [FEET, FEET, BLOOD, SCUFF]], ship: [[DRIP, SOOT, CLAW, CLAW, HAND, TALLY], [SCUFF, BLOOD, RING, FEET]], underworld: [[SOOT, SOOT, CRACK, HAND, HAND, TALLY, NAME], [SOOT, BLOOD, SCUFF, CRACK]],
   graveyard: [[MOULD, MOULD, DRIP, CRACK, CLAW], [LEAVES, LEAVES, LEAVES, SOOT]], hq: [[DRIP, SOOT, CRACK], [RING, SCUFF, SOOT, FEET]],
 };
 export function buildMarks(level, room, runs) {

@@ -7,11 +7,12 @@ import { getTextures } from './textures.js';
 import { shadowed } from '../core/shadowed.js';
 import { lit } from './gi.js';
 
-export const KINDS = ['lodger', 'matron', 'nun', 'foghorn', 'grub', 'dweller', 'wendigo', 'mascot', 'rerun', 'exhibit'];
+export const KINDS = ['lodger', 'matron', 'nun', 'foghorn', 'grub', 'dweller', 'wendigo', 'mascot', 'rerun', 'exhibit', 'clown', 'yeti', 'stowaway', 'landlord'];
 // Little lights in the dark, on the head: x, y, z where it stands, size.
 const EYES = {
   lodger: [[0.046, 2.156, -0.1235, 0.0052], [-0.046, 2.156, -0.1235, 0.0052]], matron: [[0.043, 1.849, -0.128, 0.0055]], nun: [[0.036, 1.883, -0.1235, 0.004], [-0.036, 1.883, -0.1235, 0.004]], foghorn: [[0.006, 2.168, -0.113, 0.006]], rerun: [[0.031, 1.653, -0.1235, 0.0032]], exhibit: [[0.058, 1.95, -0.648, 0.0045], [-0.058, 1.95, -0.648, 0.0045]],
   grub: [[-0.0989, 0.4644, -0.6209, 0.006], [0.1032, 0.4558, -0.6209, 0.0069], [-0.1591, 0.4076, -0.6321, 0.0043], [0.1677, 0.3956, -0.6381, 0.0043]], mascot: [[0.071, 2.212, -0.1805, 0.0028], [-0.072, 2.206, -0.1805, 0.0028]], dweller: [[0.046, 1.91, -0.112, 0.0155], [-0.046, 1.91, -0.112, 0.0155]], wendigo: [[0.085, 2.131, -0.556, 0.0085], [-0.085, 2.131, -0.556, 0.0085]],
+  clown: [[0.0425, 1.9155, -0.1185, 0.0026], [-0.0415, 1.9155, -0.1185, 0.0026]], yeti: [[0.0495, 2.148, -0.3335, 0.0032], [-0.0465, 2.148, -0.3335, 0.0032]], stowaway: [], landlord: [[0.0635, 2.158, -0.2045, 0.0085], [-0.0635, 2.158, -0.2045, 0.0085]],
 };
 const RIP = { grab: 0.32, tear: 0.62, drop: 0.95, gone: 7 }; // s from first seeing you; the sound is timed to grab
 
@@ -70,7 +71,7 @@ function place(arm, fore, hand, to, side, by) {
 }
 
 export function createMonster(kind, preset) {
-  const material = hide(preset), glint = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: kind !== 'dweller' }), root = new THREE.Group(), body = new THREE.Group(), j = {}, eyes = [];
+  const material = hide(preset), glint = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: kind !== 'dweller' && kind !== 'landlord' }), root = new THREE.Group(), body = new THREE.Group(), j = {}, eyes = [];
   root.add(body);
   // The girl is drawn only as far as she is out of the television.
   const glass = kind === 'rerun' ? new THREE.Plane(new THREE.Vector3(0, 1, 0), 100) : null; if (glass) material.clippingPlanes = [glass];
@@ -91,9 +92,9 @@ export function createMonster(kind, preset) {
       wrap = new THREE.Group(); const mesh = new THREE.Mesh(layers.wrap[preset.rich ? 'near' : 'far'], material); mesh.position.copy(at.head).negate(); mesh.castShadow = true; wrap.add(shadowed(mesh, { lamps: false }));
       if (bareFor > RIP.gone) wrap.visible = false; j.head.add(wrap);
     }
-    for (const [x, y, z, r] of EYES[kind]) { const e = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), glint); e.position.set(x, y, z).sub(at.head); j.head.add(e); eyes.push(e); if (kind === 'dweller') { const g = redGlow(); g.scale.setScalar(0.085); g.position.z = -0.035; e.add(g); } }
+    for (const [x, y, z, r] of EYES[kind]) { const e = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), glint); e.position.set(x, y, z).sub(at.head); j.head.add(e); eyes.push(e); if (kind === 'dweller' || kind === 'landlord') { const g = redGlow(); g.scale.setScalar(kind === 'dweller' ? 0.085 : 0.06); g.position.z = -0.035; e.add(g); } }
   };
-  let bend = 0, stride = 0, chase = 0, dazed = 0, scream = 0, caged = 0, zap = 0, time = Math.random() * 50, yaw = null, gloat = 0, reachIn = 0, lurk = 0, watch = 0, reel = 0, stateFor = 0, wasState = '', sway = 0, lean = 0, go = 0, creep = 0, wind = 0, rush = 0, greet = 0, loom = 0, crawl = 0, still_ = false, lookX = 0, lookY = 0, held_ = 0, long = 0;
+  let bend = 0, stride = 0, chase = 0, dazed = 0, scream = 0, caged = 0, zap = 0, time = Math.random() * 50, yaw = null, gloat = 0, reachIn = 0, lurk = 0, watch = 0, reel = 0, stateFor = 0, wasState = '', sway = 0, lean = 0, go = 0, creep = 0, wind = 0, rush = 0, greet = 0, loom = 0, crawl = 0, still_ = false, lookX = 0, lookY = 0, held_ = 0, long = 0, bounce = 0, spread = 0;
   let bareFor = -1; const fall = V(), held = V();
   load(kind).then(setUp).catch((e) => console.warn(`monster ${kind} did not load`, e.message));
 
@@ -115,6 +116,8 @@ export function createMonster(kind, preset) {
   return {
     root, material,
     get bare() { return bareFor >= 0; },
+    // Where its face is right now, in the world. False while it has no body yet.
+    face(into) { if (!j.head) return false; const e = EYES[kind]; j.head.updateWorldMatrix(true, false); if (e.length) into.set(0, e.reduce((n, o) => n + o[1], 0) / e.length - 0.06, e[0][2]).sub(at.head); else into.set(0, 0.06, -0.16); return j.head.localToWorld(into); },
     // eye: where you are looking from. Returns whether it has a body yet.
     update(m, dt, eye = null) {
       dt = Math.min(dt, 0.05);
@@ -126,36 +129,36 @@ export function createMonster(kind, preset) {
       if (freeze) { const near = eye ? Math.hypot(eye.x - m.x, eye.z - m.z) : 9; yaw = m.yaw; go = lean = 0; chase = loom = after ? 1 : 0; greet = after ? 0 : 1; if (after && near < 5) stride = 0.9; dt = 1; }
       still_ = freeze && !!j.head;
       time += freeze ? 0 : dt;
-      if (!freeze) { loom = ease(loom, 0, 14, dt); greet = ease(greet, 0, 9, dt); }
+      if (!freeze) { loom = ease(loom, m.state === 'boo' || m.state === 'taunt' ? 1 : 0, m.state === 'boo' ? 2 : 6, dt); greet = ease(greet, 0, 9, dt); }
       if (yaw === null) yaw = m.yaw;
       let turn = (m.yaw - yaw) % (Math.PI * 2); if (turn > Math.PI) turn -= Math.PI * 2; else if (turn < -Math.PI) turn += Math.PI * 2;
       yaw += turn * (1 - Math.exp(-12 * dt));
       if (m.state !== wasState) { if ((kind === 'matron' || kind === 'nun') && bareFor < 0) { if (m.state === 'notice') bareFor = 0; else if (hunting || m.state === 'gloat') bareFor = 99; } wasState = m.state; stateFor = 0; }
       if (!freeze) stateFor += dt; if (bareFor >= 0) bareFor += dt;
       chase = ease(chase, hunting ? 1 : 0, 5, dt); dazed = ease(dazed, m.state === 'dazed' ? 1 : 0, 6, dt);
-      scream = ease(scream, m.state === 'notice' || m.state === 'trapped' ? 1 : 0, 12, dt); gloat = ease(gloat, m.state === 'gloat' ? 1 : 0, 9, dt);
+      scream = ease(scream, m.state === 'notice' || m.state === 'trapped' || m.state === 'scare' ? 1 : 0, m.state === 'scare' ? 26 : 12, dt); gloat = ease(gloat, m.state === 'gloat' ? 1 : 0, 9, dt);
       reachIn = ease(reachIn, m.state === 'reach' ? 1 : 0, 7, dt); lurk = ease(lurk, m.state === 'lurk' ? 1 : 0, 4, dt); reel = ease(reel, m.state === 'reel' ? 1 : 0, 12, dt);
       caged = ease(caged, m.state === 'trapped' ? 1 : 0, 9, dt);
-      watch = ease(watch, m.state === 'stalk' && speed < 0.2 ? 1 : 0, 3, dt);
+      watch = ease(watch, (m.state === 'stalk' && speed < 0.2) || m.state === 'boo' || m.state === 'taunt' ? 1 : 0, 3, dt);
       zap = m.zapped ? 0.6 + 0.4 * Math.random() : ease(zap, 0, 14, dt);
       creep = ease(creep, m.state === 'creep' ? 1 : m.state === 'prowl' ? 0.45 : 0, 5, dt); wind = ease(wind, m.state === 'windup' ? 1 : 0, 11, dt); rush = ease(rush, m.state === 'charge' ? 1 : 0, 9, dt);
-      const horn = kind === 'foghorn', bear = kind === 'mascot', girl = kind === 'rerun', dino = kind === 'exhibit', heavy = horn || bear, dark = kind === 'dweller', stag = kind === 'wendigo', skirt = kind === 'matron' || kind === 'nun' || kind === 'rerun', tall = kind === 'lodger';
+      const horn = kind === 'foghorn', bear = kind === 'mascot', girl = kind === 'rerun', dino = kind === 'exhibit', jolly = kind === 'clown', ape = kind === 'yeti', alien = kind === 'stowaway', lord = kind === 'landlord', heavy = horn || bear || ape, dark = kind === 'dweller', creeps = dark || alien, stag = kind === 'wendigo', skirt = kind === 'matron' || kind === 'nun' || kind === 'rerun', tall = kind === 'lodger';
       // How far the legs swing, and from that how often, so the feet stay where they are put down.
       const hurry = clamp((speed - 2.5) / 4.5), reachOf = 0.4 + 0.32 * hurry; long ||= j.legR ? at.legR.y - at.footR.y : 0;
       if (!freeze) stride += speed * dt * (long ? (Math.PI / (2 * long * Math.sin(reachOf))) * 0.94 : kind === 'grub' ? 3.4 : 2.4); go = freeze ? (after ? 0.8 : 0) : ease(go, Math.min(1, speed / 1.4), 10, dt); sway = ease(sway, turn / Math.max(dt, 0.004), 5, dt); lean = ease(lean, speed, 4, dt);
       // The one in the tunnels goes on all fours, and stands up when it has you.
-      if (dark) crawl = ease(crawl, ['notice', 'trapped', 'reach', 'lurk', 'reel', 'gloat'].includes(m.state) ? 0 : 1, m.state === 'notice' ? 5 : 7, dt);
+      if (creeps) crawl = ease(crawl, ['notice', 'boo', 'scare', 'taunt', 'trapped', 'reach', 'lurk', 'reel', 'gloat'].includes(m.state) ? 0 : 1, m.state === 'notice' ? 5 : 7, dt);
       const s = Math.sin(stride), c = Math.cos(stride), idle = Math.sin(time * 1.3), jolt = () => Math.random() - 0.5, shake = zap * jolt() * 0.12 + scream * jolt() * 0.04;
       // Its eyes stay on you, whatever the rest of it is doing.
-      const wants = eye && (after || creep > 0.2 || ['stalk', 'emerge', 'reach', 'lurk'].includes(m.state) || (freeze && after)), spin = wants ? Math.atan2(-(eye.x - m.x), -(eye.z - m.z)) - yaw : 0, gazeTo = Math.atan2(Math.sin(spin), Math.cos(spin)), seenBy = wants && Math.abs(gazeTo) < 2 ? 1 : 0;
+      const wants = eye && (after || creep > 0.2 || ['stalk', 'emerge', 'reach', 'lurk', 'boo', 'scare', 'taunt'].includes(m.state) || (freeze && after)), spin = wants ? Math.atan2(-(eye.x - m.x), -(eye.z - m.z)) - yaw : 0, gazeTo = Math.atan2(Math.sin(spin), Math.cos(spin)), seenBy = wants && Math.abs(gazeTo) < 2 ? 1 : 0;
       lookY = ease(lookY, seenBy * Math.max(-1.15, Math.min(1.15, gazeTo)), 9, dt); lookX = ease(lookX, seenBy && at.head ? Math.max(-0.6, Math.min(0.5, Math.atan2(eye.y - m.y - at.head.y, Math.max(0.6, Math.hypot(eye.x - m.x, eye.z - m.z))))) : 0, 9, dt); held_ = ease(held_, seenBy, 6, dt);
       root.position.set(m.x + shake, m.y, m.z + shake); root.rotation.set(0, yaw, 0);
       material.emissiveIntensity = zap * 0.22 + dazed * 0.03;
-      glint.color.setHex(['hunt', 'notice', 'reach', 'trapped', 'windup', 'charge'].includes(m.state) && !bear ? 0xff5030 : 0xd8ffc0); if (dark) glint.color.setHex(0xff1408);
+      glint.color.setHex(['hunt', 'notice', 'scare', 'reach', 'trapped', 'windup', 'charge'].includes(m.state) && !bear ? 0xff5030 : 0xd8ffc0); if (dark) glint.color.setHex(0xff1408); if (lord) glint.color.setHex(hunting || m.state === 'scare' ? 0xff3a08 : 0xffa018);
       if (!j.head) return false;
       for (const e of eyes) e.visible = m.state !== 'dazed';
       // Far off they are all you see of it.
-      if (dark && eye) { const far = Math.max(1, Math.min(2.6, Math.hypot(eye.x - m.x, eye.z - m.z) * 0.2)); for (const e of eyes) e.scale.setScalar(far); }
+      if ((dark || lord) && eye) { const far = Math.max(1, Math.min(2.6, Math.hypot(eye.x - m.x, eye.z - m.z) * 0.2)); for (const e of eyes) e.scale.setScalar(far); }
 
       if (kind === 'grub') {
         for (let i = 0; i < 7; i++) {
@@ -190,11 +193,11 @@ export function createMonster(kind, preset) {
       const breath = 1 + idle * 0.012 + scream * 0.04; chest.scale.set(breath, 1, breath);
       if (neck) neck.rotation.set(-fold * 0.5 - chase * 0.12, 0, 0);
       const tick = tall ? Math.max(0, Math.sin(time * 0.9) - 0.93) * 7 : 0; // now and then its head goes over with a snap
-      head.rotation.set(-fold * (dino ? 1.2 : 1.7) * (1 - held_ * 0.1) + lookX * held_ - wind * 0.3 - greet * 0.12 + scream * (dark ? 0 : 0.3) - dazed * 0.9 + reel * 0.5 + stoop * 0.35 + (chase + scream) * jolt() * 0.03 * (freeze ? 0 : 1), lookY * (dino ? 0.6 : 1) + Math.sin(time * 0.5) * 0.5 * still * (1 - Math.max(watch, reachIn, lurk, held_, greet)), (tall ? Math.sin(time * 0.33) * 0.3 * still + tick * 0.5 + chase * 0.2 : Math.sin(time * 0.6) * 0.12 * still) + lurk * Math.sin(time * 0.9) * 0.5 + watch * Math.min(0.85, stateFor * 0.16) + reachIn * 0.45 + loom * 0.34 + greet * 0.16 + creep * 0.2 * Math.sin(time * 0.8) + (chase + scream) * jolt() * 0.05 * (freeze ? 0 : 1));
-      const open = stag ? 0.36 : tall || dino || dark ? 0.42 : bear ? 0.46 : skirt ? 0.5 : 0.3, chew = chase * (0.35 + 0.3 * Math.sin(time * 11)) + gloat * (0.5 + 0.5 * Math.sin(time * 16));
+      head.rotation.set(-fold * (dino ? 1.2 : 1.7) * (1 - held_ * 0.1) + lookX * held_ - wind * 0.3 - greet * 0.12 + scream * (creeps || m.state === 'scare' ? 0 : 0.3) - dazed * 0.9 + reel * 0.5 + stoop * 0.35 + (chase + scream) * jolt() * 0.03 * (freeze ? 0 : 1), lookY * (dino ? 0.6 : 1) + Math.sin(time * 0.5) * 0.5 * still * (1 - Math.max(watch, reachIn, lurk, held_, greet)), (tall ? Math.sin(time * 0.33) * 0.3 * still + tick * 0.5 + chase * 0.2 : Math.sin(time * 0.6) * 0.12 * still) + lurk * Math.sin(time * 0.9) * 0.5 + watch * Math.min(0.85, stateFor * 0.16) + reachIn * 0.45 + loom * 0.34 + greet * 0.16 + creep * 0.2 * Math.sin(time * 0.8) + (chase + scream) * jolt() * 0.05 * (freeze ? 0 : 1));
+      const open = stag ? 0.36 : jolly ? 0.62 : tall || dino || creeps || ape ? 0.42 : bear ? 0.46 : skirt ? 0.5 : 0.3, chew = chase * (0.35 + 0.3 * Math.sin(time * 11)) + gloat * (0.5 + 0.5 * Math.sin(time * 16));
       jaw.rotation.x = -(loom * 0.2 + rush * open + scream * open + open * chew * 0.7 + dazed * 0.25 + lurk * 0.12 + (tall ? 0.03 + Math.sin(time * 1.9) * 0.03 : 0)); jaw.rotation.z = Math.sin(time * 2.3) * 0.04 + dazed * 0.15;
 
-      const reach = chase * (tall ? 1.35 : stag ? 1.15 : skirt ? 1.4 : bear ? 1.25 : dino ? 0.7 : 0.55) * (1 - rush * 1.5) - wind * 0.7 + creep * 0.75 + scream * (horn ? 0.35 : bear ? 1.5 : 0.75) + gloat * 0.9 * (1 + Math.sin(time * 9) * 0.3), swing = s * 0.5 * go * (1 - chase * 0.6), wide = scream * (horn ? 0.95 : 0.55) + loom * 0.5 + wind * 0.45 + (heavy ? 0.06 : 0) + reel * 1.2 + lurk * 0.2;
+      const reach = chase * (tall || jolly ? 1.35 : stag || lord ? 1.15 : ape ? 1.0 : skirt ? 1.4 : bear ? 1.25 : dino ? 0.7 : 0.55) * (1 - rush * 1.5) - wind * 0.7 + creep * 0.75 + scream * (horn ? 0.35 : bear ? 1.5 : 0.75) + gloat * 0.9 * (1 + Math.sin(time * 9) * 0.3), swing = s * 0.5 * go * (1 - chase * 0.6), wide = scream * (horn ? 0.95 : 0.55) + loom * 0.5 + wind * 0.45 + (heavy ? 0.06 : 0) + reel * 1.2 + lurk * 0.2;
       // Each arm on its own time, so nothing about it is a march.
       armR.rotation.set(reach * (1 + Math.sin(time * 2.1) * 0.05 * chase) - swing + dazed * 0.35 - fold * 0.8, 0, 0.05 + idle * 0.03 + wide);
       armL.rotation.set(reach * (0.9 + Math.sin(time * 2.7 + 1) * 0.07 * chase) + swing + dazed * 0.25 - fold * 0.8, 0, -0.05 - idle * 0.03 - wide);
@@ -212,6 +215,8 @@ export function createMonster(kind, preset) {
         const sink = Math.acos(clamp(1 - Math.max(0, drop - bob * 0.5) / long)), step = p * reachOf * go, knee = lift * (heavy ? 0.7 : 0.85 + 0.7 * hurry) * go;
         leg.rotation.set(sink + step + knee * 0.45, side * 0.05, side * (dazed * 0.12 + scream * 0.05) - hips.rotation.z); shin.rotation.set(-sink * 2 - knee, 0, 0); foot.rotation.set(sink - step + knee * 0.55 - Math.max(0, -p) * 0.2 * go, 0, 0);
       }
+      // However deep it bends, its soles stay on the floor.
+      if (jolly || ape || alien || lord) { hips.updateMatrix(); let low_ = 9; for (const S of ['R', 'L']) { const leg = j[`leg${S}`], shin = j[`shin${S}`], foot = j[`foot${S}`]; for (const b of [leg, shin]) b.updateMatrix(); low_ = Math.min(low_, a1.copy(foot.position).applyMatrix4(shin.matrix).applyMatrix4(leg.matrix).applyMatrix4(hips.matrix).y); } body.position.y = Math.max(-0.5, Math.min(0.2, at.footR.y - low_)); }
       if (j.skirt) { j.skirt.rotation.set(-lean * 0.045 - torso.rotation.x * 0.2 + Math.sin(time * 1.2) * 0.02, -sway * 0.05 + s * 0.1 * go, s * 0.05 * go); j.hem.rotation.set(-lean * 0.06 + Math.sin(time * 1.2 - 0.9) * 0.025, -sway * 0.07, Math.sin(stride - 0.9) * 0.07 * go); }
       // Hands on the ground, one after the other, elbows higher than its back.
       if (crawl > 0.01) {
@@ -220,6 +225,24 @@ export function createMonster(kind, preset) {
           target.set(q * (0.36 - 0.06 * go), 0.09 + Math.max(0, Math.cos(p)) * 0.17 * go, -0.62 - Math.sin(p) * 0.34 * go); root.localToWorld(target); chest.worldToLocal(target);
           place(arm, fore, hand_, target, q, crawl); hand_.rotation.set(-0.5 * crawl, 0, 0);
         }
+      }
+      // Suddenly it is in front of your face.
+      if (wrap && bareFor < 0) wrap.visible = m.state !== 'scare'; // no veil: only the face
+      if (m.state === 'scare') body.position.z = -Math.max(0.35, (eye ? Math.hypot(eye.x - m.x, eye.z - m.z) : 1.6) - 0.95) * glide(0, 0.11, stateFor);
+      if (jolly) { // everything above the ruff is on a spring
+        const pop = m.state === 'emerge' ? 1 : m.state === 'scare' || m.state === 'notice' ? 0.8 : 0, ring = pop * Math.exp(-stateFor * 2.6) * Math.cos(stateFor * 23);
+        bounce = ease(bounce, (pop ? 0.35 : 0) + chase * 0.25 + caged * -0.3, 8, dt); const long_ = 1 + bounce + ring * 0.9 + Math.abs(c) * go * 0.1 + Math.sin(time * 2.2) * 0.02;
+        neck.scale.y = Math.max(0.55, long_); head.scale.y = 1 / neck.scale.y; head.rotation.z += Math.sin(stride - 0.8) * 0.16 * go + ring * 0.25; neck.rotation.z = Math.sin(stride - 0.4) * 0.12 * go;
+        if (m.state === 'emerge') { const k = 1 - glide(0, 0.35, stateFor); body.scale.set(1 - k * 0.35, 1 - k * 0.5, 1 - k * 0.35); armR.rotation.z += 1.3 * (1 - k); armL.rotation.z -= 1.3 * (1 - k); } else body.scale.setScalar(1);
+      }
+      if (alien) { // the face opens down the middle
+        const gape = clamp(scream * 1.05 + chase * (0.35 + 0.25 * Math.sin(time * 9)) + gloat * (0.6 + 0.4 * Math.sin(time * 15)) + loom * 0.35 + reachIn * 0.7 + lurk * 0.3 + 0.05 + 0.05 * Math.sin(time * 1.7)) * 0.95;
+        j.flapR.rotation.y = -gape; j.flapL.rotation.y = gape; head.rotation.z += Math.max(0, Math.sin(time * 0.8) - 0.8) * 2.2 * still; // listening
+        for (let i = 0; i < 3; i++) j[`tail${i}`].rotation.set(-(i ? 0.1 : 0.2) * chase - crawl * (i ? 0.08 : 0.1) + Math.sin(stride - i * 0.8) * 0.06 * go, Math.sin(time * 1.6 - i * 0.9) * (0.16 + scream * 0.2) - s * 0.1 * go, 0);
+      }
+      if (lord) { // folded like a coat, until he wants to look bigger
+        spread = ease(spread, m.state === 'trapped' ? 0 : ['notice', 'scare', 'windup', 'gloat'].includes(m.state) ? 1 : hunting ? 0.45 : ['boo', 'taunt'].includes(m.state) ? 0.7 : 0, m.state === 'scare' ? 18 : 5, dt);
+        for (const [w, q] of [[j.wingR, 1], [j.wingL, -1]]) w.rotation.set(-fold * 0.5 - Math.sin(time * 1.1) * 0.02, q * (-0.75 + spread * 0.95 + Math.sin(time * (hunting ? 6 : 1.3)) * (0.03 + 0.07 * chase)), q * (spread * 0.28 - 0.12));
       }
       // He waves. He always has.
       if (greet > 0.01) { armR.rotation.x += (2.35 - armR.rotation.x) * greet; armR.rotation.z += (0.5 - armR.rotation.z) * greet; foreR.rotation.x += (0.5 - foreR.rotation.x) * greet; handR.rotation.y += (0.1 - handR.rotation.y) * greet; armL.rotation.x += (0.5 - armL.rotation.x) * greet; foreL.rotation.x += (1.3 - foreL.rotation.x) * greet; }
@@ -264,6 +287,7 @@ export function createMonsters(scene, preset, kinds = []) {
   loadMonsters().catch(() => {}); // ready before the first one walks in
   return {
     now,
+    face: (id, into) => now.get(id)?.face(into),
     // Shows the waiting ones for one picture (core/ready.js). Returns how to hide them again.
     warm() { for (const m of spare) m.root.visible = true; return () => { for (const m of spare) m.root.visible = false; }; },
     // pull(id): how far one has been sucked into a catalyst (trap.js), or null.

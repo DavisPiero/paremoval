@@ -104,3 +104,11 @@ One line each: date, decision, reason.
 - 2026-12-26: Shocks skip the "hush" and go through a limiter: about 20 dB over the quiet, never above the cap.
 - 2026-12-26: Recordings of commercial pinball machines were left out although the recordings are CC0: the music in them is not ours to use.
 - 2026-12-26: Everything is loaded and drawn once behind a loading screen, and only one lamp casts a shadow at a time. That is what removed the freezes.
+- 2026-12-26: Four far places, each with its own monster: county fair, snow station, spaceship, underworld (David). Five contracts on the board instead of three (David).
+- 2026-12-26: Each new monster is beaten by something you do, not by a weapon: walk away, climb, keep quiet, travel light.
+- 2026-12-26: The fear is psychological (David): `toy.js` plays with whoever is most alone. It never hurts, so that hunting stays the only danger and playing can go further.
+- 2026-12-26: Four silences in ten end in nothing. If every silence paid off it would be a warning; now it is only a doubt.
+- 2026-12-26: Nobody may see a monster arrive for a scare. If you turn round in that quarter second, it is called off.
+- 2026-12-26: In a scare the view goes to the monster's real face, wherever its head is, instead of a guessed height; the Sister's veil is off for it.
+- 2026-12-26: When the lamps go out in your room your suit lamp dies for a second too, because most rooms are lit by nothing else.
+- 2026-12-26: The new designs are our own: the reference pictures were for the feeling only.
