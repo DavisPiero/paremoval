@@ -458,7 +458,8 @@ function addSky(scene) {
 }
 
 const WETTABLE = new Set(['tile', 'concrete', 'garage', 'earth', 'lino', 'checker', 'tread']);
-export function buildBuildingScene(level, preset, leaves) {
+export function buildBuildingScene(plan_, preset, leaves) {
+  const level = { ...plan_, boxes: plan_.boxes.filter((b) => b.kind !== 'hidden') }; // solid, and drawn by somebody else (screens.js)
   const place = PLACES[level.site] || PLACES.house, fog = place.fogColor ?? FOG;
   looks = { ...KINDS, ...place.kinds, edging: place.edging };
   finishes = pickFinishes(level);
@@ -505,7 +506,7 @@ export function buildBuildingScene(level, preset, leaves) {
     const group = new THREE.Group(), groups = {};
     for (const box of boxes) (groups[lookOf(box, room.id).mat] ||= []).push(box);
     for (const [name, list] of Object.entries(groups)) {
-      const mesh = new THREE.Mesh(buildGeometry(list, SURFACES[name].metres, name === 'wood' || name === 'paintwood', origin, (b, ...of) => !b.drawn && skip(b, ...of), room.id), materials[name]);
+      const mesh = new THREE.Mesh(buildGeometry(list, SURFACES[name].metres, ['wood', 'paintwood', 'drawn'].includes(name), origin, (b, ...of) => !b.drawn && skip(b, ...of), room.id), materials[name]);
       mesh.name = `room-${room.id}-${name}`;
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
@@ -529,7 +530,8 @@ export function buildBuildingScene(level, preset, leaves) {
   const light = bounce(level, {
     sky: place.sky ? [0.05, 0.075, 0.085].map((v) => v * (place.moon ?? 1)) : [0, 0, 0],
     colorOf(b) { const k = lookOf(b); c.set(k.color).multiplyScalar(LIFT * 0.27 * (SURFACES[k.mat]?.dull ?? 1)); return [c.r, c.g, c.b].map((v) => Math.min(0.85, v)); },
-    lamps: [...lamps.lamps.filter((l) => l.on).map((l) => ({ x: l.pos.x, y: l.pos.y - 0.2, z: l.pos.z, r: l.color.r, g: l.color.g, b: l.color.b, power: place.lamp * l.power, range: RANGE, decay: 2 })), ...(level.spots3d || [])],
+    lamps: [...lamps.lamps.filter((l) => l.on).map((l) => ({ x: l.pos.x, y: l.pos.y - 0.2, z: l.pos.z, r: l.color.r, g: l.color.g, b: l.color.b, power: place.lamp * l.power, range: RANGE, decay: 2 })), ...(level.spots3d || []),
+      ...(level.site === 'arcade' ? level.screens.map((s, i) => ({ x: s.pos[0] + s.face[0] * 0.25, y: s.pos[1], z: s.pos[2] + s.face[1] * 0.25, r: [0.9, 0.5, 0.7][i % 3], g: [0.45, 0.6, 0.4][i % 3], b: [0.5, 1, 0.95][i % 3], power: 1.1, range: 4.5, decay: 2 })) : [])],
   });
   shared.level = light.level;
   return {

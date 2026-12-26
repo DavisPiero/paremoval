@@ -1,4 +1,4 @@
-// Sculpts the five monsters. Each is a list of soft shapes (tools/monster-shapes.mjs) melted into
+// Sculpts the monsters. Each is a list of soft shapes (tools/monster-shapes.mjs) melted into
 // one body, cut, painted, wrinkled, and given a skeleton. Writes client/public/monsters/<name>.bin
 // and prints the size.   node tools/sculpt.mjs [names]
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -150,10 +150,11 @@ mkdirSync('client/public/monsters', { recursive: true });
 const only = process.argv.slice(2);
 for (const [name, make] of Object.entries(BEASTS)) {
   if (only.length && !only.includes(name)) continue;
-  const t = performance.now(), { bones, layers } = make(), chunks = [], head = { bones, layers: [] }; let at = 0;
+  const t = performance.now(), { bones, layers, size: whole = 1 } = make(), chunks = [], head = { bones: bones.map(([n, up, ...at]) => [n, up, ...at.map((v) => +(v * whole).toFixed(4))]), layers: [] }; let at = 0;
   const put = (a) => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), pad = (4 - (b.length % 4)) % 4, from = at; chunks.push(b, Buffer.alloc(pad)); at += b.length + pad; return from; };
   for (const [layer, { shapes, regions, spread = 0 }] of Object.entries(layers)) {
-    const m = slim(letDown(mesh(shapes.flat(9).map((x) => hold(compile(x), bones, spread)), regions, bones), bones, spread), layer), n = m.pos.length / 3, lo = [0, 1, 2].map((a) => { let l = 9; for (let i = a; i < n * 3; i += 3) l = Math.min(l, m.pos[i]); return l; }), size = Math.max(...[0, 1, 2].map((a) => { let l = -9; for (let i = a; i < n * 3; i += 3) l = Math.max(l, m.pos[i]); return l - lo[a]; }));
+    const m = slim(letDown(mesh(shapes.flat(9).map((x) => hold(compile(x), bones, spread)), regions, bones), bones, spread), layer), n = m.pos.length / 3; if (whole !== 1) for (let i = 0; i < m.pos.length; i++) m.pos[i] *= whole;
+    const lo = [0, 1, 2].map((a) => { let l = 9; for (let i = a; i < n * 3; i += 3) l = Math.min(l, m.pos[i]); return l; }), size = Math.max(...[0, 1, 2].map((a) => { let l = -9; for (let i = a; i < n * 3; i += 3) l = Math.max(l, m.pos[i]); return l - lo[a]; }));
     const p = new Uint16Array(n * 4), q = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) { p[i * 4 + a] = Math.round(((m.pos[i * 3 + a] - lo[a]) / size) * 65535); q[i * 4 + a] = Math.round(m.nor[i * 3 + a] * 127); }
     head.layers.push({ name: layer, count: n, lo, size, pos: put(p), nor: put(q), col: put(Uint8Array.from(m.col)), skinI: put(Uint8Array.from(m.skinI)), skinW: put(Uint8Array.from(m.skinW)), index: put(Uint16Array.from(m.index)), indices: m.index.length, far: put(Uint16Array.from(m.far)), fars: m.far.length });
     if (n > 65535) throw new Error(`${name}: too many points`);

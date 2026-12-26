@@ -386,7 +386,7 @@ export function stepMonster(m, job) {
     if (prey) m.dir += Math.max(-0.75 * dt, Math.min(0.75 * dt, wrap(Math.atan2(-(prey.pos.x - m.x), -(prey.pos.z - m.z)) - m.dir)));
     m.yaw = m.dir; m.speed += (11.5 - m.speed) * Math.min(1, dt * 6);
     const fx = m.x, fz = m.z, nx = m.x - Math.sin(m.dir) * m.speed * dt, nz = m.z - Math.cos(m.dir) * m.speed * dt;
-    if (grid.g[grid.cell(nx, nz)]) { m.speed = 0; m.be('reel'); m.reelFor = 2.1; m.cool = 3.5; job.arsenal.tell('slam', m.x, 1, m.z); return; }
+    if (grid.g[grid.cell(nx, nz)]) { m.speed = 0; m.be('reel'); m.reelFor = 2.1; m.cool = 3.5; job.arsenal.tell('slam', m.kind, m.x, 1, m.z); return; }
     m.x = nx; m.z = nz; const b = m.body; b.pos.x = nx; b.pos.y = 0; b.pos.z = nz; b.vel.x = -Math.sin(m.dir) * m.speed; b.vel.z = -Math.cos(m.dir) * m.speed; pushLeaves(sim.leaves, b, fx, fz, () => {});
     for (const [id, p] of sim.players) if (p.hide < 0 && !(p.out > 0) && !p.dig && flat(m, p.pos) < 1.2 && Math.abs(p.pos.y - m.y) < 1.25) { m.target = id; job.hit(id, is.hit, m); m.cool = 4; m.be('gloat'); return; }
     if (m.time > 1.7) { m.cool = 3; m.be('hunt'); }

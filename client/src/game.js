@@ -24,6 +24,7 @@ import { createHq } from './scenes/hq.js';
 import { createLift } from './scenes/lift.js';
 import { createMonsters } from './scenes/monsters.js';
 import { createRide } from './scenes/ride.js';
+import { createScreens } from './scenes/screens.js';
 import { createShots } from './scenes/shots.js';
 import { buildLevelScene } from './scenes/test-scene.js';
 import { createTraps } from './scenes/trap.js';
@@ -34,7 +35,7 @@ import { createStations } from './ui/stations.js';
 import { JOB, MATE } from '../../shared/constants/game.js';
 import { MONSTERS } from '../../shared/constants/goods.js';
 import { GUNS } from '../../shared/constants/weapons.js';
-import { SITES } from '../../shared/levels/sites.js';
+import { hostOf } from '../../shared/levels/sites.js';
 import { findTarget } from '../../shared/sim/interact.js';
 
 const FADE = config.test ? 0.05 : 0.32; // s to black, and from black, when the place changes
@@ -68,7 +69,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   resize();
 
   // Who might be in there. (Online the first news of them comes a moment later.)
-  function expected() { const { stage } = session.view; return stage.kind !== 'site' ? [] : session.monsters.length ? session.monsters.map((m) => m.kind) : [SITES[stage.site].monster]; }
+  function expected() { const { stage } = session.view; return stage.kind !== 'site' ? [] : session.monsters.length ? session.monsters.map((m) => m.kind) : [hostOf(stage.site, stage.seed)]; }
   // Everything that belongs to one place.
   function build() {
     const { sim } = session, { level } = sim;
@@ -80,6 +81,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
       monsters: createMonsters(scene, preset, expected()), goods: createGoods(scene, preset), traps: createTraps(scene), shots: createShots(scene, preset), cart: createCart(scene, preset),
       grab: level.lockers.length ? createGrab(scene, camera) : null,
       hq: level.id === 'hq' ? createHq(level, scene, preset) : null,
+      screens: createScreens(level, scene, preset),
       lift: level.lift ? createLift(level, scene) : null,
       ride: level.id === 'van' ? createRide(level, scene) : null,
     };
@@ -112,7 +114,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   const over = { pos: new THREE.Vector3(), yaw: 0, pitch: 0, fov: 60 };
   let loading = false;
   function prepare() {
-    const { stage } = session.view, kind = stage.kind === 'site' && MONSTERS[SITES[stage.site].monster];
+    const { stage } = session.view, kind = stage.kind === 'site' && MONSTERS[hostOf(stage.site, stage.seed)];
     loading = true; input.still = true; hud.cover(true); hud.loading(hud.placeName(session.view), kind ? kind.tip : 'Everything you break is deducted. Everything that breaks you is not.'); hud.loaded(0, '');
     const p = place;
     makeReady({ renderer, post, camera, place, sound: sfx }, hud.loaded).then(() => { if (p !== place) return; loading = false; fresh = true; fading = FADE; hud.loading(null); hud.cover(false); });
@@ -155,7 +157,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   }
   function between(o, key, alpha) {
     const b = before.get(key);
-    if (!b || Math.hypot(o.x - b.x, o.z - b.z) > 1) return o; // a jump, not a movement
+    if (!b || Math.hypot(o.x - b.x, o.z - b.z) > 1 || Math.abs((o.y || 0) - (b.y || 0)) > 3) return o; // a jump, not a movement
     const n = { ...o, x: b.x + (o.x - b.x) * alpha, z: b.z + (o.z - b.z) * alpha };
     if (o.y !== undefined) n.y = b.y + (o.y - b.y) * alpha;
     if (o.yaw !== undefined) n.yaw = turn(b.yaw, o.yaw, alpha);
@@ -240,7 +242,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     // Hit: for a moment you can't look anywhere else.
     const m = face && list.find((x) => x.id === face.id);
     if (m && (face.time += dt) < face.long) {
-      const k = Math.sin(clamp01(face.time / face.long) ** 0.6 * Math.PI) * 0.92, d = Math.hypot(m.x - p.x, m.z - p.z), high = { grub: 0.5, foreman: 2 }[m.kind] || 1.75;
+      const k = Math.sin(clamp01(face.time / face.long) ** 0.6 * Math.PI) * 0.92, d = Math.hypot(m.x - p.x, m.z - p.z), high = { grub: 0.45, foghorn: 2.1, mascot: 2.05, rerun: 1.55, exhibit: 1.75 }[m.kind] || 1.75;
       a.y = turn(a.y, Math.atan2(-(m.x - p.x), -(m.z - p.z)), k); a.x += (Math.atan2(m.y + high - p.y, Math.max(0.4, d)) - a.x) * k;
       a.z += (Math.random() - 0.5) * 0.09 * k; p.y += (Math.random() - 0.5) * 0.03 * k;
       camera.fov -= 20 * k; camera.updateProjectionMatrix();
@@ -275,7 +277,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     shift.x *= fade; shift.y *= fade; shift.z *= fade;
     // Position is blended between the last two steps; looking is never delayed.
     const speed = Math.hypot(cur.vx, cur.vz), hidden = cur.hide >= 0, out = cur.out > 0, { hands, crew } = place;
-    list = session.monsters.map((m) => between(m, `m${m.id}`, alpha));
+    const all = session.monsters.map((m) => between(m, `m${m.id}`, alpha)); list = all.filter((m) => m.y > -10); // not the one who is still inside a television
     const news = session.news();
     const items = view.items.map((i) => (i.slot < 0 ? between(i, i.id, alpha) : i)), cart = view.cart && between(view.cart, 'cart', alpha);
     feel.update(cur, input.yaw, dt);
@@ -315,8 +317,8 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
       return man ? spot.copy(man.root.position).setY(man.root.position.y + 0.8) : spot.set(-0.24, -0.2, -0.6).applyQuaternion(camera.quaternion).add(camera.position);
     }, hands.bounce);
     // A friend behind the mask looks like one of them to you too.
-    const guise = others.some((o) => o.state.masked) && list[0]?.kind, seenAs = guise ? [...list, ...others.filter((o) => o.state.masked).map(({ id, state: o }) => ({ id: `mask${id}`, kind: guise, x: o.x, y: o.y, z: o.z, yaw: o.yaw, state: 'roam', strength: 1, speed: Math.hypot(o.vx, o.vz) }))] : list;
-    place.monsters.update(dt, seenAs, (id) => place.traps.pull(id));
+    const guise = others.some((o) => o.state.masked) && list[0]?.kind, seenAs = guise ? [...all, ...others.filter((o) => o.state.masked).map(({ id, state: o }) => ({ id: `mask${id}`, kind: guise, x: o.x, y: o.y, z: o.z, yaw: o.yaw, state: 'roam', strength: 1, speed: Math.hypot(o.vx, o.vz) }))] : all;
+    place.monsters.update(dt, seenAs, (id) => place.traps.pull(id), camera.position);
     for (const e of news) {
       const [what, id, kind] = e, own = id === me, man = !own && place.crew?.men.get(id);
       if (what === 'shot') { if (own) hands.fired(kind); place.shots.fire(kind, e[3], e[4], e[5], own ? (hands.hidden ? null : hands.muzzle) : man?.tip, own, sim); } else if (what === 'swing') { if (own) hands.fired(kind); else man?.swing(); } else if (what !== 'mask') place.shots.event(e, list);
@@ -327,10 +329,10 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     place.cart.update(dt, cart);
     place.grab?.update(grabbed);
     place.hq?.update(dt, view, me, camera);
-    seen = place.update(dt, camera, list);
+    seen = place.update(dt, camera, list); place.screens?.update(dt, seen || new Set(), all);
 
-    const fear = foley.update(dt, { sim, view, me, cur, feel, camera, yaw: camera.rotation.y, monsters: list, others, cartSpeed: Math.abs(place.cart.speed || 0), cartAt: cart, liftScene: place.lift, ride: place.ride, arm: view.crew[me]?.bag?.[input.slot], calm: view.site && !view.site.awake, traps: place.traps, items, ground: place.ground, news });
-    const hunted = list.some((m) => m.state === 'hunt' || m.state === 'notice' || m.state === 'reach');
+    const fear = foley.update(dt, { sim, view, me, cur, feel, camera, yaw: camera.rotation.y, monsters: list, inside: all.find((m) => m.state === 'tune'), others, cartSpeed: Math.abs(place.cart.speed || 0), cartAt: cart, liftScene: place.lift, ride: place.ride, arm: view.crew[me]?.bag?.[input.slot], calm: view.site && !view.site.awake, traps: place.traps, items, ground: place.ground, news });
+    const hunted = list.some((m) => ['hunt', 'notice', 'reach', 'windup', 'charge', 'emerge'].includes(m.state));
     scare += (Math.max(fear * (hunted ? 1 : 0.4), grabbed >= 0 ? 1 : 0) - scare) * (1 - Math.exp(-5 * dt));
     target = findTarget(sim, view, list, me, others.map((o) => ({ id: o.id, name: o.name, x: o.state.x, y: o.state.y, z: o.state.z, free: !['hidden', 'down', 'pushing', 'carried', 'carrying'].some((k) => o.state[k]) && o.state.mode !== 'climb' })));
     self.update(dt, cur, { holding: !!held, scared: list.some((m) => m.state !== 'trapped' && Math.hypot(m.x - cur.x, m.z - cur.z) < 9), gain: hud.money }, faces);

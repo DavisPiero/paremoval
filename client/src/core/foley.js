@@ -3,25 +3,27 @@
 import { CART } from '../../../shared/constants/game.js';
 import { clearLine } from '../../../shared/sim/interact.js';
 
-const FEET = { lodger: ['bare', 0.85, 0.8], matron: ['heel', 0.7, 0.7], foreman: ['slab', 1.25, 1], grub: ['squelch', 0.6, 0.75], mourner: [null, 1, 0] }; // sound, metres between, loudness
-const AMBIENT = { house: ['groan', 'creak', 'knock'], hospital: ['drip', 'clang', 'groan'], construction: ['clang', 'groan', 'scrape'], tunnel: ['drip', 'drip', 'groan'], graveyard: ['whisper', 'owl', 'crow'] };
-const AIR = { house: 'airHouse', hospital: 'airHospital', construction: 'airConstruction', tunnel: 'airTunnel', graveyard: 'airGraveyard' };
-const ECHO = { house: 0.07, hospital: 0.22, construction: 0.16, tunnel: 0.34, graveyard: 0.04, hq: 0.13, van: 0.02 };
+const FEET = { lodger: ['bare', 0.85, 0.8], matron: ['heel', 0.7, 0.7], nun: ['heel', 0.8, 0.55], foghorn: ['slab', 1.45, 1], mascot: ['plod', 1.05, 0.9], rerun: ['bare', 0.5, 0.75], exhibit: ['claw', 0.95, 0.95], grub: ['squelch', 0.6, 0.75], mourner: [null, 1, 0] }; // sound, metres between, loudness
+const AMBIENT = { house: ['groan', 'creak', 'knock'], hospital: ['drip', 'clang', 'groan'], construction: ['clang', 'groan', 'scrape'], tunnel: ['drip', 'drip', 'groan'], graveyard: ['whisper', 'owl', 'crow'], arcade: ['jingle', 'jingle', 'broadcast', 'clang'], theatre: ['oldTape', 'sweep', 'creak', 'broadcast'], museum: ['bell', 'groan', 'knock', 'scrape'] };
+// Now and then, anywhere: something is still broadcasting.
+const STRAY = ['broadcast', 'farSiren', 'oldTape'];
+const AIR = { house: 'airHouse', hospital: 'airHospital', construction: 'airConstruction', tunnel: 'airTunnel', graveyard: 'airGraveyard', arcade: 'airArcade', theatre: 'airTheatre', museum: 'airMuseum' };
+const ECHO = { house: 0.07, hospital: 0.22, construction: 0.16, tunnel: 0.34, graveyard: 0.04, arcade: 0.12, theatre: 0.24, museum: 0.3, hq: 0.13, van: 0.02 };
 // What your boots sound like on each material. Everything else is hard floor.
 const STEP = { boards: 'stepWood', parquet: 'stepWood', wood: 'stepWood', carpet: 'stepWood', earth: 'stepGravel', soil: 'stepGravel' };
 const TRAP = { throw: ['jump', 0.4, 1.3], land: ['trapSet', 0.75, 1], snap: ['trapSnap', 1, 1], morph: ['trapMorph', 0.9, 1], close: ['trapMorph', 0.7, 1.35], pull: ['trapSuck', 0.9, 1], shut: ['trapShut', 1, 1] };
 // Each weapon as it goes off: sound, how loud in your own hands, how far friends hear it (m).
 const SHOT = { pistol: ['gunPistol', 0.42, 34], smg: ['gunSmg', 0.3, 34], rifle: ['gunRifle', 0.36, 42], minigun: ['gunMinigun', 0.27, 44], shotgun: ['gunShotgun', 0.62, 48], deagle: ['gunDeagle', 0.6, 48], sniper: ['gunSniper', 0.65, 70], staff: ['staffShot', 0.5, 30], nail: ['nailShot', 0.5, 26], launcher: ['launch', 0.6, 40] };
-const HEARD = { hit: ['boltHit', 0.4, 26], thump: ['boneHit', 0.7, 26], boom: ['staffBoom', 0.8, 48], nail: ['nailIn', 0.7, 32] };
+const HEARD = { hit: ['boltHit', 0.4, 26], thump: ['boneHit', 0.7, 26], boom: ['staffBoom', 0.8, 48], nail: ['nailIn', 0.7, 32], slam: ['slam', 1, 45] };
 const any = (list) => list[Math.floor(Math.random() * list.length)], vary = (r = 0.08) => 1 + (Math.random() - 0.5) * 2 * r;
 
 export function createFoley(sfx) {
   const beasts = new Map(), friends = new Map(), falls = new Map();
-  let last = null, stride = 0, near = 0, beat = 0, ambient = 9, held = null, items = null, puff = 0, awake = null, ear = 0, lift = '', alarm = 0, squeak = 3, inHand = null, flat = false, chimed = false, swings = new Map();
+  let last = null, stride = 0, near = 0, beat = 0, ambient = 9, held = null, items = null, puff = 0, awake = null, ear = 0, lift = '', alarm = 0, squeak = 3, inHand = null, flat = false, chimed = false, swings = new Map(), quiet = 0, shock = 0, tuned = false;
   return {
-    reset() { beasts.clear(); friends.clear(); falls.clear(); last = null; held = null; items = null; awake = null; lift = ''; alarm = null; chimed = false; inHand = null; swings.clear(); },
+    reset() { beasts.clear(); friends.clear(); falls.clear(); last = null; held = null; items = null; awake = null; lift = ''; alarm = null; chimed = false; inHand = null; swings.clear(); quiet = shock = 0; tuned = false; },
     // One frame. Everything is as drawn, so sound and picture agree.
-    update(dt, { sim, view, me, cur, feel, camera, yaw, monsters, others, cartSpeed, cartAt, liftScene, ride, calm, traps, items: thrown = [], news = [], arm, ground = () => '' }) {
+    update(dt, { sim, view, me, cur, feel, camera, yaw, monsters, inside, others, cartSpeed, cartAt, liftScene, ride, calm, traps, items: thrown = [], news = [], arm, ground = () => '' }) {
       sfx.listen(camera, yaw);
       const hidden = cur.hide >= 0, speed = Math.hypot(cur.vx, cur.vz), kind = view.stage.kind, soft = (x, z) => (kind === 'site' && view.stage.site === 'graveyard' ? 'stepGrass' : STEP[ground(x, z)]);
       sfx.echo = ECHO[kind === 'site' ? view.stage.site : kind] || 0.1;
@@ -33,7 +35,7 @@ export function createFoley(sfx) {
         if (cur.landings !== last.landings && cur.landedSpeed > 2.5) sfx.play('thud', { gain: Math.min(0.8, cur.landedSpeed * 0.07), rate: vary() });
         if (last.grounded && !cur.grounded && cur.vy > 3) sfx.play('jump', { gain: 0.25, rate: vary() });
         if (cur.mode === 'climb' && last.mode !== 'climb') sfx.play('jump', { gain: 0.35, rate: 0.8 });
-        if (cur.health < last.health - 1) { sfx.play('hurt', { gain: 0.8 }); sfx.play('sting', { gain: 0.95 }); }
+        if (cur.health < last.health - 1) { sfx.play('hurt', { gain: 0.8 }); sfx.play('sting', { gain: 1.1, over: true }); }
         if (hidden && last.hide < 0) { sfx.play('creak', { gain: 0.4, rate: 1.3 }); setTimeout(() => sfx.play('locker', { gain: 0.5 }), 430); }
         if (!hidden && last.hide >= 0) sfx.play('locker', { gain: 0.6, rate: 1.1 });
         if (cur.pushing !== last.pushing) sfx.play('stow', { gain: 0.3, rate: 0.85 });
@@ -107,6 +109,7 @@ export function createFoley(sfx) {
 
       // ---- Them ----
       near = 0;
+      shock -= dt; let creeping = false;
       ear -= dt;
       const listen = ear <= 0; if (listen) ear = 0.2;
       for (const m of monsters) {
@@ -114,21 +117,44 @@ export function createFoley(sfx) {
         if (listen) b.wall = clearLine(sim, { x: camera.position.x, y: camera.position.y, z: camera.position.z }, { x: m.x, y: m.y + 1, z: m.z }) ? 0 : 0.75;
         near = Math.max(near, 1 - d / 13);
         b.d += m.speed * dt; b.for += dt;
-        if (foot_ && b.d > metres) { b.d = 0; sfx.play(foot_, { at: [m.x, m.y, m.z], gain: loud * (m.state === 'hunt' ? 1.25 : 0.9), rate: vary(0.1), wall: b.wall, reach: 22 }); }
+        // Creeping up on you it makes no sound at all, and neither does anything else.
+        const creep = m.state === 'creep'; if (creep && d < 14) creeping = true;
+        if (foot_ && creep) b.d = 0;
+        if (foot_ && b.d > metres) { b.d = 0; sfx.play(foot_, { at: [m.x, m.y, m.z], gain: loud * (m.state === 'hunt' || m.state === 'charge' ? 1.25 : 0.9), rate: vary(0.1), wall: b.wall, reach: 22 }); }
         if (m.state !== b.state) {
-          if (m.state === 'notice') { sfx.play(`${m.kind}Call`, { at, gain: 1, wall: b.wall, reach: 34 }); if (m.kind === 'matron' && !b.bare) { b.bare = true; setTimeout(() => sfx.play('rip', { at, gain: 1, reach: 24 }), 320); } if (d < 14 && !b.wall) sfx.play('sting', { gain: 0.55 }); }
+          if (m.state === 'notice') {
+            // Foghorn's siren is heard in the whole building. Anybody close gets the shock as well.
+            if (m.kind === 'foghorn') sfx.play('siren', { at: d < 18 ? null : at, gain: d < 18 ? 2 - d * 0.05 : 1.6, reach: 110, over: true });
+            sfx.play(`${m.kind}Call`, { at, gain: 1.5, wall: b.wall, reach: 38, over: true });
+            if ((m.kind === 'matron' || m.kind === 'nun') && !b.bare) { b.bare = true; setTimeout(() => sfx.play('rip', { at, gain: 1.1, reach: 24 }), 320); }
+            if (d < 16 && !b.wall && shock <= 0) { shock = 9; sfx.play(m.kind === 'foghorn' || Math.random() < 0.6 ? 'sting' : 'alert', { gain: 1.1, over: true }); }
+          }
+          if (m.state === 'emerge') { sfx.play('emerge', { at, gain: 1.3, reach: 34, over: true }); if (d < 12) sfx.play('alert', { gain: 0.8, over: true }); }
+          if (m.state === 'windup') { sfx.play('scrape', { at, gain: 1, rate: 1.2, reach: 30 }); sfx.play(`${m.kind}Talk`, { at, gain: 1.2, rate: 1.1, reach: 30 }); }
+          if (m.state === 'charge') sfx.play(`${m.kind}Call`, { at, gain: 1.3, rate: 1.15, reach: 38, over: true });
           if (m.state === 'reach') sfx.play('creak', { at, gain: 0.95, rate: 0.7 });
           if (m.state === 'lurk') sfx.play('scrape', { at, gain: 0.8 });
           if (m.state === 'dazed') sfx.play(`${m.kind}Talk`, { at, gain: 0.9, rate: 0.75 });
           if (m.state === 'reel') sfx.play(`${m.kind}Call`, { at, gain: 0.8, rate: 1.2 });
           b.state = m.state; b.for = 0;
         }
-        if ((b.growl -= dt * (m.state === 'lurk' ? 3 : m.state === 'hunt' ? 1.6 : 1)) < 0 && m.state !== 'dazed') { b.growl = 7 + Math.random() * 12; sfx.play(`${m.kind}Talk`, { at, gain: 0.8, rate: vary(0.15), wall: b.wall, reach: 17 }); }
+        if ((b.growl -= dt * (m.state === 'lurk' ? 3 : m.state === 'hunt' ? 1.6 : 1)) < 0 && m.state !== 'dazed' && !creep) { b.growl = 7 + Math.random() * 12; sfx.play(`${m.kind}Talk`, { at, gain: 0.8, rate: vary(0.15), wall: b.wall, reach: 17 }); }
         beasts.set(m.id, b);
       }
 
       // ---- Your nerves ----
-      const fear = Math.max(0, near), hunted = monsters.some((m) => (m.state === 'hunt' || m.state === 'reach' || m.state === 'lurk') && Math.hypot(m.x - cur.x, m.z - cur.z) < 16);
+      // Before something happens it goes quiet: that is how you know.
+      quiet += ((creeping ? 1 : 0) - quiet) * Math.min(1, dt * (creeping ? 1.2 : 6));
+      if (quiet > 0.02) sfx.hush(1 - quiet * 0.92);
+      // A television finding its picture.
+      if (inside) {
+        const at = [inside.x, 1.2, inside.z];
+        if (!tuned) sfx.play('sweep', { at, gain: 1, reach: 30 });
+        sfx.loop('static', 0.9, { at, reach: 24 });
+      }
+      tuned = !!inside;
+      const fear = Math.max(0, near), hunted = monsters.some((m) => (m.state === 'hunt' || m.state === 'reach' || m.state === 'lurk' || m.state === 'charge') && Math.hypot(m.x - cur.x, m.z - cur.z) < 16);
+      if (hunted) sfx.loop('dread', 0.45); else if (fear > 0.1) sfx.loop('tape', fear * 0.22);
       const breath = Math.max(hidden ? 0.1 + fear * 0.3 : 0, puff * 0.32, fear * 0.2 - 0.05);
       if (breath > 0.02 && !(cur.out > 0)) sfx.loop('breath', breath, { rate: 0.85 + puff * 0.6 + (hunted ? 0.35 : 0) });
       if (fear > 0.25 && (beat -= dt) < 0) { beat = hunted ? 0.52 : 1 - fear * 0.35; sfx.play('heart', { gain: 0.25 + fear * 0.7 }); }
@@ -139,10 +165,10 @@ export function createFoley(sfx) {
         if ((ambient -= dt) < 0) {
           ambient = (calm ? 16 : 9) + Math.random() * 18;
           const a = Math.random() * 6.28, far = 9 + Math.random() * 8;
-          sfx.play(any(AMBIENT[view.stage.site]), { at: [cur.x + Math.cos(a) * far, 1.5, cur.z + Math.sin(a) * far], gain: 0.7, rate: vary(0.25), wall: 0.5 });
+          sfx.play(Math.random() < 0.12 ? any(STRAY) : any(AMBIENT[view.stage.site]), { at: [cur.x + Math.cos(a) * far, 1.5, cur.z + Math.sin(a) * far], gain: 0.7, rate: vary(0.25), wall: 0.5 });
         }
         const s = view.site;
-        if (awake === false && s.awake) sfx.play('howl', { gain: 0.75 });
+        if (awake === false && s.awake) { sfx.play('howl', { gain: 1.3, over: true }); quiet = 0; }
         awake = !!s.awake;
         if (lift && s.lift.phase !== lift && s.lift.phase === 'leaving') sfx.play('buzzer', { gain: 0.5 });
         lift = s.lift.phase;

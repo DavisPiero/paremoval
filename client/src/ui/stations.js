@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { HATS, MONSTERS, SHOP, SUITS, ownedOf, priceOf } from '../../../shared/constants/goods.js';
 import { GUNS, SLOTS } from '../../../shared/constants/weapons.js';
-import { SITES } from '../../../shared/levels/sites.js';
+import { SITES, hostOf } from '../../../shared/levels/sites.js';
 import { HAT_ICONS } from './icons.js';
 
 const $ = (id) => document.getElementById(id), css = (n) => `#${n.toString(16).padStart(6, '0')}`;
@@ -48,7 +48,7 @@ export function createStations({ order, sfx, onClose }) {
     board() {
       const n = hover >= 0 ? hover : view.chosen, c = view.contracts[n], info = el('div', 'plate info');
       if (c) {
-        const s = SITES[c.site], m = MONSTERS[s.monster];
+        const s = SITES[c.site], m = MONSTERS[hostOf(c.site, c.seed)];
         info.innerHTML = `<h3>${s.name} <small>${['Quiet', 'Uneasy', 'Bad'][c.danger - 1]}</small></h3><p>Reported: <b>${m.name}</b>. ${m.tip}</p><p class="dim">${n === view.chosen ? 'This is your next job. Click it again to put it back.' : 'Click the paper to take the job.'}</p>`;
       } else info.innerHTML = '<h3>Pick a job</h3><p>Fill the quota, get it to the elevator, get out.</p><p class="dim">Click a paper, or press 1, 2 or 3.</p>';
       body.replaceChildren(el('div', 'spacer'), info, back());

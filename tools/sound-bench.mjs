@@ -4,6 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { SOUNDS } from '../client/src/core/sounds.js';
+import { MONSTER_IDS } from '../shared/constants/goods.js';
 
 const DIR = 'client/public/sounds', RATE = 22050;
 let failed = 0, bytes = 0;
@@ -25,7 +26,7 @@ if (!existsSync(`${DIR}/theme.mp3`)) fail('no theme'); else bytes += statSync(`$
 const files = (d) => readdirSync(d).flatMap((f) => (statSync(`${d}/${f}`).isDirectory() ? files(`${d}/${f}`) : f.endsWith('.js') ? [`${d}/${f}`] : []));
 const used = new Set();
 for (const f of files('client/src')) if (!f.endsWith('/sounds.js')) { const text = readFileSync(f, 'utf8'); for (const [, name] of text.matchAll(/(?:sfx|sound)\.(?:play|loop)\('(\w+)'/g)) { used.add(name); if (!SOUNDS[name]) fail(`${f} asks for "${name}", which does not exist`); } for (const name of Object.keys(SOUNDS)) if (new RegExp(`['"]${name}['"]`).test(text)) used.add(name); }
-for (const kind of ['lodger', 'matron', 'foreman', 'grub', 'mourner']) for (const what of ['Call', 'Talk']) { used.add(kind + what); if (!SOUNDS[kind + what]) fail(`no ${kind}${what}`); }
+for (const kind of MONSTER_IDS) for (const what of ['Call', 'Talk']) { used.add(kind + what); if (!SOUNDS[kind + what]) fail(`no ${kind}${what}`); }
 const idle = Object.keys(SOUNDS).filter((n) => !used.has(n));
 if (idle.length) console.log(`never used: ${idle.join(', ')}`);
 console.log(`${Object.keys(SOUNDS).length} sounds, ${(bytes / 1e6).toFixed(1)} MB with the theme`);

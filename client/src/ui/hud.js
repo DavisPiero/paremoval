@@ -5,7 +5,7 @@ import { Vector3 } from 'three';
 import { JOB, THROW } from '../../../shared/constants/game.js';
 import { GOODS, MONSTERS } from '../../../shared/constants/goods.js';
 import { ARMS, RELICS, SLOTS } from '../../../shared/constants/weapons.js';
-import { SITES } from '../../../shared/levels/sites.js';
+import { SITES, hostOf } from '../../../shared/levels/sites.js';
 import { haul } from '../../../shared/sim/interact.js';
 
 const $ = (id) => document.getElementById(id);
@@ -31,7 +31,7 @@ export function createHud() {
       }
       const next = view.contracts[view.chosen];
       if (!next) return ['On the road', '', wait];
-      const s = SITES[next.site], m = MONSTERS[s.monster];
+      const s = SITES[next.site], m = MONSTERS[hostOf(next.site, next.seed)];
       return [`To: ${s.name}`, `Quota ${cash(next.quota)}\nReported on site: ${m.name}\n${m.tip}`, wait];
     }
     const lift = view.site?.lift;

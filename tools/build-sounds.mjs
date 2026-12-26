@@ -13,7 +13,8 @@ const only = process.argv.slice(2);
 //   hits: cut out single events (so many from each recording); otherwise take the best stretch.
 //   len: s kept. loop: joined end to start without a seam. rate: 0.5 is an octave down, and slower.
 //   low, high: filters (Hz). hall: s of echo. gain. at: s after the start of the first layer.
-//   back: played backwards. drive: crushed.
+//   back: played backwards. drive: crushed. wow: an old tape's wobble (0.02 is a tired machine).
+//   bend: [[s, speed], ...] how the speed runs, for a siren winding up. cut: stops dead, no fade.
 // A sound: one layer or a list of them, laid over each other. Take k uses each layer's k-th cut.
 const hits = (from, len, more) => ({ from, len, hits: 3, ...more }), one = (from, len, more) => ({ from, len, ...more }), loop = (from, len, more) => ({ from, len, loop: true, ...more });
 const HALL = 1.6;
@@ -66,13 +67,28 @@ const SOUNDS = {
   // The things you should be afraid of: a call when it sees you, and what it mutters.
   lodgerCall: [one([2106, 2107, 2108], 2.4, { rate: 0.72, hall: HALL }), one([1664], 2.2, { rate: 0.55, gain: 0.7, hall: HALL })], lodgerTalk: one([2109, 2110, 2111, 2112], 2.6, { rate: 0.75, hall: 1 }),
   matronCall: [one([1662, 1663], 2.6, { rate: 0.74, hall: HALL }), one([459], 2, { rate: 0.42, gain: 0.6, hall: HALL })], matronTalk: one([2092, 2095, 2098, 1345], 2.6, { rate: 0.68, hall: 1.2 }), rip: [one([671], 1.1), hits([13], 1, { hits: 1, rate: 0.7 })],
-  foremanCall: [one([2382, 2384], 2.8, { rate: 0.42, hall: HALL, drive: 3 }), one([1549], 2.4, { rate: 0.4, gain: 0.6, hall: HALL })], foremanTalk: one([1022, 2383, 2385], 2.4, { rate: 0.4, hall: 1 }),
   grubCall: [one([1658, 1659], 2, { rate: 0.6, hall: 1.2, drive: 2 }), one([1885, 1886], 2, { rate: 0.55, hall: 1.2 })], grubTalk: one([1887, 1888, 1659, 2496], 2, { rate: 0.6, hall: 0.8 }),
   mournerCall: [one([2046, 2047], 3.2, { rate: 0.85, hall: 2.4 }), one([2548], 3, { rate: 0.6, gain: 0.5, hall: 2.4 })], mournerTalk: one([2048, 2049, 2050, 2551], 3, { rate: 0.7, hall: 2.4 }),
-  howl: [one([1664], 3.4, { rate: 0.5, hall: 2.8 }), one([1484], 4, { rate: 0.6, gain: 0.5, hall: 2 })], whisper: one([3255, 3256], 3, { rate: 0.85, hall: 1.8 }),
-  sting: [one([1485], 2.6, { rate: 0.7 }), one([303], 1.4, { rate: 1.3, gain: 0.6, hall: 1.6 }), one([2311], 1.6, { back: true, gain: 0.4 })],
+  // Sirens and broken broadcasts. The siren is meant to be a shock; sound.js keeps it from hurting.
+  siren: [one([2249], 5, { bend: [[0, 0.62], [0.35, 0.95], [2.6, 0.9], [5, 0.3]], drive: 3, hall: 1.8 }), one([261, 262], 4.4, { rate: 0.55, drive: 2, gain: 0.8, hall: 1.8 }), one([2490], 0.9, { rate: 0.5, gain: 0.5 })],
+  farSiren: one([2249], 7, { bend: [[0, 0.25], [2.4, 0.7], [4.4, 0.66], [7, 0.2]], low: 1100, wow: 0.012, hall: 3 }),
+  alert: [one([3257], 3.4, { rate: 0.62, wow: 0.03, high: 250, low: 2600, drive: 3, cut: true }), one([2620], 3, { rate: 0.7, gain: 0.35, cut: true })],
+  broadcast: [one([1918], 3.2, { rate: 0.42, wow: 0.05, high: 300, low: 1800, hall: 2 }), one([2510, 2512, 313], 3.4, { rate: 0.7, gain: 0.7, hall: 1.4 })],
+  sweep: one([2617, 2620, 2623], 2, { rate: 0.8, high: 200, cut: true }), static: [loop([1037], 4, { high: 500, low: 7000 }), loop([2625], 4, { rate: 0.7, gain: 0.5 })],
+  tape: loop([1037], 5, { rate: 0.6, high: 250, low: 2400 }), dread: [loop([3545], 7, { rate: 0.5, low: 420, wow: 0.02 }), loop([593], 7, { rate: 0.35, low: 160, gain: 0.35 })],
+  foghornCall: [one([1048, 1049], 2.6, { bend: [[0, 0.5], [0.3, 0.62], [2, 0.6], [2.6, 0.4]], drive: 4, hall: HALL }), one([3150, 3156], 1.8, { rate: 0.6, gain: 0.5, hall: 1 })], foghornTalk: [one([313, 2510, 2512], 2.4, { rate: 0.55, drive: 3, low: 2200 }), one([593], 2, { rate: 0.4, gain: 0.5, hall: 1 })],
+  nunCall: [one([598], 3, { rate: 0.55, back: true, drive: 2, wow: 0.02, hall: 2.4 }), one([1662, 1663], 2.4, { rate: 0.6, gain: 0.7, hall: 2 })], nunTalk: one([2790, 2791], 3, { rate: 0.62, back: true, wow: 0.03, low: 3000, hall: 2.4 }),
+  mascotCall: [one([475], 3, { bend: [[0, 0.75], [1.2, 0.6], [3, 0.32]], wow: 0.03, drive: 3, hall: 1.2 }), one([1553], 1.6, { rate: 0.45, gain: 0.6, hall: 1 })], mascotTalk: [one([416, 195], 4.5, { bend: [[0, 0.7], [2.5, 0.6], [4.5, 0.3]], wow: 0.04, high: 250, low: 4000, hall: 1.4 }), hits([2911, 2921], 0.7, { hits: 1, rate: 0.6, gain: 0.35, at: 1.1 })],
+  rerunCall: [one([2620, 2617], 2.2, { rate: 1.1, drive: 2, cut: true }), one([1639], 2.4, { rate: 0.6, drive: 4, high: 200, wow: 0.05, cut: true }), one([2490], 0.9, { rate: 1.4, gain: 0.5 })], rerunTalk: one([1639], 3, { rate: 0.5, drive: 3, high: 150, low: 3200, wow: 0.05, hall: 0.8 }),
+  emerge: [one([1783], 0.2), one([2623], 2.6, { rate: 0.6, gain: 0.7 }), hits([495], 0.6, { hits: 3, rate: 0.5, at: 0.5 })],
+  exhibitCall: [one([460, 863], 2.6, { rate: 0.42, drive: 3, hall: HALL }), one([1658, 1659], 2.2, { rate: 0.38, gain: 0.8, drive: 2, hall: HALL })], exhibitTalk: one([285, 286], 2.4, { rate: 0.5, drive: 2, hall: 0.8 }),
+  claw: [hits([496], 0.4, { hits: 5, rate: 0.7 }), hits([1108], 0.5, { hits: 2, rate: 0.7, gain: 0.7 })], plod: [hits([1108], 0.6, { hits: 3, rate: 0.75, low: 1500 }), hits([2911, 2921], 0.5, { hits: 1, rate: 0.8, gain: 0.5, at: 0.05 })],
+  slam: [hits([1108], 1.2, { hits: 2, rate: 0.4, hall: 1.4 }), one([1022], 1.8, { rate: 0.7, gain: 0.6, at: 0.1 })],
+  howl: [one([2249], 6, { bend: [[0, 0.2], [2, 0.6], [4, 0.58], [6, 0.18]], low: 1600, drive: 2, hall: 2.8 }), one([1484], 4, { rate: 0.6, gain: 0.5, hall: 2 })], whisper: one([3255, 3256], 3, { rate: 0.85, hall: 1.8 }),
+  sting: [one([1485], 2.4, { rate: 0.6, drive: 2 }), one([3150, 3156], 1.8, { rate: 0.5, gain: 0.7, hall: 1.4 }), one([2490], 0.9, { rate: 0.7, gain: 0.7 }), one([303], 1.2, { rate: 1.2, gain: 0.5, hall: 1.4 })],
   // Places: one bed each, and things far away.
-  airHouse: loop([1714], 8), airHospital: loop([1471], 8, { low: 2500 }), airConstruction: loop([146], 8), airTunnel: loop([2135], 8), airGraveyard: loop([659], 8), airHq: loop([79], 6, { low: 1600 }),
+  airHouse: loop([1714], 8), airHospital: loop([1471], 8, { low: 2500 }), airConstruction: loop([146], 8), airTunnel: loop([2135], 8), airGraveyard: loop([659], 8), airArcade: [loop([64], 8, { rate: 0.8, low: 1400, wow: 0.015 }), loop([1471], 8, { rate: 0.7, low: 900, gain: 0.6 })], airTheatre: loop([2826], 8, { rate: 0.7, low: 1500 }), airMuseum: loop([1716], 8, { rate: 0.65, low: 1400 }), airHq: loop([79], 6, { low: 1600 }),
+  jingle: one([195, 416], 3.6, { rate: 0.5, wow: 0.05, low: 2400, hall: 2 }), oldTape: one([2154, 2160], 3.4, { rate: 0.6, wow: 0.05, high: 300, low: 2400, hall: 1.8, cut: true }), bell: one([135], 4, { rate: 0.5, low: 1500, hall: 2.4 }),
   drip: hits([1384, 1385, 1383], 0.8, { hits: 2, hall: 1.8 }), groan: one([616, 1051, 683], 2.8, { rate: 0.55, hall: 2 }), owl: one([1400, 936], 2.6, { hall: 1.4 }), crow: one([2764, 2765], 1.6, { hall: 1.2 }),
   // Screens and money.
   tick: hits([1742], 0.12, { hits: 2 }), paper: one([669, 362], 0.7), buy: [one([1417], 0.9, { gain: 0.6 }), one([193], 0.9)], no: one([593], 0.3), zip: one([3325, 3327, 270], 0.7),
@@ -98,6 +114,17 @@ function decode(file, { rate = 1, low, high, drive } = {}) {
 }
 const level = (x, a, b) => { let s = 0; for (let i = Math.max(0, a); i < Math.min(x.length, b); i++) s += x[i] * x[i]; return Math.sqrt(s / Math.max(1, b - a)); };
 const peakOf = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+// Read back at a changing speed: a bend, a tape's wobble, or both.
+function warp(x, { bend, wow = 0 }) {
+  const out = [], at = (t) => { if (!bend) return 1; let k = 1; while (k < bend.length - 1 && t > bend[k][0]) k++; const [a, u] = bend[k - 1], [b, v] = bend[k]; return u + (v - u) * Math.min(1, Math.max(0, (t - a) / (b - a))); };
+  for (let p = 0, i = 0; p < x.length - 1; i++) { const t = i / RATE, n = Math.floor(p); out.push(x[n] + (x[n + 1] - x[n]) * (p - n)); p += at(t) * (1 + wow * (Math.sin(t * 5.1) + 0.5 * Math.sin(t * 13.7) + 0.25 * Math.sin(t * 41))); }
+  return Float32Array.from(out);
+}
+// The same wobble for a loop: whole turns only, so the end still meets the beginning.
+function sway(x, wow) {
+  const n = x.length, w = (Math.PI * 2) / n, a = (wow * n) / (Math.PI * 2 * 3);
+  return x.map((_, i) => { const p = (i + a * Math.sin(3 * w * i) + a * 0.3 * Math.sin(8 * w * i) + n) % n, k = Math.floor(p); return x[k] + (x[(k + 1) % n] - x[k]) * (p - k); });
+}
 // Levelled by how loud its loudest tenth of a second is, tall spikes rounded off, so every sound arrives equally strong.
 function normal(x, to = 0.26) {
   const w = Math.round(RATE * 0.1); let r = 0;
@@ -140,11 +167,12 @@ async function cuts(layer) {
       const out = x.slice(best, best + want);
       for (let i = 0; i < join; i++) { const k = i / join; out[i] = out[i] * Math.sqrt(k) + x[best + want + i] * Math.sqrt(1 - k); }
       const r = level(out, 0, out.length); for (let i = 0; i < out.length; i++) out[i] = Math.tanh((out[i] / r) * 0.2); // by loudness, not by its one tallest spike
-      all.push(out);
+      all.push(layer.wow ? sway(out, layer.wow) : out);
     } else if (layer.hits) for (const a of events(x, layer.len, layer.hits)) all.push(fade(normal(x.slice(a, a + n)), 0.002, layer.len * 0.35));
     else { // from its first real sound on
       const top = peakOf(x); let a = 0; while (a < x.length && Math.abs(x[a]) < top * 0.06) a++;
-      all.push(fade(normal(x.slice(Math.max(0, a - 300), a + n)), 0.004, Math.min(0.5, layer.len * 0.3)));
+      const bent = layer.bend || layer.wow ? warp(x.slice(Math.max(0, a - 300), a + n * 2), layer).slice(0, n) : x.slice(Math.max(0, a - 300), a + n);
+      all.push(fade(normal(bent), 0.004, layer.cut ? 0.012 : Math.min(0.5, layer.len * 0.3)));
     }
   }
   return all.map((c) => { if (layer.back) c.reverse(); return layer.hall ? fade(normal(hall(c, layer.hall)), 0, 0.3) : c; });

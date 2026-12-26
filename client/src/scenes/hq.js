@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MONSTERS, SHOP } from '../../../shared/constants/goods.js';
-import { SITES } from '../../../shared/levels/sites.js';
+import { SITES, hostOf } from '../../../shared/levels/sites.js';
 import { GUNS } from '../../../shared/constants/weapons.js';
 import { armMaterials, armShapes, makeArm } from './arms.js';
 import { lit } from './gi.js';
@@ -32,7 +32,7 @@ function contract(g, W, H, c) {
   g.fillStyle = 'rgba(120, 90, 40, 0.10)';
   for (let i = 0; i < 60; i++) g.fillRect((i * 137.5) % W, (i * 211.3) % H, 2 + (i % 5) * 9, 2);
   g.beginPath(); g.arc(W * 0.8, H * 0.82, W * 0.14, 0, 7); g.lineWidth = 9; g.strokeStyle = 'rgba(110, 70, 30, 0.16)'; g.stroke(); // somebody's coffee
-  const INK = '#2a2118', RED = '#a8261c', site = SITES[c.site], m = MONSTERS[site.monster];
+  const INK = '#2a2118', RED = '#a8261c', site = SITES[c.site], m = MONSTERS[hostOf(c.site, c.seed)];
   write(g, 'WORK ORDER', W / 2, H * 0.075, H * 0.045, 'rgba(42,33,24,0.65)');
   write(g, site.name.toUpperCase(), W / 2, H * 0.17, H * 0.125, INK, { font: BOLD, most: W * 0.88 });
   write(g, `PROPERTY NO. ${c.seed}`, W / 2, H * 0.265, H * 0.055, 'rgba(42,33,24,0.75)');
@@ -127,18 +127,22 @@ export function createHq(level, scene, preset) {
   const SHADOWS = {
     lodger: (g) => { g.ellipse(0, -52, 9, 15, 0.2, 0, 7); g.rect(-9, -38, 18, 48); g.rect(-20, -36, 6, 76); g.rect(14, -36, 6, 76); g.rect(-9, 8, 7, 52); g.rect(3, 8, 7, 52); },
     matron: (g) => { g.ellipse(0, -46, 11, 15, 0, 0, 7); g.rect(-11, -68, 22, 10); g.moveTo(-10, -32); g.lineTo(10, -32); g.lineTo(30, 60); g.lineTo(-30, 60); g.rect(-34, -28, 26, 6); g.rect(8, -28, 26, 6); },
-    foreman: (g) => { g.ellipse(0, -10, 32, 28, 0, 0, 7); g.ellipse(0, -42, 13, 12, 0, 0, 7); g.ellipse(-26, -52, 9, 11, 0.5, 0, 7); g.ellipse(26, -52, 9, 11, -0.5, 0, 7); g.rect(-46, -22, 13, 60); g.rect(33, -22, 13, 60); g.rect(-20, 14, 15, 46); g.rect(5, 14, 15, 46); },
+    nun: (g) => { g.ellipse(0, -48, 10, 14, 0, 0, 7); g.moveTo(0, -72); g.lineTo(20, -48); g.lineTo(26, -8); g.lineTo(-26, -8); g.lineTo(-20, -48); g.rect(-15, -10, 30, 70); g.rect(-30, -6, 7, 50); g.rect(23, -6, 7, 50); },
+    foghorn: (g) => { g.rect(-3, -44, 6, 20); g.moveTo(-4, -56); g.lineTo(-38, -74); g.lineTo(-38, -36); g.lineTo(-4, -48); g.lineTo(4, -48); g.lineTo(38, -36); g.lineTo(38, -74); g.lineTo(4, -56); g.rect(-9, -26, 18, 40); g.rect(-24, -24, 5, 78); g.rect(19, -24, 5, 78); g.rect(-9, 14, 6, 48); g.rect(3, 14, 6, 48); },
+    mascot: (g) => { g.ellipse(0, -40, 21, 19, 0, 0, 7); g.ellipse(-24, -62, 9, 9, 0, 0, 7); g.ellipse(24, -62, 9, 9, 0, 0, 7); g.ellipse(0, 10, 25, 34, 0, 0, 7); g.rect(-40, -16, 11, 64); g.rect(29, -16, 11, 64); g.rect(-20, 34, 15, 28); g.rect(5, 34, 15, 28); },
+    rerun: (g) => { g.rect(-42, -56, 84, 8); g.rect(-42, 14, 84, 8); g.rect(-42, -56, 8, 78); g.rect(34, -56, 8, 78); g.ellipse(0, -8, 15, 20, 0, 0, 7); g.rect(-15, -8, 30, 44); g.rect(-30, 0, 8, 58); g.rect(22, 0, 8, 58); },
+    exhibit: (g) => { g.ellipse(-26, -40, 24, 10, 0.15, 0, 7); g.ellipse(-4, -34, 13, 13, 0, 0, 7); g.ellipse(6, -4, 19, 28, -0.4, 0, 7); g.moveTo(14, 4); g.lineTo(54, 26); g.lineTo(12, 24); g.rect(-16, -10, 5, 30); g.rect(-2, 18, 9, 42); g.rect(12, 18, 9, 42); g.rect(-12, 54, 19, 7); },
     grub: (g) => { for (let i = 0; i < 6; i++) g.ellipse(-34 + i * 14, 34 - i * 3, 13 + i * 1.3, 15 + i * 1.6, 0, 0, 7); for (let i = 0; i < 6; i++) g.rect(-38 + i * 14, 44, 4, 16); },
     mourner: (g) => { g.ellipse(0, -42, 15, 20, 0, 0, 7); g.moveTo(-14, -30); g.lineTo(14, -30); g.lineTo(26, 46); for (let i = 0; i < 6; i++) g.lineTo(20 - i * 9, i % 2 ? 40 : 62); g.lineTo(-26, 46); },
   };
   Object.keys(SHADOWS).forEach((kind, i) => {
     const p = panel(0.66, 0.92, 420, (g, W, H) => {
-      const m = MONSTERS[kind]; g.fillStyle = ['#c8a84c', '#a8b89c', '#c87a3c', '#b89c84', '#8c98a4'][i]; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(40,24,10,0.12)'; for (let k = 0; k < 40; k++) g.fillRect((k * 97.3) % W, (k * 173.1) % H, 3 + (k % 6) * 12, 2);
+      const m = MONSTERS[kind]; g.fillStyle = ['#c8a84c', '#a8b89c', '#c87a3c', '#b89c84', '#8c98a4'][i % 5]; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(40,24,10,0.12)'; for (let k = 0; k < 40; k++) g.fillRect((k * 97.3) % W, (k * 173.1) % H, 3 + (k % 6) * 12, 2);
       g.strokeStyle = '#1c1512'; g.lineWidth = 8; g.strokeRect(12, 12, W - 24, H - 24); write(g, m.name.replace('The ', '').toUpperCase(), W / 2, H * 0.12, H * 0.13, '#1c1512', { font: BOLD, most: W * 0.86 });
       g.save(); g.translate(W / 2, H * 0.44); g.scale(H / 260, H / 260); g.fillStyle = '#1c1512'; g.beginPath(); SHADOWS[kind](g); g.fill('nonzero'); g.restore();
       const lines = ['']; g.font = `${H * 0.062}px ${FONT}`; for (const word of m.tip.split(' ')) { if (g.measureText(`${lines.at(-1)} ${word}`).width > W * 0.84) lines.push(''); lines[lines.length - 1] += `${lines.at(-1) ? ' ' : ''}${word}`; }
       lines.forEach((t, k) => write(g, t, W / 2, H * (0.83 - (lines.length - 1) * 0.031 + k * 0.062), H * 0.064, '#5a1410'));
-    }, { lit: false }).at(-2.9 + i * 0.86, 1.72 + (i % 2) * 0.05, 5.885, Math.PI); p.mesh.rotation.z = [0.02, -0.03, 0.015, 0.035, -0.02][i]; scene.add(p.mesh);
+    }, { lit: false }).at(-2.9 + (i % 5) * 0.86 + (i > 4 ? 0.43 : 0), (i > 4 ? 1.18 : 2.16) + (i % 2) * 0.04, 5.885, Math.PI); p.mesh.rotation.z = [0.02, -0.03, 0.015, 0.035, -0.02][i % 5]; scene.add(p.mesh);
   });
 
   // ---- Your locker, and the ones that aren't ----

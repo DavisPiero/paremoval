@@ -52,7 +52,15 @@ if (what === 'worker') {
   if (only) {
     const rip = only.startsWith('rip'), kind = rip ? only.slice(4) || 'matron' : only, cols = 4, tw = innerWidth / cols, th = innerHeight / 2, m = createMonster(kind, preset); s.add(m.root); await new Promise((d) => setTimeout(d, 50));
     const shows = [['roam', 0, 0.35], ['roam', 1.6, 0.9], ['hunt', 4, 0.6], ['notice', 0, 0], ['dazed', 0, 0.5], ['reach', 0, 0.8], ['stalk', 0, 0, true], ['notice', 0, 0, true]];
-    r.autoClear = false; r.setScissorTest(true); c.aspect = tw / th; c.updateProjectionMatrix();
+    r.autoClear = false; r.setScissorTest(true); c.aspect = tw / th; c.updateProjectionMatrix(); r.localClippingEnabled = true;
+    // act: eight moments of what it does. [state, speed, steps since the last one, more, which way]
+    const ACTS = { mascot: [['roam', 0, 30, { frozen: true }, 0.2], ['hunt', 7, 26, {}, 0.6], ['hunt', 0, 5, { frozen: true }, 0.2], ['hunt', 7, 8, {}, 0.6], ['hunt', 7, 8, {}, 1.4], ['hunt', 7, 8, {}, 1.4], ['windup', 0, 30, {}, 0.3], ['gloat', 0, 30, {}, 0]], rerun: [['emerge', 0, 8, {}, 0.7], ['emerge', 0, 25, {}, 0.7], ['emerge', 0, 25, {}, 0.7], ['emerge', 0, 25, {}, 0.7], ['emerge', 0, 25, {}, 0.7], ['hunt', 5, 40, {}, 0.7], ['hunt', 5, 9, {}, 0.7], ['gloat', 0, 30, {}, 0]] },
+      USUAL = [['roam', 1.8, 60, {}, 1.4], ['roam', 1.8, 14, {}, 1.4], ['hunt', 6.5, 40, {}, 1.4], ['hunt', 6.5, 6, {}, 1.4], ['creep', 2, 60, {}, 0.8], ['notice', 0, 40, {}, 0.3], ['windup', 0, 36, {}, 1.2], ['charge', 11, 30, {}, 1.2]], act = q.get('act') && (ACTS[kind] || USUAL);
+    if (act) { for (let n = 0; n < 8; n++) {
+      const [state, speed, long, more, yaw] = act[n], x = (n % cols) * tw, y = (n < cols ? 1 : 0) * th; c.position.set(0, 1.5, -5.2); c.lookAt(0, 1.05, 0);
+      for (let i = 0; i < long; i++) m.update({ x: 0, y: 0, z: 0, yaw, state, speed, ...more }, 1 / 60, c.position);
+      r.setViewport(x, y, tw, th); r.setScissor(x, y, tw, th); r.clear(); r.render(s, c);
+    } document.title = 'ready'; await new Promise(() => {}); }
     if (rip) for (let i = 0; i < 60; i++) m.update({ x: 0, y: 0, z: 0, yaw: 0.2, state: 'roam', speed: 0 }, 1 / 60);
     for (let n = 0; n < 8; n++) {
       const [state, speed, yaw, near] = rip ? ['notice', 0, 0.2, true] : shows[n], long = rip ? (n ? 11 : 8) : 100;

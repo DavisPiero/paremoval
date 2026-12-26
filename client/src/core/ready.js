@@ -23,7 +23,7 @@ export async function makeReady({ renderer, post, camera, place, sound }, tell) 
 
     // One picture with everything in it at once, wherever it is: nothing is met for the first time later.
     tell(0.8, 'Counting the exits');
-    const changed = [], undo = [place.shots.warm(camera), place.monsters.warm()]; place.hands.warm();
+    const changed = [], undo = [place.shots.warm(camera), place.monsters.warm(), place.screens?.warm()]; place.hands.warm();
     place.scene.traverse((o) => { if (o.userData.room !== undefined && !o.visible) { changed.push([o, 'visible', false]); o.visible = true; } if (o.frustumCulled && (o.isMesh || o.isPoints || o.isLine)) { changed.push([o, 'frustumCulled', true]); o.frustumCulled = false; } });
     await atMost(renderer.compileAsync(place.scene, camera), 15000);
     tell(0.92, 'Turning the lights down'); await pause();

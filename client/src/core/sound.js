@@ -15,7 +15,7 @@ let shared = null;
 export const getSound = (muted) => (shared ||= createSound(muted));
 
 function createSound(muted) {
-  let ctx = null, master = null, room = null, volume = 0.8, off = muted || localStorage.getItem('paremoval.quiet') === '1', wet = 0;
+  let ctx = null, master = null, world = null, still = 0, room = null, volume = 0.8, off = muted || localStorage.getItem('paremoval.quiet') === '1', wet = 0;
   const buffers = {}, loops = new Map(), ear = { x: 0, y: 0, z: 0, yaw: 0 }, last = {}, song = { want: 0, music: 1, muffle: 0 };
   let voices = 0;
 
@@ -31,13 +31,18 @@ function createSound(muted) {
     squash.threshold.value = -12; squash.ratio.value = 5; squash.attack.value = 0.004; squash.release.value = 0.2;
     master = ctx.createGain();
     master.gain.value = off ? 0 : volume;
-    master.connect(squash).connect(ctx.destination);
+    // Nothing gets past this, however loud: a siren is a shock, never a danger to ears.
+    const cap = ctx.createDynamicsCompressor();
+    cap.threshold.value = -7; cap.knee.value = 0; cap.ratio.value = 20; cap.attack.value = 0.001; cap.release.value = 0.12;
+    master.connect(squash).connect(cap).connect(ctx.destination);
+    // Everything but the shocks goes through here, so the whole world can fall silent (hush).
+    world = ctx.createGain(); world.connect(master);
     // The echo of the place: noise that dies away, a little darker as it goes.
     room = ctx.createConvolver();
     const n = Math.round(ctx.sampleRate * 1.5), b = ctx.createBuffer(2, n, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let l = 0; for (let i = 0; i < n; i++) { const t = i / n; l += (Math.random() * 2 - 1 - l) * (0.6 - 0.45 * t); d[i] = l * (1 - t) ** 3.2; } }
     room.buffer = b;
-    room.connect(master);
+    room.connect(world);
     fetchAll();
     tune();
   }
@@ -81,7 +86,7 @@ function createSound(muted) {
     const x = at[0] - ear.x, y = at[1] - ear.y, z = at[2] - ear.z, d = Math.hypot(x, y, z), k = Math.max(0, 1 - d / reach);
     return { gain: k * k, pan: d < 0.3 ? 0 : ((x * Math.cos(ear.yaw) - z * Math.sin(ear.yaw)) / d) * 0.85 };
   }
-  function chain(name, loop) {
+  function chain(name, loop, over) {
     const src = ctx.createBufferSource(), wall = ctx.createBiquadFilter(), gain = ctx.createGain(), pan = ctx.createStereoPanner();
     // One of its takes, never the same twice running.
     const { at } = SOUNDS[name]; let k = Math.floor(Math.random() * at.length); if (at.length > 1 && k === last[name]) k = (k + 1) % at.length; last[name] = k;
@@ -89,7 +94,7 @@ function createSound(muted) {
     src.buffer = buffers[name]; src.loop = loop;
     if (loop) { src.loopStart = from; src.loopEnd = from + len; }
     wall.type = 'lowpass'; wall.frequency.value = 16000;
-    src.connect(wall).connect(gain).connect(pan).connect(master);
+    src.connect(wall).connect(gain).connect(pan).connect(over ? master : world);
     const send = ctx.createGain(); send.gain.value = wet; pan.connect(send).connect(room);
     return { src, wall, gain, pan, send, from, len };
   }
@@ -109,6 +114,7 @@ function createSound(muted) {
     listen(camera, yaw) {
       Object.assign(ear, { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw });
       if (!ctx) return;
+      world.gain.setTargetAtTime(1 - still, ctx.currentTime, still ? 0.12 : 0.5); still = 0;
       for (const l of loops.values()) {
         l.level += (l.want - l.level) * 0.18;
         l.gain.gain.value = l.level; l.pan.pan.value += (l.side - l.pan.pan.value) * 0.3;
@@ -117,12 +123,15 @@ function createSound(muted) {
         if (l.level < 0.001 && ++l.idle > 60) { l.src.stop(); l.pan.disconnect(); l.send.disconnect(); loops.delete(l.key); } else if (l.level >= 0.001) l.idle = 0;
       }
     },
+    // The world falls silent, to 'floor' of itself, for as long as you keep asking.
+    hush(floor) { still = Math.max(still, 1 - floor); },
+    // over: heard over everything, even a hush.
     // One sound. at: where. wall: 0 clear .. 1 behind walls. reach: how far it carries (m).
-    play(name, { at = null, gain = 1, rate = 1, wall = 0, reach = FAR } = {}) {
-      if (!ctx || off || ctx.state !== 'running' || voices > 32 || !buffers[name]) return;
+    play(name, { at = null, gain = 1, rate = 1, wall = 0, reach = FAR, over = false } = {}) {
+      if (!ctx || off || ctx.state !== 'running' || (voices > 32 && !over) || !buffers[name]) return;
       const p = place(at, reach);
       if (gain * p.gain < 0.004) return;
-      const c = chain(name, false);
+      const c = chain(name, false, over);
       c.src.playbackRate.value = rate; c.gain.gain.value = gain * p.gain * (1 - wall * 0.35); c.pan.pan.value = p.pan;
       if (wall) c.wall.frequency.value = 16000 * (1 - wall) + 520 * wall;
       voices++;
