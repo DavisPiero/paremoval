@@ -12,6 +12,10 @@ export const LOOT = {
   theatre: [['mask2', 'Stage mask', 1, 50, 110], ['costume', 'Star\'s costume', 2, 70, 130], ['reel', 'Film reel', 1, 50, 100], ['camera', 'Studio camera', 3, 140, 220], ['opera', 'Opera glasses', 1, 40, 90], ...COMMON],
   museum: [['tooth', 'Dinosaur tooth', 1, 60, 120], ['amber', 'Bug in amber', 1, 70, 130], ['vase2', 'Greek vase', 2, 80, 150], ['egg', 'Fossil egg', 3, 150, 240], ['coin', 'Tray of coins', 1, 50, 110], ...COMMON],
   graveyard: [['urn', 'Burial urn', 1, 50, 110], ['ring', 'Grave rings', 1, 60, 120], ['bust', 'Marble bust', 3, 130, 210], ['skull', 'Someone\'s skull', 1, 40, 80], ['candle', 'Candelabra', 2, 70, 130], ...COMMON],
+  fair: [['goldfish', 'Goldfish in a bag', 1, 40, 90], ['pony', 'Carousel horse', 3, 150, 240], ['organ2', 'Barrel organ', 2, 90, 160], ['hammer', 'Strongman\'s bell', 1, 60, 120], ['jackinbox', 'Jack in the box', 1, 60, 130], ...COMMON],
+  snow: [['core', 'Ice core', 2, 80, 150], ['frozenfish', 'Something frozen', 3, 150, 240], ['sextant', 'Explorer\'s sextant', 1, 60, 120], ['beacon', 'Rescue beacon', 1, 50, 110], ['whisky', 'Hundred year old whisky', 1, 70, 130], ...COMMON],
+  ship: [['orb', 'Star map', 1, 80, 150], ['spacesuit', 'Old helmet', 1, 60, 120], ['cell', 'Power cell', 2, 90, 160], ['alienegg', 'Warm egg', 3, 160, 260], ['idol', 'Tiny visitor', 1, 60, 130], ...COMMON],
+  underworld: [['contract', 'Signed soul', 1, 70, 140], ['goblet', 'Bone goblet', 1, 60, 120], ['tome', 'Book that breathes', 2, 90, 160], ['demonskull', 'Horned skull', 3, 160, 260], ['key', 'Key to downstairs', 1, 50, 110], ...COMMON],
 };
 export const GOODS = Object.fromEntries([
   ...Object.values(LOOT).flat(), ['medkit', 'First aid kit', 1, 0, 0], ['caught', 'Full trap', 3, 0, 0], ...Object.entries(RELICS).map(([id, r]) => [id, r.name, 1, 0, 0]),
@@ -42,6 +46,10 @@ export const MONSTERS = {
   exhibit: { name: 'The Exhibit', tip: 'Charges in a straight line and turns badly. Step aside and let it hit the wall.', walk: 2, run: 5, see: 17, hear: 0.9, hit: 34, tall: 2, strength: 130, value: 480, charges: true },
   dweller: { name: 'The Tunnel Dweller', tip: 'Two red lights in the dark. Do not look at them for long: that is what brings it.', walk: 1.9, run: 6.3, see: 7, hear: 0.6, hit: 26, tall: 1.5, strength: 105, value: 360, stared: true },
   wendigo: { name: 'The Withered Wendigo', tip: 'It smells blood. The more hurt you are, the further it finds you and the faster it runs.', walk: 1.9, run: 5.5, see: 19, hear: 0.9, hit: 28, tall: 2.5, strength: 135, value: 450, smells: true },
+  clown: { name: 'Mister Jolly', tip: 'He waits inside the lockers. When one of them plays a tune, get away from it.', walk: 2, run: 5.9, see: 16, hear: 1, hit: 30, tall: 2.05, strength: 115, value: 460, airs: 'lockers' },
+  yeti: { name: 'The Yeti', tip: 'It follows your footprints. Climb onto something and walk there: the trail stops.', walk: 2.1, run: 6.2, see: 17, hear: 0.9, hit: 34, tall: 2.45, strength: 145, value: 480, heavy: true, tracks: true },
+  stowaway: { name: 'The Stowaway', tip: 'It is blind, and it hears everything. Crouch, keep still, and let it pass.', walk: 2.4, run: 6.9, see: 0, hear: 1.7, hit: 30, tall: 1.6, strength: 120, value: 490 },
+  landlord: { name: 'The Landlord', tip: 'It is all his. The more there is in your cart, the faster he comes to collect.', walk: 1.9, run: 5.3, see: 19, hear: 1, hit: 32, tall: 2.5, strength: 140, value: 520, greedy: true },
 };
 export const MONSTER_IDS = Object.keys(MONSTERS);
 

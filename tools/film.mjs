@@ -1,6 +1,6 @@
 // A film strip of something quick, seen through your own eyes: the game's clock is stopped and
 // moved on by hand, so every frame is exact. Headless and muted.
-//   node tools/film.mjs mantle|vault|cart|rip|trap|sprung   -> review/film-<name>.jpg
+//   node tools/film.mjs mantle|vault|cart|rip|trap|sprung|boo|booyeti|booship|boolord|booman|lamps   -> review/film-<name>.jpg
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,6 +18,9 @@ const FILMS = {
   trap: ['seed=7&site=hospital', `${ROOM} Object.assign(m, { x, z: z - 1.2 }); m.be('dazed'); g.teleport(x, 0, z + 1.9); g.look(-g.state().yaw, -0.12 - g.state().pitch)`, [], [6, 11, 15], [3, 'KeyE']],
   // Not stunned: it walks into one you set earlier.
   sprung: ['seed=7&site=hospital', `${ROOM} Object.assign(m, { x, z: r.z + 0.8 }); g.teleport(x, 0, z + 0.6); g.look(-g.state().yaw, -0.3 - g.state().pitch); setTimeout(() => {}, 0); window.walkIn = () => { const t = j.view.traps[0]; if (t) { m.x = t.x; m.z = t.z - 0.3; m.be('roam'); } }`, [], [8, 10, 12], [3, 'KeyT']],
+  // Turning round, and one of them is right there. Then the lamps in this room, one after another.
+  ...Object.fromEntries(Object.entries({ boo: 'fair', booyeti: 'snow', booship: 'ship', boolord: 'underworld', booman: 'hospital' }).map(([k, site]) => [k, [`seed=7&site=${site}`, `${ROOM} const [id] = [...j.sim.players.keys()]; const at = j.cells.map((c) => j.grid.at(c)).find(([a, b]) => !j.grid.inSafe(a, b) && [-3, -2, -1, 0, 1, 2].every((d) => [-0.5, 0, 0.5].every((q) => !j.grid.g[j.grid.cell(a + q, b + d)] && j.grid.open(a, b, a + q, b + d)))); g.teleport(at[0], 0, at[1]); g.look(-g.state().yaw, 0.05 - g.state().pitch); j.mood.toy.next = 1e9; Object.assign(m, { x: at[0], z: at[1] + 1.9, y: 0, target: id, called: true }); m.be('boo'); window.walkIn = () => g.look(Math.PI, 0)`, [], [30, 6, 15]]])),
+  lamps: ['seed=7&site=hospital', `${ROOM} Object.assign(m, { x: x + 60, z: z + 60 }); m.step = () => {}; const [id] = [...j.sim.players.keys()]; g.teleport(x, 0, z + 1); g.look(-g.state().yaw, -g.state().pitch); j.mood.toy.next = 1e9; j.mood.toy.do_lamps(id, j.sim.players.get(id))`, [], [2, 22, 15]],
 };
 const [name = 'mantle', graphics = 'high'] = process.argv.slice(2), [query, code, keys, [first, gap, count], press] = FILMS[name];
 const cacheDir = mkdtempSync(join(tmpdir(), 'paremoval-film-'));

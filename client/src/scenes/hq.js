@@ -56,17 +56,17 @@ export function createHq(level, scene, preset) {
   const make = (parts, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(mergeGeometries(parts), paint); m.castShadow = m.receiveShadow = true; m.position.set(x, y, z); return m; };
 
   // ---- The board ----
-  const papers = [0, 1, 2].map((i) => {
+  const papers = [0, 1, 2, 3, 4].map((i) => {
     const g = new THREE.Group(), p = panel(0.98, 1.36, 520, contract, { lit: false }), pin = make([ball(0xc8261c, 0.032, 0, 0.6, 0.045), round(0x9aa0a4, 0.005, 0.005, 0.05, 0, 0.6, 0.02, [Math.PI / 2, 0, 0])]);
     p.mesh.castShadow = p.mesh.receiveShadow = true; p.mesh.material.side = THREE.DoubleSide; p.mesh.material.color.setHex(0xb4aca0);
     p.mesh.userData.contract = i;
     g.add(p.mesh, pin);
-    g.position.set((i - 1) * 1.28, 1.86, -5.79); g.rotation.z = [0.035, -0.02, 0.028][i];
+    g.position.set((i - 2) * 1.16, 1.86, -5.79); g.rotation.z = [0.035, -0.02, 0.028, -0.03, 0.018][i];
     scene.add(g);
     return { g, p, tilt: g.rotation.z, up: 0 };
   });
   scene.add(panel(2.9, 0.42, 260, (g, W, H) => { g.fillStyle = '#3b2716'; g.fillRect(0, 0, W, H); g.strokeStyle = '#20140a'; g.lineWidth = 10; g.strokeRect(0, 0, W, H); write(g, 'CONTRACTS', W / 2, H * 0.54, H * 0.86, '#f0dca0', { font: BOLD }); }, { lit: false }).at(0, 3.42, -5.88).mesh);
-  const boardLamp = new THREE.SpotLight(0xffd69a, 7, 8, 0.85, 0.6, 1.4);
+  const boardLamp = new THREE.SpotLight(0xffd69a, 9, 8, 1, 0.6, 1.4);
   boardLamp.position.set(0, 4.3, -3.4); boardLamp.target.position.set(0, 1.7, -5.8);
   scene.add(boardLamp, boardLamp.target);
 
@@ -135,6 +135,10 @@ export function createHq(level, scene, preset) {
     grub: (g) => { for (let i = 0; i < 6; i++) g.ellipse(-34 + i * 14, 34 - i * 3, 13 + i * 1.3, 15 + i * 1.6, 0, 0, 7); for (let i = 0; i < 6; i++) g.rect(-38 + i * 14, 44, 4, 16); },
     dweller: (g) => { g.ellipse(-22, -26, 14, 16, 0, 0, 7); g.ellipse(8, -14, 30, 13, 0.25, 0, 7); g.moveTo(-6, -20); g.lineTo(-22, 12); g.lineTo(-30, 60); g.lineTo(-22, 60); g.lineTo(-12, 14); g.lineTo(6, -8); g.moveTo(30, -6); g.lineTo(46, 22); g.lineTo(30, 60); g.lineTo(38, 60); g.lineTo(54, 20); g.lineTo(40, -10); },
     wendigo: (g) => { g.ellipse(6, -22, 22, 26, 0.3, 0, 7); g.ellipse(-20, -38, 20, 8, 0.25, 0, 7); for (const [x, y] of [[-8, 0], [-22, 4]]) { g.rect(x, -72 + y, 4, 32); g.rect(x - 10, -64 + y, 12, 4); g.rect(x - 10, -76 + y, 4, 14); g.rect(x + 2, -56 + y, 12, 4); g.rect(x + 12, -68 + y, 4, 14); } g.rect(-22, -18, 7, 72); g.rect(26, -18, 7, 72); g.rect(-6, 0, 11, 60); g.rect(10, 0, 11, 60); },
+    clown: (g) => { g.ellipse(0, -44, 13, 16, 0, 0, 7); g.ellipse(-20, -50, 10, 9, 0, 0, 7); g.ellipse(20, -50, 10, 9, 0, 0, 7); g.rect(-7, -72, 14, 12); g.rect(-12, -62, 24, 4); g.rect(-3, -30, 6, 12); g.ellipse(0, -16, 23, 6, 0, 0, 7); g.rect(-15, -14, 30, 46); g.rect(-28, -10, 9, 52); g.rect(19, -10, 9, 52); g.rect(-15, 30, 12, 26); g.rect(3, 30, 12, 26); g.ellipse(-16, 58, 15, 6, 0, 0, 7); g.ellipse(16, 58, 15, 6, 0, 0, 7); },
+    yeti: (g) => { g.ellipse(0, -46, 15, 17, 0, 0, 7); g.ellipse(0, -10, 34, 32, 0, 0, 7); g.rect(-24, 0, 48, 36); g.moveTo(-30, -26); g.lineTo(-50, 30); g.lineTo(-44, 52); g.lineTo(-34, 50); g.lineTo(-20, 0); g.moveTo(30, -26); g.lineTo(50, 30); g.lineTo(44, 52); g.lineTo(34, 50); g.lineTo(20, 0); g.rect(-24, 30, 19, 32); g.rect(5, 30, 19, 32); },
+    stowaway: (g) => { g.ellipse(-26, -22, 19, 12, 0.3, 0, 7); g.moveTo(-16, -28); g.lineTo(-2, -56); g.lineTo(2, -24); g.ellipse(10, -4, 28, 12, 0.3, 0, 7); g.moveTo(-8, -10); g.lineTo(-30, 18); g.lineTo(-38, 60); g.lineTo(-30, 60); g.lineTo(-22, 20); g.lineTo(4, 0); g.moveTo(26, 0); g.lineTo(38, 28); g.lineTo(22, 60); g.lineTo(32, 60); g.lineTo(48, 26); g.lineTo(38, 2); g.moveTo(34, 0); g.lineTo(62, -24); g.lineTo(38, 12); },
+    landlord: (g) => { g.ellipse(0, -36, 11, 15, 0, 0, 7); g.moveTo(-6, -46); g.lineTo(-30, -72); g.lineTo(-42, -52); g.lineTo(-29, -62); g.lineTo(-9, -36); g.moveTo(6, -46); g.lineTo(30, -72); g.lineTo(42, -52); g.lineTo(29, -62); g.lineTo(9, -36); g.rect(-13, -22, 26, 38); g.rect(-23, -20, 7, 52); g.rect(16, -20, 7, 52); g.moveTo(-12, -18); g.lineTo(-44, -38); g.lineTo(-58, 18); g.lineTo(-42, 8); g.lineTo(-34, 22); g.lineTo(-12, 8); g.moveTo(12, -18); g.lineTo(44, -38); g.lineTo(58, 18); g.lineTo(42, 8); g.lineTo(34, 22); g.lineTo(12, 8); g.rect(-14, 14, 10, 48); g.rect(4, 14, 10, 48); },
   };
   Object.keys(SHADOWS).forEach((kind, i) => {
     const p = panel(0.66, 0.92, 420, (g, W, H) => {
@@ -143,7 +147,7 @@ export function createHq(level, scene, preset) {
       g.save(); g.translate(W / 2, H * 0.44); g.scale(H / 260, H / 260); g.fillStyle = '#1c1512'; g.beginPath(); SHADOWS[kind](g); g.fill('nonzero'); g.restore();
       const lines = ['']; g.font = `${H * 0.062}px ${FONT}`; for (const word of m.tip.split(' ')) { if (g.measureText(`${lines.at(-1)} ${word}`).width > W * 0.84) lines.push(''); lines[lines.length - 1] += `${lines.at(-1) ? ' ' : ''}${word}`; }
       lines.forEach((t, k) => write(g, t, W / 2, H * (0.83 - (lines.length - 1) * 0.031 + k * 0.062), H * 0.064, '#5a1410'));
-    }, { lit: false }).at(-2.9 + (i % 5) * 0.86, (i > 4 ? 1.1 : 2.06) + (i % 2) * 0.04, 5.885, Math.PI); p.mesh.rotation.z = [0.02, -0.03, 0.015, 0.035, -0.02][i % 5]; scene.add(p.mesh);
+    }, { lit: false }).at(-3.75 + (i % 7) * 0.8, (i > 6 ? 1.2 : 2.17) + (i % 2) * 0.03, 5.885, Math.PI); p.mesh.rotation.z = [0.02, -0.03, 0.015, 0.035, -0.02][i % 5]; scene.add(p.mesh);
   });
 
   // ---- Your locker, and the ones that aren't ----

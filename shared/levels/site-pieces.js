@@ -1,6 +1,7 @@
 // Furniture for the hospital, building site, tunnels and graveyard. Same rules as
 // furniture.js: footprint centred on 0,0, back at -Z, front at +Z. See the notes there.
 // `lockers` lists [x, z, height]: places E lets you climb into, facing +Z.
+import { FAR_PIECES, FAR_THEMES } from './far-pieces.js';
 const UNDER = 0.86;
 const pick = (rng, list) => list[Math.floor(rng() * list.length)];
 const legs = (kind, w, d, top, leg = 0.1) => [-1, 1].flatMap((sx) => [-1, 1].map((sz) => {
@@ -9,6 +10,7 @@ const legs = (kind, w, d, top, leg = 0.1) => [-1, 1].flatMap((sx) => [-1, 1].map
 }));
 
 export const SITE_PIECES = {
+  ...FAR_PIECES,
   // ---- Hospital ----
   gurney(rng) {
     const w = 0.95, d = 2.2, up = 1.0;
@@ -268,6 +270,7 @@ export const SITE_PIECES = {
 };
 
 export const SITE_THEMES = {
+  ...FAR_THEMES,
   // Arcade
   aFoyer: [['claw', 'wall', 0, 1], ['bench', 'wall', 0, 1]],
   aCorridor: [['games', 'wall', 0, 2], ['photoBooth', 'wall', 0, 1], ['claw', 'wall', 0, 1], ['hockey', 'wall', 0, 1]],

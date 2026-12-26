@@ -73,8 +73,8 @@ export class Job {
 
   offerContracts() {
     const pool = [...SITE_IDS];
-    this.view.contracts = [0, 1, 2].map((i) => {
-      const site = pool.splice(Math.floor(this.rng() * pool.length), 1)[0], danger = Math.min(3, i + 1);
+    this.view.contracts = [1, 1, 2, 2, 3].map((danger) => {
+      const site = pool.splice(Math.floor(this.rng() * pool.length), 1)[0];
       const quota = Math.round((QUOTA[danger - 1] * (0.85 + this.rng() * 0.3)) / 10) * 10;
       return { site, quota, seed: 1 + Math.floor(this.rng() * 99999), danger, bonus: Math.round((50 * DANGER[danger - 1] ** 2) / 10) * 10 };
     });
@@ -142,7 +142,7 @@ export class Job {
     this.cells = [];
     for (let c = 0; c < field.length; c++) if (field[c] >= 0) this.cells.push(c);
     this.cells.sort((a, b) => field[a] - field[b]);
-    const own = SITES[site].monsters, first = hostOf(site, seed), second = own.find((k) => k !== first) || first, any = MONSTER_IDS.filter((k) => !MONSTERS[k].airs || own.includes(k)), kinds = [first];
+    const own = SITES[site].monsters, first = hostOf(site, seed), second = own.find((k) => k !== first) || first, any = MONSTER_IDS.filter((k) => MONSTERS[k].airs !== true || own.includes(k)), kinds = [first];
     if (danger >= 2) kinds.push(danger === 2 ? second : any[Math.floor(rng() * any.length)]);
     if (danger >= 3) kinds.push(second);
     kinds.forEach((kind, i) => {
@@ -578,7 +578,7 @@ export class Job {
   dispose() { this.sim.dispose(); }
 }
 
-const STATES = ['roam', 'notice', 'hunt', 'gloat', 'flee', 'dazed', 'search', 'lurk', 'reach', 'stalk', 'reel', 'trapped', 'follow', 'creep', 'prowl', 'windup', 'charge', 'aired', 'tune', 'emerge', 'return'];
+const STATES = ['roam', 'notice', 'hunt', 'gloat', 'flee', 'dazed', 'search', 'lurk', 'reach', 'stalk', 'reel', 'trapped', 'follow', 'creep', 'prowl', 'windup', 'charge', 'aired', 'tune', 'emerge', 'return', 'boo', 'scare', 'gone', 'taunt'];
 const r2 = (v) => Math.round(v * 100) / 100;
 export const packMonster = (m) => [m.id, MONSTER_IDS.indexOf(m.kind), r2(m.x), r2(m.y), r2(m.z), r2(m.yaw), STATES.indexOf(m.state), r2(m.strength / m.most), (m.zapped > 0 ? 1 : 0) | (m.pin > 0 ? 2 : 0) | (m.deaf > 0 ? 4 : 0) | (m.frozen ? 8 : 0), r2(m.speed)];
 export const unpackMonster = ([id, kind, x, y, z, yaw, state, left, zapped, speed]) => ({ id, kind: MONSTER_IDS[kind], x, y, z, yaw, state: STATES[state], left, zapped: !!(zapped & 1), pin: !!(zapped & 2), deaf: !!(zapped & 4), frozen: !!(zapped & 8), speed });

@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id), css = (n) => `#${n.toString(16).p
 const cash = (n) => `$${n.toLocaleString('en-US')}`;
 const el = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; };
 // Where the camera goes: position, yaw, pitch, view width.
-const VIEWS = { board: [[0, 1.42, -3.2], 0, 0.02, 60], shop: [[-4.25, 1.72, -0.2], Math.PI / 2, -0.42, 56], locker: [[10.25, 1.16, 0.05], -Math.PI / 2 - 0.27, -0.02, 54] };
+const VIEWS = { board: [[0, 1.5, -2.35], 0, 0.02, 60], shop: [[-4.25, 1.72, -0.2], Math.PI / 2, -0.42, 56], locker: [[10.25, 1.16, 0.05], -Math.PI / 2 - 0.27, -0.02, 54] };
 const SHELVES = { guns: ['Weapons', Object.keys(GUNS).filter((k) => GUNS[k].price)], gear: ['Upgrades', Object.keys(SHOP)] };
 // What a gun is like, in three bars. Each from 0 to 1.
 const GUN_BARS = [['Damage a second', (g) => Math.min(1, (g.hurt * g.bolts) / g.every / 62)], ['Reach', (g) => Math.min(1, g.far / 60)], ['Bang per battery', (g) => Math.min(1, (g.hurt * g.bolts) / g.cost / 1.9)]];
@@ -38,7 +38,7 @@ export function createStations({ order, sfx, onClose }) {
   addEventListener('keydown', (e) => {
     if (!kind) return;
     const n = Number(e.key) - 1;
-    if (e.code === 'KeyE' || e.code === 'Escape') { e.preventDefault(); close(); } else if (kind === 'board' && n >= 0 && n < 3) take(n);
+    if (e.code === 'KeyE' || e.code === 'Escape') { e.preventDefault(); close(); } else if (kind === 'board' && n >= 0 && n < view.contracts.length) take(n);
     else if (kind === 'shop' && (e.code === 'ArrowLeft' || e.code === 'KeyA')) page(-1); else if (kind === 'shop' && (e.code === 'ArrowRight' || e.code === 'KeyD')) page(1);
     else if (kind === 'shop' && e.code === 'Enter' && document.activeElement?.tagName !== 'BUTTON') buy();
   });
@@ -50,7 +50,7 @@ export function createStations({ order, sfx, onClose }) {
       if (c) {
         const s = SITES[c.site], m = MONSTERS[hostOf(c.site, c.seed)];
         info.innerHTML = `<h3>${s.name} <small>${['Quiet', 'Uneasy', 'Bad'][c.danger - 1]}</small></h3><p>Reported: <b>${m.name}</b>. ${m.tip}</p><p class="dim">${n === view.chosen ? 'This is your next job. Click it again to put it back.' : 'Click the paper to take the job.'}</p>`;
-      } else info.innerHTML = '<h3>Pick a job</h3><p>Fill the quota, get it to the elevator, get out.</p><p class="dim">Click a paper, or press 1, 2 or 3.</p>';
+      } else info.innerHTML = '<h3>Pick a job</h3><p>Fill the quota, get it to the elevator, get out.</p><p class="dim">Click a paper, or press 1 to 5.</p>';
       body.replaceChildren(el('div', 'spacer'), info, back());
     },
     shop() {

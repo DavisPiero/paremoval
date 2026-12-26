@@ -49,6 +49,26 @@ export const SITES = {
     heights: { entrance: 4.8, corridor: 4.8, small: 3.2, medium: 4.8, hall: 6 },
     themes: { entrance: ['gGate'], corridor: ['gPath'], small: ['gCrypt', 'gToolshed', 'gCrypt'], medium: ['gPlot', 'gFamily', 'gPlot'], hall: ['gField'], shaft: ['gBell'] },
   },
+  fair: {
+    name: 'County fair', monsters: ['clown'], plan: { halls: [2, 2], mediums: [5, 6], shape: [0, 0.7] }, leaves: 0.3, sky: ['entrance', 'corridor', 'medium'],
+    heights: { entrance: 4.8, corridor: 4.8, small: 3.2, medium: 4.8, hall: 7.2 },
+    themes: { entrance: ['fGate'], corridor: ['fMidway'], small: ['fWagon', 'fDressing', 'fMirrors'], medium: ['fStalls', 'fRide', 'fBeasts'], hall: ['fBigTop', 'fShow'], shaft: ['shaft'] },
+  },
+  snow: {
+    name: 'Snow station', monsters: ['yeti'], plan: { halls: [2, 3], mediums: [4, 6], shape: [0, 0.7] }, leaves: 0.35, sky: ['entrance', 'corridor', 'medium', 'hall'],
+    heights: { entrance: 4.8, corridor: 4.8, small: 3.2, medium: 4.8, hall: 6 },
+    themes: { entrance: ['sGate'], corridor: ['sTrench'], small: ['sBunks', 'sLab', 'sStore'], medium: ['sYard', 'sCave', 'sYard'], hall: ['sField'], shaft: ['shaft'] },
+  },
+  ship: {
+    name: 'Spaceship', monsters: ['stowaway'], plan: { halls: [2, 2], mediums: [4, 6], shape: [0.2, 1] }, leaves: 0.5, sky: [],
+    heights: { entrance: 3.6, corridor: 3, small: 3, medium: 3.8, hall: 6 },
+    themes: { entrance: ['xLock'], corridor: ['xSpine'], small: ['xPods', 'xStore', 'xPods'], medium: ['xBridge', 'xLabs', 'xNest'], hall: ['xEngine', 'xHold'], shaft: ['shaft'] },
+  },
+  underworld: {
+    name: 'Underworld', monsters: ['landlord'], plan: { halls: [2, 3], mediums: [4, 5], shape: [0.1, 0.9] }, leaves: 0.15, sky: [],
+    heights: { entrance: 4.8, corridor: 3.6, small: 3.6, medium: 4.8, hall: 7.2 },
+    themes: { entrance: ['uGate'], corridor: ['uPath'], small: ['uCell', 'uOssuary'], medium: ['uChapel', 'uPit'], hall: ['uCourt', 'uAbyss'], shaft: ['shaft'] },
+  },
 };
 export const SITE_IDS = Object.keys(SITES);
 // Who lives in this one. A place with two has one or the other, by the building's number.

@@ -55,7 +55,8 @@ if (what === 'worker') {
     r.autoClear = false; r.setScissorTest(true); c.aspect = tw / th; c.updateProjectionMatrix(); r.localClippingEnabled = true;
     // act: eight moments of what it does. [state, speed, steps since the last one, more, which way]
     const ACTS = { mascot: [['roam', 0, 30, { frozen: true }, 0.2], ['hunt', 7, 26, {}, 0.6], ['hunt', 0, 5, { frozen: true }, 0.2], ['hunt', 7, 8, {}, 0.6], ['hunt', 7, 8, {}, 1.4], ['hunt', 7, 8, {}, 1.4], ['windup', 0, 30, {}, 0.3], ['gloat', 0, 30, {}, 0]], rerun: [['emerge', 0, 8, {}, 0.7], ['emerge', 0, 25, {}, 0.7], ['emerge', 0, 25, {}, 0.7], ['emerge', 0, 25, {}, 0.7], ['emerge', 0, 25, {}, 0.7], ['hunt', 5, 40, {}, 0.7], ['hunt', 5, 9, {}, 0.7], ['gloat', 0, 30, {}, 0]] },
-      USUAL = [['roam', 1.8, 60, {}, 1.4], ['roam', 1.8, 14, {}, 1.4], ['hunt', 6.5, 40, {}, 1.4], ['hunt', 6.5, 6, {}, 1.4], ['creep', 2, 60, {}, 0.8], ['notice', 0, 40, {}, 0.3], ['windup', 0, 36, {}, 1.2], ['charge', 11, 30, {}, 1.2]], act = q.get('act') && (ACTS[kind] || USUAL);
+      FAR = [['roam', 1.8, 60, {}, 1.2], ['hunt', 6.5, 50, {}, 1.2], ['hunt', 6.5, 8, {}, 0.4], ['boo', 0, 120, {}, 0], ['scare', 0, 16, {}, 0], ['taunt', 0, 50, {}, 0.4], [kind === 'clown' ? 'emerge' : 'creep', kind === 'clown' ? 0 : 1.6, kind === 'clown' ? 14 : 60, {}, 0.6], ['gloat', 0, 30, {}, 2.6]],
+      USUAL = [['roam', 1.8, 60, {}, 1.4], ['roam', 1.8, 14, {}, 1.4], ['hunt', 6.5, 40, {}, 1.4], ['hunt', 6.5, 6, {}, 1.4], ['creep', 2, 60, {}, 0.8], ['notice', 0, 40, {}, 0.3], ['windup', 0, 36, {}, 1.2], ['charge', 11, 30, {}, 1.2]], act = q.get('act') && (ACTS[kind] || (['clown', 'yeti', 'stowaway', 'landlord'].includes(kind) || q.get('act') === '2' ? FAR : USUAL));
     if (act) { for (let n = 0; n < 8; n++) {
       const [state, speed, long, more, yaw] = act[n], x = (n % cols) * tw, y = (n < cols ? 1 : 0) * th; c.position.set(0, 1.5, -5.2); c.lookAt(0, 1.05, 0);
       for (let i = 0; i < long; i++) m.update({ x: 0, y: 0, z: 0, yaw, state, speed, ...more }, 1 / 60, c.position);
@@ -65,13 +66,13 @@ if (what === 'worker') {
     for (let n = 0; n < 8; n++) {
       const [state, speed, yaw, near] = rip ? ['notice', 0, 0.2, true] : shows[n], long = rip ? (n ? 11 : 8) : 100;
       for (let i = 0; i < long; i++) m.update({ x: 0, y: 0, z: 0, yaw, state, speed }, 1 / 60);
-      const low = kind === 'grub', high = low ? 0.45 : { lodger: 2.08, matron: 1.82, foghorn: 2.12, dweller: 1.9, wendigo: 2.1, nun: 1.82, rerun: 1.62, exhibit: 1.85, mascot: 2.02 }[kind], d = near ? (rip ? 3.1 : 1.7) : low ? 5 : 5.4;
+      const low = kind === 'grub', high = low ? 0.45 : { lodger: 2.08, matron: 1.82, foghorn: 2.12, dweller: 1.9, wendigo: 2.1, nun: 1.82, rerun: 1.62, exhibit: 1.85, mascot: 2.02, clown: 1.88, yeti: 2.1, stowaway: 1.85, landlord: 2.12 }[kind], d = near ? (rip ? 3.1 : 1.7) : low ? 5 : 5.4;
       c.position.set(near && !rip ? 0.35 : 0, near ? high + 0.05 : low ? 1.6 : 1.35, -d - (low && near ? 0.6 : 0)); c.lookAt(0, near ? high - (rip ? 0.2 : 0) : low ? 0.4 : 1.1, near ? -0.1 : low ? 0.5 : 0);
       const x = (n % cols) * tw, y = (n < cols ? 1 : 0) * th; r.setViewport(x, y, tw, th); r.setScissor(x, y, tw, th); r.clear(); r.render(s, c);
     }
     document.title = 'ready'; await new Promise(() => {});
   }
-  KINDS.forEach((kind, i) => { const m = createMonster(kind, preset); s.add(m.root); step.push((dt) => m.update({ x: 4 - i * 2, y: 0, z: 0, yaw: 0.25 * (i - 2), state: i % 2 ? 'hunt' : 'roam', speed: 3 }, dt)); });
+  KINDS.forEach((kind, i) => { const m = createMonster(kind, preset); s.add(m.root); step.push((dt) => m.update({ x: 4 - (i % 7) * 1.35, y: 0, z: i < 7 ? 0 : 2.6, yaw: 0.12 * ((i % 7) - 3), state: i % 2 ? 'hunt' : 'roam', speed: 3 }, dt)); });
   await new Promise((d) => setTimeout(d, 50)); c.position.set(0, 1.7, -10.5); c.lookAt(0, 1.05, 0);
 } else if (what === 'arms' || what === 'items') { // a sheet: every weapon, or everything you can pick up, each filling its own square
   let list;

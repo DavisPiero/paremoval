@@ -70,7 +70,7 @@ export function createHands(scene, camera, preset) {
   const group = new THREE.Group();
   group.name = 'hands';
 
-  let glare = 1;
+  let glare = 1, dead = 0; // dead: seconds until the lamp is itself again
   const spot = new THREE.SpotLight(0xffe8c6, BEAM, RANGE, 0.62, 0.35, 1.1);
   spot.map = torchCookie();
   spot.shadow.focus = 1.12; // the beam picture reaches past the cone, or its edges leak slivers of light up close
@@ -166,6 +166,7 @@ export function createHands(scene, camera, preset) {
     get on() { return on; },
     hide(yes) { group.visible = !yes; if (yes) { rope.hide(); palmR.visible = palmL.visible = false; } this.hidden = yes; },
     toggle() { on = !on; return on; },
+    falter(secs) { dead = Math.max(dead, secs); }, // something has got at your lamp: out, then it stutters back
     // Call after the camera has moved. feel = the camera's CameraFeel: hand and head walk in step.
     // ahead: metres to whatever you're looking at. Close up the lamp dims, the way an eye
     // adjusts, so a wall in your face isn't a white blob.
@@ -175,6 +176,7 @@ export function createHands(scene, camera, preset) {
     update(dt, cam, feel, { ahead = RANGE, s = {}, wall = ahead, held = null, cart = null, lob = 1, paint = null, arm: kind = null, full = 1, work = 0 } = {}) {
       time += dt;
       glare += (Math.min(1, Math.max(0.1, (ahead / 2.2) ** 1.25)) - glare) * (1 - Math.exp(-14 * dt));
+      dead = Math.max(0, dead - dt); const alive = dead > 0.45 ? 0.012 : dead > 0 ? (Math.sin(time * 61) > 0.2 ? 0.7 : 0.05) : 1;
       const eye = cam.position, view = cam.quaternion;
       if (!ready) { lagged.copy(view); ready = true; }
       lagged.slerp(view, 1 - Math.exp(-LAG * dt));
@@ -301,8 +303,8 @@ export function createHands(scene, camera, preset) {
       // Only the brightness changes, never the number of lights: no stutter.
       level += ((on ? 1 : 0) - level) * (1 - Math.exp(-(on ? 40 : 28) * dt));
       if (level < 0.002) level = 0;
-      spot.intensity = BEAM * level * glare;
-      bounce.intensity = lights ? (held_ === 'smg' || held_ === 'minigun' || held_ === 'rifle' ? 3 : 6.5) * flash : BOUNCE * level * glare * Math.min(1.5, 0.35 + Math.min(wall, 9) * 0.28) + (held ? 0.5 : 0);
+      spot.intensity = BEAM * level * glare * alive;
+      bounce.intensity = lights ? (held_ === 'smg' || held_ === 'minigun' || held_ === 'rifle' ? 3 : 6.5) * flash : BOUNCE * level * glare * alive * Math.min(1.5, 0.35 + Math.min(wall, 9) * 0.28) + (held ? 0.5 : 0);
       bounce.color.copy(lights || (held && !level) ? flare.copy(armColor(held_)).multiplyScalar(1 / 4.4) : seen);
       fill.value = 1.1 * level + 0.12;
       if (preset.shadows) spot.shadow.autoUpdate = level > 0;

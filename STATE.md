@@ -1,13 +1,12 @@
 # PAREMOVAL: state
 
-_Updated 2026-12-26 (scarier: new places, monsters, sounds, no freezes; version 0.11.0, merged at David's request)._
+_Updated 2026-12-26 (four far places, being toyed with; version 0.12.0, merged at David's request)._
 
 ## Where we are
 Live at https://davispiero.github.io/paremoval/ (published from main). **The live site has no multiplayer until the server is online.**
-New in 0.11.0: arcade, theatre and museum; ten monsters, seven of them new or redone (Foghorn, the Sister, Uncle Barnaby, the Rerun, the
-Exhibit, the Tunnel Dweller, the Withered Wendigo; the Mourner is gone); two of them take turns; they creep, cut you off and search better;
-new sirens, broadcasts, tape and silence; a real loading screen; hand-drawn doors; 15 new valuables.
-Before that: seven guns and seven artifacts (0.10.0), the ink look (0.9.0), real recordings, theme song, traps (0.8.0).
+New in 0.12.0: county fair, snow station, spaceship and underworld with Mister Jolly, the Yeti, the Stowaway and the Landlord; five contracts on the
+board; 20 new valuables; monsters that play with you (silences, knocks, steps, lamps, one behind you, chases only for show).
+Before that: arcade, theatre, museum and ten monsters (0.11.0), seven guns and seven artifacts (0.10.0), the ink look (0.9.0).
 
 ## Next
 1. David listens and plays: **nobody has heard the new sounds yet**, they were only measured.
@@ -19,7 +18,7 @@ Before that: seven guns and seven artifacts (0.10.0), the ink look (0.9.0), real
 7. Van ride with something to do.
 
 ## Open with David
-1. Is it scary now? Which sounds should go, and is the siren too loud or not loud enough?
+1. Is it scary now that they toy with you? Too many tricks, or too few? Which sounds should go, and is the siren too loud or not loud enough?
 2. Is the ink right at 100%, or should the normal be lighter? (Settings, Graphics, Ink strength.)
 3. Is it too dark anywhere?
 4. Is there a weak computer to try it on?
@@ -27,6 +26,8 @@ Before that: seven guns and seven artifacts (0.10.0), the ink look (0.9.0), real
 6. Do the two rules I made up work: looking at the Dweller brings it, and the Wendigo smells blood?
 
 ## Guesses (until David confirms)
+- 0.12.0: all four names and rules, every price, poster and tip. A trick every 20 to 46 s; a silence lasts 5.5 to 11 s and four in ten end in nothing;
+  a face behind you at most about every 70 s; one chase in three is only for show. The numbers are `TOY` in `shared/constants/game.js`.
 - 0.11.0: names (the Sister, Uncle Barnaby, the Rerun, the Exhibit). Stare at Barnaby 6.5 s and he comes anyway. Look at the Dweller 1.3 s and it comes.
   The Wendigo smells you from up to 26 m and runs up to 27% faster. The Sister lives in the hospital, one building in two. The Grub is 14% smaller. The arm
   in Barnaby's mouth holds prize tickets. Every price, poster and tip.
@@ -49,7 +50,7 @@ Before that: seven guns and seven artifacts (0.10.0), the ink look (0.9.0), real
 - Nobody new has played it. Gun balance is worked out on paper and by bots, not felt. Monster difficulty is tested by bots only.
 - Speed is measured on an M1 Max only, never on a weak computer.
 - Rebuilding a place still leaves about one small picture in memory. The new structure is drawn, not solid: rooms still have the same shapes underneath.
-- The whole game is a 29 MB download now, behind the loading screen.
+- The whole game is a 32 MB download now, behind the loading screen.
 - A single late frame still happens now and then; other programs on the computer make the measurements jump.
 - Multiplayer is tested on one computer, not over the internet. Setting traps and using artifacts other than the staff online have no check of their own.
 

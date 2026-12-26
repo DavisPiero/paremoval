@@ -148,9 +148,25 @@ export const HUNT = {
   patience: 6.5,         // s you can stare at the mascot before he comes anyway
   stared: 1.3,           // s of being looked at before the Dweller comes
   smell: 26,             // m from which the Wendigo smells somebody who is nearly dead
+  prints: 14,            // s your footprints last, for the Yeti
+  greed: 0.32,           // how much faster a full cart makes the Landlord
   aired: [8, 16],        // s the girl stays in the televisions between visits
   out: 17,               // s she can stand being outside
   reel: 1.8,             // s it staggers if you burst out in its face
+};
+
+// How they play with you between hunts. See shared/sim/toy.js. All in seconds, except chances.
+export const TOY = {
+  first: 24,             // before the first trick
+  every: [20, 46],       // between two of them
+  after: 14,             // left alone after a real chase
+  hush: [5.5, 11],       // how long a silence lasts
+  nothing: 0.42,         // chance that a silence ends in nothing at all
+  face: 0.36,            // chance that it ends with one of them behind you
+  booGap: 70,            // at least about this long between two of those
+  waits: 9,              // it stands there, waiting for you to turn round
+  scare: 0.75,           // you see it for this long
+  feint: 0.32,           // chance that a chase is only for show
 };
 
 export const LOOK = {

@@ -37,7 +37,7 @@ technical plan.
   is then never started. Every sound goes through `core/sound.js`, which respects it. M switches sound in the game. `?debug` (or F3) shows the
   performance panel. `?graphics=low|medium|high|ultra` picks the quality for this visit (otherwise the settings screen decides). `?level=yard` is the movement test space;
   `?seed=1234` goes straight into a building (the same number is always the same building),
-  `?site=house|hospital|construction|tunnel|arcade|theatre|museum|graveyard` picks the kind and `?danger=1..3` how hard. `?test` drops the need
+  `?site=house|hospital|construction|tunnel|arcade|theatre|museum|graveyard|fair|snow|ship|underworld` picks the kind and `?danger=1..3` how hard. `?test` drops the need
   for pointer lock and exposes `window.__game`; it also skips the waiting in vans and elevators (`&slow` keeps it). `?level=van` starts in the van. `?relic=staff` puts that artifact in the building (`none`: never one).
 - Benches (Node): `npm run bench` runs the movement bench, the level bench (500 of each kind of place),
   the job bench (whole contracts) and the sound bench.
@@ -45,7 +45,7 @@ technical plan.
   `node tools/level-bench.mjs --map 7` prints a map of building 7.
 - Pictures, saved to `review/`: `npm run tour` (every important moment; `npm run tour -- shop reach` for some), `npm run shot -- 7 --site=tunnel --room=4` (a place, or `hq`),
   `node tools/model-shot.mjs worker|monster|goods|arms|items [close]` (the models; `monster wendigo act` = how one moves), `icons` (slot pictures: run after changing a weapon model), `node tools/arms-shot.mjs [staff]` (in your hands), `faces` (every face), `moves [crouch,slide]` (film strips of the animations),
-  `node tools/film.mjs mantle|vault|cart|rip|trap|sprung` (film strips from the running game).
+  `node tools/film.mjs mantle|vault|cart|rip|trap|sprung|boo|booyeti|booship|boolord|booman|lamps` (film strips from the running game).
 - Smoke test (headless Chromium, no window, about a minute): `npm run smoke`. It loads the game,
   walks, jumps, slides, loads every kind of place, plays a whole job, checks the console for errors and saves `review/smoke.png`.
 - Freezes: `node tools/hitch-bench.mjs theatre medium 2 [--why]` plays the elevator, doors and a chase and lists late frames. Distrust one run.
@@ -79,13 +79,13 @@ technical plan.
   crouch, slide, mantle), `doors.js` (hinges), `physics.js` (loads Rapier), `math.js` (euler to quaternion, seeded random).
 - `shared/sim/weapons.js` (triggers, bolts, what artifacts do), `job.js` (stages, money, loot, health, hiding: owns the Sim), `interact.js` (what E does),
   `monsters.js` (how they find their way and hunt), `director.js` (when they
-  hold back, hint and rest), `carry.js` (things in the beam), `cart.js`.
+  hold back, hint and rest), `toy.js` (how they play with you: silences, lamps, the one behind you), `carry.js` (things in the beam), `cart.js`.
 - `shared/constants/game.js`: every movement and job number. `weapons.js`: guns and artifacts. `goods.js`: loot, shop, monsters, outfits. `shared/schemas/input.js`: input command.
 - `shared/levels/`: `generate.js` (rooms, doors), `furniture.js` (what goes where), `sites.js` (kinds of
-  place), `site-pieces.js` (their furniture), `hq.js`, `van.js`, `test-yard.js`.
+  place), `site-pieces.js` and `far-pieces.js` (their furniture), `hq.js`, `van.js`, `test-yard.js`.
 - `shared/net/protocol.js`: every message; raise `PROTOCOL` when it changes.
 - `server/`: `index.js` (sockets, codes, clock), `room.js` (one crew's job). `render.yaml` hosts it.
-- `tools/`: `build-sounds.mjs`, `build-theme.mjs`, `build-textures.mjs`, `sculpt.mjs` + `monster-shapes.mjs` (make what is in `client/public/`; sources go in CREDITS.md), `film.mjs`, `bots.mjs`, `net-bench.mjs`, `crew-shot.mjs`, `perf-bench.mjs`, `move-bench.mjs`, `level-bench.mjs`, `job-bench.mjs`, `sound-bench.mjs`, `model-shot.mjs`, `tour.mjs`, `smoke.mjs`, `shot.mjs`.
+- `tools/`: `build-sounds.mjs`, `build-theme.mjs`, `build-textures.mjs`, `sculpt.mjs` + `monster-shapes.mjs` + `far-monsters.mjs` (make what is in `client/public/`; sources go in CREDITS.md), `film.mjs`, `bots.mjs`, `net-bench.mjs`, `crew-shot.mjs`, `perf-bench.mjs`, `move-bench.mjs`, `level-bench.mjs`, `job-bench.mjs`, `sound-bench.mjs`, `model-shot.mjs`, `tour.mjs`, `smoke.mjs`, `shot.mjs`.
 
 ## Out of scope (unless David asks)
 Open world, driving, rendered outdoor scenery from the truck, cosmetics beyond colour,

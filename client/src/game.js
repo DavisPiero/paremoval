@@ -73,9 +73,9 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   // Everything that belongs to one place.
   function build() {
     const { sim } = session, { level } = sim;
-    const { scene, update, dispose, ground, paint, view, light } = (level.rooms ? buildBuildingScene : buildLevelScene)(level, preset, sim.leaves);
+    const { scene, update, dispose, ground, paint, view, dark, light } = (level.rooms ? buildBuildingScene : buildLevelScene)(level, preset, sim.leaves);
     return {
-      level, scene, update, dispose, ground, paint, view, light,
+      level, scene, update, dispose, ground, paint, view, dark, light,
       hands: createHands(scene, camera, preset),
       crew: session.code ? createCrew(scene, preset) : null,
       monsters: createMonsters(scene, preset, expected()), goods: createGoods(scene, preset), traps: createTraps(scene), shots: createShots(scene, preset), cart: createCart(scene, preset),
@@ -242,10 +242,10 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     // Hit: for a moment you can't look anywhere else.
     const m = face && list.find((x) => x.id === face.id);
     if (m && (face.time += dt) < face.long) {
-      const k = Math.sin(clamp01(face.time / face.long) ** 0.6 * Math.PI) * 0.92, d = Math.hypot(m.x - p.x, m.z - p.z), high = { grub: 0.45, foghorn: 2.1, mascot: 2.05, rerun: 1.55, exhibit: 1.75, dweller: 1.85, wendigo: 2.05 }[m.kind] || 1.75;
-      a.y = turn(a.y, Math.atan2(-(m.x - p.x), -(m.z - p.z)), k); a.x += (Math.atan2(m.y + high - p.y, Math.max(0.4, d)) - a.x) * k;
+      const k = Math.sin(clamp01(face.time / face.long) ** 0.6 * Math.PI) * 0.92, d = Math.hypot(m.x - p.x, m.z - p.z), at = place.monsters.face(m.id, spot), high = at ? at.y : m.y + 1.75, far = at ? Math.hypot(at.x - p.x, at.z - p.z) : d;
+      a.y = turn(a.y, Math.atan2(-(m.x - p.x), -(m.z - p.z)), k); a.x += (Math.atan2(high - p.y, Math.max(0.4, far)) - a.x) * k;
       a.z += (Math.random() - 0.5) * 0.09 * k; p.y += (Math.random() - 0.5) * 0.03 * k;
-      camera.fov -= 20 * k; camera.updateProjectionMatrix();
+      camera.fov -= (20 + (face.close || 0)) * k; camera.updateProjectionMatrix();
     } else face = null;
 
     const v = stations.view;
@@ -321,6 +321,11 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     place.monsters.update(dt, seenAs, (id) => place.traps.pull(id), camera.position);
     for (const e of news) {
       const [what, id, kind] = e, own = id === me, man = !own && place.crew?.men.get(id);
+      if (what === 'trick') { // they are only playing (shared/sim/toy.js)
+        if (kind === 'dark') { place.dark?.(...e[6]); const r = sim.level.rooms?.find((o) => o.id === e[6][0]); if (r && cur.x > r.x && cur.x < r.x + r.w && cur.z > r.z && cur.z < r.z + r.d) hands.falter(1.5); } // your own lamp too
+        if (kind === 'boo' && own) { face = { id: e[6], time: 0, long: 0.95, close: 14 }; scare = 1.4; }
+        continue;
+      }
       if (what === 'shot') { if (own) hands.fired(kind); place.shots.fire(kind, e[3], e[4], e[5], own ? (hands.hidden ? null : hands.muzzle) : man?.tip, own, sim); } else if (what === 'swing') { if (own) hands.fired(kind); else man?.swing(); } else if (what !== 'mask') place.shots.event(e, list);
     }
     place.shots.update(dt, list, hands.bounce);
@@ -335,7 +340,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     const hunted = list.some((m) => ['hunt', 'notice', 'reach', 'windup', 'charge', 'emerge'].includes(m.state));
     scare += (Math.max(fear * (hunted ? 1 : 0.4), grabbed >= 0 ? 1 : 0) - scare) * (1 - Math.exp(-5 * dt));
     target = findTarget(sim, view, list, me, others.map((o) => ({ id: o.id, name: o.name, x: o.state.x, y: o.state.y, z: o.state.z, free: !['hidden', 'down', 'pushing', 'carried', 'carrying'].some((k) => o.state[k]) && o.state.mode !== 'climb' })));
-    self.update(dt, cur, { holding: !!held, scared: list.some((m) => m.state !== 'trapped' && Math.hypot(m.x - cur.x, m.z - cur.z) < 9), gain: hud.money }, faces);
+    self.update(dt, cur, { holding: !!held, scared: list.some((m) => !['trapped', 'boo', 'creep'].includes(m.state) && Math.hypot(m.x - cur.x, m.z - cur.z) < 9), gain: hud.money }, faces);
     hud.update(dt, { view, me, cur, target, mate: cur.carrying ? others.filter((o) => o.state.carried).sort((a, b) => near_(a) - near_(b))[0]?.name : '', crew: session.crew, level: sim.level, off: !!stations.kind, reach: grabbed >= 0, slats: hidden && !glide, camera, slot: input.slot, scope: zoom > 0.6, hits: place.shots.hits, map: !!input.cursor || !!cur.dig });
 
     // In a locker your eyes get used to the dark, so you can watch what is out there.

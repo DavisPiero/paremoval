@@ -51,7 +51,7 @@ function hatching(rnd, size, angle) {
   return g.getImageData(0, 0, size, size).data;
 }
 
-const NAMES = ['plaster', 'peeling', 'wallpaper', 'stucco', 'panel', 'brick', 'oldbrick', 'paintbrick', 'mossbrick', 'tile', 'checker', 'lino', 'ward', 'concrete', 'garage', 'boards', 'parquet', 'wood', 'paintwood', 'metal', 'rust', 'tread', 'corrugated', 'fabric', 'carpet', 'leather', 'earth', 'soil', 'hedge'];
+const NAMES = ['plaster', 'peeling', 'wallpaper', 'stucco', 'panel', 'brick', 'oldbrick', 'paintbrick', 'mossbrick', 'tile', 'checker', 'lino', 'ward', 'concrete', 'garage', 'boards', 'parquet', 'wood', 'paintwood', 'metal', 'rust', 'tread', 'corrugated', 'fabric', 'carpet', 'leather', 'earth', 'soil', 'hedge', 'snow', 'ice', 'rock', 'straw'];
 // The doors are not a photograph: planks drawn by hand, stroke by stroke, with old damp in them.
 function drawnWood(size) {
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d', { willReadFrequently: true }), rnd = seededRandom(7003), n = 4; g.lineCap = 'round';

@@ -391,6 +391,8 @@ function furnish(room, doors, out, rng) {
       const [ax, az] = turn(q, u0, v0), [bx, bz] = turn(q, u1, v1);
       return { x0: x + Math.min(ax, bx), x1: x + Math.max(ax, bx), z0: z + Math.min(az, bz), z1: z + Math.max(az, bz) };
     };
+    // A building that is nearly full takes only what somebody can use.
+    if (out.boxes.length + piece.boxes.length > (piece.hides.length || piece.lockers || piece.climbs.length ? 885 : 820)) return false;
     const w = piece.w / 2, d = piece.d / 2, foot = rect(-w, w, -d, d);
     if (!inside(foot) || clear.some((r) => overlaps(foot, r)) || solid.some((r) => overlaps(foot, r, gap))) return false;
     const tall = Math.max(...piece.boxes.map((b) => b[4]));

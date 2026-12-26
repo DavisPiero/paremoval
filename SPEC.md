@@ -50,6 +50,11 @@ beating a monster and trapping it.
   **Uncle Barnaby** (arcade): only moves unseen, stands among harmless ones. **The Rerun** (theatre): climbs out of televisions; hiss is the warning.
   **The Exhibit** (museum): charges straight, turns badly. **The Tunnel Dweller** (tunnels, with the Grub): looking at its red eyes brings it.
   **The Withered Wendigo** (graveyard): smells blood, so the more hurt you are the worse it gets.
+- **Mister Jolly** (county fair): waits in the lockers; a tune from one means get away from it. **The Yeti** (snow station): follows your footprints until you climb onto something.
+  **The Stowaway** (spaceship): blind, hears everything; crouch or stand still. **The Landlord** (underworld): the fuller your cart, the faster he comes.
+- **They play with you** (David: the fear is psychological). Between hunts something picks on whoever is most alone: knocks, steps that walk when you walk,
+  a breath at your ear, a door, the lamps (yours too), and above all silence. Most silences end in nothing; some end with one of them behind you when you turn round.
+  Now and then a chase is only for show. Playing never hurts anybody: only hunting does.
 - The **Matron**'s wounds don't heal: first aid can't bring back health she took, until the job ends or you are knocked out (David). She tears the bandages off her face the first time she sees you (David).
 
 ## Movement (numbers in `shared/constants/game.js`, measured by `npm run bench`)
@@ -76,7 +81,7 @@ beating a monster and trapping it.
 - **Pen and ink** (David): heavy cross-hatching that thickens as the light falls, and drawn outlines round everything. Never removed, only
   turned down. Surfaces are halfway between photographed and hand-drawn. Muted colour, deep black beyond the lamp.
 - **A cheap old camera** (David): a very slight bulge and colour split. Has a switch.
-- **Eight places nobody can mix up:** arcade with glowing games, red plush theatre with televisions, museum of bones, panelled nicotine house, sick green hospital with a broken hung ceiling, bare-stud building site,
+- **Twelve places nobody can mix up:** county fair of striped canvas under a moon, snow station with drifts and an ice cave, ribbed spaceship with a nest, red rock underworld with coals and chains, arcade with glowing games, red plush theatre with televisions, museum of bones, panelled nicotine house, sick green hospital with a broken hung ceiling, bare-stud building site,
   black brick tunnels with rails, moonlit graveyard with iron railings.
 - Gritty "friendslop": near-dark, murky colour, scratchy surfaces, film grain. **The lamp
   on your suit is the main light.** Your hands hold a weapon, never a torch.
@@ -103,7 +108,7 @@ beating a monster and trapping it.
 | 1. Foundation | Walk, sprint, jump (done) |
 | 2. Parkour and buildings | Slide and climb through endless dark buildings (done) |
 | 3. Multiplayer | Four jiggly friends in one building (built; needs the server put online) |
-| 4. The job | Headquarters, contracts, eight kinds of place, loot, quota, monsters, catalyst, shop (done) |
+| 4. The job | Headquarters, contracts, twelve kinds of place, loot, quota, monsters, catalyst, shop (done) |
 | 5. The redo | New character, stations, elevator, cart, beam, trapping, fairer and scarier monsters, van ride, sound (built) |
 | 6. First playtest | Fix what confused or bored people |
 | 7. Voice | Talk to friends nearby |

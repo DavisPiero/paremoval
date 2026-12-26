@@ -1,5 +1,5 @@
 // Takes one picture of a building in headless Chromium (no window, muted).
-//   node tools/shot.mjs <seed|hq> [out.png] [--site=house|hospital|construction|tunnel|graveyard] [--danger=1..3]
+//   node tools/shot.mjs <seed|hq> [out.png] [--site=NAME (shared/levels/sites.js)] [--danger=1..3]
 //     [--graphics=low|medium|high] [--size=1280x720] [--turn=90] [--pitch=-10] [--at=x,y,z] [--room=3]
 // The default picture is review/shot-<seed>.png. --turn looks round by that many degrees.
 // --room stands in the middle of that room. Uses the real graphics chip.

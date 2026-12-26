@@ -228,7 +228,7 @@ class NetSession {
 
   snapshot({ n, t, me, p, d, m, i, c, w = [] }) {
     if (n !== this.view.no) return; // about somewhere we have left
-    for (const e of w) if (e[1] !== this.you || !['shot', 'swing', 'mask'].includes(e[0])) this.heard.push(['dig', 'rise'].includes(e[0]) && e[1] === this.you ? [e[0], ME, ...e.slice(2)] : e);
+    for (const e of w) if (e[1] !== this.you || !['shot', 'swing', 'mask'].includes(e[0])) this.heard.push(['dig', 'rise', 'trick'].includes(e[0]) && e[1] === this.you ? [e[0], ME, ...e.slice(2)] : e);
     this.monsterLog.push({ t, list: m.map(unpackMonster) });
     while (this.monsterLog.length > 30) this.monsterLog.shift();
     this.thingLog.push({ t, list: i, cart: c });

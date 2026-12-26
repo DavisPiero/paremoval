@@ -7,11 +7,12 @@ import { HUNT, TICK_DT } from '../constants/game.js';
 import { clearLine } from './interact.js';
 import { eyeOf } from './math.js';
 import { yieldTo } from './monsters.js';
+import { Toy } from './toy.js';
 
 const flat = (m, p) => Math.hypot(m.x - p.pos.x, m.z - p.pos.z);
 
 export class Director {
-  constructor(job, danger) { Object.assign(this, { job, calm: HUNT.calm[danger - 1], tension: 0, relief: 0, hint: 6, watch: 18 }); }
+  constructor(job, danger) { Object.assign(this, { job, calm: HUNT.calm[danger - 1], tension: 0, relief: 0, hint: 6, watch: 18 }); this.toy = new Toy(job); }
 
   prey() { const { sim, grid } = this.job; return [...sim.players.values()].filter((p) => !(p.out > 0) && !grid.inSafe(p.pos.x, p.pos.z)); }
   // They stop holding back: time is up, or somebody shot one.
@@ -46,6 +47,7 @@ export class Director {
   step() {
     const { job } = this, { monsters, rng } = job, prey = this.prey(), dt = TICK_DT;
     if (!monsters.length) return;
+    this.toy.step(); if (this.toy.hush) return; // nobody moves while it is quiet
     const free = monsters.filter((m) => m.state === 'roam' && !m.is.still);
     if (this.calm > 0) {
       if ((this.calm -= dt) <= 0) { this.calm = 1; this.wake(); return; }

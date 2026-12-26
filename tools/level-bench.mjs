@@ -11,8 +11,8 @@ import { generateLevel } from '../shared/levels/generate.js';
 import { climbRoute } from './bots.mjs';
 
 const SHELL = new Set(['floor', 'wall', 'ceiling', 'sky', 'trim']);
-const KINDS = new Set([...SHELL, 'wood', 'metal', 'fabric', 'ledge', 'crate', 'sheet', 'curtain', 'enamel', 'pole', 'concrete', 'sack', 'hazard', 'pipe', 'stone', 'earth', 'bark', 'door', 'game', 'game2', 'game3', 'iron', 'marquee', 'hidden', 'cabinet', 'frame', 'scenery', 'paper', 'bone', 'gilt', 'gilt2']);
-const SITE = (process.argv.find((a) => a.startsWith('--site=')) || '--site=house').slice(7); // house, hospital, construction, tunnel, arcade, theatre, museum, graveyard
+const KINDS = new Set([...SHELL, 'wood', 'metal', 'fabric', 'ledge', 'crate', 'sheet', 'curtain', 'enamel', 'pole', 'concrete', 'sack', 'hazard', 'pipe', 'stone', 'earth', 'bark', 'door', 'game', 'game2', 'game3', 'iron', 'marquee', 'hidden', 'stripe', 'horse', 'straw', 'glass', 'snow', 'ice', 'hull', 'hull2', 'glow', 'resin', 'egg', 'basalt', 'ember', 'hole', 'face', 'shoe', 'cabinet', 'frame', 'scenery', 'paper', 'bone', 'gilt', 'gilt2']);
+const SITE = (process.argv.find((a) => a.startsWith('--site=')) || '--site=house').slice(7); // house, hospital, construction, tunnel, arcade, theatre, museum, graveyard, fair, snow, ship, underworld
 const STAND = 2 * (PLAYER.halfHeight + PLAYER.radius);
 const CROUCH = 0.7;
 const REACH = 2.3; // m above your feet that a jump and a mantle reach

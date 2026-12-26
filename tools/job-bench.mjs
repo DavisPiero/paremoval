@@ -72,13 +72,13 @@ for (const site of SITE_IDS) {
     // In the first minutes, standing right next to one gets you nothing worse than a fright.
     const beside = job.grid.at(job.cells[Math.floor(job.cells.length / 2)]);
     p.pos = { x: beside[0], y: 0.02, z: beside[1] }; { const m = job.monsters[0]; m.x = p.pos.x + 1; m.z = p.pos.z; const full = p.health; for (let t = 0; t < 600; t++) tick(job, { forward: Math.sin(t / 9) > 0 ? 1 : -1 }); if (p.health < full) early++; }
-    job.mood.calm = 0;
+    job.mood.calm = 0; job.mood.toy.feint = () => false; // no chase only for show, this time
     // Standing in the open near it: it notices, chases, and gets you.
     const m = job.monsters[0]; m.be('roam'); m.goal = null; m.rest = 5; m.lit = 0;
     const spot = job.grid.at(job.cells.reduce((b, c) => { const [x, z] = job.grid.at(c), d = Math.abs(Math.hypot(x - m.x, z - m.z) - 4) + (job.grid.open(m.x, m.z, x, z) ? 0 : 50); return d < b[1] ? [c, d] : b; }, [0, 1e9])[0]);
     p.pos = { x: spot[0], y: 0.02, z: spot[1] };
     m.yaw = Math.atan2(-(p.pos.x - m.x), -(p.pos.z - m.z));
-    if (m.is.airs) { const s = job.sim.level.screens.find((o) => o.set && !job.grid.inSafe(o.front[0], o.front[2])), c = job.grid.at(job.cells.reduce((b, c) => { const [x, z] = job.grid.at(c), d = Math.abs(Math.hypot(x - s.front[0], z - s.front[2]) - 3); return d < b[1] ? [c, d] : b; }, [0, 1e9])[0]); p.pos = { x: c[0], y: 0.02, z: c[1] }; m.be('aired'); m.wait = 0; }
+    if (m.is.airs) { const s = (m.is.airs === 'lockers' ? job.sim.level.lockers : job.sim.level.screens.filter((o) => o.set)).find((o) => !job.grid.inSafe(o.front[0], o.front[2])), c = job.grid.at(job.cells.reduce((b, c) => { const [x, z] = job.grid.at(c), d = Math.abs(Math.hypot(x - s.front[0], z - s.front[2]) - 3); return d < b[1] ? [c, d] : b; }, [0, 1e9])[0]); p.pos = { x: c[0], y: 0.02, z: c[1] }; m.be('aired'); m.wait = 0; }
     let hunted = false; const full = p.health;
     for (let t = 0; t < (m.is.airs ? 1500 : 600) && p.health === full; t++) { const [bx] = [Math.sin(t / 8)]; tick(job, { forward: bx > 0 ? 1 : -1, sprint: true, yaw: Math.atan2(m.x - p.pos.x, m.z - p.pos.z) }); /* back turned: the Grub fears the lamp */ hunted ||= m.state === 'hunt'; }
     if (hunted) chased++; if (p.health < full) caughtYou++;
@@ -341,6 +341,73 @@ for (const kind of MONSTER_IDS) {
     job.dispose();
   }
   check('out of sight, it goes to where it last saw you', fooled >= tries - 1, `${fooled} of ${tries}`);
+}
+
+// The four from the far places, and what each of them minds.
+{
+  const start = (site, kind, seed = 4) => { const job = new Job(R, { seed, quick: true, start: { kind: 'site', site, seed } }), p = job.addPlayer('me', {}); for (let i = 0; i < 40; i++) tick(job); job.mood.calm = 0; job.mood.toy.next = 1e9; job.mood.hint = 1e9; job.monsters = [new Monster(1, kind, 0, 0, job.rng)]; return { job, p, m: job.monsters[0], v: job.view }; };
+  const cellNear = (job, x, z, from, to, open = true) => job.cells.map((c) => job.grid.at(c)).find(([a, b]) => { const d = Math.hypot(a - x, b - z); return d > from && d < to && (!open || job.grid.open(x, z, a, b)); });
+  { // Mister Jolly: hear the tune and walk away, and nothing comes out.
+    let left = 0, stayed = 0, sprung = 0; const n = 6;
+    for (let seed = 1; seed <= n; seed++) for (const go of [true, false]) {
+      const { job, p, m } = start('fair', 'clown', seed), l = job.sim.level.lockers.find((o) => !job.grid.inSafe(o.front[0], o.front[2])), at = cellNear(job, l.front[0], l.front[2], 2.2, 4.5);
+      const put = ([x, z]) => { p.pos = { x, y: 0.02, z }; p.vel = { x: 0, y: 0, z: 0 }; };
+      put(at); tick(job); m.wait = 0; tick(job); tick(job); if (m.state !== 'tune') { job.dispose(); continue; }
+      const s = job.sim.level.lockers[m.set], far = job.cells.map((c) => job.grid.at(c)).find(([a, b]) => Math.hypot(a - s.pos[0], b - s.pos[2]) > 16);
+      let out = false; for (let t = 0; t < 60 * 6; t++) { put(go && t > 60 ? far : at); tick(job); out ||= m.state === 'emerge'; }
+      if (go) { if (!out) left++; } else { stayed++; if (out) sprung++; } job.dispose();
+    }
+    check('Mister Jolly: walk away from the tune and the locker stays shut', left >= n - 1, `${left} of ${n}`); check('stay, and he springs out', sprung === stayed && stayed > 3, `${sprung} of ${stayed}`);
+  }
+  { // The Yeti reads the snow. Nothing is written up on a table.
+    const { job, p, m } = start('snow', 'yeti'), [x, z] = job.grid.at(job.cells[Math.floor(job.cells.length / 2)]), room = job.cells.map((c) => job.grid.at(c)).filter(([a, b]) => Math.hypot(a - x, b - z) < 5 && job.grid.open(x, z, a, b));
+    const far = job.cells.map((c) => job.grid.at(c)).find(([a, b]) => Math.hypot(a - x, b - z) > 18); Object.assign(m, { x: far[0], z: far[1] });
+    for (let i = 0; i < 12; i++) { const [a, b] = room[(i * 7) % room.length]; p.pos = { x: a, y: 0.02, z: b }; p.vel = { x: 0, y: 0, z: 0 }; tick(job); tick(job); }
+    const down = m.trail.get('me').length; for (let i = 0; i < 12; i++) { const [a, b] = room[(i * 5) % room.length]; p.pos = { x: a, y: 1.1, z: b }; p.vel = { x: 0, y: 0, z: 0 }; tick(job); }
+    check('the Yeti: you leave prints, but not up on things', down > 4 && m.trail.get('me').length === down, `${down} prints`); job.dispose();
+  }
+  { // The Stowaway is blind. Standing still in front of it is safe; running is not.
+    const seen = {}; for (const [how, input] of [['still', {}], ['crouched', { forward: 1, crouch: true }], ['running', { forward: 1, sprint: true }]]) {
+      const { job, p, m } = start('ship', 'stowaway'), at = job.cells.map((c) => job.grid.at(c)).find(([a, b]) => cellNear(job, a, b, 4.5, 5.5)), b = cellNear(job, at[0], at[1], 4.5, 5.5); seen[how] = false;
+      for (let t = 0; t < 180; t++) { Object.assign(m, { x: at[0], z: at[1] }); m.yaw = Math.atan2(-(b[0] - at[0]), -(b[1] - at[1])); if (t % 12 === 0) { p.pos = { x: b[0], y: 0.02, z: b[1] }; } tick(job, input); seen[how] ||= ['notice', 'hunt'].includes(m.state); } job.dispose();
+    }
+    check('the Stowaway: blind to who keeps still or creeps', !seen.still && !seen.crouched); check('but it hears you run', seen.running);
+  }
+  { // The Landlord: the fuller the cart, the faster.
+    const pace = (full) => { const { job, p, m, v } = start('underworld', 'landlord'); if (full) v.items.slice(0, 8).forEach((i, k) => { i.slot = k; }); let best = 0; const from = job.cells.map((c) => job.grid.at(c)).find(([a, b]) => cellNear(job, a, b, 7, 9)), to = cellNear(job, from[0], from[1], 7, 9); Object.assign(m, { x: from[0], z: from[1] }); m.be('hunt'); m.target = 'me'; m.sees = true; m.sawAt = job.sim.tick; m.last = to; for (let t = 0; t < 60; t++) { p.pos = { x: to[0], y: 0.02, z: to[1] }; p.health = 100; tick(job); best = Math.max(best, m.speed); } job.dispose(); return best; };
+    const empty = pace(false), full = pace(true); check('the Landlord: the fuller the cart, the faster he comes', full > empty * 1.15, `${empty.toFixed(1)}, ${full.toFixed(1)} m/s`);
+  }
+}
+
+// They play with you. It must happen, never hurt, never be seen to arrive, and always end.
+{
+  const count = {}; let hurt = 0, stuck = 0, popped = 0, boos = 0, minutes = 0;
+  for (const [n, site] of ['house', 'hospital', 'tunnel', 'snow', 'ship', 'underworld'].entries()) {
+    const job = new Job(R, { seed: 20 + n, quick: true, start: { kind: 'site', site, seed: 20 + n } }), p = job.addPlayer('me', {}), was = new Map(), since = new Map(); for (let i = 0; i < 40; i++) tick(job); job.mood.calm = 0;
+    const open = job.cells.map((c) => job.grid.at(c)).find(([a, b]) => !job.grid.inSafe(a, b) && [2, 3].every((d) => job.grid.open(a, b, a + d, b) && job.grid.open(a, b, a - d, b) && !job.grid.g[job.grid.cell(a + d, b)] && !job.grid.g[job.grid.cell(a - d, b)])) || job.grid.at(job.cells[0]);
+    let yaw = 0, turn = 0;
+    for (let t = 0; t < 60 * 240; t++) {
+      if (t % 500 === 0) yaw += 1.9; if (turn > 0 && --turn < 20) yaw += Math.PI / 20;
+      // Stands about, turning now and then, and round when something breathes in its ear. Real hunts are sent away: only the playing is measured.
+      p.pos = { x: open[0], y: 0.02, z: open[1] }; p.vel = { x: 0, y: 0, z: 0 }; const before = p.health; tick(job, { yaw });
+      for (const [what, , trick] of job.arsenal.news) if (what === 'trick') { count[trick] = (count[trick] || 0) + 1; if (trick === 'ear') turn = 40; } job.arsenal.news.length = 0;
+      for (const m of job.monsters) {
+        const play = ['boo', 'scare', 'gone', 'taunt'].includes(m.state); if (play && p.health < before) hurt++;
+        if (m.state === 'boo' && was.get(m) === 'gone') { boos++; const dx = m.x - p.pos.x, dz = m.z - p.pos.z; if ((dx * -Math.sin(p.yaw) + dz * -Math.cos(p.yaw)) / Math.hypot(dx, dz) > 0.35) popped++; }
+        since.set(m, play ? (since.get(m) || 0) + 1 : 0); if (since.get(m) > 60 * 14) { stuck++; since.set(m, 0); }
+        was.set(m, m.state); if (['notice', 'hunt', 'creep', 'windup', 'charge', 'gloat', 'reach'].includes(m.state)) { m.be('roam'); m.target = null; m.sees = false; m.goal = null; [m.x, m.z] = job.somewhere(); }
+      }
+      p.health = 100; job.mood.toy.next = Math.min(job.mood.toy.next, 5);
+    }
+    minutes += 4; job.dispose();
+  }
+  check('they play tricks on you', Object.keys(count).length >= 6 && count.hush > 3, Object.entries(count).map(([k, c]) => `${k} ${c}`).join(', '));
+  check('now and then one stands behind you', boos >= 3 && count.boo >= 2, `${boos} times in ${minutes} minutes`); check('nobody ever sees it arrive', popped === 0, popped); check('and it never hurts, and always ends', !hurt && !stuck, `${hurt}, ${stuck}`);
+  // A chase only for show.
+  const job = new Job(R, { seed: 3, quick: true, start: { kind: 'site', site: 'house', seed: 3 } }), p = job.addPlayer('me', {}), seen = []; for (let i = 0; i < 40; i++) tick(job); job.mood.calm = 0;
+  const m = job.monsters[0], at = job.cells.map((c) => job.grid.at(c)).find(([a, b]) => { const d = Math.hypot(a - m.x, b - m.z); return d > 4 && d < 6 && job.grid.open(m.x, m.z, a, b); }); m.be('hunt'); m.target = 'me'; m.sees = true; m.sawAt = job.sim.tick; m.last = at; m.feint = true;
+  for (let t = 0; t < 240; t++) { p.pos = { x: at[0], y: 0.02, z: at[1] }; p.vel = { x: 0, y: 0, z: 0 }; tick(job); if (seen.at(-1) !== m.state) seen.push(m.state); }
+  check('sometimes it only wanted to look at you', seen.includes('taunt') && seen.includes('flee') && p.health === 100, seen.join(' ')); job.dispose();
 }
 
 // The cart: a bot pushes it from the far side of the building to the elevator.

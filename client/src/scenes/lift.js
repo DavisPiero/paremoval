@@ -12,7 +12,8 @@ import { rounded, smooth } from './parts.js';
 const STYLES = {
   house: { gate: 0xb88a3c, trim: 0x6a4426, wall: '#4a3226', name: 'SERVICE LIFT' }, hospital: { gate: 0xc6d0bc, trim: 0x7f9a8c, wall: '#56645c', name: 'BED LIFT' },
   construction: { gate: 0xd8a424, trim: 0x3a3f45, wall: '#6a655a', name: 'HOIST' }, tunnel: { gate: 0x8a5a34, trim: 0x4a3626, wall: '#3c3028', name: 'MINE CAGE' },
-  arcade: { gate: 0xb04a78, trim: 0x3c2c4c, wall: '#3c3048', name: 'STAFF LIFT' }, theatre: { gate: 0xb8903c, trim: 0x5c2420, wall: '#4a2c24', name: 'STAGE LIFT' }, museum: { gate: 0x9c8858, trim: 0x4c4438, wall: '#4c5048', name: 'GOODS LIFT' }, graveyard: { gate: 0x3a4444, trim: 0x59645f, wall: '#3a443c', name: 'CRYPT LIFT' },
+  arcade: { gate: 0xb04a78, trim: 0x3c2c4c, wall: '#3c3048', name: 'STAFF LIFT' }, theatre: { gate: 0xb8903c, trim: 0x5c2420, wall: '#4a2c24', name: 'STAGE LIFT' }, museum: { gate: 0x9c8858, trim: 0x4c4438, wall: '#4c5048', name: 'GOODS LIFT' }, fair: { gate: 0xc09838, trim: 0x8c2c2c, wall: '#5c3428', name: 'RIDE ENTRANCE' }, snow: { gate: 0x9cacb4, trim: 0x8c5438, wall: '#4c5c68', name: 'ICE SHAFT' }, ship: { gate: 0x6c7c80, trim: 0x2c3436, wall: '#242c2e', name: 'AIRLOCK 3' }, underworld: { gate: 0x4c3430, trim: 0x74302a, wall: '#3c1c18', name: 'DOWN' },
+  graveyard: { gate: 0x3a4444, trim: 0x59645f, wall: '#3a443c', name: 'CRYPT LIFT' },
 };
 const rod = (c, a, b, r) => { const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b), d = to.clone().sub(from), g = new THREE.CylinderGeometry(r, r, d.length(), 8); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); return smooth(g, c, from.add(to).multiplyScalar(0.5).toArray()); };
 
