@@ -14,6 +14,8 @@ const MOST = 160, DOTS = 420, PUFFS = 48;
 const LOOK = { pistol: [0.03, 2.4, 9], smg: [0.02, 1.8, 5], shotgun: [0.022, 1.5, 5], deagle: [0.046, 3.2, 18], rifle: [0.023, 3.2, 7], sniper: [0.042, 11, 26], minigun: [0.02, 2.4, 4] };
 const rnd = (k = 1) => (Math.random() - 0.5) * 2 * k, Z = new THREE.Vector3(0, 0, 1);
 
+const trapShell = () => mergeGeometries(closed().map((g) => { g.setIndex(null); return g; })).translate(0, -0.22, 0);
+
 export function createShots(scene, preset) {
   const many = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; scene.add(m); return m; };
   const add = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false };
@@ -56,6 +58,19 @@ export function createShots(scene, preset) {
   return {
     hits: 0, // counts up when a bolt of yours lands on a monster, for the crosshair
     get flying() { return flying; },
+    // Draws one of everything, too small to see, so that the graphics chip has met it all before
+    // the first shot: otherwise that shot stops the game for half a second. Returns how to undo it.
+    warm(camera) {
+      const all = new THREE.Group(), some = [cores, halos, puffs]; shell ||= trapShell();
+      all.add(new THREE.Mesh(orb, hot), new THREE.Mesh(orb, pale), new THREE.Mesh(shell, mats.solid), makeArm('nail', mats).root, makeArm('staff', mats).root);
+      hole(0, 0, 0.6); all.add(holes.pop().g);
+      all.position.set(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position); all.scale.setScalar(0.002); scene.add(all);
+      all.traverse((o) => { o.frustumCulled = false; });
+      for (const m of some) { m.count = 1; m.setMatrixAt(0, M.makeScale(0.001, 0.001, 0.001).setPosition(all.position)); m.instanceMatrix.needsUpdate = true; }
+      cloud.visible = true;
+      for (const b of blasts) { b.visible = true; b.frustumCulled = false; b.scale.setScalar(0.001); b.position.copy(all.position); }
+      return () => { all.removeFromParent(); for (const m of some) m.count = 0; for (const b of blasts) { b.visible = false; b.frustumCulled = true; } };
+    },
     // A shot leaves. eye, gaze: where the rules fly it from. muzzle: where it seems to come from.
     fire(kind, n, eye, gaze, muzzle, mine, sim) {
       const from = new THREE.Vector3(eye.x, eye.y, eye.z), arm = ARMS[kind];
@@ -64,7 +79,7 @@ export function createShots(scene, preset) {
         b.wall = b.far < arm.far - 0.01;
         if (kind === 'staff') { b.mesh = new THREE.Group(); b.mesh.add(new THREE.Mesh(orb, hot), new THREE.Mesh(orb, pale)); b.mesh.children[1].scale.setScalar(0.55); }
         if (kind === 'nail') b.mesh = makeArm('nail', mats).root;
-        if (kind === 'launcher') { shell ||= mergeGeometries(closed().map((g) => { g.setIndex(null); return g; })).translate(0, -0.22, 0); b.mesh = new THREE.Mesh(shell, mats.solid); }
+        if (kind === 'launcher') { shell ||= trapShell(); b.mesh = new THREE.Mesh(shell, mats.solid); }
         if (b.mesh) { b.mesh.position.copy(muzzle || from); scene.add(b.mesh); }
         if (flying.length < MOST) flying.push(b);
       }

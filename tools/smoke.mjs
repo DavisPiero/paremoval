@@ -161,7 +161,11 @@ try {
   await press([-4.2, 0, -0.2], [-5.6, 1.2, -0.2], 'open:shop');
   await is(() => window.__game.station === 'shop' && document.querySelector('#station .buy'));
   await job.locator('#station .buy').click();
-  ok(await is(() => window.__game.view().up.battery === 1 && window.__game.view().money < 2000), 'the shop sells a battery');
+  ok(await is(() => window.__game.view().guns.includes('smg') && window.__game.view().money === 1550), 'the shop sells an SMG');
+  await job.locator('#station .tab').nth(1).click();
+  await is(() => /[Bb]attery/.test(document.querySelector('#station .plate:not(.tab)')?.textContent || document.querySelector('#station').textContent));
+  await job.locator('#station .buy').click();
+  ok(await is(() => window.__game.view().up.battery === 1 && window.__game.view().money < 1550), 'and a battery');
   await job.keyboard.press('KeyE'); await closed();
   await press([11.8, 0, 0], [13.28, 1.3, 0], 'open:locker');
   await is(() => window.__game.station === 'locker' && document.querySelectorAll('#station .tile').length === 8);
@@ -170,12 +174,21 @@ try {
   await is(() => /Antenna/.test(document.querySelector('#station .tile').textContent));
   await job.locator('#station .tile').nth(5).click();
   ok(await is(() => { const o = window.__game.view().crew.me.outfit; return o.color === 3 && o.hat === 5; }), 'the locker changes suit and hat');
+  const packed = () => job.evaluate(() => (window.__game.view().crew.me.load || []).includes('smg'));
+  await job.locator('#station .tab').nth(2).click(); await job.waitForTimeout(300);
+  const was = await packed(); await job.locator('#station .tile', { hasText: 'SMG' }).click(); await job.waitForTimeout(300);
+  ok(was !== await packed(), 'and packs or leaves a weapon');
+  if (!await packed()) { await job.locator('#station .tile', { hasText: 'SMG' }).click(); await job.waitForTimeout(300); }
   await job.locator('#station .back').click();
   ok(await closed(), 'the back button closes it');
 
   await press([3.9, 0, 4.7], [3.9, 1.4, 6.33], 'go');
   ok(await is(() => window.__game.view().stage.kind === 'site' && !window.__game.busy, null, 30000), 'the van drives to the job');
   ok(await is(() => window.__game.view().site.lift.phase === 'open'), 'the elevator comes down and opens');
+  ok(await is(() => window.__game.view().crew.me.bag.includes('smg')), 'the SMG came along');
+  await job.keyboard.press('Digit2'); await job.waitForTimeout(500); await job.mouse.down();
+  ok(await is(() => window.__game.state().arm === 'smg' && window.__game.state().battery < 147), 'and 2 takes it in hand, and it fires');
+  await job.mouse.up();
   const plan = await job.evaluate(() => {
     const g = window.__game, j = g.session.job, l = g.level.lockers[0], [it, two] = j.view.items.filter((i) => i.value);
     j.monsters.length = 1;

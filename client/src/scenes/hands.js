@@ -160,6 +160,7 @@ export function createHands(scene, camera, preset) {
     group, bounce, muzzle, jolt: 0, // muzzle: where your shots leave, in the world. jolt: what a shot does to your head
     get kind() { return held_; },
     // You fired. The gun answers at once.
+    warm() { star.visible = true; star.scale.setScalar(0.001); star.frustumCulled = false; }, // see shots.warm
     fired(kind) { const k = KICK[kind] || KICK.pistol; back = Math.min(0.2, Math.max(-0.26, back + k[0])); rise += k[1]; this.jolt = Math.min(0.07, this.jolt + k[2]); if (SWING[kind]) { swing_ = 0; side_ = -side_; } else if (kind !== 'nail' && kind !== 'mask') flash = 1; },
     dress(c) { if (c !== color) { color = c; suit.color.setHex(COLORS[c]); } }, // which suit you wear
     get on() { return on; },

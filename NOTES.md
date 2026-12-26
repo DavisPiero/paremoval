@@ -1,10 +1,11 @@
-# Hand-off (2026-12-26, visual overhaul)
+# Hand-off (2026-12-26, weapons)
 
-Done and merged: everything in STATE.md under "New in 0.9.0".
+Done and merged: everything in STATE.md under "New in 0.10.0".
 
-- A second session works on weapons in `../Paremoval-weapons` (branch `weapons`). It merges main into its own branch.
-- The look lives in: `gi.js` (HATCH), `post.js` (outlines, lens, smoothing), `looks.js` (colours, dark, fog per place), `dressing.js` (structure, litter, stains), `tools/build-textures.mjs` (inked textures).
-- Keep the hatching. Muted colours. David wants it stylised and smooth-running, not realistic.
-- Compare speed only with `tools/ab-bench.mjs`; never trust a single run on this Mac.
-- Not done from the brief: compressed textures on the graphics chip, visible light beams, solid new architecture, story props that stand up (wheelchairs, the laid table).
+- Numbers: `shared/constants/weapons.js`. Rules: `shared/sim/weapons.js`. Models: `scenes/arms.js`. Bolts, blasts, holes: `scenes/shots.js`. Drill map: `ui/map.js`.
+- A new gun or artifact needs: an entry in weapons.js, a model in BUILD (arms.js), a sound in SHOT (foley.js), a picture (`node tools/model-shot.mjs icons`).
+- `shots.warm()` draws one of everything behind the black cover. Without it the first shot froze the game for over half a second. Anything new that appears on firing belongs in there.
+- Pictures: `node tools/arms-shot.mjs [staff,...]` in your hands, `npm run crew` in a friend's.
+- Project Realism is scrapped (David). Keep the hatching. Green is only for health and screens. Artifacts are black, white and purple.
+- Compare speed only with `tools/ab-bench.mjs`.
 - A `vite --open` process on this machine is David's own game: leave it.

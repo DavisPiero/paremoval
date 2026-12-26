@@ -38,13 +38,13 @@ technical plan.
   performance panel. `?graphics=low|medium|high|ultra` picks the quality for this visit (otherwise the settings screen decides). `?level=yard` is the movement test space;
   `?seed=1234` goes straight into a building (the same number is always the same building),
   `?site=house|hospital|construction|tunnel|graveyard` picks the kind and `?danger=1..3` how hard. `?test` drops the need
-  for pointer lock and exposes `window.__game`; it also skips the waiting in vans and elevators (`&slow` keeps it). `?level=van` starts in the van.
+  for pointer lock and exposes `window.__game`; it also skips the waiting in vans and elevators (`&slow` keeps it). `?level=van` starts in the van. `?relic=staff` puts that artifact in the building (`none`: never one).
 - Benches (Node): `npm run bench` runs the movement bench, the level bench (500 of each kind of place),
   the job bench (whole contracts) and the sound bench.
   Run it after touching `shared/constants/game.js`, `shared/sim/` or `shared/levels/`.
   `node tools/level-bench.mjs --map 7` prints a map of building 7.
 - Pictures, saved to `review/`: `npm run tour` (every important moment; `npm run tour -- shop reach` for some), `npm run shot -- 7 --site=tunnel --room=4` (a place, or `hq`),
-  `node tools/model-shot.mjs worker|monster|goods [close]` (the models), `faces` (every face), `moves [crouch,slide]` (film strips of the animations),
+  `node tools/model-shot.mjs worker|monster|goods|arms|items [close]` (the models), `icons` (slot pictures: run after changing a weapon model), `node tools/arms-shot.mjs [staff]` (in your hands), `faces` (every face), `moves [crouch,slide]` (film strips of the animations),
   `node tools/film.mjs mantle|vault|cart|rip|trap|sprung` (film strips from the running game).
 - Smoke test (headless Chromium, no window, about a minute): `npm run smoke`. It loads the game,
   walks, jumps, slides, loads every kind of place, plays a whole job, checks the console for errors and saves `review/smoke.png`.
@@ -68,18 +68,18 @@ technical plan.
 - `client/src/net/`: `solo-session.js`, `net-session.js` (prediction, corrections, friends' positions).
 - `client/src/input/input.js`: keys and mouse to input commands, pointer lock.
 - `client/src/scenes/`: `building-scene.js` (draws generated buildings), `fittings.js` (its details), `textures.js`, `gi.js` + `gi-worker.js` (bounced light and the pencil hatching: every material goes through `lit()`),
-  `looks.js` (colours, light and fog per place), `hands.js` (your hands, suit lamp, zapper), `zapper.js`,
+  `looks.js` (colours, light and fog per place), `hands.js` (your hands, suit lamp, what you hold), `arms.js` (models of all guns and artifacts), `shots.js` (bolts, fire, sparks, holes),
   `test-scene.js` (the yard), `doors.js`, `dressing.js` (what makes each place itself: panelling, vaults, studs, railings, litter, stains; drawn only, never solid), `visibility.js` (which rooms are in view), `worker.js` (the character and how it moves), `face.js` (the display on its helmet),
   `crew.js` (friends), `monsters.js`, `goods.js` (loot), `trap.js` + `trap-parts.js` (traps, set or at work), `front.js` (the scene behind the menu), `cart.js`, `hq.js` (board, shop, locker, van),
   `lift.js` (elevator), `ride.js` (van ride), `grab.js` (the hand in the locker), `panel.js` (anything with writing),
-  `bolt.js` (zapper), `beam.js` (carrying), `parts.js` (model helper).
-- `client/src/ui/`: `menu.js`, `settings.js` (the settings screen), `hud.js` (all text over the game), `stations.js` (the three screens at headquarters), `icons.js`, `perf.js` (F3 panel), `style.css`.
+  `beam.js` (carrying), `parts.js` (model helper).
+- `client/src/ui/`: `menu.js`, `settings.js` (the settings screen), `hud.js` (all text over the game), `stations.js` (the three screens at headquarters), `map.js` (the drill's map), `icons.js`, `perf.js` (F3 panel), `style.css`.
 - `shared/sim/`: `sim.js` (world, players, step), `player-move.js` (walk, sprint, jump,
   crouch, slide, mantle), `doors.js` (hinges), `physics.js` (loads Rapier), `math.js` (euler to quaternion, seeded random).
-- `shared/sim/job.js` (stages, money, loot, health, hiding: owns the Sim), `interact.js` (what E does),
+- `shared/sim/weapons.js` (triggers, bolts, what artifacts do), `job.js` (stages, money, loot, health, hiding: owns the Sim), `interact.js` (what E does),
   `monsters.js` (how they find their way and hunt), `director.js` (when they
   hold back, hint and rest), `carry.js` (things in the beam), `cart.js`.
-- `shared/constants/game.js`: every movement and job number. `goods.js`: loot, shop, monsters, outfits. `shared/schemas/input.js`: input command.
+- `shared/constants/game.js`: every movement and job number. `weapons.js`: guns and artifacts. `goods.js`: loot, shop, monsters, outfits. `shared/schemas/input.js`: input command.
 - `shared/levels/`: `generate.js` (rooms, doors), `furniture.js` (what goes where), `sites.js` (kinds of
   place), `site-pieces.js` (their furniture), `hq.js`, `van.js`, `test-yard.js`.
 - `shared/net/protocol.js`: every message; raise `PROTOCOL` when it changes.

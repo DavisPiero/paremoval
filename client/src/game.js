@@ -239,6 +239,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     camera.updateMatrixWorld();
   }
 
+  let fresh = true; // nothing of this place has been drawn yet
   function render(alpha, dt) {
     time += dt;
     if (moved && !fading) { // to black first, build once nothing can be seen
@@ -247,7 +248,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     if (moved) {
       if ((fading -= dt) > 0) return;
       moved = false; arrive();
-      renderer.compile(place.scene, camera);
+      renderer.compile(place.scene, camera); fresh = true;
       fading = FADE; hud.cover(false);
     } else if (fading && !(fading = Math.max(0, fading - dt))) input.still = !!stations.kind;
     session.refresh();
@@ -326,7 +327,9 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     // In a locker your eyes get used to the dark, so you can watch what is out there.
     renderer.toneMappingExposure += ((grabbed >= 0 ? 3 : hidden && !glide ? 32 : 1) - renderer.toneMappingExposure) * (1 - Math.exp(-(hidden && grabbed < 0 ? 2.5 : 8) * dt));
     renderer.info.reset();
+    const undo = fresh && place.shots.warm(camera); if (fresh) hands.warm(); // the first picture of a place is still behind black
     post.render(place.scene, camera, time, Math.max(scare, hud.hurt, out ? 0.8 : 0));
+    if (fresh) { fresh = false; undo(); }
     adaptive.frame(dt);
     perf.frame(dt, renderer,
       `pos     ${cur.x.toFixed(1)} ${cur.y.toFixed(2)} ${cur.z.toFixed(1)}\n` +

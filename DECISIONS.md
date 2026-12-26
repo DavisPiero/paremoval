@@ -88,3 +88,10 @@ One line each: date, decision, reason.
 - 2026-12-26: Edges are smoothed in the last pass instead of with real antialiasing, and outlines come from depth there. High and Ultra became 3 to 4 times faster than 0.8.0.
 - 2026-12-26: What sets the places apart (dressing.js) is only drawn, so it is flat, very low or overhead. Layouts, routes and rules did not change.
 - 2026-12-26: Speed is compared with old and new taking turns (ab-bench). Single runs were wrong by up to eight times while other programs were busy.
+- 2026-12-26: Project Realism is scrapped (David).
+- 2026-12-26: Company guns have real names (David). They share one battery, so a bigger gun is a choice, not just better.
+- 2026-12-26: Artifacts: mask, nail, staff, bone, trap launcher, horn hammer, drill (David; the coin was dropped). At most one in a building, often none, gone when you leave. Black, white and purple only.
+- 2026-12-26: Five slots (David). An artifact takes one, so packing five guns has a price.
+- 2026-12-26: Bolts are flown by the rules and drawn separately along the same line; only the trigger is predicted, so a shot never waits for the server. `PROTOCOL` is 7.
+- 2026-12-26: Traps are ember and white-hot instead of green (David). Green is for health and screens.
+- 2026-12-26: Weapons light the room with the lamp's bounce light, not lights of their own: an extra light costs frames even when unused.

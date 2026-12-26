@@ -19,17 +19,25 @@ beating a monster and trapping it.
 
 ## A mission
 1. **Headquarters:** three stations, each with its own screen: contract board, shop, and your
-   locker in a side room (suits and hats). The van waits behind the garage door.
+   locker in a side room (suits, hats, and which guns you pack). The van waits behind the garage door.
 2. **Van ride:** you stand in the back while it bumps along. Skip it with E when everyone is ready.
 3. **The elevator** takes you down, and is the only way out. The first room is safe.
-4. **The site:** hold things in the zapper's beam (one at a time, they lag and swing), or fill the
+4. **The site:** hold things in the beam (one at a time, they lag and swing), or fill the
    **cart**. **Q throws** what you carry, further the longer you hold it; heavy things fly less. For the first minutes the monsters keep away. Then they hunt.
    **Friends too:** pick one up with E, throw them with Q. They can look round and shoot, and jump to wriggle free. Landing never hurts. Shut doors stop anything carried or thrown.
-5. **Monsters (optional, good money):** three **traps** each. Stun a monster with the zapper and press E: the trap
+5. **Monsters (optional, good money):** three **traps** each. Stun a monster with whatever you shoot or swing and press E: the trap
    bites, folds up round it into a sealed catalyst, and you carry it out. Or set one anywhere with **T**, with loot beside it
    as bait: a monster that walks in is stunned and an alarm calls you, but that trap is spent, so bring another.
 6. **Extract:** get the quota into the elevator and pull the lever. It is loud and takes ten
    seconds. Anyone left behind costs money. The van home shows your payslip.
+
+## Weapons
+- **Five slots.** Company guns are bought, last for ever and fire bolts of beam from one shared battery: pistol, SMG, shotgun,
+  deagle, assault rifle, sniper rifle, minigun. They stun; only a trap wins. Friends get shoved, never hurt.
+- **Artifacts** are found: one in a building at most, often none, and gone when you leave. "Ancient energy detected" tells you there is one.
+  Staff (purple fire), Bone (hit and throw), Long Nail (pins what somebody looks at), Mask (they take you for one of them),
+  Trap Launcher, Horn Hammer (deafens), Drill (pick a spot on the map, come up there). Black, white and purple.
+- Guns are orange and worn yellow. Green is only for health and screens.
 
 ## Monsters
 - They never know where you are. They see, hear and search. A director only hints at a rough area,
@@ -65,7 +73,7 @@ beating a monster and trapping it.
 - **Five places nobody can mix up:** panelled nicotine house, sick green hospital with a broken hung ceiling, bare-stud building site,
   black brick tunnels with rails, moonlit graveyard with iron railings.
 - Gritty "friendslop": near-dark, murky colour, scratchy surfaces, film grain. **The lamp
-  on your suit is the main light.** Your hands hold the zapper, never a torch.
+  on your suit is the main light.** Your hands hold a weapon, never a torch.
 - **The character:** a round, plain hazmat suit with two air bottles and a bobbing pink antenna. The front of
   the helmet is a pixel display whose face reacts like a virtual pet. To crouch he sucks his body into the helmet. **No human head, ever** (David). Suit colour and hat are chosen in the locker.
 - **Pencil cross-hatching** lies over everything. It is the look of the game (David): never remove it.

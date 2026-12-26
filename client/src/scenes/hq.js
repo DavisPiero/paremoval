@@ -173,7 +173,7 @@ export function createHq(level, scene, preset) {
   return {
     papers: papers.map((p) => p.p.mesh),
     // What a screen wants shown: a station (or null), the shop item, the paper under the mouse.
-    show(s, id = item, over = -1) { if (id !== item || s !== station) spin = 0.35; station = s; item = id; hover = over; }, // a new one is shown side on first
+    show(s, id = item, over = -1) { if (id !== item || s !== station) spin = -0.35; station = s; item = id; hover = over; }, // a new one is shown side on first
     turn(by) { spin += by; },
     update(dt, view, me, camera) {
       time += dt;
@@ -188,7 +188,7 @@ export function createHq(level, scene, preset) {
       where.set(view.chosen < 0 ? ['PICK A CONTRACT FIRST', false] : [`NEXT STOP: ${SITES[view.contracts[view.chosen].site].name.toUpperCase()}`, true]);
 
       const id = station === 'shop' ? item : ids[Math.floor(time / 6) % ids.length];
-      spin += dt * 0.6;
+      spin += dt * (station === 'shop' ? 0.22 : 0.6);
       for (const k of Object.keys(shown)) { shown[k].visible = k === id; shown[k].rotation.y = spin; }
       table.rotation.y = spin;
       // The keeper looks at whoever comes near.
