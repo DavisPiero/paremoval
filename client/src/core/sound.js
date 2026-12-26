@@ -19,6 +19,10 @@ function createSound(muted) {
   const buffers = {}, loops = new Map(), ear = { x: 0, y: 0, z: 0, yaw: 0 }, last = {}, song = { want: 0, music: 1, muffle: 0 };
   let voices = 0;
 
+  // The files come at once; they are unpacked as soon as the browser allows a sound engine.
+  const files = {}, names = [...FIRST, ...Object.keys(SOUNDS).filter((n) => !FIRST.includes(n))]; let unpacked = 0;
+  if (!muted) (async () => { const list = [...names], next = async () => { for (let n = list.shift(); n; n = list.shift()) await (files[n] ||= fetch(url(n)).then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.arrayBuffer(); })).catch(() => {}); }; await Promise.all([next(), next(), next(), next(), next()]); })();
+
   // Browsers only allow sound after a click or a key.
   function start() {
     if (ctx || muted) return;
@@ -40,10 +44,10 @@ function createSound(muted) {
   for (const e of ['pointerdown', 'keydown']) addEventListener(e, start, { once: true });
 
   async function fetchAll() {
-    const names = [...FIRST, ...Object.keys(SOUNDS).filter((n) => !FIRST.includes(n))];
-    const next = async () => {
-      for (let n = names.shift(); n; n = names.shift()) {
-        try { buffers[n] = await ctx.decodeAudioData(await (await fetch(url(n))).arrayBuffer()); } catch (e) { console.warn(`sound ${n} did not load`, e.message); }
+    const list = [...names], next = async () => {
+      for (let n = list.shift(); n; n = list.shift()) {
+        try { buffers[n] = await ctx.decodeAudioData(await (files[n] ||= fetch(url(n)).then((r) => r.arrayBuffer()))); } catch (e) { console.warn(`sound ${n} did not load`, e.message); }
+        delete files[n]; unpacked++;
       }
     };
     await Promise.all([next(), next(), next(), next()]);
@@ -92,6 +96,9 @@ function createSound(muted) {
 
   return {
     get off() { return off; },
+    // How many are ready to play, 0..1. Without an engine (muted) there is nothing to wait for.
+    loaded: () => (ctx ? unpacked / names.length : 1),
+    async ready(most) { for (const end = performance.now() + most; ctx && unpacked < names.length && performance.now() < end;) await new Promise((k) => setTimeout(k, 50)); },
     // 0 to 1, from the settings screen.
     set volume(v) { volume = v; if (master && !off) master.gain.setTargetAtTime(v, ctx.currentTime, 0.03); },
     // How big and hard the place is, 0 to 1.

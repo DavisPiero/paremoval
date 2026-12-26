@@ -1,5 +1,6 @@
 // Draws every swinging door leaf in one go. The angles come from the simulation.
 import * as THREE from 'three';
+import { shadowed } from '../core/shadowed.js';
 
 const T = 0.05;
 // One leaf, one metre long, hinge at x = 0. [kind, x0, x1, y0, y1, z0, z1]
@@ -20,7 +21,7 @@ export function createDoors(scene, leaves, geometry, material) {
   const mesh = new THREE.InstancedMesh(geometry, material, leaves.length);
   mesh.name = 'doors';
   mesh.castShadow = mesh.receiveShadow = true;
-  mesh.frustumCulled = false;
+  mesh.frustumCulled = false; shadowed(mesh);
   scene.add(mesh);
 
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3();

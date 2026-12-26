@@ -3,6 +3,7 @@
 // holding still. Seen for the first time, the Matron tears her bandages off.
 import * as THREE from 'three';
 import { getTextures } from './textures.js';
+import { shadowed } from '../core/shadowed.js';
 import { lit } from './gi.js';
 
 export const KINDS = ['lodger', 'matron', 'foreman', 'grub', 'mourner'];
@@ -74,11 +75,11 @@ export function createMonster(kind, preset) {
     const lod = new THREE.LOD();
     for (const [size, from] of preset.rich ? [['near', 0], ['far', 11]] : [['near', 0], ['far', 4]]) {
       const mesh = new THREE.SkinnedMesh(layers.body[size], material); mesh.bind(skeleton, new THREE.Matrix4()); mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, kind === 'grub' ? 0.7 : 0), 2.4);
-      mesh.castShadow = mesh.receiveShadow = true; lod.addLevel(mesh, from, 0.1);
+      mesh.castShadow = mesh.receiveShadow = true; lod.addLevel(shadowed(mesh, { lamps: false }), from, 0.1);
     }
     root.add(lod);
     if (layers.wrap) { // hangs on the head until it is torn off
-      wrap = new THREE.Group(); const mesh = new THREE.Mesh(layers.wrap[preset.rich ? 'near' : 'far'], material); mesh.position.copy(at.head).negate(); mesh.castShadow = true; wrap.add(mesh);
+      wrap = new THREE.Group(); const mesh = new THREE.Mesh(layers.wrap[preset.rich ? 'near' : 'far'], material); mesh.position.copy(at.head).negate(); mesh.castShadow = true; wrap.add(shadowed(mesh, { lamps: false }));
       if (bareFor > RIP.gone) wrap.visible = false; j.head.add(wrap);
     }
     for (const [x, y, z, r] of EYES[kind]) { const e = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), glint); e.position.set(x, y, z).sub(at.head); j.head.add(e); eyes.push(e); }
@@ -202,16 +203,19 @@ export function createMonster(kind, preset) {
 const target = V();
 
 // Keeps one model per monster in play.
-export function createMonsters(scene, preset) {
-  const now = new Map();
+// kinds: the ones expected here. They are put together beforehand and wait, unseen.
+export function createMonsters(scene, preset, kinds = []) {
+  const now = new Map(), spare = kinds.map((kind) => { const m = createMonster(kind, preset); m.kind = kind; m.root.visible = false; scene.add(m.root); return m; });
   loadMonsters().catch(() => {}); // ready before the first one walks in
   return {
     now,
+    // Shows the waiting ones for one picture (core/ready.js). Returns how to hide them again.
+    warm() { for (const m of spare) m.root.visible = true; return () => { for (const m of spare) m.root.visible = false; }; },
     // pull(id): how far one has been sucked into a catalyst (trap.js), or null.
     update(dt, list, pull = () => null) {
       for (const [id, m] of now) if (!list.some((o) => o.id === id)) { m.dispose(); now.delete(id); }
       for (const m of list) {
-        if (!now.has(m.id)) { now.set(m.id, createMonster(m.kind, preset)); scene.add(now.get(m.id).root); }
+        if (!now.has(m.id)) { const k = spare.findIndex((o) => o.kind === m.kind), one = k < 0 ? createMonster(m.kind, preset) : spare.splice(k, 1)[0]; one.root.visible = true; now.set(m.id, one); scene.add(one.root); }
         now.get(m.id).update(m, dt);
         const p = m.state === 'trapped' && pull(m.id);
         if (p) { // crushed down inside the cage as it folds, spun, and down the hole

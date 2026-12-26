@@ -21,7 +21,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
     page.on('pageerror', (e) => { failed = true; console.error(e.message); });
     await page.goto(`${server.resolvedUrls.local[0]}?test&mute&fixedres&seed=${seed}&graphics=${graphics}`);
-    await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__game && !window.__game.busy, null, { timeout: 90000 });
     await page.waitForTimeout(1500);
     const r = await page.evaluate(async () => {
       const g = window.__game, gl = document.createElement('canvas').getContext('webgl2');

@@ -21,7 +21,7 @@ try {
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     await page.addInitScript(([n, c]) => { localStorage.setItem('paremoval.name', n); localStorage.setItem('paremoval.outfit', JSON.stringify({ color: c, hat: c ? 1 : 0 })); }, [name, color]);
     await page.goto(`${url}?test&mute&${query}`);
-    await page.waitForFunction(() => window.__game, null, { timeout: 30000 });
+    await page.waitForFunction(() => window.__game && !window.__game.busy, null, { timeout: 90000 });
     return page;
   };
   const a = await open('David', 0, 'host&seed=7&site=house'), code = await a.evaluate(() => window.__game.session.code);

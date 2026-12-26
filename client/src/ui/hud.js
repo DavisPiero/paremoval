@@ -59,6 +59,9 @@ export function createHud() {
     get hurt() { return hurt; }, get money() { return money ?? 0; },
     // Black over everything while a place is built.
     cover(on) { $('cover').classList.toggle('on', on); },
+    // The loading screen. place: what comes, tip: something worth knowing there, or null when it is over.
+    loading(place, tip = '') { $('loading').hidden = place === null; if (place !== null) { $('loading-place').textContent = place; $('loading-tip').textContent = tip; } },
+    loaded(share, what) { $('loading-fill').style.transform = `scaleX(${share})`; $('loading-what').textContent = what; },
     // off: a station is open. reach: something is coming in through the locker door.
     update(dt, { view, me, cur, target, mate = '', crew, level, off = false, reach = false, slats = false, camera = null, slot = 0, scope = false, hits = 0, map = false }) {
       clock += dt;

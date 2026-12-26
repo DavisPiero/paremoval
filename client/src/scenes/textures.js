@@ -52,11 +52,22 @@ function hatching(rnd, size, angle) {
 }
 
 const NAMES = ['plaster', 'peeling', 'wallpaper', 'stucco', 'panel', 'brick', 'oldbrick', 'paintbrick', 'mossbrick', 'tile', 'checker', 'lino', 'ward', 'concrete', 'garage', 'boards', 'parquet', 'wood', 'paintwood', 'metal', 'rust', 'tread', 'corrugated', 'fabric', 'carpet', 'leather', 'earth', 'soil', 'hedge'];
+const pictureOf = (name, part) => `${import.meta.env?.BASE_URL ?? '/client/public/'}textures/${name}-${part}.webp`;
 const manager = new THREE.LoadingManager();
-let waiting = false; const queue = [];
+let waiting = false, asked = 0, came = 0; const queue = [];
+manager.onProgress = (url, loaded, total) => { came = loaded; asked = total; };
 manager.onStart = () => { waiting = true; }; manager.onLoad = () => { waiting = false; for (const f of queue.splice(0)) f(); };
 // Settles once every picture asked for so far is here, or after a while regardless.
 export const texturesReady = (most = 6000) => new Promise((done) => { if (!waiting) return done(); queue.push(done); setTimeout(done, most); });
+
+// How much of what was asked for is here, 0..1.
+export const texturesLoaded = () => (waiting && asked ? came / asked : waiting ? 0 : 1);
+// Fetches every picture there is into the browser's own store, gently, so the next place finds them close by.
+let ahead = false;
+export async function fetchAhead() {
+  if (ahead) return; ahead = true;
+  for (const n of NAMES) for (const p of ['c', 'n', 'r']) { try { await (await fetch(pictureOf(n, p), { priority: 'low' })).arrayBuffer(); } catch { /* it is asked for again when it is needed */ } await new Promise((k) => setTimeout(k, 60)); }
+}
 
 let cache = null; // one set, shared by every scene built with the same preset
 
@@ -70,7 +81,7 @@ export function getTextures(preset) {
   const get = (name, part) => (made[name + part] ||= (() => {
     const t = new THREE.Texture(), px = Math.min(size, part === 'c' ? 1024 : 512); t.flipY = false; // the picture arrives the right way up already
     new THREE.ImageBitmapLoader(manager).setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: px, resizeHeight: px, resizeQuality: 'high' })
-      .load(`${import.meta.env?.BASE_URL ?? '/client/public/'}textures/${name}-${part}.webp`, (bitmap) => { t.image = bitmap; t.needsUpdate = true; });
+      .load(pictureOf(name, part), (bitmap) => { t.image = bitmap; t.needsUpdate = true; });
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = preset.anisotropy ?? 4;
     if (part === 'c') t.colorSpace = THREE.SRGBColorSpace;
     return t;

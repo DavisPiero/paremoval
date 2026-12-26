@@ -322,7 +322,7 @@ function litRooms(level, lamp, range) {
   return out;
 }
 
-const RANGE = 13;
+const RANGE = 13, SWING = 7; // m: how far a lamp reaches, and how near a door must be to redraw its shadow
 function buildLamps(level, preset, scene, uniforms, place) {
   const colors = place.lampColors || LAMP_COLORS;
   const lamps = (level.lamps || []).map((l, i) => {
@@ -361,7 +361,7 @@ function buildLamps(level, preset, scene, uniforms, place) {
   const live = lamps.filter((l) => l.on), inRoom = new Map();
   for (const l of live) inRoom.set(l.room, [...(inRoom.get(l.room) || []), l]);
   const near = new Set();
-  let time = 0, check = 0;
+  let time = 0, check = 0, rest = 0;
 
   const safe = new Set((level.rooms || []).filter((r) => r.type === 'entrance' || r.type === 'lift').map((r) => r.id));
   return { lamps, update(dt, camera, moving, seen, monsters) {
@@ -418,11 +418,17 @@ function buildLamps(level, preset, scene, uniforms, place) {
         }
       } else if (s.lamp && near.has(s.lamp)) s.fade = Math.min(1, s.fade + dt * 2.5);
       // Doors swing through the light, so their shadow has to follow.
-      if (shadowSize && s.lamp && moving.some((l) => Math.hypot(l.hx - s.light.position.x, l.hz - s.light.position.z) < RANGE)) s.light.shadow.needsUpdate = true;
+      if (shadowSize && s.lamp && moving.some((l) => Math.hypot(l.hx - s.light.position.x, l.hz - s.light.position.z) < SWING)) s.stale = true;
       // Nothing this lamp can reach is in view: switch it off and save its shadow lookups.
       if (s.lamp && (!s.reach || s.reach.lamp !== s.lamp)) s.reach = { lamp: s.lamp, rooms: litRooms(level, s.lamp, RANGE) };
       const wanted = s.lamp && [...s.reach.rooms].some((id) => seen.has(id));
       s.light.intensity = wanted ? place.lamp * s.lamp.power * s.fade * s.lamp.level : 0;
+    }
+    // A lamp's shadow is six pictures. One lamp at a time, the nearest first, and not every frame:
+    // redrawing all of them for every step of a door was the stutter you felt walking through it.
+    if (shadowSize && (rest -= 1) <= 0) {
+      const next = lights.filter((s) => s.stale && s.light.intensity > 0).sort((a, b) => a.light.position.distanceToSquared(camera.position) - b.light.position.distanceToSquared(camera.position))[0];
+      if (next) { next.stale = false; next.light.shadow.needsUpdate = true; rest = 3; }
     }
   } };
 }
@@ -475,14 +481,15 @@ export function buildBuildingScene(level, preset, leaves) {
 
   const materials = {};
   const split = splitByRoom(level), used = new Set([...split.flatMap(({ room, boxes }) => boxes.map((b) => lookOf(b, room.id).mat)), 'wood', lookOf({ kind: 'door' }).mat]);
-  for (const [name, s] of Object.entries(SURFACES)) {
-    if (!used.has(name)) continue;
-    const map = textures[name];
-    materials[name] = grimy(preset.rich === false
+  const surface = (name) => {
+    const s = SURFACES[name], map = textures[name];
+    const m = grimy(preset.rich === false
       ? new THREE.MeshLambertMaterial({ map, vertexColors: true })
       : new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 1, metalness: s.metal ?? 0, normalMap: textures.bumps(name), normalScale: new THREE.Vector2(s.bump, s.bump) }), shared, lampCount, maskLamps, preset.rich === false ? {} : { free: !!s.free, arm: textures.shade(name), rough: s.rough, wet: Math.max(s.wet || 0, WETTABLE.has(name) ? place.wet || 0 : 0), metal: s.metal === undefined ? 0 : 1 });
-    materials[name].shadowSide = THREE.DoubleSide; // stops lamp light leaking under walls
-  }
+    m.shadowSide = THREE.DoubleSide; // stops lamp light leaking under walls
+    return m;
+  };
+  for (const name of Object.keys(SURFACES)) if (used.has(name)) materials[name] = surface(name);
 
   // The whole building as bare shapes: depth and shadows.
   const whole = buildGeometry(level.boxes.filter((b) => b.kind !== 'sky'), 1, false, 0);
@@ -509,7 +516,7 @@ export function buildBuildingScene(level, preset, leaves) {
     scene.add(group);
     return { id: room.id, group, room };
   });
-  const doors = createDoors(scene, leaves, buildGeometry(leafBoxes, SURFACES.wood.metres, true, 0), materials[lookOf({ kind: 'door' }).mat]);
+  const doors = createDoors(scene, leaves, buildGeometry(leafBoxes, SURFACES[lookOf({ kind: 'door' }).mat].metres, true, 0), surface(lookOf({ kind: 'door' }).mat));
 
   // Just enough that a doorway a few steps away is a darker shape, not nothing.
   scene.add(new THREE.HemisphereLight(0x9a9cb8, 0x6c6a5a, place.ambient));

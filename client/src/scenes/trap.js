@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { JOB } from '../../../shared/constants/game.js';
+import { shadowed } from '../core/shadowed.js';
 import { lit } from './gi.js';
 import { BASE, PETALS, PLATE, PLATES, base, hinge, plate, tooth } from './trap-parts.js';
 
@@ -18,7 +19,7 @@ export function createTraps(scene) {
   const now = new Map(), ember = new THREE.Color(0xff9a58), glow = new THREE.Vector3(), M = new THREE.Matrix4(), H = new THREE.Matrix4(), S = new THREE.Matrix4(), X = new THREE.Matrix4();
   const merge = (parts) => mergeGeometries(parts.map((g) => { g.setIndex(null); return g; }));
   const shapes = { base: merge(base()), plate: merge(plate()), tooth: merge(tooth()) };
-  const steel = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.45 }));
+  const [steel, rows] = [0, 1].map(() => lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.45 }))); // rows: for the repeated pieces, see shadowed.js
   const eyeShape = new THREE.SphereGeometry(0.042, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1), core = new THREE.CylinderGeometry(0.11, 0.11, 1, 20, 1, true).translate(0, 0.5, 0);
   const arcs = new THREE.LineBasicMaterial({ color: new THREE.Color(2.6, 2.1, 1.7), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   const cone = new THREE.ShaderMaterial({
@@ -37,9 +38,9 @@ export function createTraps(scene) {
   const shared = new Set([...Object.values(shapes), eyeShape, core, funnel]);
 
   function make(t, from) {
-    const root = new THREE.Group(), body = new THREE.Group(), solid = (m) => { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; body.add(m); return m; };
+    const root = new THREE.Group(), body = new THREE.Group(), solid = (m) => { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (m.isInstancedMesh) shadowed(m); body.add(m); return m; };
     solid(new THREE.Mesh(shapes.base, steel));
-    const plates = solid(new THREE.InstancedMesh(shapes.plate, steel, PETALS * PLATES)), teeth = solid(new THREE.InstancedMesh(shapes.tooth, steel, PETALS));
+    const plates = solid(new THREE.InstancedMesh(shapes.plate, rows, PETALS * PLATES)), teeth = solid(new THREE.InstancedMesh(shapes.tooth, rows, PETALS));
     const eye = new THREE.Mesh(eyeShape, new THREE.MeshBasicMaterial()), heart = new THREE.Mesh(core, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85 }));
     eye.position.y = 0.08; heart.position.y = BASE; body.add(eye, heart);
     const swirl = new THREE.Mesh(funnel, cone); swirl.position.y = BASE;

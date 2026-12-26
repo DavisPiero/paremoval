@@ -7,6 +7,7 @@ import { CameraFeel } from './core/camera-feel.js';
 import { config } from './core/config.js';
 import { createRenderer, presetFor, structureOf } from './core/graphics.js';
 import { startLoop } from './core/loop.js';
+import { makeReady } from './core/ready.js';
 import { createPost } from './core/post.js';
 import { createFoley } from './core/foley.js';
 import { settings } from './core/settings.js';
@@ -31,7 +32,9 @@ import { createMap } from './ui/map.js';
 import { PerfPanel } from './ui/perf.js';
 import { createStations } from './ui/stations.js';
 import { JOB, MATE } from '../../shared/constants/game.js';
+import { MONSTERS } from '../../shared/constants/goods.js';
 import { GUNS } from '../../shared/constants/weapons.js';
+import { SITES } from '../../shared/levels/sites.js';
 import { findTarget } from '../../shared/sim/interact.js';
 
 const FADE = config.test ? 0.05 : 0.32; // s to black, and from black, when the place changes
@@ -41,7 +44,7 @@ const turn = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to
 
 export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUnlocked }) {
   const { me } = session;
-  const { renderer, preset } = createRenderer(canvas, settings.all);
+  const { renderer, preset } = createRenderer(canvas, settings.all); renderer.debug.checkShaderErrors = config.debug || config.test; // asking after errors makes the page wait for the graphics chip
   const camera = new THREE.PerspectiveCamera(75, 1, 0.05, 200);
   camera.rotation.order = 'YXZ'; // turn left/right first, then look up/down
   const post = createPost(renderer, preset, settings.all.mods);
@@ -64,15 +67,17 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   addEventListener('resize', resize);
   resize();
 
+  // Who might be in there. (Online the first news of them comes a moment later.)
+  function expected() { const { stage } = session.view; return stage.kind !== 'site' ? [] : session.monsters.length ? session.monsters.map((m) => m.kind) : [SITES[stage.site].monster]; }
   // Everything that belongs to one place.
   function build() {
     const { sim } = session, { level } = sim;
-    const { scene, update, dispose, ground, paint, view } = (level.rooms ? buildBuildingScene : buildLevelScene)(level, preset, sim.leaves);
+    const { scene, update, dispose, ground, paint, view, light } = (level.rooms ? buildBuildingScene : buildLevelScene)(level, preset, sim.leaves);
     return {
-      level, scene, update, dispose, ground, paint, view,
+      level, scene, update, dispose, ground, paint, view, light,
       hands: createHands(scene, camera, preset),
       crew: session.code ? createCrew(scene, preset) : null,
-      monsters: createMonsters(scene, preset), goods: createGoods(scene, preset), traps: createTraps(scene), shots: createShots(scene, preset), cart: createCart(scene, preset),
+      monsters: createMonsters(scene, preset, expected()), goods: createGoods(scene, preset), traps: createTraps(scene), shots: createShots(scene, preset), cart: createCart(scene, preset),
       grab: level.lockers.length ? createGrab(scene, camera) : null,
       hq: level.id === 'hq' ? createHq(level, scene, preset) : null,
       lift: level.lift ? createLift(level, scene) : null,
@@ -105,15 +110,23 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   let before = new Map();    // where things were a step ago, to draw between steps
   const spot = new THREE.Vector3();
   const over = { pos: new THREE.Vector3(), yaw: 0, pitch: 0, fov: 60 };
+  let loading = false;
+  function prepare() {
+    const { stage } = session.view, kind = stage.kind === 'site' && MONSTERS[SITES[stage.site].monster];
+    loading = true; input.still = true; hud.cover(true); hud.loading(hud.placeName(session.view), kind ? kind.tip : 'Everything you break is deducted. Everything that breaks you is not.'); hud.loaded(0, '');
+    const p = place;
+    makeReady({ renderer, post, camera, place, sound: sfx }, hud.loaded).then(() => { if (p !== place) return; loading = false; fresh = true; fading = FADE; hud.loading(null); hud.cover(false); });
+  }
   function arrive() {
     if (place) clear(place);
-    place = build();
+    place = build(); prepare();
     cur = prev = session.sim.playerState(me);
     input.yaw = session.sim.level.spawnYaw || 0; input.pitch = 0;
     feel = new CameraFeel(cur);
     wasOut = false; wasHid = -1; glide = face = null; health = cur.health; grabbed = -1; near = 0; got = null; closeMap(); before.clear(); foley.reset();
     onPlace(hud.placeName(session.view));
   }
+  let fresh = true; // nothing of this place has been drawn yet
   session.onStage = () => { moved = true; }; // may come in the middle of a step
   arrive();
 
@@ -128,7 +141,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     post.configure(preset, s.mods);
     GI.uHatch.value.set(preset.hatch, preset.fine ? 1 : 0); place.view?.(preset.view);
     resize();
-    if (structureOf(preset) !== was && !moved) { clear(place); place = build(); }
+    if (structureOf(preset) !== was && !moved) { clear(place); place = build(); prepare(); }
   });
 
   // Alone, everything moves in whole steps; note where it was. (Online the session blends.)
@@ -150,6 +163,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   }
 
   function step() {
+    if (loading && !session.code) return; // alone, the world waits for you
     const t0 = performance.now();
     prev = session.sim.playerState(me); // read again: the server may have moved us since the last step
     session.jump = null;
@@ -239,17 +253,15 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     camera.updateMatrixWorld();
   }
 
-  let fresh = true; // nothing of this place has been drawn yet
   function render(alpha, dt) {
     time += dt;
+    if (loading) return; // behind the loading screen
     if (moved && !fading) { // to black first, build once nothing can be seen
       fading = FADE; stations.close(); input.still = true; hud.cover(true);
     }
     if (moved) {
       if ((fading -= dt) > 0) return;
-      moved = false; arrive();
-      renderer.compile(place.scene, camera); fresh = true;
-      fading = FADE; hud.cover(false);
+      moved = false; arrive(); return;
     } else if (fading && !(fading = Math.max(0, fading - dt))) input.still = !!stations.kind;
     session.refresh();
     const { sim, view, shift } = session;
@@ -342,7 +354,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
 
   if (config.test) {
     window.__game = {
-      get level() { return session.sim.level; }, get scene() { return place.scene; }, get crew() { return place.crew; }, get feel() { return feel; }, get target() { return target; }, get busy() { return moved || fading > 0; }, get station() { return stations.kind; }, get place() { return place; }, sfx, input, map, stations,
+      get level() { return session.sim.level; }, get scene() { return place.scene; }, get crew() { return place.crew; }, get feel() { return feel; }, get target() { return target; }, get busy() { return moved || loading || fading > 0; }, get station() { return stations.kind; }, get place() { return place; }, sfx, input, map, stations,
       session, camera, settings, self, state: () => session.sim.playerState(me), look: (y, p) => input.look(y, p), fps: () => perf.fps,
       doors: () => session.sim.leaves.map((l) => l.angle), draws: () => renderer.info.render.calls, memory: () => ({ ...renderer.info.memory }), rooms: () => seen?.size, view: () => session.view, monsters: () => session.monsters,
       // Draws this view n times and waits for the graphics chip to finish. Milliseconds per frame.

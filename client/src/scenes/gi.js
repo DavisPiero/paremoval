@@ -96,7 +96,7 @@ export function lit(material, key = 'lit', more = null, { world = !material.map,
 export function bounce(level, { colorOf, lamps, sky = [0, 0, 0] }) {
   const rooms = level.rooms || [];
   GI.uGi.value = 0;
-  if (!rooms.length) return { level() {}, update() {}, dispose() {} };
+  if (!rooms.length) return { done: Promise.resolve(), show() {}, level() {}, update() {}, dispose() {} };
   const x0 = Math.min(...rooms.map((r) => r.x)), z0 = Math.min(...rooms.map((r) => r.z)), x1 = Math.max(...rooms.map((r) => r.x + r.w)), z1 = Math.max(...rooms.map((r) => r.z + r.d)), tall = Math.max(...rooms.map((r) => r.h));
   const s = Math.max(0.7, Math.min(1.2, Math.sqrt(((x1 - x0) * (z1 - z0)) / 900))), nx = Math.ceil((x1 - x0) / s), nz = Math.ceil((z1 - z0) / s), ny = Math.min(10, Math.max(2, Math.ceil(tall / s)));
   const grid = { x0: x0 + s / 2, y0: s * 0.42, z0: z0 + s / 2, s, nx, ny, nz };
@@ -126,7 +126,7 @@ export function bounce(level, { colorOf, lamps, sky = [0, 0, 0] }) {
     solid.push(b.pos[0] - a / 2, b.pos[1] - h / 2, b.pos[2] - c / 2, b.pos[0] + a / 2, b.pos[1] + h / 2, b.pos[2] + c / 2, ...colorOf(b));
   }
   for (const o of level.doors || []) if (o.leaves?.length) { const thick = 0.05, wide = o.width / 2, x = o.axis === 'x'; solid.push(o.pos[0] - (x ? thick : wide), 0, o.pos[2] - (x ? wide : thick), o.pos[0] + (x ? thick : wide), o.height, o.pos[2] + (x ? wide : thick), 0.2, 0.15, 0.1); }
-  let probes = null, gone = false, fade = 0;
+  let probes = null, gone = false, fade = 0, finish; const done = new Promise((k) => { finish = k; });
   const worker = new Worker(new URL('./gi-worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => {
     worker.terminate();
@@ -135,14 +135,15 @@ export function bounce(level, { colorOf, lamps, sky = [0, 0, 0] }) {
     for (let c = 0; c < 3; c++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) { const from = ((j * nz + k) * nx + i) * 12 + c * 4, to = (((c * ny + j) * nz + k) * nx + i) * 4; for (let e = 0; e < 4; e++) px[to + e] = half(data[from + e]); }
     probes = new THREE.Data3DTexture(px, nx, nz, ny * 3);
     probes.type = THREE.HalfFloatType; probes.format = THREE.RGBAFormat; probes.minFilter = probes.magFilter = THREE.LinearFilter; probes.needsUpdate = true;
-    GI.tProbes.value = probes; fade = 0.001;
+    GI.tProbes.value = probes; fade = 0.001; finish();
   };
   worker.postMessage({ boxes: new Float32Array(solid), lamps, grid, rooms: spans, sky });
   return {
-    get ready() { return fade >= 1; },
+    get ready() { return fade >= 1; }, done,
+    show() { if (probes) GI.uGi.value = fade = 1; }, // at once, behind the loading screen
     // Lamps that stutter take their bounced light with them.
     level(room, v) { const i = rooms.findIndex((r) => r.id === room), at = (rooms.length + i) * 4; if (i < 0 || Math.abs(info[at] - v) < 0.02) return; info[at] = v; tInfo.needsUpdate = true; },
     update(dt) { if (fade > 0 && fade < 1) GI.uGi.value = fade = Math.min(1, fade + dt * 2.5); },
-    dispose() { gone = true; worker.terminate(); probes?.dispose(); tId.dispose(); tInfo.dispose(); },
+    dispose() { gone = true; finish(); worker.terminate(); probes?.dispose(); tId.dispose(); tInfo.dispose(); },
   };
 }
