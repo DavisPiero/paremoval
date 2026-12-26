@@ -41,14 +41,19 @@ const fist = (side) => [
   cuff(side),
 ];
 
-// An open hand, palm down, for ledges and for holding things from below.
-const palm = (side) => mergeGeometries([
-  smooth(ball(0.056), GLOVE, [0, 0, 0], [0, 0, 0], [1, 0.55, 1.1]),
-  ...[-0.036, -0.012, 0.013, 0.036].map((x, i) => smooth(finger(0.0175, 0.05), GLOVE, [x, -0.004 - Math.abs(i - 1.5) * 0.003, -0.078 + Math.abs(i - 1.5) * 0.006], [-Math.PI / 2 - 0.25, 0, -x * 3])),
-  smooth(finger(0.018, 0.035), GLOVE, [-0.058 * side, -0.004, -0.012], [-Math.PI / 2, 0, 0.8 * side]),
-  smooth(tube(0.05, 0.054, 0.04), CUFF, [0.008 * side, -0.012, 0.075], [-1.3, 0, 0.15 * side]),
+// A free arm: palm down, fingers that bend in two places, a wrist, an elbow and a shoulder.
+const KNUCKLE = [0, -0.002, -0.046], JOINT = 0.04, ARM = 0.29; // ARM: length of each half
+const four = (f) => mergeGeometries([-0.037, -0.0125, 0.0125, 0.036].map((x, i) => f(x, Math.abs(i - 1.5), i)));
+const palmPart = (side) => mergeGeometries([
+  smooth(ball(0.056), GLOVE, [0, 0, 0], [0, 0, 0], [0.98, 0.52, 1.08]), smooth(ball(0.03), GLOVE, [-0.035 * side, -0.008, 0.02], [0, 0, 0], [1, 0.8, 1.3]),
+  smooth(finger(0.0185, 0.034), GLOVE, [-0.057 * side, -0.006, -0.012], [-Math.PI / 2, 0, 0.75 * side]), smooth(finger(0.0165, 0.02), GLOVE, [-0.079 * side, -0.01, -0.042], [-Math.PI / 2, 0, 0.35 * side]),
+  smooth(tube(0.05, 0.056, 0.045), CUFF, [0, -0.004, 0.07], lie),
 ]);
-const palmSleeve = (side) => mergeGeometries([smooth(tube(0.055, 0.095, 0.5), SLEEVE, [0.05 * side, -0.09, 0.32], [-1.25, 0, 0.16 * side])]);
+const nearPart = () => four((x, off) => smooth(finger(0.0178, 0.028), GLOVE, [x, 0, -0.02 + off * 0.005], [-Math.PI / 2, 0, -x * 2.4]));
+const tipPart = () => four((x, off) => smooth(finger(0.0165, 0.024 - off * 0.003), GLOVE, [x * 1.08, 0, -0.018 + off * 0.005], [-Math.PI / 2, 0, -x * 1.6]));
+// One metre of sleeve from the origin along +z, stretched to fit; its far end is the elbow or the shoulder.
+const sleeving = (r1, r2) => mergeGeometries([smooth(new THREE.CylinderGeometry(r2, r1, 1, 20), SLEEVE, [0, 0, 0.5], [Math.PI / 2, 0, 0]), smooth(ball(r2), SLEEVE, [0, 0, 1], [0, 0, 0], [1, 1, 1 / ARM * 0.9])]);
+const mid = (v, a, b) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ---- All of it ----
 
@@ -93,7 +98,29 @@ export function createHands(scene, camera, preset) {
   };
   const arm = (model, cloth) => { const g = new THREE.Group(); g.add(near(new THREE.Mesh(model, material)), near(new THREE.Mesh(cloth, suit))); return g; };
   const gun = arm(mergeGeometries([...zapperParts(), ...fist(1)]), mergeGeometries(sleeve(1)));
-  const palmR = arm(palm(1), palmSleeve(1)), palmL = arm(palm(-1), palmSleeve(-1));
+  const nearGeo = nearPart(), tipGeo = tipPart(), foreGeo = sleeving(0.053, 0.07), upperGeo = sleeving(0.07, 0.092);
+  const freeArm = (side) => {
+    const root = new THREE.Group(), hand = new THREE.Group(), knuckles = new THREE.Group(), joints = new THREE.Group(), fore = near(new THREE.Mesh(foreGeo, suit)), upper = near(new THREE.Mesh(upperGeo, suit));
+    knuckles.position.set(...KNUCKLE); joints.position.z = -JOINT; joints.add(near(new THREE.Mesh(tipGeo, material))); knuckles.add(near(new THREE.Mesh(nearGeo, material)), joints);
+    hand.add(near(new THREE.Mesh(palmPart(side), material)), knuckles); root.add(hand, fore, upper); root.visible = false;
+    const wrist = new THREE.Vector3(), shoulder = new THREE.Vector3(), elbow = new THREE.Vector3(), line = new THREE.Vector3(), pole = new THREE.Vector3(), turn = new THREE.Quaternion();
+    return {
+      side, root, hand,
+      // Hand is where you put it. curl: 0 flat, 1 a fist. high: elbow down (0) or up and out (1).
+      bend(cam, curl, high = 0) {
+        root.visible = true;
+        knuckles.rotation.x = -curl * 1.15; joints.rotation.x = -curl * 1.35;
+        turn.setFromAxisAngle(UP, Math.atan2(-line.set(0, 0, -1).applyQuaternion(cam.quaternion).x, -line.z));
+        wrist.set(0, -0.004, 0.075).applyQuaternion(hand.quaternion).add(hand.position);
+        shoulder.set(side * 0.21, -0.27, 0.1).applyQuaternion(turn).add(cam.position);
+        line.copy(shoulder).sub(wrist); const d = line.length(), half = Math.max(ARM, d / 1.98); line.divideScalar(d);
+        pole.set(side * (0.75 + high * 0.5), -0.75 + high * 1.15, 0.25).applyQuaternion(turn); pole.addScaledVector(line, -pole.dot(line)).normalize();
+        elbow.copy(wrist).addScaledVector(line, d / 2).addScaledVector(pole, Math.sqrt(Math.max(0, half * half - (d * d) / 4)));
+        fore.position.copy(wrist); fore.lookAt(elbow); fore.scale.set(1, 1, half); upper.position.copy(elbow); upper.lookAt(shoulder); upper.scale.set(1, 1, half);
+      },
+    };
+  };
+  const UP = new THREE.Vector3(0, 1, 0), right = freeArm(1), left = freeArm(-1), palmR = right.root, palmL = left.root;
   const spark = near(new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), new THREE.MeshBasicMaterial({ color: 0x9cffb0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
   spark.position.set(0, 0, -0.335);
   gun.add(spark);
@@ -103,7 +130,7 @@ export function createHands(scene, camera, preset) {
 
   let on = true, level = 1, ready = false, up = 0, gone = 0, color = -1, ledge = null, kick = 0, wound = 0, fling = 0, time = 0, grip = 0;
   const lagged = new THREE.Quaternion(), aim = new THREE.Quaternion();
-  const v = new THREE.Vector3(), dir = new THREE.Vector3(), from = new THREE.Vector3(), to = new THREE.Vector3(), flat = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+  const v = new THREE.Vector3(), dir = new THREE.Vector3(), from = new THREE.Vector3(), to = new THREE.Vector3(), flat = new THREE.Quaternion(), tilt = new THREE.Quaternion(), turnBy = new THREE.Euler();
   const thrown = new THREE.Vector3(), tone = new THREE.Color(), warm = new THREE.Color(0xe8d0b0), seen = new THREE.Color(0xe8d0b0);
   const amber = new THREE.Color(0xffe8c6), green = new THREE.Color(0x70ff50);
 
@@ -138,7 +165,8 @@ export function createHands(scene, camera, preset) {
       group.quaternion.copy(aim);
       // Up and forward while it works. Out of sight while both hands are on the cart or a ledge.
       up += ((firing || held ? 1 : 0) - up) * (1 - Math.exp(-(firing ? 22 : 11) * dt));
-      gone += ((s.mode === 'climb' || (cart && !firing) ? 1 : 0) - gone) * (1 - Math.exp(-14 * dt));
+      const oneHand = s.mode === 'climb' && s.vault && feel.side < 0; // a vault on the left hand: the zapper only dips
+      gone += ((oneHand ? 0.3 : s.mode === 'climb' || (cart && !firing) ? 1 : 0) - gone) * (1 - Math.exp(-14 * dt));
       kick = firing ? Math.random() * 0.012 : 0;
       gun.position.set(HAND.x + sx - 0.05 * up + feel.slide * 0.03, HAND.y - 0.03 + sy + 0.05 * up - gone * 0.4, HAND.z - 0.04 * up + kick);
       gun.rotation.set(0.24 - 0.14 * up + sy * 1.5 + (held ? Math.sin(time * 9) * 0.006 : 0), 0.2 - 0.06 * up + sx * 1.5, 0.05 + feel.lean * 0.6);
@@ -151,40 +179,50 @@ export function createHands(scene, camera, preset) {
       spark.visible = firing || !!held;
       spark.scale.setScalar((firing ? 1.6 + Math.random() : 1.3 + Math.sin(time * 16) * 0.25));
 
-      // Climbing: both hands go to the ledge and stay on it while you come up and over.
+      // Climbing: the leading hand slaps down on the ledge, the other just after it. They stay
+      // where they landed while you come up past them, elbows rising, and push off one by one.
       // On a vault only the leading hand goes down.
-      if (s.mode === 'climb' && !ledge) ledge = { y: s.y + s.rise * (1 - s.climb), age: 0 };
-      if (s.mode !== 'climb' && ledge) ledge.age += dt;
-      if (ledge && ledge.age > 0.12) ledge = null;
+      if (s.mode === 'climb' && (!ledge || ledge.age > 0)) {
+        flat.setFromAxisAngle(UP, Math.atan2(-v.set(0, 0, -1).applyQuaternion(view).x, -v.z));
+        ledge = { y: s.y + s.rise * (1 - s.climb), age: 0, clock: 0, lead: feel.side || 1, vault: !!s.vault, turn: flat.clone(), at: new THREE.Vector3(0, 0, s.vault ? -0.66 : -0.5).applyQuaternion(flat).add(eye) };
+      }
+      if (ledge) { ledge.clock += dt; if (s.mode !== 'climb') ledge.age += dt; if (ledge.age > 0.24) ledge = null; }
       grip += ((cart ? 1 : 0) - grip) * (1 - Math.exp(-14 * dt));
       palmR.visible = palmL.visible = false;
       if (!this.hidden && ledge) {
-        const t = s.mode === 'climb' ? s.climb : 1, yaw = Math.atan2(-v.set(0, 0, -1).applyQuaternion(view).x, -v.z);
-        flat.setFromAxisAngle(UP, yaw);
-        for (const [m, side] of [[palmR, 1], [palmL, -1]]) {
-          if (s.vault && side !== feel.side) continue;
-          const far = 0.62 - 0.3 * t;
-          m.visible = true;
-          m.quaternion.copy(flat);
-          m.position.set(side * (s.vault ? 0.24 : 0.27), 0, -far).applyQuaternion(flat).add(eye);
-          m.position.y = Math.max(ledge.y + 0.03, eye.y - far * (0.62 + t * t * 1.3)) - Math.max(0, 0.18 - t) * 1.2 - ledge.age * 2.5;
+        const t = s.mode === 'climb' ? s.climb : 1;
+        for (const m of [right, left]) {
+          const lead = m.side === ledge.lead, { side } = m; if (ledge.vault && !lead) continue;
+          const late = lead ? 0 : 0.06, come = mid(ledge.clock, late, late + 0.1), press = mid(t, 0.3, 0.85), go = Math.max(mid(t, lead ? 0.84 : 0.74, lead ? 1.15 : 1.0), mid(ledge.age, lead ? 0.03 : 0, lead ? 0.2 : 0.16));
+          const hit = Math.max(0, 1 - Math.abs(ledge.clock - late - 0.12) / 0.07); // the slap: it gives a little
+          to.set(side * (ledge.vault ? 0.2 : lead ? 0.2 : 0.27), 0, lead ? -0.05 : 0.03).applyQuaternion(ledge.turn).add(ledge.at); to.y = ledge.y + 0.034 - hit * 0.012;
+          // Kept in the bottom of the picture while it is doing the work, however low the ledge is.
+          v.set(side * 0.24, -0.4 - press * 0.06, -0.46 + press * 0.1).applyQuaternion(flat.setFromAxisAngle(UP, Math.atan2(-dir.set(0, 0, -1).applyQuaternion(view).x, -dir.z))).add(eye);
+          const show = Math.max(0, v.y - to.y); to.lerp(v, show > 0 ? 0.85 * (1 - mid(t, 0.6, 1)) : 0);
+          v.set(side * 0.3, -0.62, -0.16).applyQuaternion(flat).add(eye); // where it comes from, and goes back to
+          m.hand.position.lerpVectors(v, to, come); m.hand.position.y += Math.sin(come * Math.PI) * 0.13;
+          v.y -= 0.12; m.hand.position.lerp(v, go);
+          // Reaching with the fingers up, flat as it lands, then the wrist rolls over the top.
+          turnBy.set((1 - come) * 0.95 - press * 0.42 - go * 0.5 + hit * 0.08, side * (0.12 + press * 0.38), side * (-0.1 - (1 - come) * 0.5 + press * 0.12), 'YXZ');
+          m.hand.quaternion.copy(ledge.turn).multiply(tilt.setFromEuler(turnBy));
+          m.bend(cam, (1 - come) * 0.12 + come * (0.5 - press * 0.38) + go * 0.45 - hit * 0.15, press * come * (1 - go));
         }
       } else if (!this.hidden && cart) { // on the handle at your end
         flat.setFromAxisAngle(UP, cart.yaw);
-        for (const [m, side] of [[palmR, 1], [palmL, -1]]) {
-          if (side > 0 && gone < 0.6) continue; // that one is busy firing
-          m.visible = true;
-          m.quaternion.copy(flat);
-          m.position.set(side * 0.2, CART.high + 0.105 - (1 - grip) * 0.3, CART.length / 2 + 0.15).applyQuaternion(flat);
-          m.position.x += cart.x; m.position.z += cart.z;
+        for (const m of [right, left]) {
+          const { side } = m; if (side > 0 && gone < 0.6) continue; // that one is busy firing
+          m.hand.quaternion.copy(flat).multiply(tilt.setFromEuler(turnBy.set(0.25, side * 0.15, side * -0.1, 'YXZ')));
+          m.hand.position.set(side * 0.2, CART.high + 0.105 - (1 - grip) * 0.3, CART.length / 2 + 0.11).applyQuaternion(flat);
+          m.hand.position.x += cart.x; m.hand.position.z += cart.z;
+          m.bend(cam, 0.75 * grip);
         }
       }
 
       if (lob < 1 && !palmL.visible && !this.hidden) { // underarm: up from below, out, and away
         const t = Math.sin(Math.min(1, lob * 1.15) * Math.PI);
-        palmL.visible = true; palmL.quaternion.copy(view);
-        palmL.position.set(-0.24 + lob * 0.06, -0.52 + t * 0.34, -0.34 - t * 0.26).applyQuaternion(view).add(eye);
-        palmL.rotateX(1.2 - lob * 1.5); palmL.rotateZ(Math.PI * 0.85);
+        left.hand.quaternion.copy(view);
+        left.hand.position.set(-0.24 + lob * 0.06, -0.52 + t * 0.34, -0.34 - t * 0.26).applyQuaternion(view).add(eye);
+        left.hand.rotateX(1.2 - lob * 1.5); left.hand.rotateZ(Math.PI * 0.85); left.bend(cam, lob < 0.5 ? 0.6 : 0.1);
       }
 
       // Both beams start at the prongs.

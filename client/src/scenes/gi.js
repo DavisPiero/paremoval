@@ -18,8 +18,9 @@ export const GI_GLSL = /* glsl */`
   uniform vec4 uPlan; uniform vec4 uProbeAt; uniform vec3 uProbeN; uniform float uGi;
   // Bounced light arriving at p on a surface facing n (both in the world). Never through a wall:
   // it reads only the probes of the room that side of the surface looks into.
-  vec3 gBounced(vec3 p, vec3 n, vec3 face) {
-    if (uGi <= 0.0) return vec3(0.0);
+  // Two answers from one look: for the surface itself, and for what it mirrors.
+  void gBounced(vec3 p, vec3 n, vec3 m, vec3 face, out vec3 even, out vec3 shine) {
+    even = shine = vec3(0.0); if (uGi <= 0.0) return;
     vec2 plan = (p.xz + face.xz * 0.3 - uPlan.xy) * uPlan.zw;
     float id = floor(texture2D(tRoomId, plan).r * 255.0 + 0.5);
     vec4 r = texelFetch(tRoomInfo, ivec2(int(id), 0), 0);
@@ -27,10 +28,10 @@ export const GI_GLSL = /* glsl */`
     vec3 g = (p + face * 0.35 * uProbeAt.w - uProbeAt.xyz) / uProbeAt.w;
     g.xz = clamp(g.xz, r.xy, r.zw); g.y = clamp(g.y, 0.0, uProbeN.y - 1.0);
     vec3 at = vec3((g.x + 0.5) / uProbeN.x, (g.z + 0.5) / uProbeN.z, (g.y + 0.5) / (uProbeN.y * 3.0));
-    vec4 k = vec4(1.0, n), a = texture(tProbes, at), b = texture(tProbes, at + vec3(0.0, 0.0, 1.0 / 3.0)), c = texture(tProbes, at + vec3(0.0, 0.0, 2.0 / 3.0));
+    vec4 k = vec4(1.0, n), q = vec4(1.0, m), a = texture(tProbes, at), b = texture(tProbes, at + vec3(0.0, 0.0, 1.0 / 3.0)), c = texture(tProbes, at + vec3(0.0, 0.0, 2.0 / 3.0));
     // Never fully black on the far side: bent light has no hard edge.
     vec3 e = vec3(max(dot(a, k), a.x * 0.12), max(dot(b, k), b.x * 0.12), max(dot(c, k), c.x * 0.12));
-    return e * level * uGi;
+    even = e * level * uGi; shine = max(vec3(dot(a, q), dot(b, q), dot(c, q)), 0.0) * level * uGi;
   }`;
 // The pencil hatching. Faint scratches both ways everywhere; one set of strokes darkens as the
 // light falls, the second crosses it in the dark. at: where on the sheet, one sheet being about 1.2 m.
@@ -43,23 +44,27 @@ const HATCH = (at) => /* glsl */`{
   }`;
 // On things that move the strokes stick to the thing; on the building they lie in the world.
 const ON_WORLD = `( abs( hN.y ) > 0.6 ? vGiPos.xz : abs( hN.x ) > abs( hN.z ) ? vGiPos.zy : vGiPos.xy ) * 0.82`;
+const ON_REST = `( abs( vRestN.x ) > abs( vRestN.z ) ? vRest.zy : vRest.xy ) * 1.3`;
 // Goes where three.js adds its own ambient light. Needs vGiPos.
 export const GI_LIGHT = /* glsl */`
   #if defined( RE_IndirectDiffuse )
     vec3 giFace = inverseTransformDirection( normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ), viewMatrix );
     vec3 giNormal = inverseTransformDirection( geometryNormal, viewMatrix );
     if ( dot( giFace, giNormal ) < 0.0 ) giFace = - giFace;
-    irradiance += gBounced( vGiPos, giNormal, giFace );
-  #endif
-  #if defined( RE_IndirectSpecular )
-    radiance += gBounced( vGiPos, inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix ), giFace ) * 0.32;
+    vec3 giEven, giShine;
+    gBounced( vGiPos, giNormal, inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix ), giFace, giEven, giShine );
+    irradiance += giEven;
+    #if defined( RE_IndirectSpecular )
+      radiance += giShine * 0.32;
+    #endif
   #endif`;
 
 // Teaches a standard, phong or lambert material to take bounced light. more: another change to its shader.
-export function lit(material, key = 'lit', more = null, { world = !material.map } = {}) {
+// rest: for things that bend; the strokes stick to the skin as it was before it moved.
+export function lit(material, key = 'lit', more = null, { world = !material.map, rest = false } = {}) {
   material.onBeforeCompile = (shader, renderer) => {
     Object.assign(shader.uniforms, GI);
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGiPos;')
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vGiPos;${rest ? ' varying vec3 vRest; varying vec3 vRestN;' : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         { vec4 w = vec4( transformed, 1.0 );
         #ifdef USE_BATCHING
@@ -68,13 +73,13 @@ export function lit(material, key = 'lit', more = null, { world = !material.map 
         #ifdef USE_INSTANCING
           w = instanceMatrix * w;
         #endif
-        vGiPos = ( modelMatrix * w ).xyz; }`);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vGiPos; uniform sampler2D tStrokes;\n${GI_GLSL}`)
-      .replace('#include <opaque_fragment>', `${world ? `vec3 hN = inverseTransformDirection( nonPerturbedNormal, viewMatrix );\n${HATCH(ON_WORLD)}` : HATCH('vMapUv * 0.45')}\n#include <opaque_fragment>`)
+        vGiPos = ( modelMatrix * w ).xyz; ${rest ? 'vRest = position; vRestN = normal;' : ''} }`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vGiPos; ${rest ? 'varying vec3 vRest; varying vec3 vRestN;' : ''} uniform sampler2D tStrokes;\n${GI_GLSL}`)
+      .replace('#include <opaque_fragment>', `${rest ? HATCH(ON_REST) : world ? `vec3 hN = inverseTransformDirection( nonPerturbedNormal, viewMatrix );\n${HATCH(ON_WORLD)}` : HATCH('vMapUv * 0.45')}\n#include <opaque_fragment>`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${GI_LIGHT}`);
     more?.(shader, renderer);
   };
-  material.customProgramCacheKey = () => `${key}-${world}`;
+  material.customProgramCacheKey = () => `${key}-${world}-${rest}`;
   return material;
 }
 

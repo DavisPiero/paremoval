@@ -17,7 +17,7 @@ export const PRESETS = {
 
 // The level with the switches from the settings screen applied. features says what is on.
 export function presetFor({ quality, features = {} }) {
-  const p = { ...(PRESETS[quality] || PRESETS.medium) }, on = { shadows: p.shadows, lampShadows: p.shadows && p.lampShadowSize > 0, smooth: p.samples > 0, rich: p.rich, corners: p.rich, glow: true, auto: true, ...features };
+  const p = { ...(PRESETS[quality] || PRESETS.medium) }, on = { shadows: p.shadows, lampShadows: p.shadows && p.lampShadowSize > 0, smooth: p.samples > 0, rich: p.rich, corners: p.rich, glow: p.rich, auto: true, ...features };
   p.shadows = on.shadows; if (on.shadows) p.shadowSize ||= 1024;
   if (!on.shadows) on.lampShadows = false;
   p.lampShadowSize = on.lampShadows ? p.lampShadowSize || 256 : 0;

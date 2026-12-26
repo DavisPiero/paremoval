@@ -13,6 +13,7 @@ import { pushLeaves } from './doors.js';
 const G = 0.3;             // walking grid (m)
 const THINK = 0.3;         // s between new routes
 const NOTICE = 0.7;        // s it stands and screams before a chase: your head start
+const BARING = 1.6;       // s the Matron's first one lasts: the bandages have to come off
 
 export class WalkGrid {
   constructor(level) {
@@ -187,7 +188,7 @@ export function stepMonster(m, job) {
   let goal = null, speed = 0;
   if (m.state === 'notice') {
     if (prey) facing(m, prey.pos.x, prey.pos.z, 0.2);
-    if (m.time > NOTICE) m.be('hunt');
+    if (m.time > (m.kind === 'matron' && !m.bare ? BARING : NOTICE)) { m.bare = true; m.be('hunt'); }
   } else if (m.state === 'gloat' || m.state === 'reel') {
     if (m.time > (m.state === 'reel' ? HUNT.reel : 2.2)) { m.lost = 0; if (prey && !(prey.out > 0) && prey.hide < 0 && !inSafe(grid, prey.pos)) m.be('hunt'); else { m.be('roam'); m.target = null; m.goal = null; } }
   } else if (m.state === 'flee') {
