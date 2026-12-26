@@ -1,4 +1,6 @@
 // Things with a price: loot by place, shop goods, monsters.
+import { RELICS } from './weapons.js';
+
 // Loot: [id, name, weight, least value, most value]
 const COMMON = [['clock', 'Mantel clock', 1, 30, 60], ['radio', 'Valve radio', 1, 30, 50], ['cash', 'Cash tin', 1, 40, 90]];
 export const LOOT = {
@@ -9,7 +11,7 @@ export const LOOT = {
   graveyard: [['urn', 'Burial urn', 1, 50, 110], ['ring', 'Grave rings', 1, 60, 120], ['bust', 'Marble bust', 3, 130, 210], ['skull', 'Someone\'s skull', 1, 40, 80], ['candle', 'Candelabra', 2, 70, 130], ...COMMON],
 };
 export const GOODS = Object.fromEntries([
-  ...Object.values(LOOT).flat(), ['medkit', 'First aid kit', 1, 0, 0], ['caught', 'Full trap', 3, 0, 0],
+  ...Object.values(LOOT).flat(), ['medkit', 'First aid kit', 1, 0, 0], ['caught', 'Full trap', 3, 0, 0], ...Object.entries(RELICS).map(([id, r]) => [id, r.name, 1, 0, 0]),
 ].map(([id, name, weight]) => [id, { id, name, weight }]));
 
 // stat: what the bar in the shop shows, at none, one, two... bought.
