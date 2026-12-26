@@ -11,7 +11,7 @@ import { closed } from './trap-parts.js';
 
 const MOST = 160, DOTS = 420, PUFFS = 48;
 // How a bolt looks: [thick, long, sparks where it lands].
-const LOOK = { pistol: [0.026, 0.55, 9], smg: [0.018, 0.45, 5], shotgun: [0.02, 0.4, 5], deagle: [0.04, 0.9, 18], rifle: [0.02, 0.9, 7], sniper: [0.034, 3.4, 26], minigun: [0.017, 0.6, 4] };
+const LOOK = { pistol: [0.03, 2.4, 9], smg: [0.02, 1.8, 5], shotgun: [0.022, 1.5, 5], deagle: [0.046, 3.2, 18], rifle: [0.023, 3.2, 7], sniper: [0.042, 11, 26], minigun: [0.02, 2.4, 4] };
 const rnd = (k = 1) => (Math.random() - 0.5) * 2 * k, Z = new THREE.Vector3(0, 0, 1);
 
 export function createShots(scene, preset) {
@@ -25,9 +25,9 @@ export function createShots(scene, preset) {
   cloud.frustumCulled = false; scene.add(cloud);
   const ball = new THREE.IcosahedronGeometry(1, 3), blasts = [0, 1, 2].map(() => {
     const m = new THREE.Mesh(ball, new THREE.ShaderMaterial({
-      ...add, side: THREE.DoubleSide, uniforms: { uFade: { value: 0 } },
+      ...add, uniforms: { uFade: { value: 0 } },
       vertexShader: 'varying vec3 vN; varying vec3 vE; void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vE = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
-      fragmentShader: 'varying vec3 vN; varying vec3 vE; uniform float uFade; void main() { float rim = pow(1.0 - abs(dot(vN, vE)), 2.2); gl_FragColor = vec4((vec3(0.62, 0.16, 1.0) * (rim * 2.4 + 0.12) + vec3(1.0, 0.85, 1.0) * pow(uFade, 6.0)) * uFade, 1.0); }',
+      fragmentShader: 'varying vec3 vN; varying vec3 vE; uniform float uFade; void main() { float d = abs(dot(vN, vE)), rim = pow(1.0 - d, 1.8) * smoothstep(0.0, 0.42, d) * 2.0; gl_FragColor = vec4((vec3(0.5, 0.1, 1.0) * (rim * 1.5 + 0.05) + vec3(0.8, 0.5, 1.0) * rim * pow(uFade, 5.0)) * uFade, 1.0); }',
     }));
     m.visible = false; m.age = 9; scene.add(m); return m;
   });
@@ -48,6 +48,9 @@ export function createShots(scene, preset) {
     const p = dark.geometry.attributes.position; for (let i = 1; i < p.count; i++) { const k = 0.8 + ((i * 7) % 5) * 0.09; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
     g.add(dark, rim); g.position.set(x, 0.02, z); scene.add(g); holes.push({ g, dark, rim, age: 0 });
   }
+  // It leaves the barrel, and is on the line of your eye a few metres out.
+  const along = (b, gone, out) => out.copy(b.eye).addScaledVector(b.dir, gone).addScaledVector(b.off, Math.max(0, 1 - gone / Math.min(7, Math.max(1, b.far))) ** 1.5);
+  const tail = new THREE.Vector3();
   const end = (b) => { b.mesh?.removeFromParent(); b.over = true; };
 
   return {
@@ -57,7 +60,7 @@ export function createShots(scene, preset) {
     fire(kind, n, eye, gaze, muzzle, mine, sim) {
       const from = new THREE.Vector3(eye.x, eye.y, eye.z), arm = ARMS[kind];
       for (const d of spread(kind, gaze, n)) {
-        const dir = new THREE.Vector3(d.x, d.y, d.z), b = { kind, n, mine, dir, eye: from, off: muzzle ? muzzle.clone().sub(from) : new THREE.Vector3(), gone: 0, far: Math.min(arm.far, sim.ray(from, dir, arm.far)), pos: new THREE.Vector3(), last: 0, spin: 0 };
+        const dir = new THREE.Vector3(d.x, d.y, d.z), b = { kind, n, mine, dir, eye: from, off: muzzle ? muzzle.clone().sub(from) : new THREE.Vector3(), gone: 0, far: Math.min(arm.far, sim.ray(from, dir, arm.far)), pos: new THREE.Vector3() };
         b.wall = b.far < arm.far - 0.01;
         if (kind === 'staff') { b.mesh = new THREE.Group(); b.mesh.add(new THREE.Mesh(orb, hot), new THREE.Mesh(orb, pale)); b.mesh.children[1].scale.setScalar(0.55); }
         if (kind === 'nail') b.mesh = makeArm('nail', mats).root;
@@ -72,7 +75,7 @@ export function createShots(scene, preset) {
       if (what === 'boom') {
         const p = near(e[1], e[2], e[3]), m = blasts.reduce((a, b) => (a.age > b.age ? a : b)); m.age = 0; m.position.copy(p); m.visible = true;
         for (const b of flying) if (b.kind === 'staff' && (b.n === e[0] || b.pos.distanceTo(p) < 3)) end(b);
-        sparks(p, 46, VIOLET, { fast: 6, up: 2, long: 0.6, drop: 5 }); puff(p, 12, 1.5, 0.9, 1);
+        sparks(p, 46, VIOLET, { fast: 6, up: 2, long: 0.6, drop: 5 }); puff(p, 14, 1.3, 0.9, 1);
       } else if (what === 'nail') {
         const p = near(e[1], e[2], e[3]); let dir = null;
         for (const b of flying) if (b.kind === 'nail') { dir = b.dir; end(b); }
@@ -97,16 +100,15 @@ export function createShots(scene, preset) {
           const x = m.x - b.eye.x, z = m.z - b.eye.z, flat = b.dir.x ** 2 + b.dir.z ** 2 || 1e-6, t = Math.max(was, Math.min(b.gone, (x * b.dir.x + z * b.dir.z) / flat)), y = b.eye.y + b.dir.y * t - m.y;
           if (Math.hypot(x - b.dir.x * t, z - b.dir.z * t) < 0.5 && y > -0.1 && y < (m.kind === 'grub' ? 0.9 : 2.2)) { hit = m; b.gone = Math.min(b.gone, Math.max(0.2, t - 0.3)); break; }
         }
-        // It leaves the barrel, and is on the line of your eye a few metres out.
-        b.pos.copy(b.eye).addScaledVector(b.dir, b.gone).addScaledVector(b.off, Math.max(0, 1 - b.gone / Math.min(7, Math.max(1, b.far))) ** 1.5);
+        along(b, b.gone, b.pos);
         if (!gun) b.pos.y -= (b.kind === 'nail' ? 0 : b.kind === 'staff' ? 0.025 : 0.06) * (b.gone / arm.speed) ** 2 * arm.speed;
         if (gun) {
-          const [thick, long, bits] = LOOK[b.kind], l = Math.min(long, b.gone + 0.1);
+          const [thin, long, bits] = LOOK[b.kind], thick = thin * (1 + b.gone * 0.07); // a streak from where it was, not thinner for being far away
           if (n < MOST) {
-            q.setFromUnitVectors(Z, v.copy(b.pos).addScaledVector(b.dir, 0.5).sub(b.last ? b.was : v.copy(b.eye).add(b.off)).normalize());
-            M.compose(v.copy(b.pos).addScaledVector(b.dir, -l / 2), q, size.set(thick, thick, l)); cores.setMatrixAt(n, M); M.compose(v, q, size.set(thick * 3.4, thick * 3.4, l * 1.15)); halos.setMatrixAt(n, M); n++;
+            along(b, Math.max(0, b.gone - long), tail); const l = Math.max(0.05, tail.distanceTo(b.pos));
+            q.setFromUnitVectors(Z, v.copy(b.pos).sub(tail).normalize()); v.addVectors(b.pos, tail).multiplyScalar(0.5);
+            cores.setMatrixAt(n, M.compose(v, q, size.set(thick, thick, l))); halos.setMatrixAt(n, M.compose(v, q, size.set(thick * 3.6, thick * 3.6, l * 1.05))); n++;
           }
-          b.last = 1; (b.was ||= new THREE.Vector3()).copy(b.pos).addScaledVector(b.dir, -0.4);
           if (hit || b.gone >= b.far) {
             b.over = true;
             if (hit || b.wall) { sparks(b.pos, hit ? bits * 1.6 : bits, HOT, { fast: hit ? 3.4 : 2.6, back: b.dir }); if (bits > 8) light(2.5, b.pos, HOT); }
@@ -133,7 +135,7 @@ export function createShots(scene, preset) {
       let c = 0;
       for (const s of smoke) { if (s.left <= 0) continue; s.left -= dt; s.vx *= 1 - 2.5 * dt; s.vz *= 1 - 2.5 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.turn += dt * 2; const t = 1 - s.left / s.long, k = Math.max(0, s.r * Math.sin(Math.min(1, t * 1.15 + 0.12) * Math.PI)); q.setFromAxisAngle(size.set(0.6, 0.7, 0.4).normalize(), s.turn); puffs.setMatrixAt(c++, M.compose(v.set(s.x, s.y, s.z), q, size.set(k, k, k))); }
       puffs.count = c; if (c) puffs.instanceMatrix.needsUpdate = true;
-      for (const m of blasts) { if (m.age > 0.5) { m.visible = false; continue; } m.age += dt; const t = Math.min(1, m.age / 0.5); m.scale.setScalar(0.3 + 2.5 * (1 - (1 - t) ** 3)); m.material.uniforms.uFade.value = (1 - t) ** 1.4; light(16 * (1 - t) ** 2, m.position, VIOLET); }
+      for (const m of blasts) { if (m.age > 0.5) { m.visible = false; continue; } m.age += dt; const t = Math.min(1, m.age / 0.5); m.scale.setScalar(0.3 + 2.5 * (1 - (1 - t) ** 3)); m.material.uniforms.uFade.value = (1 - t) ** 1.4; light(9 * (1 - t) ** 2, m.position, VIOLET); }
       for (const s of stuck) { s.age += dt; const m = monsters.find((o) => o.id === s.id); if (!m || (!m.pin && s.age > 0.6)) { s.root.removeFromParent(); s.over = true; if (m) sparks(s.root.position, 16, VIOLET); continue; } s.root.position.set(m.x + s.x, m.y + s.y, m.z + s.z); if (Math.random() < 0.3) sparks(s.root.position, 1, VIOLET, { fast: 0.6 }); }
       if (stuck.some((s) => s.over)) stuck.splice(0, stuck.length, ...stuck.filter((s) => !s.over));
       for (const h of holes) { h.age += dt; const k = Math.max(0, Math.min(1, (7 - h.age) / 1.5)); h.g.scale.setScalar(Math.min(1, h.age * 9)); h.dark.material.opacity = k; h.rim.material.opacity = k * (0.55 + 0.45 * Math.sin(h.age * 7)); if (h.age < 0.5) light(8 * (1 - h.age * 2), v.copy(h.g.position).setY(0.5), VIOLET); if (h.age > 7) { h.g.removeFromParent(); h.g.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); h.over = true; } }

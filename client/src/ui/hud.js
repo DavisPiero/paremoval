@@ -1,9 +1,10 @@
-// What is written over the game while you play: health and zapper top left, money top right,
+// What is written over the game while you play: health and battery top left, money top right,
 // what you have at the bottom, the prompt, company messages, and the cards for the van, the
 // elevator and being knocked out. Reads the job's view; never changes anything.
 import { Vector3 } from 'three';
 import { JOB, THROW } from '../../../shared/constants/game.js';
 import { GOODS, MONSTERS } from '../../../shared/constants/goods.js';
+import { ARMS, RELICS, SLOTS } from '../../../shared/constants/weapons.js';
 import { SITES } from '../../../shared/levels/sites.js';
 import { haul } from '../../../shared/sim/interact.js';
 
@@ -12,10 +13,12 @@ const cash = (n) => `$${n.toLocaleString('en-US')}`;
 
 export function createHud() {
   const last = {};
+  // The five slots, by key.
+  $('arms').replaceChildren(...Array.from({ length: SLOTS }, (_, i) => { const d = document.createElement('div'); d.id = `arm-${i}`; d.innerHTML = `<img id="arm-img-${i}" alt="" hidden><i id="arm-bar-${i}"></i><kbd>${i + 1}</kbd>`; return d; }));
   const put = (id, text) => { if (last[id] !== text) { last[id] = text; $(id).textContent = text; } };
   const flag = (id, name, on) => { const k = `${id}.${name}`; if (last[k] !== on) { last[k] = on; $(id).classList.toggle(name, on); } };
   const show = (id, on) => { const k = `${id}?`; if (last[k] !== on) { last[k] = on; $(id).hidden = !on; } };
-  let note = null, noteLeft = 0, health = null, hurt = 0, clock = 0, money = null, gain = 0;
+  let note = null, noteLeft = 0, health = null, hurt = 0, clock = 0, money = null, gain = 0, inHand = '', nameLeft = 0, landed = null, tick = 0;
 
   const placeName = (v) => ({ hq: 'Headquarters', yard: 'Test yard', van: 'The van' }[v.stage.kind] || `${SITES[v.stage.site].name} no. ${v.stage.seed}`);
   // Big words for a moment that has nothing else to do: riding, arriving.
@@ -57,7 +60,7 @@ export function createHud() {
     // Black over everything while a place is built.
     cover(on) { $('cover').classList.toggle('on', on); },
     // off: a station is open. reach: something is coming in through the locker door.
-    update(dt, { view, me, cur, target, mate = '', crew, level, off = false, reach = false, slats = false, camera = null }) {
+    update(dt, { view, me, cur, target, mate = '', crew, level, off = false, reach = false, slats = false, camera = null, slot = 0, scope = false, hits = 0, map = false }) {
       clock += dt;
       const s = view.site, hq = view.stage.kind === 'hq', van = view.stage.kind === 'van', out = cur.out > 0;
       show('hud', !off);
@@ -82,16 +85,27 @@ export function createHud() {
       put('hud-crew', crew.length > 1 ? crew.map((c) => (c.here ? c.name : `${c.name} (lost)`)).join('\n') : '');
 
       const cans = view.crew[me]?.traps ?? 0, mine = view.items.find((i) => i.by === me);
-      show('slots', !!s && !out);
+      const bag = view.crew[me]?.bag || [], arm = bag[slot], relic = RELICS[arm];
+      show('slots', !van && !out && !map); show('extras', !!s);
+      for (let i = 0; i < SLOTS; i++) {
+        const k = bag[i], r = RELICS[k]; if (last[`arm${i}`] !== k) { last[`arm${i}`] = k; const img = $(`arm-img-${i}`); img.hidden = !k; if (k) img.src = `./icons/${k}.webp`; }
+        flag(`arm-${i}`, 'on', i === slot); flag(`arm-${i}`, 'none', !k); flag(`arm-${i}`, 'old', !!r);
+        const bar = r?.rests && i === slot ? (cur.masked > 0 ? cur.masked / r.wears : cur.rest > 0 ? 1 - cur.rest / r.rests : 0) : 0, wide = `${Math.round(bar * 100)}%`; if (last[`bar${i}`] !== wide) { last[`bar${i}`] = wide; $(`arm-bar-${i}`).style.width = wide; }
+      }
+      if (`${arm}` !== inHand) { if (inHand) nameLeft = relic ? 4.5 : 1.6; inHand = `${arm}`; put('arm-name', arm ? ARMS[arm].name : 'Empty hand'); put('arm-what', relic ? relic.what : ''); flag('arm-tag', 'old', !!relic); }
+      nameLeft -= dt; show('arm-tag', nameLeft > 0 && !van && !out && !map);
+      show('ancient', view.ancient === 'hidden' && !out);
+      show('scope', scope); show('masked', cur.masked > 0 && !out);
+      if (landed === null || hits < landed) landed = hits; if (hits > landed) { landed = hits; tick = 0.12; } tick -= dt; flag('crosshair', 'hit', tick > 0);
       put('slot-cans', String(cans)); put('slot-kits', String(view.kits));
-      flag('slot-can', 'none', !cans); flag('slot-kit', 'none', !view.kits); flag('slot-kit', 'want', view.kits > 0 && cur.health < healthMost * 0.6); flag('slot-gun', 'live', !!cur.zapping);
+      flag('slot-can', 'none', !cans); flag('slot-kit', 'none', !view.kits); flag('slot-kit', 'want', view.kits > 0 && cur.health < healthMost * 0.6);
       put('hud-load', cur.carrying ? mate || 'Your friend' : mine ? `${mine.name || GOODS[mine.kind].name}${mine.value ? `  ${cash(mine.value)}` : ''}` : '');
 
       put('prompt-key', target && target.label && target.able ? target.key || 'E' : ''); put('prompt-text', target && !out && !van ? target.label : '');
       show('prompt', !!target?.label && !out && !van && !reach); flag('prompt', 'no', !!target && !target.able); flag('prompt', 'low', cur.pushing || cur.hide >= 0); flag('prompt', 'hot', !!target?.id.startsWith('trap'));
-      const wind = cur.wind / THROW.full, loaded = mine || cur.carrying;
+      const wind = cur.wind / THROW.full, loaded = mine || cur.carrying || relic;
       show('throw', !!loaded && wind > 0.08); if (loaded && wind > 0.08) $('throw-bar').style.width = `${Math.round(wind * 100)}%`; flag('throw', 'full', wind >= 1);
-      show('load-key', !!loaded);
+      show('load-key', !!(mine || cur.carrying));
       show('reach', reach);
 
       const c = card(view, level);
@@ -105,7 +119,7 @@ export function createHud() {
       mark(view, camera, off || out || van || !s);
       show('slats', slats); show('ko', out);
       if (out) put('ko-time', s && s.strikes >= JOB.strikes ? 'The contract is lost' : 'Dragging you back to the elevator');
-      show('crosshair', !out && cur.hide < 0 && !off);
+      show('crosshair', !out && cur.hide < 0 && !off && !scope && !map);
     },
   };
 }

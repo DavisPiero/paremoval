@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GOODS } from '../../../shared/constants/goods.js';
 import { slotAt } from '../../../shared/sim/cart.js';
+import { RELICS } from '../../../shared/constants/weapons.js';
+import { armMaterials, makeArm } from './arms.js';
 import { rounded, smooth } from './parts.js';
 import { lit } from './gi.js';
 import { getTextures } from './textures.js';
@@ -56,12 +58,22 @@ let material = null;
 const glowing = {};
 // The mesh for one kind of thing. Shapes are shared; valuables catch a little light of their own.
 export function goodsMesh(kind, preset) {
+  if (RELICS[kind]) return relicMesh(kind, preset);
   const geometry = (cache[kind] ||= mergeGeometries(MODELS[kind]().map((g) => { g.setIndex(null); return g; })));
   material ||= lit(new THREE.MeshStandardMaterial({ vertexColors: true, map: getTextures(preset).metal, roughness: 0.42, metalness: 0.12, emissive: 0xffffff, emissiveIntensity: 0.03 }));
-  if (kind === 'caught') glowing.caught ||= lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.3, emissive: 0x50ff40, emissiveIntensity: 0.12 }));
+  if (kind === 'caught') glowing.caught ||= lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.3, emissive: 0xff5a20, emissiveIntensity: 0.07 }));
   const m = new THREE.Mesh(geometry, glowing[kind] || material);
   m.castShadow = m.receiveShadow = true;
   return m;
+}
+
+// An artifact doesn't lie down like other things. It hangs in the air, upright, and turns.
+let old = null;
+function relicMesh(kind, preset) {
+  const g = new THREE.Group(), a = makeArm(kind, (old ||= armMaterials(preset))), box = new THREE.Box3(), mid = new THREE.Vector3(), tall = ['staff', 'bone', 'horn', 'mask'].includes(kind);
+  if (tall) a.root.rotation.z = 0.25; else a.root.rotation.x = 0.35;
+  a.root.scale.setScalar(kind === 'staff' ? 0.8 : 1); a.root.updateMatrixWorld(true); box.setFromObject(a.root); box.getCenter(mid); a.root.position.sub(mid).setY(-box.min.y); g.add(a.root); g.userData.relic = a;
+  return g;
 }
 
 // Everything lying about, standing in the cart or hanging in somebody's beam. Moving things
@@ -90,6 +102,7 @@ export function createGoods(scene, preset) {
         const shiver = i.kind === 'caught' && Math.sin(time * 1.7 + i.id) > 0.2 ? Math.sin(time * 23) * 0.05 : 0;
         mesh.position.copy(o.at);
         mesh.rotation.set(o.tip, inCart ? cart.yaw + ((i.id * 1.57) % 0.6) : o.spin, o.roll + shiver);
+        if (mesh.userData.relic) { const rest = i.by ? 0 : 1; mesh.position.y += (0.12 + Math.sin(time * 1.6) * 0.05) * rest; if (rest) o.spin += dt * 0.7; mesh.userData.relic.update(dt, 0.25, 1.5 + Math.sin(time * 2.3) * 0.7); }
         mesh.scale.setScalar(inCart ? [1, 0.75, 0.62][weight - 1] : 1);
       }
     },

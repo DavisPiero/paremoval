@@ -5,11 +5,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MONSTERS, SHOP } from '../../../shared/constants/goods.js';
 import { SITES } from '../../../shared/levels/sites.js';
+import { GUNS } from '../../../shared/constants/weapons.js';
+import { armMaterials, armShapes, makeArm } from './arms.js';
 import { lit } from './gi.js';
 import { goodsMesh } from './goods.js';
 import { BOLD, FONT, cash, panel, write } from './panel.js';
 import { rounded, smooth } from './parts.js';
-import { zapperParts } from './zapper.js';
 import { createWorker } from './worker.js';
 
 const block = (c, w, h, d, x, y, z, r = 0.02, rot) => smooth(rounded(w, h, d, r), c, [x, y, z], rot);
@@ -17,7 +18,7 @@ const round = (c, a, b, h, x, y, z, rot) => smooth(new THREE.CylinderGeometry(a,
 const ball = (c, r, x, y, z, scale) => smooth(new THREE.SphereGeometry(r, 20, 14), c, [x, y, z], undefined, scale);
 const WARES = {
   battery: () => [block(0x24302a, 0.42, 0.26, 0.24, 0, 0.13, 0), block(0xe0b428, 0.43, 0.08, 0.25, 0, 0.13, 0), round(0xc09a3c, 0.03, 0.03, 0.06, -0.13, 0.29, 0), round(0xc03a28, 0.03, 0.03, 0.06, 0.13, 0.29, 0)],
-  beam: () => [...zapperParts().map((g) => g.scale(1.5, 1.5, 1.5).translate(0, 0.2, 0.14)), round(0x2a2c30, 0.09, 0.12, 0.04, 0, 0.02, 0), round(0x2a2c30, 0.02, 0.02, 0.16, 0, 0.1, 0)],
+  beam: () => [round(0x2a2c30, 0.11, 0.13, 0.05, 0, 0.025, 0), round(0x8c9494, 0.035, 0.05, 0.2, 0, 0.14, 0), ...[0.1, 0.145, 0.19].map((y) => smooth(new THREE.TorusGeometry(0.055, 0.014, 8, 22), 0xc09a3c, [0, y, 0], [Math.PI / 2, 0, 0])), ball(0xff9a3c, 0.062, 0, 0.29, 0), ...[-1, 1].map((s) => smooth(new THREE.TorusGeometry(0.095, 0.011, 8, 18, 2.2), 0x8c9494, [0, 0.29, 0], [0, 0, s > 0 ? -1.1 : 2.04]))],
   suit: () => [0, 1, 2].map((i) => block([0xd9a520, 0xc4931a, 0xe2b030][i], 0.46 - i * 0.03, 0.09, 0.32 - i * 0.02, 0, 0.05 + i * 0.085, 0, 0.04)),
   boots: () => [-0.1, 0.1].flatMap((x) => [round(0x2b2f35, 0.07, 0.075, 0.26, x, 0.19, -0.05), block(0x2b2f35, 0.14, 0.12, 0.28, x, 0.08, 0.03, 0.05), block(0xc9a227, 0.15, 0.03, 0.3, x, 0.015, 0.03, 0.01)]),
 };
@@ -74,9 +75,14 @@ export function createHq(level, scene, preset) {
   ids.forEach((id, i) => { // two of each on the shelves
     for (const k of [-1, 1]) { const m = ware(id); m.position.set(-7.68, [0.755, 1.405, 2.055][i % 3], -1.35 + Math.floor(i / 3) * 2.3 + k * 0.4); m.rotation.y = Math.PI / 2 + k * 0.25; m.scale.setScalar(0.8); scene.add(m); }
   });
+  const mats = armMaterials(preset);
   const table = make([round(0x2a2c30, 0.3, 0.33, LIFTED, 0, LIFTED / 2, 0), round(0xc9a227, 0.302, 0.302, 0.012, 0, LIFTED * 0.6, 0)], -5.9, 1.06, -0.2), shown = {};
   scene.add(table);
   for (const id of ids) { shown[id] = ware(id); shown[id].position.set(-5.9, 1.06 + LIFTED, -0.2); shown[id].visible = false; scene.add(shown[id]); }
+  for (const id of Object.keys(GUNS)) {
+    const g = new THREE.Group(), a = makeArm(id, mats), size = armShapes(id).solid; size.computeBoundingBox(); const { min, max } = size.boundingBox, k = Math.min(1.5, 0.62 / (max.z - min.z));
+    a.root.position.set(0, 0.24 - (min.y + max.y) / 2 * k, -(min.z + max.z) / 2 * k); a.root.scale.setScalar(k); a.update(0, 0, 1); g.add(a.root); g.position.set(-5.9, 1.06 + LIFTED, -0.2); g.visible = false; scene.add(g); shown[id] = g;
+  }
   scene.add(panel(2.6, 0.46, 240, (g, W, H) => { g.fillStyle = '#10261a'; g.fillRect(0, 0, W, H); write(g, 'COMPANY SHOP', W / 2, H * 0.54, H * 0.86, '#ffe14a', { font: BOLD }); }).at(-7.88, 3.1, -0.2, Math.PI / 2).mesh);
   const shopLamp = new THREE.SpotLight(0xffd8a0, 15, 8, 0.7, 0.6, 1.4);
   shopLamp.position.set(-4.2, 3.9, 0.6); shopLamp.target.position.set(-6.3, 1.2, -0.2);
@@ -183,7 +189,7 @@ export function createHq(level, scene, preset) {
 
       const id = station === 'shop' ? item : ids[Math.floor(time / 6) % ids.length];
       spin += dt * 0.6;
-      for (const k of ids) { shown[k].visible = k === id; shown[k].rotation.y = spin; }
+      for (const k of Object.keys(shown)) { shown[k].visible = k === id; shown[k].rotation.y = spin; }
       table.rotation.y = spin;
       // The keeper looks at whoever comes near.
       const dx = camera.position.x - kx, dz = camera.position.z - kz, near = Math.hypot(dx, dz) < 6;

@@ -27,7 +27,7 @@ const lie = [-Math.PI / 2, 0, 0]; // cylinder lying along the view, its top end 
 
 // Suit parts take the suit's colour, so they are a mesh of their own.
 const sleeve = (side) => [
-  smooth(tube(0.058, 0.1, 0.6), SLEEVE, [0.19 * side, -0.14, 0.37], [-1.15, 0, 0.5 * side]),
+  smooth(tube(0.058, 0.13, 1.2), SLEEVE, [0.334 * side, -0.248, 0.61], [-1.15, 0, 0.5 * side]),
   smooth(new THREE.TorusGeometry(0.062, 0.011, 8, 20), SLEEVE, [0.075 * side, -0.03, 0.155], [0.42, 0.42 * side, 0]),
 ];
 // How hard each one kicks: back (m), up (radians), and what your head feels of it.
@@ -112,7 +112,8 @@ export function createHands(scene, camera, preset) {
   posed.add(fists.bar, fists.grip, body); gun.add(posed, cloth);
   const mats = armMaterials(preset, own), armory = {}, NONE = { at: [0, 0, 0], tilt: [0, 0, 0], hand: [0, 0, 0], tip: new THREE.Vector3(0, 0, -0.06), hold: 'bar', update() {} };
   // Bright spikes at the muzzle for a frame or two. And the battery, on the back of every gun.
-  const star = near(new THREE.Mesh(mergeGeometries([0, 1, 2].map((i) => new THREE.PlaneGeometry(0.05, 0.34).rotateZ((i * Math.PI) / 3)).concat([new THREE.PlaneGeometry(0.05, 0.3).rotateX(Math.PI / 2).translate(0, 0, -0.13), new THREE.PlaneGeometry(0.05, 0.3).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).translate(0, 0, -0.13)])), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
+  const ray = (a, b, c) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c], 3));
+  const star = near(new THREE.Mesh(mergeGeometries([0, 1, 2, 3, 4, 5, 6].map((i) => { const a = i * 0.898, r = i % 2 ? 0.1 : 0.19, w = 0.017; return ray([Math.sin(a) * w, -Math.cos(a) * w, 0], [-Math.sin(a) * w, Math.cos(a) * w, 0], [Math.cos(a) * r, Math.sin(a) * r, -0.03]); }).concat([ray([0.022, 0, 0], [-0.022, 0, 0], [0, 0, -0.32]), ray([0, 0.022, 0], [0, -0.022, 0], [0, 0, -0.32])])), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
   const strip = near(new THREE.Mesh(new THREE.BoxGeometry(1, 0.012, 0.004), new THREE.MeshBasicMaterial())); body.add(star, strip); star.visible = strip.visible = false;
   function take(kind) {
     if (held_ === kind) return; held_ = kind; for (const a of Object.values(armory)) a.root.visible = false;
@@ -131,14 +132,14 @@ export function createHands(scene, camera, preset) {
     return {
       side, root, hand,
       // Hand is where you put it. curl: 0 flat, 1 a fist. high: elbow down (0) or up and out (1).
-      bend(cam, curl, high = 0) {
+      bend(cam, curl, high = 0, under = 0) {
         root.visible = true;
         knuckles.rotation.x = -curl * 1.15; joints.rotation.x = -curl * 1.35;
         turn.setFromAxisAngle(UP, Math.atan2(-line.set(0, 0, -1).applyQuaternion(cam.quaternion).x, -line.z));
         wrist.set(0, -0.004, 0.075).applyQuaternion(hand.quaternion).add(hand.position);
         shoulder.set(side * 0.21, -0.27, 0.1).applyQuaternion(turn).add(cam.position);
         line.copy(shoulder).sub(wrist); const d = line.length(), half = Math.max(ARM, d / 1.98); line.divideScalar(d);
-        pole.set(side * (0.75 + high * 0.5), -0.75 + high * 1.15, 0.25).applyQuaternion(turn); pole.addScaledVector(line, -pole.dot(line)).normalize();
+        pole.set(side * (0.75 + high * 0.5 - under * 0.35), -0.75 + high * 1.15 - under * 0.7, 0.25).applyQuaternion(turn); pole.addScaledVector(line, -pole.dot(line)).normalize();
         elbow.copy(wrist).addScaledVector(line, d / 2).addScaledVector(pole, Math.sqrt(Math.max(0, half * half - (d * d) / 4)));
         fore.position.copy(wrist); fore.lookAt(elbow); fore.scale.set(1, 1, half); upper.position.copy(elbow); upper.lookAt(shoulder); upper.scale.set(1, 1, half);
       },
@@ -269,7 +270,7 @@ export function createHands(scene, camera, preset) {
         const [lx, ly, lz, how] = now.left, over = how === 'over', { hand } = left;
         tilt.setFromEuler(gun.rotation); hand.quaternion.copy(aim).multiply(tilt).multiply(flat.setFromEuler(turnBy.set(...(over ? [0.1, -1.25, 0] : how === 'side' ? [0.5, -0.7, -1.75] : [0.15, -0.55, Math.PI - 0.35]), 'YXZ')));
         hand.position.set(lx + (over ? 0 : how === 'side' ? -0.03 : -0.012), ly + (over ? 0.026 : how === 'side' ? 0 : -0.028), lz).applyQuaternion(tilt).add(gun.position).applyQuaternion(aim).add(eye);
-        left.bend(cam, over ? 0.95 : 0.72);
+        left.bend(cam, over ? 0.95 : 0.72, 0, 1);
       }
 
       // Where shots leave, and the rope of what you carry.

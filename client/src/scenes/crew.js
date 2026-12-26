@@ -1,11 +1,10 @@
-// Everyone else in the building: their suits, their lamps, their zappers and beams.
+// Everyone else in the building: their suits, their lamps, what they hold and carry. (Their shots are in shots.js.)
 import * as THREE from 'three';
 import { GOODS } from '../../../shared/constants/goods.js';
 import { sizeOf } from '../../../shared/sim/carry.js';
 import { MAX_PLAYERS } from '../../../shared/net/protocol.js';
-import { JOB, MATE } from '../../../shared/constants/game.js';
+import { MATE } from '../../../shared/constants/game.js';
 import { createBeam } from './beam.js';
-import { boltEnd, createBolt } from './bolt.js';
 import { createWorker } from './worker.js';
 
 const LAMP = 95, RANGE = 20;
@@ -25,7 +24,7 @@ export function createCrew(scene, preset) {
       light.shadow.needsUpdate = true;
     }
     scene.add(light, light.target);
-    return { light, owner: null, level: 0, bolt: createBolt(scene), rope: createBeam(scene) };
+    return { light, owner: null, level: 0, rope: createBeam(scene) };
   });
   let time = 0;
   const dir = new THREE.Vector3(), from = new THREE.Vector3(), to = new THREE.Vector3();
@@ -53,9 +52,6 @@ export function createCrew(scene, preset) {
         const s = others.find((o) => o.id === b.owner)?.state, held = s && !s.hidden && items.find((i) => i.by === b.owner), mate = s?.carrying && mateOf(s, others, you);
         if (s) { const c = Math.cos(s.pitch); dir.set(-Math.sin(s.yaw) * c, Math.sin(s.pitch), -Math.cos(s.yaw) * c); from.copy(men.get(b.owner).tip); }
         if (held) b.rope.show(from, dir, to.set(held.x, held.y + sizeOf(GOODS[held.kind].weight), held.z), camera, time); else if (mate) b.rope.show(from, dir, to.set(mate.x, mate.y + MATE.middle, mate.z), camera, time); else b.rope.hide();
-        if (s?.zapping) {
-          b.bolt.show(from, boltEnd(to, from, dir, monsters, reach(s, JOB.zapRange), JOB.zapRange), camera);
-        } else b.bolt.hide();
         b.level += ((s && !s.hidden ? 1 : 0) - b.level) * (1 - Math.exp(-28 * dt));
         if (b.level < 0.01) b.level = 0;
         b.light.intensity = LAMP * b.level;

@@ -1,5 +1,7 @@
 // Pictures of the models on a plain floor, headless.
-//   node tools/model-shot.mjs worker|faces|moves|monster|goods [close | which moves]   -> review/model-*.png
+//   node tools/model-shot.mjs worker|faces|moves|monster|goods|arms|items [close | which ones]   -> review/model-*.png
+//   node tools/model-shot.mjs icons   makes the pictures in the slots again (client/public/icons/), after changing a weapon
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 const [what = 'worker', close] = process.argv.slice(2);
@@ -10,7 +12,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1500, height: 900 } });
   page.on('pageerror', (e) => console.log('ERROR', e.message)); page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log(m.text().slice(0, 600)); });
   if (what === 'moves') await page.setViewportSize({ width: 1440, height: (close || ' '.repeat(14).replaceAll(' ', ',')).split(',').length * 190 });
-  await page.goto(`${web.resolvedUrls.local[0]}tools/model.html?what=${what}${close ? `&close&only=${close}` : ''}`);
+  await page.goto(`${web.resolvedUrls.local[0]}tools/model.html?what=${what === 'icons' ? 'arms&icons' : what}${close ? `&close&only=${close}` : ''}`);
   await page.waitForFunction(() => document.title === 'ready', null, { timeout: 30000 });
-  await page.screenshot({ path: `review/model-${what}${close && what !== 'moves' ? `-${close}` : ''}.png` });
+  if (what === 'icons') { mkdirSync('client/public/icons', { recursive: true }); for (const [id, url] of Object.entries(await page.evaluate(() => window.icons))) writeFileSync(`client/public/icons/${id}.webp`, Buffer.from(url.split(',')[1], 'base64')); } else await page.screenshot({ path: `review/model-${what}${close && what !== 'moves' ? `-${close}` : ''}.png` });
 } finally { await browser.close(); await web.close(); }

@@ -24,6 +24,7 @@ export function soloSession(R, { seed, start, outfit, keep, quick }) {
       if (now !== kept) { kept = now; localStorage.setItem(SAVE, now); }
     },
     order: (o) => job.order('me', o),
+    news() { const n = job.arsenal.news; job.arsenal.news = []; return n; }, // see Arsenal.news
     refresh() {},
     others: () => [],
   };
