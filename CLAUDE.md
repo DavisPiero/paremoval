@@ -44,7 +44,8 @@ technical plan.
   Run it after touching `shared/constants/game.js`, `shared/sim/` or `shared/levels/`.
   `node tools/level-bench.mjs --map 7` prints a map of building 7.
 - Pictures, saved to `review/`: `npm run tour` (every important moment; `npm run tour -- shop reach` for some), `npm run shot -- 7 --site=tunnel --room=4` (a place, or `hq`),
-  `node tools/model-shot.mjs worker|monster|goods [close]` (the models), `faces` (every face), `moves [crouch,slide]` (film strips of the animations).
+  `node tools/model-shot.mjs worker|monster|goods [close]` (the models), `faces` (every face), `moves [crouch,slide]` (film strips of the animations),
+  `node tools/film.mjs mantle|vault|cart|rip|trap|sprung` (film strips from the running game).
 - Smoke test (headless Chromium, no window, about a minute): `npm run smoke`. It loads the game,
   walks, jumps, slides, loads every kind of place, plays a whole job, checks the console for errors and saves `review/smoke.png`.
 - Multiplayer: `./run.sh` also starts the server (port 8790). `npm run bench:net` (about 25 s) connects
@@ -62,14 +63,14 @@ technical plan.
   rebuilds the scene when the crew drives somewhere.
 - `client/src/core/`: `config.js` (URL switches, env), `graphics.js` (quality levels, renderer), `settings.js` (what the player chose, kept in the browser; mods),
   `loop.js` (fixed step), `camera-feel.js` (footsteps, landing, slide, mantle, view width),
-  `post.js` (grain, colour, danger at the edges), `adaptive.js` (shrinks the picture on slow computers),
-  `synth.js` (every sound as a recipe), `sound.js` (plays them, placed and muffled), `foley.js` (which sound when).
+  `post.js` (corner shading, glow, grain, colour, danger at the edges), `adaptive.js` (drops effects, then sharpness, on slow computers),
+  `sounds.js` (the list of sounds), `sound.js` (plays them, placed and muffled, and the theme song), `foley.js` (which sound when).
 - `client/src/net/`: `solo-session.js`, `net-session.js` (prediction, corrections, friends' positions).
 - `client/src/input/input.js`: keys and mouse to input commands, pointer lock.
-- `client/src/scenes/`: `building-scene.js` (draws generated buildings), `textures.js`,
+- `client/src/scenes/`: `building-scene.js` (draws generated buildings), `fittings.js` (its details), `textures.js`, `gi.js` + `gi-worker.js` (bounced light and the pencil hatching: every material goes through `lit()`),
   `looks.js` (colours, light and fog per place), `hands.js` (your hands, suit lamp, zapper), `zapper.js`,
   `test-scene.js` (the yard), `doors.js`, `visibility.js` (which rooms are in view), `worker.js` (the character and how it moves), `face.js` (the display on its helmet),
-  `crew.js` (friends), `monsters.js`, `goods.js` (loot), `trap.js` (the catalyst at work), `front.js` (the scene behind the menu), `cart.js`, `hq.js` (board, shop, locker, van),
+  `crew.js` (friends), `monsters.js`, `goods.js` (loot), `trap.js` + `trap-parts.js` (traps, set or at work), `front.js` (the scene behind the menu), `cart.js`, `hq.js` (board, shop, locker, van),
   `lift.js` (elevator), `ride.js` (van ride), `grab.js` (the hand in the locker), `panel.js` (anything with writing),
   `bolt.js` (zapper), `beam.js` (carrying), `parts.js` (model helper).
 - `client/src/ui/`: `menu.js`, `settings.js` (the settings screen), `hud.js` (all text over the game), `stations.js` (the three screens at headquarters), `icons.js`, `perf.js` (F3 panel), `style.css`.
@@ -83,7 +84,7 @@ technical plan.
   place), `site-pieces.js` (their furniture), `hq.js`, `van.js`, `test-yard.js`.
 - `shared/net/protocol.js`: every message; raise `PROTOCOL` when it changes.
 - `server/`: `index.js` (sockets, codes, clock), `room.js` (one crew's job). `render.yaml` hosts it.
-- `tools/`: `bots.mjs`, `net-bench.mjs`, `crew-shot.mjs`, `perf-bench.mjs`, `move-bench.mjs`, `level-bench.mjs`, `job-bench.mjs`, `sound-bench.mjs`, `model-shot.mjs`, `tour.mjs`, `smoke.mjs`, `shot.mjs`.
+- `tools/`: `build-sounds.mjs`, `build-theme.mjs`, `build-textures.mjs`, `sculpt.mjs` + `monster-shapes.mjs` (make what is in `client/public/`; sources go in CREDITS.md), `film.mjs`, `bots.mjs`, `net-bench.mjs`, `crew-shot.mjs`, `perf-bench.mjs`, `move-bench.mjs`, `level-bench.mjs`, `job-bench.mjs`, `sound-bench.mjs`, `model-shot.mjs`, `tour.mjs`, `smoke.mjs`, `shot.mjs`.
 
 ## Out of scope (unless David asks)
 Open world, driving, rendered outdoor scenery from the truck, cosmetics beyond colour,

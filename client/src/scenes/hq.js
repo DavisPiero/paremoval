@@ -5,8 +5,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MONSTERS, SHOP } from '../../../shared/constants/goods.js';
 import { SITES } from '../../../shared/levels/sites.js';
+import { lit } from './gi.js';
 import { goodsMesh } from './goods.js';
-import { BOLD, cash, panel, write } from './panel.js';
+import { BOLD, FONT, cash, panel, write } from './panel.js';
 import { rounded, smooth } from './parts.js';
 import { zapperParts } from './zapper.js';
 import { createWorker } from './worker.js';
@@ -50,13 +51,13 @@ function contract(g, W, H, c) {
 }
 
 export function createHq(level, scene, preset) {
-  const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1 });
+  const paint = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1 }));
   const make = (parts, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(mergeGeometries(parts), paint); m.castShadow = m.receiveShadow = true; m.position.set(x, y, z); return m; };
 
   // ---- The board ----
   const papers = [0, 1, 2].map((i) => {
     const g = new THREE.Group(), p = panel(0.98, 1.36, 520, contract, { lit: false }), pin = make([ball(0xc8261c, 0.032, 0, 0.6, 0.045), round(0x9aa0a4, 0.005, 0.005, 0.05, 0, 0.6, 0.02, [Math.PI / 2, 0, 0])]);
-    p.mesh.castShadow = p.mesh.receiveShadow = true; p.mesh.material.side = THREE.DoubleSide;
+    p.mesh.castShadow = p.mesh.receiveShadow = true; p.mesh.material.side = THREE.DoubleSide; p.mesh.material.color.setHex(0xb4aca0);
     p.mesh.userData.contract = i;
     g.add(p.mesh, pin);
     g.position.set((i - 1) * 1.28, 1.86, -5.79); g.rotation.z = [0.035, -0.02, 0.028][i];
@@ -64,7 +65,7 @@ export function createHq(level, scene, preset) {
     return { g, p, tilt: g.rotation.z, up: 0 };
   });
   scene.add(panel(2.9, 0.42, 260, (g, W, H) => { g.fillStyle = '#3b2716'; g.fillRect(0, 0, W, H); g.strokeStyle = '#20140a'; g.lineWidth = 10; g.strokeRect(0, 0, W, H); write(g, 'CONTRACTS', W / 2, H * 0.54, H * 0.86, '#f0dca0', { font: BOLD }); }, { lit: false }).at(0, 3.42, -5.88).mesh);
-  const boardLamp = new THREE.SpotLight(0xffe2ac, 20, 8, 0.85, 0.6, 1.4);
+  const boardLamp = new THREE.SpotLight(0xffd69a, 7, 8, 0.85, 0.6, 1.4);
   boardLamp.position.set(0, 4.3, -3.4); boardLamp.target.position.set(0, 1.7, -5.8);
   scene.add(boardLamp, boardLamp.target);
 
@@ -77,7 +78,7 @@ export function createHq(level, scene, preset) {
   scene.add(table);
   for (const id of ids) { shown[id] = ware(id); shown[id].position.set(-5.9, 1.06 + LIFTED, -0.2); shown[id].visible = false; scene.add(shown[id]); }
   scene.add(panel(2.6, 0.46, 240, (g, W, H) => { g.fillStyle = '#10261a'; g.fillRect(0, 0, W, H); write(g, 'COMPANY SHOP', W / 2, H * 0.54, H * 0.86, '#ffe14a', { font: BOLD }); }).at(-7.88, 3.1, -0.2, Math.PI / 2).mesh);
-  const shopLamp = new THREE.SpotLight(0xffe6b8, 26, 8, 0.7, 0.6, 1.4);
+  const shopLamp = new THREE.SpotLight(0xffd8a0, 15, 8, 0.7, 0.6, 1.4);
   shopLamp.position.set(-4.2, 3.9, 0.6); shopLamp.target.position.set(-6.3, 1.2, -0.2);
   scene.add(shopLamp, shopLamp.target);
   const keeper = createWorker({ outfit: { color: 7, hat: 6 } }, preset);
@@ -85,6 +86,54 @@ export function createHq(level, scene, preset) {
   const [kx, ky, kz] = level.keeper;
   const pose = (x, y, z, yaw) => ({ x, y, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0, mode: 'walk', grounded: true, crouched: false, landings: 0, landedSpeed: 0, climb: 0 });
   const keeps = pose(kx, ky, kz, -Math.PI / 2);
+
+  // ---- The company's name in lights ----
+  const neon = (text, w, h, x, y, z, yaw, color, px = 220) => {
+    const p = panel(w, h, px, (g, W, H) => {
+      const hex = `#${new THREE.Color(color).getHexString()}`; g.font = `700 ${H * 0.74}px ${BOLD}`; g.lineJoin = 'round'; g.shadowColor = hex;
+      for (const [blur, wide, tone] of [[H * 0.2, H * 0.05, hex], [H * 0.08, H * 0.045, hex], [0, H * 0.018, '#ffffff']]) { g.shadowBlur = blur; g.lineWidth = wide; g.strokeStyle = tone; g.strokeText(text, W / 2, H * 0.54, W * 0.92); }
+    }).at(x, y, z, yaw);
+    p.mesh.material.transparent = true; p.mesh.material.depthWrite = false; p.mesh.material.color.setScalar(4.6); scene.add(p.mesh); return p.mesh.material;
+  };
+  const sign = neon('PAREMOVAL', 4.6, 1.0, 0, 4.12, -5.84, 0, 0x2cff7c), glow = new THREE.PointLight(0x38ff88, 9, 9, 1.8);
+  glow.position.set(0, 3.95, -5.2); scene.add(glow);
+  neon('OPEN', 0.95, 0.42, -7.86, 2.92, 1.75, Math.PI / 2, 0xff3c5c, 300);
+
+  // ---- Walls with something on them ----
+  const wood = 0x6a4a2c, steel = 0x9aa2a4, red = 0xa82a20, black = 0x1c1d20;
+  scene.add(make([ // tools on a board over the bench
+    block(0x4a5a50, 2.5, 1.05, 0.03, 0, 0, 0, 0.01), ...Array.from({ length: 5 }, (_, i) => block(0x3a4840, 2.5, 0.012, 0.012, 0, -0.42 + i * 0.21, 0.018, 0.002)),
+    round(wood, 0.014, 0.017, 0.34, -1.05, 0.0, 0.05), block(steel, 0.17, 0.06, 0.05, -1.05, 0.18, 0.05, 0.012), round(wood, 0.014, 0.017, 0.42, -0.82, -0.02, 0.05), block(red, 0.2, 0.09, 0.03, -0.8, 0.2, 0.05, 0.012),
+    ...[0, 1, 2, 3, 4].flatMap((i) => [block(steel, 0.028, 0.24 - i * 0.026, 0.012, -0.55 + i * 0.09, 0.14, 0.04, 0.005), smooth(new THREE.TorusGeometry(0.026 - i * 0.002, 0.009, 8, 16), steel, [-0.55 + i * 0.09, 0.28 - i * 0.013, 0.04])]),
+    block(steel, 0.5, 0.11, 0.008, 0.35, 0.24, 0.04, 0.003, [0, 0, 0.06]), block(wood, 0.13, 0.13, 0.03, 0.06, 0.24, 0.05, 0.03), ...[0, 1, 2].flatMap((i) => [round([red, 0xd8a01c, 0x2c5a8a][i], 0.017, 0.015, 0.11, 0.2 + i * 0.09, -0.12, 0.05), round(steel, 0.005, 0.005, 0.16, 0.2 + i * 0.09, -0.25, 0.05)]),
+    smooth(new THREE.TorusGeometry(0.14, 0.018, 8, 28), 0xd8701c, [0.95, 0.12, 0.05]), smooth(new THREE.TorusGeometry(0.12, 0.018, 8, 28), 0xd8701c, [0.96, 0.1, 0.075]), round(0x7a2018, 0.06, 0.06, 0.2, -0.85, -0.32, 0.09), round(0x3a5a40, 0.05, 0.05, 0.16, -0.65, -0.34, 0.09), block(0xc8b088, 0.2, 0.13, 0.12, -0.38, -0.35, 0.08),
+  ], -4.9, 1.78, -5.87));
+  scene.add(make([block(black, 0.46, 0.2, 0.26, 0, 0.1, 0, 0.02), round(steel, 0.02, 0.02, 0.3, 0, 0.12, 0, [0, 0, Math.PI / 2]), round(0xb8b0a0, 0.04, 0.035, 0.09, 0.55, 0.045, 0.1), round(0xa83028, 0.04, 0.035, 0.09, 0.68, 0.045, -0.02), block(0xd8ceb0, 0.34, 0.012, 0.24, -0.5, 0.006, 0.1, 0.003, [0, 0.3, 0])], -5.0, 0.98, -5.4));
+  // Lounge: last night's pizza and this morning's coffee.
+  scene.add(make([block(0xc8a878, 0.36, 0.045, 0.36, -4.75, 0.443, 3.78, 0.008, [0, 0.2, 0]), block(0xc09868, 0.36, 0.045, 0.36, -4.73, 0.488, 3.77, 0.008, [0, -0.15, 0]), round(0xd8d0bc, 0.038, 0.032, 0.09, -4.35, 0.465, 3.9), round(0x5a8a78, 0.038, 0.032, 0.09, -4.28, 0.465, 3.68)]));
+  // Two traps with something still in them, kept where everybody can see.
+  [[4.2, 0.5], [4.72, -0.4]].forEach(([x, turn], i) => { const m = goodsMesh('caught', preset); m.position.set(x, 1.33, -5.6); m.rotation.y = turn; m.scale.setScalar(0.85 + i * 0.1); scene.add(m); });
+  scene.add(panel(1.9, 0.8, 200, (g, W, H) => {
+    g.fillStyle = '#d8d2b8'; g.fillRect(0, 0, W, H); g.fillStyle = '#1f4a34'; g.fillRect(H * 0.05, H * 0.05, W - H * 0.1, H * 0.3); write(g, 'SAFETY FIRST', W / 2, H * 0.21, H * 0.25, '#f0ead0', { font: BOLD });
+    write(g, 'Days since last accident', W * 0.39, H * 0.66, H * 0.17, '#2a2118', { most: W * 0.66 }); g.fillStyle = '#14100c'; g.fillRect(W * 0.76, H * 0.42, W * 0.17, H * 0.48); write(g, '0', W * 0.845, H * 0.68, H * 0.5, '#ff5a48', { font: BOLD });
+  }, { lit: false }).at(7.885, 3.0, 0, -Math.PI / 2).mesh);
+  // Know your monster: what each is weak to, on the wall you pass on the way to the van.
+  const SHADOWS = {
+    lodger: (g) => { g.ellipse(0, -52, 9, 15, 0.2, 0, 7); g.rect(-9, -38, 18, 48); g.rect(-20, -36, 6, 76); g.rect(14, -36, 6, 76); g.rect(-9, 8, 7, 52); g.rect(3, 8, 7, 52); },
+    matron: (g) => { g.ellipse(0, -46, 11, 15, 0, 0, 7); g.rect(-11, -68, 22, 10); g.moveTo(-10, -32); g.lineTo(10, -32); g.lineTo(30, 60); g.lineTo(-30, 60); g.rect(-34, -28, 26, 6); g.rect(8, -28, 26, 6); },
+    foreman: (g) => { g.ellipse(0, -10, 32, 28, 0, 0, 7); g.ellipse(0, -42, 13, 12, 0, 0, 7); g.ellipse(-26, -52, 9, 11, 0.5, 0, 7); g.ellipse(26, -52, 9, 11, -0.5, 0, 7); g.rect(-46, -22, 13, 60); g.rect(33, -22, 13, 60); g.rect(-20, 14, 15, 46); g.rect(5, 14, 15, 46); },
+    grub: (g) => { for (let i = 0; i < 6; i++) g.ellipse(-34 + i * 14, 34 - i * 3, 13 + i * 1.3, 15 + i * 1.6, 0, 0, 7); for (let i = 0; i < 6; i++) g.rect(-38 + i * 14, 44, 4, 16); },
+    mourner: (g) => { g.ellipse(0, -42, 15, 20, 0, 0, 7); g.moveTo(-14, -30); g.lineTo(14, -30); g.lineTo(26, 46); for (let i = 0; i < 6; i++) g.lineTo(20 - i * 9, i % 2 ? 40 : 62); g.lineTo(-26, 46); },
+  };
+  Object.keys(SHADOWS).forEach((kind, i) => {
+    const p = panel(0.66, 0.92, 420, (g, W, H) => {
+      const m = MONSTERS[kind]; g.fillStyle = ['#c8a84c', '#a8b89c', '#c87a3c', '#b89c84', '#8c98a4'][i]; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(40,24,10,0.12)'; for (let k = 0; k < 40; k++) g.fillRect((k * 97.3) % W, (k * 173.1) % H, 3 + (k % 6) * 12, 2);
+      g.strokeStyle = '#1c1512'; g.lineWidth = 8; g.strokeRect(12, 12, W - 24, H - 24); write(g, m.name.replace('The ', '').toUpperCase(), W / 2, H * 0.12, H * 0.13, '#1c1512', { font: BOLD, most: W * 0.86 });
+      g.save(); g.translate(W / 2, H * 0.44); g.scale(H / 260, H / 260); g.fillStyle = '#1c1512'; g.beginPath(); SHADOWS[kind](g); g.fill('nonzero'); g.restore();
+      const lines = ['']; g.font = `${H * 0.062}px ${FONT}`; for (const word of m.tip.split(' ')) { if (g.measureText(`${lines.at(-1)} ${word}`).width > W * 0.84) lines.push(''); lines[lines.length - 1] += `${lines.at(-1) ? ' ' : ''}${word}`; }
+      lines.forEach((t, k) => write(g, t, W / 2, H * (0.83 - (lines.length - 1) * 0.031 + k * 0.062), H * 0.064, '#5a1410'));
+    }, { lit: false }).at(-2.9 + i * 0.86, 1.72 + (i % 2) * 0.05, 5.885, Math.PI); p.mesh.rotation.z = [0.02, -0.03, 0.015, 0.035, -0.02][i]; scene.add(p.mesh);
+  });
 
   // ---- Your locker, and the ones that aren't ----
   const tin = (w) => [block(0x4d6a5a, 0.035, 1.98, w, 0, 0, w / 2, 0.012), ...[0, 1, 2, 3].map((i) => block(0x1a201c, 0.01, 0.018, w * 0.5, -0.018, 0.62 + i * 0.075, w / 2, 0.004)), block(0xa8b0a4, 0.03, 0.12, 0.03, -0.03, 0, w * 0.86, 0.01)];
@@ -122,6 +171,8 @@ export function createHq(level, scene, preset) {
     turn(by) { spin += by; },
     update(dt, view, me, camera) {
       time += dt;
+      // One letter's worth of bad wiring.
+      const buzz = Math.sin(time * 0.7) + Math.sin(time * 0.31) > 1.6 && Math.sin(time * 61) > 0 ? 0.35 : 1; sign.color.setScalar(4.6 * buzz); glow.intensity = 9 * buzz;
       view.contracts.forEach((c, i) => {
         const p = papers[i], taken = view.chosen === i;
         p.p.set({ ...c, taken });

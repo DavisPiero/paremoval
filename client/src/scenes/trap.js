@@ -28,7 +28,7 @@ export function createTraps(scene) {
       void main() { // ribbons winding down into the can
         float a = fract(vUv.x * 3.0 + vUv.y * 1.6 - uTime * 2.4), b = fract(vUv.x * 5.0 + vUv.y * 2.2 - uTime * 3.4);
         float r = smoothstep(0.32, 0.0, abs(a - 0.5)) * 0.7 + smoothstep(0.14, 0.0, abs(b - 0.5)) * 0.5;
-        gl_FragColor = vec4(mix(vec3(0.75, 1.0, 0.5), vec3(0.15, 0.9, 0.35), vUv.y) * (r + 0.12) * pow(1.0 - vUv.y, 0.7) * uLevel, 1.0);
+        gl_FragColor = vec4(mix(vec3(0.75, 1.0, 0.5), vec3(0.15, 0.9, 0.35), vUv.y) * (r + 0.12) * pow(max(0.0, 1.0 - vUv.y), 0.7) * uLevel, 1.0);
       }`,
   });
   const funnel = new THREE.CylinderGeometry(1, 0.35, 1, 36, 8, true).translate(0, 0.5, 0);

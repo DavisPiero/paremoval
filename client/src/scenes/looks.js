@@ -95,7 +95,7 @@ export const FINISHES = {
 // edging: joinery along every wall, [kind, middle in m (below the ceiling if negative), height, depth].
 const SKIRT = ['skirting', 0.07, 0.14, 0.022];
 export const PLACES = {
-  hq: { ambient: 0.35, lamp: 26, fog: 0.008, tints: [2], wet: 0.5, fitting: 'dish', edging: [['conduit', 2.62, 0.05, 0.05], ['skirting', 0.05, 0.1, 0.02]], kinds: { skirting: { mat: 'concrete', color: 0x6c6c64, tint: 0, edge: 0.3 } } },
+  hq: { ambient: 0.16, lamp: 24, fog: 0.008, tints: [2], wet: 0.5, fitting: 'dish', edging: [['conduit', 2.62, 0.05, 0.05], ['skirting', 0.05, 0.1, 0.02]], kinds: { skirting: { mat: 'concrete', color: 0x6c6c64, tint: 0, edge: 0.3 }, beam: { mat: 'rust', color: 0x7c9088, tint: 0, edge: 0.4, own }, line: { mat: 'garage', color: 0xf0b418, tint: 0, edge: 0 }, rug: { mat: 'carpet', color: 0x9c4438, tint: 0, edge: 0 }, wood: { mat: 'wood', color: 0x9c8468, tint: 0, edge: 0.5, own } } },
   van: { ambient: 1.0, lamp: 9, fog: 0.01, tints: [2], lampColors: [0xffc070], fitting: 'tube', kinds: { floor: { mat: 'tread', color: 0x8c8c88, tint: 0.1, edge: 0 }, wall: { mat: 'metal', color: 0xa8b0a4, tint: 0.2, edge: 0 }, ceiling: { mat: 'metal', color: 0x949a90, tint: 0.2, edge: 0 }, crate: { mat: 'wood', color: 0xb08a58, tint: 0.1, edge: 0.6, own } } },
   house: { ambient: 0.14, lamp: 15, fog: 0.04, tints: [0, 1, 2, 3, 4, 5], fitting: 'shade', edging: [SKIRT, ['skirting', -0.04, 0.08, 0.05]], kinds: {} },
   hospital: {

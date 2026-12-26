@@ -87,14 +87,14 @@ const shadeShader = /* glsl */`
     vec3 p = dotAt(i0);
     vec3 r = dotAt(i0 + ivec2(1, 0)) - p, l = p - dotAt(i0 - ivec2(1, 0)), u = dotAt(i0 + ivec2(0, 1)) - p, d = p - dotAt(i0 - ivec2(0, 1));
     vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d));
-    float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), dark = 0.0, wide = clamp(uTall * 0.42 / -p.z, 0.004, 0.16);
+    float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), dark = 0.0, wide = clamp(uTall * 0.42 / -p.z, 0.004, 0.1);
     for (int i = 0; i < 12; i++) {
       float k = (float(i) + noise) / 12.0, a = (float(i) * 2.4 + noise * 6.283);
       vec3 v = at(clamp(me + vec2(cos(a) * uPx.x / uPx.y, sin(a)) * k * wide, 0.001, 0.999)) - p;
       float far = dot(v, v);
       dark += max(0.0, dot(v, n) - 0.012 + p.z * 0.0015) / (far + 0.012) * max(0.0, 1.0 - far / 0.36) * 0.62;
     }
-    gl_FragColor = vec4(vec3(clamp(1.0 - dark / 3.4, 0.0, 1.0)), 1.0);
+    gl_FragColor = vec4(vec3(clamp(1.0 - dark / 4.4, 0.0, 1.0)), 1.0);
   }`;
 // Bright spots, shrunk and smeared, for the glow round lamps.
 const glowShader = /* glsl */`
@@ -145,7 +145,7 @@ export function createPost(renderer, preset, mods = { grain: true }) {
   const quadCamera = new THREE.Camera();
 
   const buffer = new THREE.Vector2();
-  let part = 1;
+  let part = 1, plain = false;
   let bw = 0, bh = 0;
   // Follows the canvas's true pixel size, so it is right whatever the pixel ratio.
   function sync() {
@@ -160,8 +160,8 @@ export function createPost(renderer, preset, mods = { grain: true }) {
     setPart(part);
   }
   // Uses only a corner of the picture. Nothing is rebuilt, so changing it never stutters.
-  function setPart(k) {
-    part = k;
+  function setPart(k, without = plain) {
+    part = k; plain = without;
     const w = Math.round(target.width * k), h = Math.round(target.height * k);
     target.viewport.set(0, 0, w, h);
     target.scissor.set(0, 0, w, h);
@@ -190,14 +190,15 @@ export function createPost(renderer, preset, mods = { grain: true }) {
       uniforms.uExposure.value = renderer.toneMappingExposure;
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
+      const corners = preset.corners !== false && !plain, glow = preset.glow !== false && !plain;
       const draw = (mat, into) => { quad.material = mat; renderer.setRenderTarget(into); renderer.render(quadScene, quadCamera); };
-      uniforms.uExtra.value.set(preset.corners === false ? 0 : 1, preset.glow === false ? 0 : 0.5);
-      if (preset.corners !== false) {
+      uniforms.uExtra.value.set(corners ? 1 : 0, glow ? 0.5 : 0);
+      if (corners) {
         const u = shadeMat.uniforms;
         u.uUnproject.value.copy(camera.projectionMatrixInverse); u.uPx.value.set(1 / Math.round(target.width * part), 1 / Math.round(target.height * part)); u.uTall.value = camera.projectionMatrix.elements[5] * 0.5;
         draw(shadeMat, shade);
       }
-      if (preset.glow !== false) {
+      if (glow) {
         const u = glowMat.uniforms;
         u.tFrom.value = target.texture; u.uPart.value = part; u.uFirst.value = 1; u.uStep.value.set(1.4 / glowA.width, 0); draw(glowMat, glowB);
         u.uPart.value = 1; u.uFirst.value = 0; u.tFrom.value = glowB.texture; u.uStep.value.set(0, 1.4 / glowA.height); draw(glowMat, glowA);

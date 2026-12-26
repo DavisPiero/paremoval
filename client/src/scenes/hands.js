@@ -145,10 +145,10 @@ export function createHands(scene, camera, preset) {
     // adjusts, so a wall in your face isn't a white blob.
     // s: your player state. monsters: so the bolt can end on the one it bites.
     // wall: metres to the first solid thing. held: { x, y, z } of what hangs in the beam. cart: its place while you push it.
-    // lob: 0 to 1 through tossing a catalyst with the left hand.
+    // lob: 0 to 1 through tossing a trap with the left hand.
     update(dt, cam, feel, { ahead = RANGE, s = {}, monsters = [], wall = ahead, held = null, cart = null, lob = 1, paint = null } = {}) {
       time += dt;
-      glare += (Math.min(1, Math.max(0.3, ahead / 2.2)) - glare) * (1 - Math.exp(-14 * dt));
+      glare += (Math.min(1, Math.max(0.1, (ahead / 2.2) ** 1.25)) - glare) * (1 - Math.exp(-14 * dt));
       const eye = cam.position, view = cam.quaternion;
       if (!ready) { lagged.copy(view); ready = true; }
       lagged.slerp(view, 1 - Math.exp(-LAG * dt));

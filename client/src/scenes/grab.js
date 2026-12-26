@@ -1,4 +1,5 @@
 // The Lodger's hand, coming in through your locker door. Drawn right in front of your eyes.
+import { lit } from './gi.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HUNT } from '../../../shared/constants/game.js';
@@ -8,7 +9,7 @@ const PALE = 0xa8a28c, NAIL = 0x2a2420;
 const seg = (r1, r2, len) => mergeGeometries([smooth(new THREE.CylinderGeometry(r2, r1, len, 12), PALE, [0, len / 2, 0]), smooth(new THREE.SphereGeometry(r1 * 1.18, 14, 10), PALE)]);
 
 export function createGrab(scene, camera) {
-  const root = new THREE.Group(), material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), fingers = [];
+  const root = new THREE.Group(), material = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 })), fingers = [];
   const make = (g) => { const m = new THREE.Mesh(g, material); m.frustumCulled = false; m.onBeforeRender = (r) => r.getContext().depthRange(0, 0.02); m.onAfterRender = (r) => r.getContext().depthRange(0, 1); return m; };
   // Forearm away from you, palm, four fingers with three joints each, and a thumb.
   root.add(make(mergeGeometries([smooth(new THREE.CylinderGeometry(0.026, 0.04, 0.95, 14), PALE, [0, -0.52, 0]), smooth(new THREE.SphereGeometry(1, 18, 14), PALE, [0, 0.03, 0], [0, 0, 0], [0.048, 0.075, 0.024]), smooth(new THREE.SphereGeometry(0.03, 14, 10), PALE, [0, -0.04, 0]), ...[-0.012, 0.012].map((x) => smooth(new THREE.CylinderGeometry(0.004, 0.006, 0.4, 6), PALE, [x, -0.26, 0.026]))])));

@@ -1,5 +1,6 @@
 // The cart: a wire hospital trolley somebody painted yellow. Its shape follows CART in
 // shared/constants/game.js; what stands in it is drawn by goods.js.
+import { lit } from './gi.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CART } from '../../../shared/constants/game.js';
@@ -23,7 +24,7 @@ export function createCart(scene, preset) {
     smooth(rounded(0.3, 0.13, 0.015, 0.006), 0xe8e2c8, [0, B + 0.1, -L - 0.012]), smooth(rounded(0.3, 0.13, 0.015, 0.006), 0xe8e2c8, [0, B + 0.1, L + 0.012]),
   ]);
   wheel ||= mergeGeometries([smooth(new THREE.CylinderGeometry(0.075, 0.075, 0.035, 20), DARK, [0, 0, 0], [0, 0, Math.PI / 2]), smooth(new THREE.CylinderGeometry(0.03, 0.03, 0.042, 12), STEEL, [0, 0, 0], [0, 0, Math.PI / 2])]);
-  material ||= new THREE.MeshStandardMaterial({ vertexColors: true, map: getTextures(preset).metal, roughness: 0.45, metalness: 0.25, emissive: 0xffffff, emissiveIntensity: 0.012 });
+  material ||= lit(new THREE.MeshStandardMaterial({ vertexColors: true, map: getTextures(preset).metal, roughness: 0.45, metalness: 0.25, emissive: 0xffffff, emissiveIntensity: 0.012 }));
   const root = new THREE.Group(), make = (g) => { const m = new THREE.Mesh(g, material); m.castShadow = m.receiveShadow = true; return m; };
   root.add(make(shape));
   const wheels = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => { const w = make(wheel), arm = new THREE.Group(); arm.position.set(a * W * 0.82, 0.075, b * L * 0.8); arm.add(w); root.add(arm); return { arm, w }; });

@@ -66,10 +66,26 @@ for (const x of [2.72, 4.78]) for (const z of [7, 9.6]) box(2, 'pole', x, x + 0.
 spots.push({ id: 'van', pos: [3.9, 1.4, 6.33] });
 // A corner to sit in and something to climb while you wait.
 put(0, 'sofa', 2, -4.6, 5.3); put(0, 'crateStack', 0, 7.1, 5.2); put(0, 'rack', 3, 7.3, -3.6);
+box(0, 'rug', -6.1, -3.1, 0, 0.012, 3.0, 5.9); box(0, 'wood', -5.1, -4.1, 0.36, 0.42, 3.5, 4.05); for (const x of [-5.05, -4.21]) box(0, 'wood', x, x + 0.06, 0, 0.36, 3.55, 4.0);
+box(0, 'metal', -6.52, -6.24, 0, 0.03, 5.36, 5.64); box(0, 'metal', -6.395, -6.365, 0.03, 1.72, 5.485, 5.515); // a standing lamp
+// Somewhere to mend things, and somewhere to lose the paperwork.
+put(0, 'workbench', 0, -4.9, -5.36, 0.3);
+for (let i = 0; i < 3; i++) { box(0, 'enamel', 3.3 + i * 0.56, 3.83 + i * 0.56, 0, 1.32, -5.9, -5.3); for (let k = 0; k < 3; k++) { box(0, 'enamel', 3.33 + i * 0.56, 3.8 + i * 0.56, 0.06 + k * 0.42, 0.44 + k * 0.42, -5.3, -5.28); box(0, 'metal', 3.48 + i * 0.56, 3.65 + i * 0.56, 0.27 + k * 0.42, 0.29 + k * 0.42, -5.28, -5.255); } }
+box(0, 'crate', 3.45, 3.95, 1.32, 1.62, -5.8, -5.4);
+// What holds the roof up: three steel beams on posts, and the pipes along them.
+for (const z of [-3.2, 0, 3.2]) { box(0, 'beam', -7.9, 7.9, 4.24, 4.29, z - 0.13, z + 0.13); box(0, 'beam', -7.9, 7.9, 4.29, 4.5, z - 0.025, z + 0.025); box(0, 'beam', -7.9, 7.9, 4.5, 4.55, z - 0.13, z + 0.13); }
+for (const z of [-3.2, 3.2]) for (const s of [-1, 1]) { box(0, 'beam', s < 0 ? -7.9 : 7.68, s < 0 ? -7.68 : 7.9, 0, 4.24, z - 0.12, z + 0.12); box(0, 'concrete', s < 0 ? -7.9 : 7.6, s < 0 ? -7.6 : 7.9, 0, 0.3, z - 0.2, z + 0.2); }
+for (const x of [-6.4, -2.1, 2.1, 6.4]) box(0, 'beam', x - 0.04, x + 0.04, 4.56, 4.66, -5.9, 5.9);
+box(0, 'pipe', -7.5, -7.36, 3.98, 4.12, -5.9, 5.9); box(0, 'conduit', -7.24, -7.18, 4.02, 4.08, -5.9, 5.9);
+// Painted on the floor: where the van backs in, and where to stand while it does.
+for (const x of [2.05, 5.65]) box(0, 'line', x, x + 0.1, 0, 0.004, 1.2, 5.9); box(0, 'line', 2.05, 5.75, 0, 0.004, 1.1, 1.2);
+for (let i = 0; i < 6; i++) box(0, 'line', 2.45 + i * 0.55, 2.72 + i * 0.55, 0, 0.004, 1.35, 1.75);
 
 export const HQ = {
   id: 'hq', seed: 11, site: 'hq', spawn: [0, 0, 2.6], spawnYaw: 0, boxes, rooms, spots, lockers: [],
   you: [12.35, 0, -0.1], keeper: [-6.95, 0, -0.2],
   doors: [{ a: 0, b: 1, pos: [8, 0, 0], axis: 'x', width: 2, height: 2.2, leaves: [] }, { a: 0, b: 2, pos: [3.9, 0, 6], axis: 'z', width: 3.8, height: DOOR, leaves: [] }],
-  lamps: [[0, 4.74, -4, 0], [-4.6, 4.74, -0.2, 0], [3.9, 4.74, 3.4, 0], [11, 3.14, 0, 1], [3.9, 3.74, 11, 2]].map(([x, y, z, room]) => ({ pos: [x, y, z], room, on: true })),
+  // Warm over the work, colder in the locker room, sodium orange behind the van.
+  lamps: [[0, 4.22, -3.2, 0, 0xffb060, 0.62], [-4.3, 4.22, 0, 0, 0xffa850, 0.8], [3.9, 4.22, 3.2, 0, 0xffb868, 1], [-6.38, 1.98, 5.5, 0, 0xff8a3c, 0.3, 'shade'], [11, 3.12, 0, 1, 0xcfe6ff, 0.62, 'tube'], [3.9, 3.7, 11, 2, 0xff6a2c, 0.8, 'cage']].map(([x, y, z, room, color, power, shape]) => ({ pos: [x, y, z], room, on: true, steady: true, color, power, shape })),
+  spots3d: [{ x: 0, y: 4.0, z: -5.3, r: 0.12, g: 1, b: 0.42, power: 16, range: 13, decay: 2 }], // the neon sign
 };
