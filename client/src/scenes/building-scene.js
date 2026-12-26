@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { seededRandom } from '../../../shared/sim/math.js';
 import { createDoors, leafBoxes } from './doors.js';
+import { buildMarks, dressRoom } from './dressing.js';
 import { fittings } from './fittings.js';
 import { bounce, lit } from './gi.js';
 import { FALLBACK, FINISHES, KINDS, PLACES, SURFACES } from './looks.js';
@@ -129,6 +130,7 @@ function buildGeometry(boxes, metres, grain, origin, skip = () => false, room = 
     const pick = seededRandom(Math.round((box.pos[0] * 131 + box.pos[1] * 37 + box.pos[2] * 517) * 100));
     const shift = [pick() * 7, pick() * 7], shade = kind.own ? 0.8 + pick() * 0.4 : 1;
     color.set(kind.color).multiplyScalar(shade * LIFT);
+    if (kind.own) { color.r *= 0.93 + pick() * 0.14; color.b *= 0.9 + pick() * 0.2; } // no two the same colour
 
     for (const [axis, sign, ua, va] of FACES) {
       if (skip(box, axis, sign)) continue;
@@ -150,6 +152,7 @@ function buildGeometry(boxes, metres, grain, origin, skip = () => false, room = 
         nv.toArray(nor, v * 3);
         uv[v * 2] = (swap ? b : a) / metres; uv[v * 2 + 1] = (swap ? a : b) / metres;
         color.toArray(col, v * 3);
+        if (kind.own) { const k = 0.72 + pick() * 0.36; col[v * 3] *= k; col[v * 3 + 1] *= k; col[v * 3 + 2] *= k; } // each corner has had its own life
         face[v * 4] = ((cu + 1) / 2) * s[ua]; face[v * 4 + 1] = ((cv + 1) / 2) * s[va];
         face[v * 4 + 2] = s[ua]; face[v * 4 + 3] = s[va];
         look[v * 3] = kind.tint; look[v * 3 + 1] = kind.edge; look[v * 3 + 2] = kind.dado || 0;
@@ -195,8 +198,8 @@ function splitByRoom(level) {
       if (near && b.pos[1] - b.size[1] / 2 < r.h) { sets.get(r.id).push(b); if (b.kind === 'wall') sets.get(r.id).push(...edging(b, r)); }
     }
   }
-  return rooms.map((room) => ({
-    room, boxes: sets.get(room.id),
+  return rooms.map((room) => { const extra = dressRoom(level, room, sets.get(room.id).filter((b) => b.kind === 'wall')); return {
+    room, boxes: [...sets.get(room.id), ...extra.boxes], runs: extra.runs,
     skip(box, axis, sign) {
       if (box.kind === 'floor') return axis !== 1 || sign < 0;
       if (box.kind === 'ceiling') return axis !== 1 || sign > 0;
@@ -207,7 +210,7 @@ function splitByRoom(level) {
       const middle = axis === 0 ? room.x + room.w / 2 : room.z + room.d / 2;
       return (middle - box.pos[axis]) * sign < 0;
     },
-  }));
+  }; });
 }
 
 // ---- Material ----
@@ -215,9 +218,9 @@ function splitByRoom(level) {
 // Adds to a standard Three.js material: room colour, large grime, dirt towards the floor, worn
 // edges, damp, painted lower halves of walls, and bounced light. arm: the picture with shade,
 // roughness and metal, read once instead of three times (there are only sixteen places to read from).
-function grimy(material, shared, lampCount, maskLamps, { arm = null, rough = 1, wet = 0, metal = 1 } = {}) {
+function grimy(material, shared, lampCount, maskLamps, { arm = null, rough = 1, wet = 0, metal = 1, free = false } = {}) {
   const own = { tArm: { value: arm }, uRough: { value: rough }, uWet: { value: wet }, uMetal: { value: metal } };
-  return lit(material, `grimy-${lampCount}-${maskLamps}-${!!arm}`, (shader) => {
+  return lit(material, `grimy-${lampCount}-${maskLamps}-${!!arm}-${free}`, (shader) => {
     for (const [k, v] of Object.entries({ ...shared, ...own })) if (typeof v === 'object') shader.uniforms[k] = v;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
@@ -233,17 +236,26 @@ function grimy(material, shared, lampCount, maskLamps, { arm = null, rough = 1, 
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec4 vFace; varying vec3 vLook; varying vec3 vWNor;
-        uniform sampler2D tRooms;
+        uniform sampler2D tRooms; uniform vec3 uStain;
         ${arm ? 'uniform sampler2D tArm; uniform float uRough; uniform float uWet; uniform float uMetal; vec3 gArm; float gDamp;' : ''}
         ${maskLamps ? `uniform vec4 uLampRoom[${lampCount}];` : ''}`)
+      // Two looks at the same picture, turned and slid, patched together along the grime: no repeat to spot.
+      .replace('#include <map_fragment>', `vec4 clouds = texture2D(tStrokes, vMapUv * 0.17 + 0.37);
+        vec4 skin = texture2D(map, vMapUv);
+        ${free ? 'skin = mix(skin, texture2D(map, mat2(0.8, -0.6, 0.6, 0.8) * vMapUv * 0.83 + 0.41), smoothstep(0.4, 0.6, clouds.a));' : ''}
+        diffuseColor *= skin;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 wn = normalize(vWNor);
         vec4 room = texture2D(tRooms, (vGiPos.xz + wn.xz * 0.35 - uPlan.xy) * uPlan.zw);
         diffuseColor.rgb *= mix(vec3(1.0), room.rgb * 1.992, vLook.x * 0.6);
         // Grime clouds bigger than the texture repeat, to hide the repeat.
-        vec4 clouds = texture2D(tStrokes, vMapUv * 0.17 + 0.37);
         float cloud = clouds.b, fine = clouds.a, flat_ = step(0.5, abs(wn.y));
         diffuseColor.rgb *= mix(vec3(0.72, 0.69, 0.68), vec3(1.08), cloud);
+        // Damp and filth, placed by where in the building it is, and what has run down the walls.
+        float along = abs(wn.x) > 0.5 ? vGiPos.z : vGiPos.x;
+        ${arm ? `float damp = texture2D(tStrokes, (flat_ > 0.5 ? vGiPos.xz : vec2(along, vGiPos.y * 1.7)) * 0.043 + 0.13).b, run = texture2D(tStrokes, vec2(along * 0.31, vGiPos.y * 0.03 + 0.6)).a;
+        diffuseColor.rgb *= mix(vec3(1.0), uStain, smoothstep(0.46, 0.8, damp + (fine - 0.5) * 0.25) * 0.85);
+        diffuseColor.rgb *= 1.0 - 0.5 * (1.0 - flat_) * smoothstep(0.56, 0.82, run) * smoothstep(0.25, 0.6, damp + 0.15);` : 'diffuseColor.rgb *= mix(vec3(1.0), uStain, smoothstep(0.5, 0.9, cloud) * 0.6);'}
         // The lower half of a wall in gloss paint, with a line where the two meet.
         float lower = step(vGiPos.y, vLook.z) * step(0.01, vLook.z) * (1.0 - flat_);
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.34, 0.41, 0.39), lower);
@@ -446,7 +458,7 @@ export function buildBuildingScene(level, preset, leaves) {
   finishes = pickFinishes(level);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(fog);
-  scene.fog = new THREE.FogExp2(fog, place.fog);
+  scene.fog = new THREE.FogExp2(fog, place.fog / (preset.view ?? 1));
   if (place.sky) addSky(scene);
 
   const textures = getTextures(preset);
@@ -454,7 +466,7 @@ export function buildBuildingScene(level, preset, leaves) {
   const lampCount = preset.lampLights ?? 3;
   const maskLamps = !preset.shadows;
   const shared = {
-    tRooms: { value: plan.texture },
+    tRooms: { value: plan.texture }, uStain: { value: new THREE.Color(place.stain ?? 0x8c7c66) },
     uLampRoom: { value: Array.from({ length: lampCount }, () => new THREE.Vector4(-1e4, -1e4, 1e4, 1e4)) },
   };
 
@@ -468,7 +480,7 @@ export function buildBuildingScene(level, preset, leaves) {
     const map = textures[name];
     materials[name] = grimy(preset.rich === false
       ? new THREE.MeshLambertMaterial({ map, vertexColors: true })
-      : new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 1, metalness: s.metal ?? 0, normalMap: textures.bumps(name), normalScale: new THREE.Vector2(s.bump, s.bump) }), shared, lampCount, maskLamps, preset.rich === false ? {} : { arm: textures.shade(name), rough: s.rough, wet: Math.max(s.wet || 0, WETTABLE.has(name) ? place.wet || 0 : 0), metal: s.metal === undefined ? 0 : 1 });
+      : new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 1, metalness: s.metal ?? 0, normalMap: textures.bumps(name), normalScale: new THREE.Vector2(s.bump, s.bump) }), shared, lampCount, maskLamps, preset.rich === false ? {} : { free: !!s.free, arm: textures.shade(name), rough: s.rough, wet: Math.max(s.wet || 0, WETTABLE.has(name) ? place.wet || 0 : 0), metal: s.metal === undefined ? 0 : 1 });
     materials[name].shadowSide = THREE.DoubleSide; // stops lamp light leaking under walls
   }
 
@@ -482,7 +494,7 @@ export function buildBuildingScene(level, preset, leaves) {
   solid.matrixAutoUpdate = false;
   scene.add(solid);
 
-  const rooms = split.map(({ room, boxes, skip }) => {
+  const rooms = split.map(({ room, boxes, runs, skip }) => {
     const group = new THREE.Group(), groups = {};
     for (const box of boxes) (groups[lookOf(box, room.id).mat] ||= []).push(box);
     for (const [name, list] of Object.entries(groups)) {
@@ -492,9 +504,10 @@ export function buildBuildingScene(level, preset, leaves) {
       mesh.matrixAutoUpdate = false;
       group.add(mesh);
     }
+    const stains = buildMarks(level, room, runs); if (stains) group.add(stains);
     group.userData.room = room.id;
     scene.add(group);
-    return { id: room.id, group };
+    return { id: room.id, group, room };
   });
   const doors = createDoors(scene, leaves, buildGeometry(leafBoxes, SURFACES.wood.metres, true, 0), materials[lookOf({ kind: 'door' }).mat]);
 
@@ -514,7 +527,8 @@ export function buildBuildingScene(level, preset, leaves) {
   shared.level = light.level;
   return {
     scene, light,
-    dispose() { light.dispose(); },
+    dispose() { light.dispose(); plan.texture.dispose(); },
+    view(k) { scene.fog.density = place.fog / k; },
     // The colour of what stands round about here, for the light your lamp throws back.
     paint(x, z, up, into) { const r = (level.rooms || []).find((o) => x > o.x - 0.2 && x < o.x + o.w + 0.2 && z > o.z - 0.2 && z < o.z + o.d + 0.2), k = lookOf({ kind: up ? 'floor' : 'wall' }, r?.id); return into.set(k.color); },
     // What is underfoot, for the sound of it.
@@ -522,7 +536,8 @@ export function buildBuildingScene(level, preset, leaves) {
     update(dt, camera, monsters = []) {
       const moving = doors.update(dt);
       const seen = visibleRooms(camera);
-      for (const r of rooms) r.group.visible = seen.has(r.id) || towers.includes(r.id);
+      const far = 2.3 / scene.fog.density, { x, z } = camera.position; // past this the dark has swallowed it
+      for (const { id, group, room: r } of rooms) group.visible = (seen.has(id) || towers.includes(id)) && Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.z - z, 0, z - r.z - r.d)) < far;
       lamps.update(dt, camera, moving, seen, monsters);
       light.update(dt);
       return seen;

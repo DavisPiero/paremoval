@@ -74,6 +74,7 @@ input::placeholder { color: #55795a; }
 .slide { padding-left: 0; } .slide b { width: 7em; } .slide output { width: 3em; text-align: right; font-size: 25px; color: var(--yellow); }
 input[type="range"] { flex: 1; height: 28px; appearance: none; cursor: pointer; background: linear-gradient(90deg, var(--green) var(--at), #12351f var(--at)) center / 100% 12px no-repeat; }
 input[type="range"]::-webkit-slider-thumb { appearance: none; width: 16px; height: 28px; background: var(--yellow); } input[type="range"]::-moz-range-thumb { width: 16px; height: 28px; border: 0; border-radius: 0; background: var(--yellow); }
+.pick { padding-left: 0; } .pick b { width: 7em; } .options { flex: 1; display: flex; gap: 4px; } .options button { flex: 1; padding: 4px 4px 6px; background: #071c10; font: 400 24px/1 var(--bold); text-transform: capitalize; color: #a9c9a0; } .options button:hover { background: #0d2e1b; } .options button[aria-checked="true"] { background: var(--yellow); color: #1a1500; }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 10px 20px; margin: 18px 0 0; font-size: 24px; line-height: 1.1; } .keys dt { justify-self: start; padding: 2px 10px 4px; background: #12351f; font: 400 27px/1 var(--bold); color: var(--yellow); white-space: nowrap; } .keys dd { color: #cfe3c6; align-self: center; }
 @keyframes blink { 50% { opacity: 0; } }
 @media (max-width: 760px) { #badge { display: none; } #file { display: none; } }
@@ -86,6 +87,7 @@ kbd { display: inline-block; min-width: 1em; padding: 0 0.3em; border-radius: 0;
 #hud-body { position: absolute; top: 20px; left: 24px; display: flex; align-items: center; gap: 18px; }
 #hud-self { display: block; padding: 5px; background: #17181b; box-shadow: 0 0 0 3px rgba(242, 255, 230, 0.24); } #hud-face { display: block; width: 132px; }
 #hud-life { font-size: 76px; color: #58f06a; transform-origin: 0 50%; } #hud-life i { font-size: 0.86em; margin-right: 0.12em; }
+#hud-health-most.wound { color: #ff5a48; }
 #hud-life.hit { color: #ff5a48; transform: scale(1.12); } #hud-life.low { color: #ff5a48; animation: blink 0.7s steps(1) infinite; }
 #hud-power { margin-top: 4px; font-size: 46px; color: var(--yellow); } #hud-power svg { height: 0.74em; margin-right: 0.22em; fill: currentColor; } #hud-power.low { color: var(--orange); }
 #hud-cash { position: absolute; top: 20px; right: 30px; text-align: right; }

@@ -108,9 +108,7 @@ export function createMonster(kind, preset) {
     update(m, dt) {
       dt = Math.min(dt, 0.05);
       const { speed } = m, hunting = m.state === 'hunt';
-      // Under the torch the Matron does not so much as breathe.
-      const frozen = kind === 'matron' && speed < 0.05 && hunting;
-      if (!frozen) time += dt;
+      time += dt;
       if (yaw === null) yaw = m.yaw;
       let turn = (m.yaw - yaw) % (Math.PI * 2); if (turn > Math.PI) turn -= Math.PI * 2; else if (turn < -Math.PI) turn += Math.PI * 2;
       yaw += turn * (1 - Math.exp(-12 * dt));
@@ -123,8 +121,8 @@ export function createMonster(kind, preset) {
       watch = ease(watch, m.state === 'stalk' && speed < 0.2 ? 1 : 0, 3, dt);
       zap = m.zapped ? 0.6 + 0.4 * Math.random() : ease(zap, 0, 14, dt);
       const heavy = kind === 'foreman', ghost = kind === 'mourner', skirt = kind === 'matron', tall = kind === 'lodger';
-      if (!frozen) { stride += speed * dt * (heavy ? 2.1 : tall ? 2.0 : kind === 'grub' ? 3.4 : 2.4); go = ease(go, Math.min(1, speed / 2), 10, dt); sway = ease(sway, turn / Math.max(dt, 0.004), 5, dt); lean = ease(lean, speed, 4, dt); }
-      const s = Math.sin(stride), c = Math.cos(stride), idle = Math.sin(time * 1.3), jolt = () => (Math.random() - 0.5) * (frozen ? 0 : 1), shake = zap * jolt() * 0.12 + scream * jolt() * 0.04;
+      stride += speed * dt * (heavy ? 2.1 : tall ? 2.0 : kind === 'grub' ? 3.4 : 2.4); go = ease(go, Math.min(1, speed / 2), 10, dt); sway = ease(sway, turn / Math.max(dt, 0.004), 5, dt); lean = ease(lean, speed, 4, dt);
+      const s = Math.sin(stride), c = Math.cos(stride), idle = Math.sin(time * 1.3), jolt = () => Math.random() - 0.5, shake = zap * jolt() * 0.12 + scream * jolt() * 0.04;
       root.position.set(m.x + shake, m.y, m.z + shake); root.rotation.set(0, yaw, 0);
       material.emissiveIntensity = zap * 0.35 + dazed * 0.05;
       glint.color.setHex(['hunt', 'notice', 'reach', 'trapped'].includes(m.state) ? 0xff5030 : 0xd8ffc0);
@@ -163,7 +161,7 @@ export function createMonster(kind, preset) {
       chest.rotation.set(fold * 0.8 + idle * 0.012, s * 0.12 * off, (tall ? Math.sin(time * 0.33) * 0.07 * still : 0) - c * 0.03 * go);
       const breath = 1 + idle * 0.012 + scream * 0.04; chest.scale.set(breath, 1, breath);
       if (neck) neck.rotation.set(-fold * 0.5 - chase * 0.12, 0, 0);
-      const tick = tall && !frozen ? Math.max(0, Math.sin(time * 0.9) - 0.93) * 7 : 0; // now and then its head goes over with a snap
+      const tick = tall ? Math.max(0, Math.sin(time * 0.9) - 0.93) * 7 : 0; // now and then its head goes over with a snap
       head.rotation.set(-fold * 0.9 + scream * 0.3 - dazed * 0.9 + reel * 0.5 + stoop * 0.35 + (chase + scream) * jolt() * 0.06, Math.sin(time * 0.5) * 0.5 * still * (1 - Math.max(watch, reachIn, lurk)), (tall ? Math.sin(time * 0.33) * 0.3 * still + tick * 0.5 + chase * 0.2 : Math.sin(time * 0.6) * 0.12 * still) + lurk * Math.sin(time * 0.9) * 0.5 + watch * Math.min(0.85, stateFor * 0.16) + reachIn * 0.45 + (chase + scream) * jolt() * 0.06);
       const open = kind === 'mourner' ? 0.5 : tall ? 0.42 : skirt ? 0.5 : 0.3, chew = chase * (0.35 + 0.3 * Math.sin(time * 11)) + gloat * (0.5 + 0.5 * Math.sin(time * 16));
       jaw.rotation.x = -(scream * open + open * chew * 0.7 + dazed * 0.25 + lurk * 0.12 + (tall ? 0.03 + Math.sin(time * 1.9) * 0.03 : 0)); if (ghost) jaw.rotation.x *= -1; /* its mouth is at the top */ jaw.rotation.z = Math.sin(time * 2.3) * 0.04 + dazed * 0.15;
@@ -186,7 +184,7 @@ export function createMonster(kind, preset) {
         const sink = Math.acos(clamp(1 - Math.max(0, drop - bob * 0.5) / long)), step = p * (heavy ? 0.42 : 0.55) * go, knee = lift * (heavy ? 0.6 : 0.95) * go;
         leg.rotation.set(sink + step + knee * 0.45, side * 0.05, side * (dazed * 0.12 + scream * 0.05) - hips.rotation.z); shin.rotation.set(-sink * 2 - knee, 0, 0); foot.rotation.set(sink - step + knee * 0.55 - Math.max(0, -p) * 0.2 * go, 0, 0);
       }
-      if (j.skirt) { j.skirt.rotation.set(-lean * 0.045 - torso.rotation.x * 0.2 + Math.sin(time * 1.2) * 0.02, -sway * 0.05 + s * 0.1 * go, s * 0.05 * go); j.hem.rotation.set(-lean * 0.06 + Math.sin(time * 1.2 - 0.9) * 0.05 * (ghost ? 1.6 : 0.5), -sway * 0.07, Math.sin(stride - 0.9) * 0.07 * go + (ghost ? Math.sin(time * 0.9) * 0.06 : 0)); if (frozen) return; }
+      if (j.skirt) { j.skirt.rotation.set(-lean * 0.045 - torso.rotation.x * 0.2 + Math.sin(time * 1.2) * 0.02, -sway * 0.05 + s * 0.1 * go, s * 0.05 * go); j.hem.rotation.set(-lean * 0.06 + Math.sin(time * 1.2 - 0.9) * 0.05 * (ghost ? 1.6 : 0.5), -sway * 0.07, Math.sin(stride - 0.9) * 0.07 * go + (ghost ? Math.sin(time * 0.9) * 0.06 : 0)); }
       if (wrap && bareFor >= 0 && bareFor < RIP.gone + 1) {
         const t = bareFor, up = glide(0, RIP.grab, t) * (1 - glide(RIP.drop, RIP.drop + 0.3, t));
         if (up > 0) { // both hands go to the face; the right one does the tearing

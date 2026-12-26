@@ -52,7 +52,7 @@ function hatching(rnd, size, angle) {
 }
 
 const NAMES = ['plaster', 'peeling', 'wallpaper', 'stucco', 'panel', 'brick', 'oldbrick', 'paintbrick', 'mossbrick', 'tile', 'checker', 'lino', 'ward', 'concrete', 'garage', 'boards', 'parquet', 'wood', 'paintwood', 'metal', 'rust', 'tread', 'corrugated', 'fabric', 'carpet', 'leather', 'earth', 'soil', 'hedge'];
-const manager = new THREE.LoadingManager(), loader = new THREE.TextureLoader(manager);
+const manager = new THREE.LoadingManager();
 let waiting = false; const queue = [];
 manager.onStart = () => { waiting = true; }; manager.onLoad = () => { waiting = false; for (const f of queue.splice(0)) f(); };
 // Settles once every picture asked for so far is here, or after a while regardless.
@@ -63,11 +63,14 @@ let cache = null; // one set, shared by every scene built with the same preset
 // set.brick is its colour, set.bumps('brick') and set.shade('brick') the other two.
 // strokes is data: R = pencil strokes one way, G = across them, B = large grime clouds, A = finer ones.
 export function getTextures(preset) {
-  const key = `${preset.anisotropy}`;
+  const key = `${preset.textureSize}.${preset.anisotropy}`, size = preset.textureSize ?? 1024;
   if (cache?.key === key) return cache.set;
+  for (const t of cache?.all() || []) t.dispose(); // the old size goes, or every change would leave a set behind
   const set = {}, made = {};
   const get = (name, part) => (made[name + part] ||= (() => {
-    const t = loader.load(`${import.meta.env?.BASE_URL ?? '/client/public/'}textures/${name}-${part}.webp`);
+    const t = new THREE.Texture(), px = Math.min(size, part === 'c' ? 1024 : 512); t.flipY = false; // the picture arrives the right way up already
+    new THREE.ImageBitmapLoader(manager).setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: px, resizeHeight: px, resizeQuality: 'high' })
+      .load(`${import.meta.env?.BASE_URL ?? '/client/public/'}textures/${name}-${part}.webp`, (bitmap) => { t.image = bitmap; t.needsUpdate = true; });
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = preset.anisotropy ?? 4;
     if (part === 'c') t.colorSpace = THREE.SRGBColorSpace;
     return t;
@@ -81,12 +84,14 @@ export function getTextures(preset) {
   strokes.generateMipmaps = true; strokes.minFilter = THREE.LinearMipmapLinearFilter; strokes.magFilter = THREE.LinearFilter;
   strokes.wrapS = strokes.wrapT = THREE.RepeatWrapping; strokes.anisotropy = preset.anisotropy ?? 4; strokes.needsUpdate = true;
   set.strokes = GI.tStrokes.value = strokes;
-  cache = { key, set };
+  cache = { key, set, all: () => [strokes, ...Object.values(made)] };
   return set;
 }
 
+let beam = null; // one for the whole game
 // The torch's beam: hot middle, a dirty ring, soft uneven edge.
 export function torchCookie() {
+  if (beam) return beam;
   const S = 256, px = new Uint8Array(S * S * 4), rnd = seededRandom(4242);
   const n = clouds(rnd, S, 4, 4);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
@@ -102,5 +107,5 @@ export function torchCookie() {
   const t = new THREE.DataTexture(px, S, S);
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
-  return t;
+  return (beam = t);
 }

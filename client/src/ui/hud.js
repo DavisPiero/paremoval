@@ -61,12 +61,12 @@ export function createHud() {
       clock += dt;
       const s = view.site, hq = view.stage.kind === 'hq', van = view.stage.kind === 'van', out = cur.out > 0;
       show('hud', !off);
-      const healthMost = JOB.health + 25 * view.up.suit, batteryMost = JOB.battery * (1 + 0.5 * view.up.battery);
+      const wound = view.crew[me]?.wound || 0, healthMost = Math.max(1, JOB.health + 25 * view.up.suit - wound), batteryMost = JOB.battery * (1 + 0.5 * view.up.battery);
       if (health !== null && cur.health < health - 1) hurt = 1;
       health = cur.health;
       hurt = Math.max(0, hurt - dt * 1.6);
       show('hud-body', !hq && !van);
-      put('hud-health', String(Math.ceil(cur.health))); put('hud-health-most', `/${healthMost}`);
+      put('hud-health', String(Math.ceil(cur.health))); put('hud-health-most', `/${healthMost}`); flag('hud-health-most', 'wound', wound > 0);
       put('hud-battery', String(Math.ceil(cur.battery))); put('hud-battery-most', `/${batteryMost}`);
       flag('hud-life', 'low', cur.health / healthMost < 0.35); flag('hud-power', 'low', cur.battery / batteryMost < 0.2); flag('hud-life', 'hit', hurt > 0.5);
 
