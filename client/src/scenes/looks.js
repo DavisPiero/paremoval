@@ -47,8 +47,8 @@ export const KINDS = {
   bark: { mat: 'wood', color: 0x6a5a48, tint: 0, edge: 0.05, own },
   // Arcade, theatre, museum.
   game: { mat: 'paintwood', color: 0x8c3038, tint: 0.05, edge: 0.7, own }, game2: { mat: 'paintwood', color: 0x385c84, tint: 0.05, edge: 0.7, own }, game3: { mat: 'paintwood', color: 0x6c4c8c, tint: 0.05, edge: 0.7, own },
-  marquee: { mat: 'metal', color: 0xe0a848, tint: 0, edge: 0.6, own }, cabinet: { mat: 'wood', color: 0x7c5a3c, tint: 0.05, edge: 0.6, own }, scenery: { mat: 'peeling', color: 0x7c98a0, tint: 0, edge: 0.4, own },
-  bone: { mat: 'stucco', color: 0xd0bc94, tint: 0.05, edge: 0.7, own }, gilt: { mat: 'metal', color: 0xc8963c, tint: 0, edge: 0.8, own }, gilt2: { mat: 'paintwood', color: 0x2c6474, tint: 0, edge: 0.8, own },
+  marquee: { mat: 'metal', color: 0xe0a848, tint: 0, edge: 0.6, own }, cabinet: { mat: 'wood', color: 0x7c5a3c, tint: 0.05, edge: 0.6, own }, scenery: { mat: 'peeling', color: 0x5c747c, tint: 0, edge: 0.4, own },
+  bone: { mat: 'stucco', color: 0x8a7652, tint: 0.05, edge: 0.7, own }, gilt: { mat: 'metal', color: 0xc8963c, tint: 0, edge: 0.8, own }, gilt2: { mat: 'paintwood', color: 0x2c6474, tint: 0, edge: 0.8, own },
   // Only drawn (dressing.js).
   beam: { mat: 'wood', color: 0x5c4634, tint: 0, edge: 0.3, own }, frame: { mat: 'wood', color: 0x7c5a30, tint: 0, edge: 0.8, own }, canvas: { mat: 'fabric', color: 0x3c342a, tint: 0, edge: 0, own }, face: { mat: 'plaster', color: 0x9c8c78, tint: 0, edge: 0, own },
   hole: { mat: 'concrete', color: 0x0a0908, tint: 0, edge: 0, own }, chalk: { mat: 'plaster', color: 0xf4f0e4, tint: 0, edge: 0 }, paper: { mat: 'plaster', color: 0xd8d0b8, tint: 0, edge: 0.3, own }, book: { mat: 'leather', color: 0x7c4038, tint: 0, edge: 0.6, own }, shoe: { mat: 'leather', color: 0x2c2420, tint: 0, edge: 0.4, own },
@@ -135,7 +135,7 @@ export const PLACES = {
   },
   arcade: { stain: 0x6c5468, fogColor: 0x050208,
     ambient: 0.06, lamp: 13, fog: 0.046, tints: [1, 4, 5, 3], lampColors: [0xff6ab0, 0x70b8ff, 0xffa85c, 0xc080ff], fitting: 'tube', edging: [SKIRT, ['conduit', -0.12, 0.05, 0.05]],
-    kinds: { ledge: { mat: 'wood', color: 0xd0b8c0, tint: 0.05, edge: 1, own }, curtain: { mat: 'fabric', color: 0x8c2c44, tint: 0.05, edge: 0.05, own }, trim: { mat: 'metal', color: 0x74687c, tint: 0.1, edge: 0.5 }, door: { mat: 'drawn', color: 0x745070, tint: 0.2, edge: 0.7, own } },
+    kinds: { ledge: { mat: 'wood', color: 0xd0b8c0, tint: 0.05, edge: 1, own }, curtain: { mat: 'fabric', color: 0x8c2c44, tint: 0.05, edge: 0.05, own }, trim: { mat: 'metal', color: 0x74687c, tint: 0.1, edge: 0.5 }, door: { mat: 'drawn', color: 0x8c5a44, tint: 0.2, edge: 0.7, own } },
   },
   theatre: { stain: 0x74503c, fogColor: 0x050202,
     ambient: 0.045, lamp: 14, fog: 0.048, tints: [4, 2, 4, 1], lampColors: [0xffb060, 0xff9a50], fitting: 'shade', edging: [SKIRT, ['frame', 1.02, 0.05, 0.035], ['skirting', -0.05, 0.1, 0.06]],

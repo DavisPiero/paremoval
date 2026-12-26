@@ -405,7 +405,7 @@ export function stepMonster(m, job) {
       if (d > 3.5 && grid.open(prey.pos.x, prey.pos.z, ax, az)) goal = [ax, az]; // where you are going, not where you are
       if (is.charges && m.sees && !m.cool && d > 3 && d < 13 && Math.abs(prey.pos.y) < 1 && grid.open(m.x, m.z, prey.pos.x, prey.pos.z)) { m.be('windup'); return; }
     } else { // out of sight: to where you were
-      speed = is.run; goal = m.last;
+      speed = is.run; goal = (m.last ||= prey ? [prey.pos.x, prey.pos.z] : [m.x, m.z]);
       if (Math.hypot(goal[0] - m.x, goal[1] - m.z) < 0.9 || m.lost > 7 || m.stuck > 5) { startSearch(m, job, ...m.last); m.stuck = 0; m.target = null; }
     }
     if (m.state === 'hunt' && prey && prey.hide < 0) {

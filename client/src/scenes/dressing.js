@@ -174,10 +174,11 @@ const LIKELY = { // on walls, on floors; the more often it is listed the more th
 };
 export function buildMarks(level, room, runs) {
   const kinds = LIKELY[level.site]; if (!kinds || room.type === 'lift') return null;
-  const rnd = seededRandom(((level.seed ?? 0) * 6037 + room.id * 313 + 5) >>> 0), pos = [], uv = [], list = [], bad = 0.5 + rnd() * 1.1; // some rooms had it worse
+  const rnd = seededRandom(((level.seed ?? 0) * 6037 + room.id * 313 + 5) >>> 0), pos = [], uv = [], list = [], bad = 0.5 + rnd() * 1.1; let words = rnd() < 0.3 ? 1 : 0; // some rooms had it worse
   const quad = (c, a, b, k) => { const u = (k % 4) / 4, v = 1 - Math.floor(k / 4) / 4 - 0.25, f = rnd() < 0.5 && ![NAME, GRAVE, UP].includes(k), i = pos.length / 3; for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(c[0] + a[0] * s + b[0] * t, c[1] + a[1] * s + b[1] * t, c[2] + a[2] * s + b[2] * t); uv.push(u + (0.01 + 0.98 * ((f ? -s : s) + 1) / 2) / 4, v + (0.01 + 0.98 * (t + 1) / 2) / 4); } list.push(i, i + 1, i + 2, i, i + 2, i + 3); };
   for (const r of runs) for (let n = Math.round(r.length * 0.5 * bad * (0.5 + rnd())); n > 0; n--) {
-    const k = kinds[0][Math.floor(rnd() * kinds[0].length)], half = Math.min(r.length / 2, [DRIP, CRACK, SOOT, MOULD].includes(k) ? 0.4 + rnd() * 0.75 : k === HAND ? 0.17 : 0.3 + rnd() * 0.2), tall = k === DRIP ? half * (1 + rnd()) : half;
+    let k = kinds[0][Math.floor(rnd() * kinds[0].length)]; if ((k === UP || k === NAME) && --words < 0) k = SOOT; // written once, in a room here and there
+    const half = Math.min(r.length / 2, [DRIP, CRACK, SOOT, MOULD].includes(k) ? 0.4 + rnd() * 0.75 : k === HAND ? 0.17 : 0.3 + rnd() * 0.2), tall = k === DRIP ? half * (1 + rnd()) : half;
     const u = r.from + half + rnd() * Math.max(0, r.length - 2 * half), y = k === DRIP ? r.high - tall : k === NAME || k === UP ? 1.95 : k === HAND || k === TALLY ? 1.1 + rnd() * 0.7 : tall + rnd() * Math.max(0, r.high - 2 * tall), t = [DRIP, NAME, UP, TALLY].includes(k) ? 0 : (rnd() - 0.5) * (k === HAND ? 0.8 : 3);
     const c = [0, y, 0], a = [0, Math.sin(t) * half, 0], b = [0, Math.cos(t) * tall, 0], way = r.thin === 0 ? -r.side : r.side; c[r.thin] = r.face + r.side * 0.004; c[r.long] = u; a[r.long] = Math.cos(t) * half * way; b[r.long] = -Math.sin(t) * tall * way; quad(c, a, b, k);
   }

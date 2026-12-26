@@ -65,7 +65,7 @@ function drawnWood(size) {
   hatch(260, 1.4, 0.7, [0.01, 0.07], [0.0006, 0.002], [0.15, 0.5], ['18,16,22', '34,30,26', '22,28,22', '255,250,232', '236,240,222'], 0.03);
   g.fillStyle = 'rgba(12,9,10,0.9)'; for (let i = 0; i < n; i++) g.fillRect(0, (i * size) / n, size, size * 0.007);
   const damp = clouds(rnd, 512, 4, 5), img = g.getImageData(0, 0, size, size), d = img.data;
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { let k = Math.min(1, Math.max(0, (damp[((y * 512 / size) | 0) * 512 + ((x * 512 / size) | 0)] - 0.5) / 0.22)); k = k * k * (3 - 2 * k) * 0.7; const i = (y * size + x) * 4; [60, 46, 52].forEach((v, q) => { d[i + q] *= 1 - k + (k * v) / 255; }); }
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { let k = Math.min(1, Math.max(0, (damp[((y * 512 / size) | 0) * 512 + ((x * 512 / size) | 0)] - 0.5) / 0.22)); k = k * k * (3 - 2 * k) * 0.5; const i = (y * size + x) * 4; [60, 46, 52].forEach((v, q) => { d[i + q] *= 1 - k + (k * v) / 255; }); }
   g.putImageData(img, 0, 0);
   return new THREE.CanvasTexture(c);
 }

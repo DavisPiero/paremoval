@@ -142,7 +142,7 @@ export function createHq(level, scene, preset) {
       g.save(); g.translate(W / 2, H * 0.44); g.scale(H / 260, H / 260); g.fillStyle = '#1c1512'; g.beginPath(); SHADOWS[kind](g); g.fill('nonzero'); g.restore();
       const lines = ['']; g.font = `${H * 0.062}px ${FONT}`; for (const word of m.tip.split(' ')) { if (g.measureText(`${lines.at(-1)} ${word}`).width > W * 0.84) lines.push(''); lines[lines.length - 1] += `${lines.at(-1) ? ' ' : ''}${word}`; }
       lines.forEach((t, k) => write(g, t, W / 2, H * (0.83 - (lines.length - 1) * 0.031 + k * 0.062), H * 0.064, '#5a1410'));
-    }, { lit: false }).at(-2.9 + (i % 5) * 0.86 + (i > 4 ? 0.43 : 0), (i > 4 ? 1.18 : 2.16) + (i % 2) * 0.04, 5.885, Math.PI); p.mesh.rotation.z = [0.02, -0.03, 0.015, 0.035, -0.02][i % 5]; scene.add(p.mesh);
+    }, { lit: false }).at(-2.9 + (i % 5) * 0.86 + (i > 4 ? 0.43 : 0), (i > 4 ? 1.1 : 2.06) + (i % 2) * 0.04, 5.885, Math.PI); p.mesh.rotation.z = [0.02, -0.03, 0.015, 0.035, -0.02][i % 5]; scene.add(p.mesh);
   });
 
   // ---- Your locker, and the ones that aren't ----

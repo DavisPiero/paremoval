@@ -158,12 +158,12 @@ export const SITE_PIECES = {
     return { w, d, access: ['front', 'back'], hides: [[0.2, -0.1]], climbs: [[0, 1.08, 0]], boxes: [['game3', -w / 2, w / 2, 0, 1, d / 2 - 0.12, d / 2], ['enamel', -w / 2, w / 2, 1, 1.08, -d / 2, d / 2], ['game3', -w / 2, -w / 2 + 0.12, 0, 1, -d / 2, d / 2 - 0.12], ['game3', w / 2 - 0.12, w / 2, 0, 1, -d / 2, d / 2 - 0.12]] };
   },
   claw() {
-    return { w: 1, d: 1, access: ['front'], hides: [], climbs: [], boxes: [['game', -0.5, 0.5, 0, 0.88, -0.5, 0.5], ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => ['iron', a * 0.47 - 0.03, a * 0.47 + 0.03, 0.88, 1.9, b * 0.47 - 0.03, b * 0.47 + 0.03]), ['marquee', -0.5, 0.5, 1.9, 2.15, -0.5, 0.5]] };
+    return { w: 1, d: 1, access: ['front'], hides: [], climbs: [], boxes: [['game', -0.5, 0.5, 0, 0.88, -0.5, 0.5], ['iron', -0.5, 0.5, 0.88, 1.9, -0.5, -0.44], ...[-1, 1].map((a) => ['iron', a * 0.47 - 0.03, a * 0.47 + 0.03, 0.88, 1.9, 0.44, 0.5]), ['marquee', -0.5, 0.5, 1.9, 2.15, -0.5, 0.5]] };
   },
   // The band. Most of them really are only machines.
   bandstand() {
     const w = 4.4, d = 2, h = 0.45;
-    return { w, d, access: ['front'], hides: [], climbs: [[0.55, h, 0.4]], figures: [[-1.35, h, -0.2], [1.35, h, -0.2]], boxes: [['ledge', -w / 2, w / 2, 0, h, -d / 2, d / 2], ...[-1.35, 1.35].map((x) => ['hidden', x - 0.3, x + 0.3, h, 2.5, -0.45, 0.05]), ['curtain', -w / 2, -w / 2 + 0.5, h, 2.9, -d / 2, -d / 2 + 0.1], ['curtain', w / 2 - 0.5, w / 2, h, 2.9, -d / 2, -d / 2 + 0.1], ['curtain', -w / 2 + 0.5, w / 2 - 0.5, h, 2.9, -d / 2, -d / 2 + 0.05], ['iron', -0.03, 0.03, h, 1.75, 0.1, 0.16]] };
+    return { w, d, access: ['front'], hides: [], climbs: [[0.55, h, 0.4]], figures: [[-1.35, h, -0.2], [1.35, h, -0.2]], boxes: [['ledge', -w / 2, w / 2, 0, h, -d / 2, d / 2], ...[-1.35, 1.35].map((x) => ['hidden', x - 0.3, x + 0.3, h, 2.5, -0.45, 0.05]), ['curtain', -w / 2, w / 2, h, 2.9, -d / 2, -d / 2 + 0.08], ['iron', -0.03, 0.03, h, 1.75, 0.1, 0.16]] };
   },
   statueMascot() { return { w: 0.95, d: 0.9, access: ['front'], hides: [], climbs: [], figures: [[0, 0.12, 0]], boxes: [['ledge', -0.47, 0.47, 0, 0.12, -0.45, 0.45], ['hidden', -0.3, 0.3, 0.12, 2.2, -0.25, 0.25]] }; },
 
