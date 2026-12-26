@@ -1,6 +1,6 @@
 // The monsters. They walk a grid made from the same boxes you bump into, see along rays that
 // walls and doors block, and hear how loudly you move. What makes each one different is a
-// flag in shared/constants/goods.js: statue, shy, ghost, blind (see 0), reaches.
+// flag in shared/constants/goods.js: wounds, shy, ghost, blind (see 0), reaches.
 //
 // They only know what they saw or heard. Out of sight, a monster goes to where it last saw
 // you (m.last), looks round there (search), then wanders. director.js sets the mood.
@@ -200,14 +200,12 @@ export function stepMonster(m, job) {
   if (!m.zapped) m.strength = Math.min(m.most, m.strength + 3 * dt);
 
   // Its weakness.
-  let held = false;
   m.think -= dt;
   const thinking = m.think <= 0;
   if (thinking) m.think = THINK * (0.8 + m.rng() * 0.4);
-  if (is.statue || is.shy) {
-    if ((m.look = (m.look || 0) - dt) <= 0) { m.look = 0.08; m.lit = torchOn(m, sim, is.statue ? 0.86 : 0.93, is.statue ? 20 : 11) ? 1 : 0; }
-    held = is.statue && m.bare && m.lit > 0 && !calm; // light only stops her once the bandages are off: nobody misses that
-    if (is.shy && m.lit && m.state !== 'flee') { m.be('flee'); m.goal = null; m.think = 0; }
+  if (is.shy) {
+    if ((m.look = (m.look || 0) - dt) <= 0) { m.look = 0.08; m.lit = torchOn(m, sim, 0.93, 11) ? 1 : 0; }
+    if (m.lit && m.state !== 'flee') { m.be('flee'); m.goal = null; m.think = 0; }
   }
 
   if (following(m, job)) return;
@@ -280,7 +278,7 @@ export function stepMonster(m, job) {
     }
     if (m.state === 'hunt' && prey && prey.hide < 0) {
       const d = flat(m, prey.pos);
-      if (d < 1.15 && Math.abs(prey.pos.y - m.y) < 1.25 && !held && (is.ghost || clearLine(sim, { x: m.x, y: m.y + 0.8, z: m.z }, { x: prey.pos.x, y: prey.pos.y + 0.6, z: prey.pos.z }))) { job.hit(m.target, is.hit, m); m.be('gloat'); return; }
+      if (d < 1.15 && Math.abs(prey.pos.y - m.y) < 1.25 && (is.ghost || clearLine(sim, { x: m.x, y: m.y + 0.8, z: m.z }, { x: prey.pos.x, y: prey.pos.y + 0.6, z: prey.pos.z }))) { job.hit(m.target, is.hit, m); m.be('gloat'); return; }
       // Can't get at you: you are up on something. It waits below, then loses interest.
       m.stuck = d < 2.2 && prey.pos.y - m.y > 1.25 && !is.ghost ? m.stuck + dt : Math.max(0, m.stuck - dt);
       if (m.stuck > 5) { m.stuck = 0; m.be('roam'); m.goal = mood.pick(); m.field = null; m.target = null; m.sees = false; }
@@ -320,10 +318,8 @@ export function stepMonster(m, job) {
       }
     }
   }
-  if (held) speed = 0;
   if (m.zapped) speed *= is.heavy ? 0.65 : 0.45;
   m.speed += (speed - m.speed) * Math.min(1, dt * (is.heavy ? 1.6 : 7));
-  if (held) m.speed = 0;
   if (!goal || m.speed < 0.02) return;
 
   // Where to put the next foot.

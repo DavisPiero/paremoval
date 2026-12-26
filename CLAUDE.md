@@ -52,7 +52,7 @@ technical plan.
   four real clients with a slow connection and checks they agree. `npm run crew` opens two headless
   browsers in one crew and saves pictures of them. `?join=CODE` is an invite link;
   `?lag=80` fakes a slow connection.
-- Speed: `npm run perf` measures frames on the real graphics chip. Other programs disturb it: only
+- Speed: `node tools/ab-bench.mjs /path/to/old/copy house,hospital` compares two versions fairly (an old copy: `git archive` into a folder, link `node_modules`). `npm run perf` measures frames on the real graphics chip. Other programs disturb it: only
   compare versions measured in the same run, and distrust a single number.
 - Build for Pages: `npm run build` puts the files in `dist/`. Pushing to main publishes to
   https://davispiero.github.io/paremoval/ (`.github/workflows/pages.yml`). Check the live
@@ -69,7 +69,7 @@ technical plan.
 - `client/src/input/input.js`: keys and mouse to input commands, pointer lock.
 - `client/src/scenes/`: `building-scene.js` (draws generated buildings), `fittings.js` (its details), `textures.js`, `gi.js` + `gi-worker.js` (bounced light and the pencil hatching: every material goes through `lit()`),
   `looks.js` (colours, light and fog per place), `hands.js` (your hands, suit lamp, zapper), `zapper.js`,
-  `test-scene.js` (the yard), `doors.js`, `visibility.js` (which rooms are in view), `worker.js` (the character and how it moves), `face.js` (the display on its helmet),
+  `test-scene.js` (the yard), `doors.js`, `dressing.js` (what makes each place itself: panelling, vaults, studs, railings, litter, stains; drawn only, never solid), `visibility.js` (which rooms are in view), `worker.js` (the character and how it moves), `face.js` (the display on its helmet),
   `crew.js` (friends), `monsters.js`, `goods.js` (loot), `trap.js` + `trap-parts.js` (traps, set or at work), `front.js` (the scene behind the menu), `cart.js`, `hq.js` (board, shop, locker, van),
   `lift.js` (elevator), `ride.js` (van ride), `grab.js` (the hand in the locker), `panel.js` (anything with writing),
   `bolt.js` (zapper), `beam.js` (carrying), `parts.js` (model helper).

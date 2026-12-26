@@ -11,7 +11,7 @@ import { rounded, smooth } from './parts.js';
 import { getTextures, torchCookie } from './textures.js';
 
 const BEAM = 70;             // brightness of the spotlight
-const BOUNCE = 4.5;           // light thrown back off whatever the beam hits, per metre of distance or so
+const BOUNCE = 3.2;           // light thrown back off whatever the beam hits, per metre of distance or so
 const RANGE = 24;           // light fades to nothing here; useful to about 18 m
 const HAND = new THREE.Vector3(0.3, -0.25, -0.46); // from the eye: right, up, forward
 const LAG = 13;             // how fast the lamp catches up with the view (higher = tighter)

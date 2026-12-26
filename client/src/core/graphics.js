@@ -1,30 +1,34 @@
-// Low / Medium / High / Ultra: resolution, antialiasing, shadows, lamps, textures.
+// Low / Medium / High / Ultra: resolution, shadows, lamps, textures, hatching.
 import * as THREE from 'three';
 
 export const PRESETS = {
   // pixelRatio: sharpness cap of the final picture on the page.
-  // renderHeight: the 3D scene is drawn at most this many lines tall, then stretched
-  //   up by post.js. This is both the slightly rough look and the main speed control.
-  // samples: antialiasing of that smaller picture.
+  // renderHeight: the 3D scene is drawn at most this many lines tall, then stretched up by
+  //   post.js. This is the main speed control. Edges are smoothed there too: real antialiasing
+  //   (samples) took more than half of every frame.
   // shadowSize: torch shadow map (0 = none). lampLights / lampShadowSize: how many lamps
   //   near the player really light the room, and the detail of their shadows.
-  // rich: shiny metal and bumpy scratches (off = cheaper flat shading).
-  low: { pixelRatio: 0.75, renderHeight: 540, samples: 0, shadows: false, shadowSize: 0, lampLights: 2, lampShadowSize: 0, textureSize: 512, anisotropy: 2, rich: false },
-  medium: { pixelRatio: 1, renderHeight: 810, samples: 4, shadows: true, shadowSize: 1024, lampLights: 2, lampShadowSize: 256, textureSize: 1024, anisotropy: 4, rich: true },
-  high: { pixelRatio: 2, renderHeight: 1200, samples: 4, shadows: true, shadowSize: 2048, lampLights: 4, lampShadowSize: 512, textureSize: 1024, anisotropy: 8, rich: true },
-  ultra: { pixelRatio: 2, renderHeight: 1800, samples: 8, shadows: true, shadowSize: 4096, lampLights: 5, lampShadowSize: 1024, textureSize: 2048, anisotropy: 16, rich: true },
+  // rich: shiny metal and bumpy scratches (off = cheaper flat shading). fine: the third tone of hatching.
+  low: { pixelRatio: 0.75, renderHeight: 540, shadowSize: 0, lampLights: 2, lampShadowSize: 0, textureSize: 512, anisotropy: 2, rich: false, fine: false },
+  medium: { pixelRatio: 1, renderHeight: 900, shadowSize: 1024, lampLights: 2, lampShadowSize: 256, textureSize: 1024, anisotropy: 4, rich: true, fine: true },
+  high: { pixelRatio: 1.5, renderHeight: 1200, shadowSize: 2048, lampLights: 3, lampShadowSize: 512, textureSize: 1024, anisotropy: 8, rich: true, fine: true },
+  ultra: { pixelRatio: 2, renderHeight: 1800, shadowSize: 4096, lampLights: 4, lampShadowSize: 1024, textureSize: 1024, anisotropy: 16, rich: true, fine: true },
 };
+export const SHADOWS = { off: [0, 0], low: [1024, 0], medium: [1024, 256], high: [2048, 512] }, TEXTURES = { low: 256, medium: 512, high: 1024 }; // your lamp, the room's lamps
+const nameOf = (table, same) => Object.keys(table).find((k) => same(table[k]));
 
-// The level with the switches from the settings screen applied. features says what is on.
-export function presetFor({ quality, features = {} }) {
-  const p = { ...(PRESETS[quality] || PRESETS.medium) }, on = { shadows: p.shadows, lampShadows: p.shadows && p.lampShadowSize > 0, smooth: p.samples > 0, rich: p.rich, corners: p.rich, glow: p.rich, auto: true, ...features };
-  p.shadows = on.shadows; if (on.shadows) p.shadowSize ||= 1024;
-  if (!on.shadows) on.lampShadows = false;
-  p.lampShadowSize = on.lampShadows ? p.lampShadowSize || 256 : 0;
-  p.samples = on.smooth ? p.samples || 4 : 0;
-  p.rich = on.rich;
-  p.corners = on.corners; p.glow = on.glow;
-  p.features = on;
+// The level, with whatever the player set by hand on top. features and tune say what is on.
+export function presetFor({ quality, features = {}, tune = {} }) {
+  const p = { samples: 0, ...(PRESETS[quality] || PRESETS.medium) }, on = { smooth: true, rich: p.rich, corners: p.rich, glow: p.rich, lens: true, auto: true, ...features };
+  if (SHADOWS[tune.shadows]) [p.shadowSize, p.lampShadowSize] = SHADOWS[tune.shadows];
+  if (features.lampShadows === false) p.lampShadowSize = 0;
+  if (TEXTURES[tune.textures]) p.textureSize = TEXTURES[tune.textures];
+  if (tune.hatching) p.fine = tune.hatching === 'fine';
+  p.shadows = p.shadowSize > 0;
+  p.renderHeight = Math.round((p.renderHeight * (tune.size ?? 100)) / 100);
+  p.hatch = (tune.hatch ?? 100) / 100; p.ink = Math.min(1.2, p.hatch); p.view = (tune.view ?? 100) / 100;
+  Object.assign(p, { smooth: on.smooth, rich: on.rich, corners: on.corners, glow: on.glow, lens: on.lens, features: on });
+  p.tune = { size: 100, hatch: 100, view: 100, ...tune, shadows: tune.shadows || (p.shadowSize >= 2048 ? 'high' : nameOf(SHADOWS, ([a, b]) => a === p.shadowSize && b === p.lampShadowSize)) || 'medium', textures: nameOf(TEXTURES, (v) => v === p.textureSize), hatching: p.fine ? 'fine' : 'simple' };
   return p;
 }
 // Changes that need the place built again; everything else can change under your feet.

@@ -19,11 +19,12 @@ const fragmentShader = /* glsl */`
   uniform float uExposure;
   uniform float uBulge;
   uniform float uDread;   // 0 calm .. 1 something has you
-  uniform float uGrain;   // these five are the mods in the settings screen, 0 or 1
-  uniform float uPixels;
+  uniform float uGrain;   // these two are the mods in the settings screen, 0 or 1
   uniform float uMono;
-  uniform float uNight;
-  uniform float uToy;
+  uniform float uLens;    // 1 = the cheap old lens: bulge and colour split
+  uniform float uSmooth;  // 1 = soften the stairs on slanted lines
+  uniform float uInk;     // how strong the drawn outlines are
+  uniform highp sampler2D tDepth;
   varying vec2 vUv;
 
   float hash(vec2 p) {
@@ -35,33 +36,59 @@ const fragmentShader = /* glsl */`
   vec3 film(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
   vec3 toSRGB(vec3 c) { return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, step(c, vec3(0.0031308))); }
 
+  // Squashed while it is averaged, so one bright dot can't win over its neighbours.
+  vec3 soft(vec2 uv) { vec3 c = max(texture2D(tScene, min(uv * uPart, uPart - 0.5 / uRes)).rgb, 0.0); return c / (1.0 + max(c.r, max(c.g, c.b))); }
+  vec3 smoothed(vec2 uv) {
+    vec2 q = 1.0 / (uRes * uPart); const vec3 w = vec3(0.3, 0.6, 0.1); vec3 m = soft(uv), g = vec3(1.0);
+    if (uSmooth > 0.5) {
+      float a = sqrt(dot(soft(uv + q * vec2(-1, -1)), w)), b = sqrt(dot(soft(uv + q * vec2(1, -1)), w)), c = sqrt(dot(soft(uv + q * vec2(-1, 1)), w)), d = sqrt(dot(soft(uv + q), w)), e = sqrt(dot(m, w));
+      float lo = min(e, min(min(a, b), min(c, d))), hi = max(e, max(max(a, b), max(c, d)));
+      if (hi - lo > max(0.03, hi * 0.1)) {
+        vec2 dir = vec2((c + d) - (a + b), (a + c) - (b + d));
+        dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + max((a + b + c + d) * 0.03, 0.008)), -6.0, 6.0) * q;
+        vec3 near = 0.5 * (soft(uv - dir / 6.0) + soft(uv + dir / 6.0)), wide = near * 0.5 + 0.25 * (soft(uv - dir * 0.5) + soft(uv + dir * 0.5)); float l = sqrt(dot(wide, w));
+        m = l < lo || l > hi ? near : wide;
+      }
+    }
+    return m / max(0.02, 1.0 - max(m.r, max(m.g, m.b)));
+  }
+  // One over the distance is a straight line across anything flat, so wherever it bends there
+  // is a corner or the rim of something: that is where the pen goes. x = line, y = metres.
+  float over(vec2 uv) { return (1.0 - texture2D(tDepth, min(uv * uPart, uPart - 0.5 / uRes)).r) * 20.0 + 0.005; }
+  vec2 pen(vec2 uv) {
+    float me = over(uv); if (me > 19.5) return vec2(0.0); // your own hands
+    vec2 q = max(1.0, uRes.y * uPart / 900.0) / (uRes * uPart);
+    float bend = max(abs(over(uv + vec2(q.x, 0.0)) + over(uv - vec2(q.x, 0.0)) - 2.0 * me), abs(over(uv + vec2(0.0, q.y)) + over(uv - vec2(0.0, q.y)) - 2.0 * me)) / me;
+    return vec2((0.45 * smoothstep(0.0016, 0.005, bend) + 0.55 * smoothstep(0.02, 0.09, bend)) * exp(-0.055 / me), 1.0 / me);
+  }
   vec3 shot(vec2 uv) { return texture2D(tScene, min(uv * uPart, uPart - 0.5 / uRes)).rgb; }
 
   void main() {
-    vec2 at = mix(vUv, (floor(vUv * uRes) + 0.5) / uRes, uPixels);
+    vec2 at = vUv;
     vec2 c = at - 0.5;
     float r2 = dot(c, c);
     // Bulge, zoomed so the corners never leave the picture.
-    vec2 uv = 0.5 + c * (1.0 + uBulge * r2) / (1.0 + uBulge * 0.5);
-    // A hair of colour fringing, at the edges only.
-    vec2 off = c * r2 * 0.005;
-    vec3 col = vec3(shot(uv + off).r, shot(uv).g, shot(uv - off).b);
+    vec2 uv = 0.5 + c * (1.0 + uBulge * uLens * r2) / (1.0 + uBulge * uLens * 0.5);
+    // Red and blue land a hair apart, more towards the edges, as in a cheap old camera.
+    vec3 col = smoothed(uv);
+    if (uLens > 0.5) { vec2 off = c * (0.0011 + r2 * 0.005); vec3 mid = shot(uv); col.r = max(0.0, col.r + shot(uv + off).r - mid.r); col.b = max(0.0, col.b + shot(uv - off).b - mid.b); }
+    vec2 line = uInk > 0.0 ? pen(uv) : vec2(0.0); line.x *= uInk;
 
     vec2 q = 1.0 / vec2(textureSize(tShade, 0)); vec2 su = uv;
     float open = 0.25 * (texture2D(tShade, su + q * vec2(-0.75, -0.75)).r + texture2D(tShade, su + q * vec2(0.75, -0.75)).r + texture2D(tShade, su + q * vec2(-0.75, 0.75)).r + texture2D(tShade, su + q * vec2(0.75, 0.75)).r);
     col *= mix(1.0, open, uExtra.x);
     col += texture2D(tGlow, uv).rgb * uExtra.y;
+    col *= 1.0 - min(0.92, line.x * 0.95);
     col = film(max(col, 0.0) * uExposure);
+    col += vec3(0.011, 0.012, 0.014) * line.x * exp(-line.y * 0.16) * (1.0 - smoothstep(0.0, 0.03, dot(col, vec3(0.33)))); // in the dark the pen is pale, so a shape is never lost
 
     // Grade: bruised purple shadows, sickly green middle, dirty amber highlights.
     float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
     vec3 tint = mix(vec3(1.02, 0.94, 1.12), vec3(0.98, 1.02, 0.96), smoothstep(0.0, 0.16, l));
     tint = mix(tint, vec3(1.03, 1.00, 0.93), smoothstep(0.25, 0.85, l));
-    col = mix(vec3(l), col, 0.98) * tint;
+    col = mix(vec3(l), col, 0.74) * tint;
     float k = dot(col, vec3(0.32, 0.6, 0.08));
-    col = mix(col, vec3(smoothstep(0.0, 0.8, pow(k, 0.62))), uMono);
-    col = mix(col, max(vec3(0.0), mix(vec3(k), col, 1.75)) * 1.25 + vec3(0.004, 0.0, 0.008), uToy);
-    col = mix(col, vec3(0.22, 1.0, 0.34) * pow(k, 0.62) * 0.8 + vec3(0.0, 0.006, 0.001), uNight);
+    col = mix(col, vec3(1.0, 0.98, 0.92) * 0.4 * pow(k, 0.95), uMono); // grey whites that keep their detail, never glaring
     col *= 1.0 - smoothstep(0.16 - uDread * 0.08, 0.66, r2) * (0.6 + uDread * 0.3); // vignette
     col = col * 0.99 + vec3(0.0011, 0.0008, 0.0016);     // a breath above black
     col = toSRGB(clamp(col, 0.0, 1.0));
@@ -130,9 +157,9 @@ export function createPost(renderer, preset, mods = { grain: true }) {
     uPart: { value: 1 },
     uSeed: { value: 0 }, tShade: { value: shade.texture }, tGlow: { value: glowA.texture }, uExtra: { value: new THREE.Vector2() },
     uExposure: { value: 1 },
-    uBulge: { value: 0.03 },
+    uBulge: { value: 0.085 }, uLens: { value: 1 }, uSmooth: { value: 1 }, uInk: { value: 1 }, tDepth: { value: target.depthTexture },
     uDread: { value: 0 },
-    uGrain: { value: 0 }, uPixels: { value: 0 }, uMono: { value: 0 }, uNight: { value: 0 }, uToy: { value: 0 },
+    uGrain: { value: 0 }, uMono: { value: 0 },
   };
   const material = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false });
   const tri = new THREE.BufferGeometry(); // one oversized triangle covers the screen
@@ -152,9 +179,9 @@ export function createPost(renderer, preset, mods = { grain: true }) {
     renderer.getDrawingBufferSize(buffer);
     if (buffer.x === bw && buffer.y === bh) return;
     bw = buffer.x; bh = buffer.y;
-    const k = Math.min(1, (uniforms.uPixels.value ? 216 : preset.renderHeight ?? 640) / Math.max(1, bh));
+    const k = Math.min(1, (preset.renderHeight ?? 640) / Math.max(1, bh));
     const w = Math.max(1, Math.round(bw * k)), h = Math.max(1, Math.round(bh * k));
-    target.depthTexture.dispose(); target.depthTexture = new THREE.DepthTexture(w, h, THREE.FloatType); shadeMat.uniforms.tDepth.value = target.depthTexture;
+    target.depthTexture.dispose(); target.depthTexture = new THREE.DepthTexture(w, h, THREE.FloatType); uniforms.tDepth.value = shadeMat.uniforms.tDepth.value = target.depthTexture;
     target.setSize(w, h); target.dispose(); shade.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); glowA.setSize(Math.ceil(w / 5), Math.ceil(h / 5)); glowB.setSize(Math.ceil(w / 5), Math.ceil(h / 5));
     uniforms.uRes.value.set(w, h);
     setPart(part);
@@ -171,10 +198,11 @@ export function createPost(renderer, preset, mods = { grain: true }) {
 
   // The settings changed. next: a new preset, or null to keep this one.
   function configure(next, wanted) {
-    for (const [name, id] of [['uGrain', 'grain'], ['uPixels', 'pixels'], ['uMono', 'mono'], ['uNight', 'night'], ['uToy', 'toy']]) uniforms[name].value = wanted[id] ? 1 : 0;
+    uniforms.uGrain.value = wanted.grain ? 1 : 0; uniforms.uMono.value = wanted.mono ? 1 : 0;
     if (next) preset = next;
-    const filter = wanted.pixels ? THREE.NearestFilter : THREE.LinearFilter, samples = wanted.pixels ? 0 : preset.samples ?? 0;
-    if (target.samples !== samples || target.texture.minFilter !== filter) { target.samples = samples; target.texture.minFilter = target.texture.magFilter = filter; target.dispose(); }
+    uniforms.uLens.value = preset.lens === false ? 0 : 1; uniforms.uSmooth.value = preset.smooth === false ? 0 : 1; uniforms.uInk.value = preset.ink ?? 1;
+    const samples = preset.samples ?? 0;
+    if (target.samples !== samples) { target.samples = samples; target.dispose(); }
     bw = 0; // measure again
   }
   configure(null, mods);

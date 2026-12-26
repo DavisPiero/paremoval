@@ -1,10 +1,10 @@
-# Hand-off (2026-12-26, session 3: looks and sound)
+# Hand-off (2026-12-26, visual overhaul)
 
-Done and merged: everything in STATE.md under "New in 0.8.0".
+Done and merged: everything in STATE.md under "New in 0.9.0".
 
-- David wants less asking and more doing, with pictures, and "scary and fun" over fancy. No detailed props. Keep the hatching.
-- Before new work: ask for the verdict on the sounds and the theme (`tools/build-sounds.mjs`, `tools/build-theme.mjs`, each can rebuild one by name).
-- Monsters are sculpted by `node tools/sculpt.mjs [name]` from `tools/monster-shapes.mjs`; see them with `node tools/model-shot.mjs monster [name|rip]`.
-- `npm run bench:net` used to fail now and then on doors and picking up a friend. It now waits for doors to hang still first. If the pick-up fails again, that is not solved.
-- Speed readings on this Mac jump about while other programs run. Compare versions in the same run only.
+- A second session works on weapons in `../Paremoval-weapons` (branch `weapons`). It merges main into its own branch.
+- The look lives in: `gi.js` (HATCH), `post.js` (outlines, lens, smoothing), `looks.js` (colours, dark, fog per place), `dressing.js` (structure, litter, stains), `tools/build-textures.mjs` (inked textures).
+- Keep the hatching. Muted colours. David wants it stylised and smooth-running, not realistic.
+- Compare speed only with `tools/ab-bench.mjs`; never trust a single run on this Mac.
+- Not done from the brief: compressed textures on the graphics chip, visible light beams, solid new architecture, story props that stand up (wheelchairs, the laid table).
 - A `vite --open` process on this machine is David's own game: leave it.
