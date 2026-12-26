@@ -17,7 +17,7 @@ const results = [], check = (name, ok, value = '') => results.push({ name, ok: !
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const refused = async (options) => { try { const s = (await connect(url, options))(R); s.leave(); return 'let in'; } catch (e) { return e.message; } };
 const id = (n) => `bench-player-number-${n}`;
-const idle = { forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false };
+const idle = { forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, slot: 0 };
 
 const host = (await connect(url, { name: 'Host <b>', outfit: { color: 1 }, as: id(1), seed: 7, site: 'house', lag }))(R);
 check('host gets a 4-letter code', /^[A-Z]{4}$/.test(host.code), host.code);
@@ -114,7 +114,7 @@ check('everyone sees the same cart', crew.every((c) => Math.hypot(c.view.cart.x 
     keys[0] = { slot: 0, pitch: 0.1 }; await wait(600); count();
     check(`${kind}: shooter and friends see the same shots`, seen.a > 0 && seen.a === seen.b, `${seen.a} and ${seen.b}`);
     // It refills while the news travels, so yours is always a moment ahead.
-    check(`${kind}: battery agrees and nothing jerks`, Math.abs(a.sim.players.get('me').battery - A.battery) < 1.6 && a.corrections.count - before <= 2, `${a.sim.players.get('me').battery.toFixed(1)} and ${A.battery.toFixed(1)}, ${a.corrections.count - before} corrections`);
+    check(`${kind}: battery agrees and nothing jerks`, Math.abs(a.sim.players.get('me').battery - A.battery) < 0.8 + lag * 0.02 && a.corrections.count - before <= 2, `${a.sim.players.get('me').battery.toFixed(1)} and ${A.battery.toFixed(1)}, ${a.corrections.count - before} corrections`);
   }
   keys[0] = {};
 }
