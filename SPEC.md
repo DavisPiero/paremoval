@@ -44,6 +44,12 @@ beating a monster and trapping it.
   and calls them off after a long chase, so fear comes in waves.
 - A locker is safe from all of them but the **Lodger**, who reaches in. Burst out to knock it over.
 - Each has one clear rule, told on the way there.
+- With two in a building they **take turns** (David): one hunts, the other keeps its distance and gets ahead of you, then they swap.
+- One that you have not seen may creep up behind you. Then the whole place goes silent. That silence is the warning.
+- **Foghorn** (building site): deaf, sees far, and his siren sends the others your way. **The Sister** (hospital): nearly blind until she tears her veil off.
+  **Uncle Barnaby** (arcade): only moves unseen, stands among harmless ones. **The Rerun** (theatre): climbs out of televisions; hiss is the warning.
+  **The Exhibit** (museum): charges straight, turns badly. **The Tunnel Dweller** (tunnels, with the Grub): looking at its red eyes brings it.
+  **The Withered Wendigo** (graveyard): smells blood, so the more hurt you are the worse it gets.
 - The **Matron**'s wounds don't heal: first aid can't bring back health she took, until the job ends or you are knocked out (David). She tears the bandages off her face the first time she sees you (David).
 
 ## Movement (numbers in `shared/constants/game.js`, measured by `npm run bench`)
@@ -70,7 +76,7 @@ beating a monster and trapping it.
 - **Pen and ink** (David): heavy cross-hatching that thickens as the light falls, and drawn outlines round everything. Never removed, only
   turned down. Surfaces are halfway between photographed and hand-drawn. Muted colour, deep black beyond the lamp.
 - **A cheap old camera** (David): a very slight bulge and colour split. Has a switch.
-- **Five places nobody can mix up:** panelled nicotine house, sick green hospital with a broken hung ceiling, bare-stud building site,
+- **Eight places nobody can mix up:** arcade with glowing games, red plush theatre with televisions, museum of bones, panelled nicotine house, sick green hospital with a broken hung ceiling, bare-stud building site,
   black brick tunnels with rails, moonlit graveyard with iron railings.
 - Gritty "friendslop": near-dark, murky colour, scratchy surfaces, film grain. **The lamp
   on your suit is the main light.** Your hands hold a weapon, never a torch.
@@ -85,7 +91,8 @@ beating a monster and trapping it.
   green, yellow and white. Menus are a list on the left with something alive on the right. Your own face sits beside your health.
 - **Settings:** graphics (Low, Medium, High, Ultra, each part can be switched), sound, controls, and
   mods, which change how the picture looks and never the rules. The controls are only shown there.
-- **Sound** does much of the scaring: every monster can be told by its steps. Real recordings (CC0 only, listed in CREDITS.md) and our own theme song.
+- **Doors** are drawn by hand, not photographed (David).
+- **Sound** does the most scaring (David): analog horror, not retro and not generic screaming. Sudden sirens, warped broadcasts, tape hiss, sudden silence. Loud is a shock, but capped so it can't hurt. Also: every monster can be told by its steps. Real recordings (CC0 only, listed in CREDITS.md) and our own theme song.
 - R.E.P.O. and Content Warning are the references for mood, feel and structure. Monsters,
   characters, logo and screen design are our own.
 - Monsters: many, different per location, each with its own ability and design.
@@ -96,7 +103,7 @@ beating a monster and trapping it.
 | 1. Foundation | Walk, sprint, jump (done) |
 | 2. Parkour and buildings | Slide and climb through endless dark buildings (done) |
 | 3. Multiplayer | Four jiggly friends in one building (built; needs the server put online) |
-| 4. The job | Headquarters, contracts, five kinds of place, loot, quota, monsters, catalyst, shop (done) |
+| 4. The job | Headquarters, contracts, eight kinds of place, loot, quota, monsters, catalyst, shop (done) |
 | 5. The redo | New character, stations, elevator, cart, beam, trapping, fairer and scarier monsters, van ride, sound (built) |
 | 6. First playtest | Fix what confused or bored people |
 | 7. Voice | Talk to friends nearby |

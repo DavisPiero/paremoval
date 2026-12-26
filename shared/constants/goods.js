@@ -40,7 +40,8 @@ export const MONSTERS = {
   mascot: { name: 'Uncle Barnaby', tip: 'He only moves when nobody looks at him. He does not like being stared at for long.', walk: 2.2, run: 8, see: 18, hear: 1, hit: 34, tall: 2.35, strength: 130, value: 460, still: true },
   rerun: { name: 'The Rerun', tip: 'She comes out of the televisions. When one starts to hiss, get away from it.', walk: 2, run: 5.7, see: 15, hear: 1, hit: 28, tall: 1.8, strength: 100, value: 430, airs: true },
   exhibit: { name: 'The Exhibit', tip: 'Charges in a straight line and turns badly. Step aside and let it hit the wall.', walk: 2, run: 5, see: 17, hear: 0.9, hit: 34, tall: 2, strength: 130, value: 480, charges: true },
-  mourner: { name: 'The Mourner', tip: 'Slow, but it walks through walls.', walk: 1.3, run: 3.7, see: 22, hear: 1, hit: 25, tall: 2.2, strength: 100, value: 340, ghost: true },
+  dweller: { name: 'The Tunnel Dweller', tip: 'Two red lights in the dark. Do not look at them for long: that is what brings it.', walk: 1.9, run: 6.3, see: 7, hear: 0.6, hit: 26, tall: 1.5, strength: 105, value: 360, stared: true },
+  wendigo: { name: 'The Withered Wendigo', tip: 'It smells blood. The more hurt you are, the further it finds you and the faster it runs.', walk: 1.9, run: 5.5, see: 19, hear: 0.9, hit: 28, tall: 2.5, strength: 135, value: 450, smells: true },
 };
 export const MONSTER_IDS = Object.keys(MONSTERS);
 

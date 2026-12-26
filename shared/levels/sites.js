@@ -25,7 +25,7 @@ export const SITES = {
     themes: { entrance: ['cGate'], corridor: ['cCorridor'], small: ['cSmall', 'cHut', 'cSmall'], medium: ['cFrame', 'cPour'], hall: ['cYard'], shaft: ['shaft'] },
   },
   tunnel: {
-    name: 'Tunnels', monsters: ['grub'], plan: { halls: [1, 1], mediums: [2, 4], shape: [0.35, 1], extraCorridors: 3 }, leaves: 0.1, sky: [],
+    name: 'Tunnels', monsters: ['grub', 'dweller'], plan: { halls: [1, 1], mediums: [2, 4], shape: [0.35, 1], extraCorridors: 3 }, leaves: 0.1, sky: [],
     heights: { entrance: 3.6, corridor: 2.9, small: 2.9, medium: 3.6, hall: 6 },
     themes: { entrance: ['tMouth'], corridor: ['tCorridor'], small: ['tNiche', 'tCrew'], medium: ['tPump', 'tDepot'], hall: ['tCistern'], shaft: ['shaft'] },
   },
@@ -45,7 +45,7 @@ export const SITES = {
     themes: { entrance: ['mFoyer'], corridor: ['mCorridor'], small: ['mArchive', 'mGuard', 'mArchive'], medium: ['mGallery', 'mEgypt', 'mGallery'], hall: ['mBones', 'mStatues'], shaft: ['shaft'] },
   },
   graveyard: {
-    name: 'Graveyard', monsters: ['mourner'], plan: { halls: [2, 3], mediums: [5, 6], shape: [0, 0.7] }, leaves: 0.2, sky: ['entrance', 'corridor', 'medium', 'hall'],
+    name: 'Graveyard', monsters: ['wendigo'], plan: { halls: [2, 3], mediums: [5, 6], shape: [0, 0.7] }, leaves: 0.2, sky: ['entrance', 'corridor', 'medium', 'hall'],
     heights: { entrance: 4.8, corridor: 4.8, small: 3.2, medium: 4.8, hall: 6 },
     themes: { entrance: ['gGate'], corridor: ['gPath'], small: ['gCrypt', 'gToolshed', 'gCrypt'], medium: ['gPlot', 'gFamily', 'gPlot'], hall: ['gField'], shaft: ['gBell'] },
   },

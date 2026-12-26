@@ -242,7 +242,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     // Hit: for a moment you can't look anywhere else.
     const m = face && list.find((x) => x.id === face.id);
     if (m && (face.time += dt) < face.long) {
-      const k = Math.sin(clamp01(face.time / face.long) ** 0.6 * Math.PI) * 0.92, d = Math.hypot(m.x - p.x, m.z - p.z), high = { grub: 0.45, foghorn: 2.1, mascot: 2.05, rerun: 1.55, exhibit: 1.75 }[m.kind] || 1.75;
+      const k = Math.sin(clamp01(face.time / face.long) ** 0.6 * Math.PI) * 0.92, d = Math.hypot(m.x - p.x, m.z - p.z), high = { grub: 0.45, foghorn: 2.1, mascot: 2.05, rerun: 1.55, exhibit: 1.75, dweller: 1.85, wendigo: 2.05 }[m.kind] || 1.75;
       a.y = turn(a.y, Math.atan2(-(m.x - p.x), -(m.z - p.z)), k); a.x += (Math.atan2(m.y + high - p.y, Math.max(0.4, d)) - a.x) * k;
       a.z += (Math.random() - 0.5) * 0.09 * k; p.y += (Math.random() - 0.5) * 0.03 * k;
       camera.fov -= 20 * k; camera.updateProjectionMatrix();

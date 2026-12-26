@@ -381,7 +381,7 @@ export class Job {
   trap(id, p, which) {
     const { view } = this, m = this.monsters.find((o) => o.id === which);
     view.crew[id].traps--;
-    const cell = this.grid.near(m.x, m.z), [x, z] = cell < 0 ? [p.pos.x, p.pos.z] : this.grid.at(cell); // a ghost may lie in a wall
+    const cell = this.grid.near(m.x, m.z), [x, z] = cell < 0 ? [p.pos.x, p.pos.z] : this.grid.at(cell);
     this.addTrap({ x, z, by: id, state: 'catch', who: m.id });
     this.seize(m);
   }

@@ -65,7 +65,7 @@ if (what === 'worker') {
     for (let n = 0; n < 8; n++) {
       const [state, speed, yaw, near] = rip ? ['notice', 0, 0.2, true] : shows[n], long = rip ? (n ? 11 : 8) : 100;
       for (let i = 0; i < long; i++) m.update({ x: 0, y: 0, z: 0, yaw, state, speed }, 1 / 60);
-      const low = kind === 'grub', high = low ? 0.45 : { lodger: 2.08, matron: 1.82, foghorn: 2.12, mourner: 1.82, nun: 1.82, rerun: 1.62, exhibit: 1.85, mascot: 2.02 }[kind], d = near ? (rip ? 3.1 : 1.7) : low ? 5 : 5.4;
+      const low = kind === 'grub', high = low ? 0.45 : { lodger: 2.08, matron: 1.82, foghorn: 2.12, dweller: 1.9, wendigo: 2.1, nun: 1.82, rerun: 1.62, exhibit: 1.85, mascot: 2.02 }[kind], d = near ? (rip ? 3.1 : 1.7) : low ? 5 : 5.4;
       c.position.set(near && !rip ? 0.35 : 0, near ? high + 0.05 : low ? 1.6 : 1.35, -d - (low && near ? 0.6 : 0)); c.lookAt(0, near ? high - (rip ? 0.2 : 0) : low ? 0.4 : 1.1, near ? -0.1 : low ? 0.5 : 0);
       const x = (n % cols) * tw, y = (n < cols ? 1 : 0) * th; r.setViewport(x, y, tw, th); r.setScissor(x, y, tw, th); r.clear(); r.render(s, c);
     }

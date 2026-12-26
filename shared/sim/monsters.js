@@ -1,7 +1,8 @@
 // The monsters. They walk a grid made from the same boxes you bump into, see along rays that
 // walls and doors block, and hear how loudly you move. What makes each one different is a
-// flag in shared/constants/goods.js: wounds, shy, ghost, reaches, loud (its siren calls the
-// others), still (moves unseen), airs (travels between televisions), charges.
+// flag in shared/constants/goods.js: wounds, shy, reaches, loud (its siren calls the
+// others), still (moves unseen), airs (travels between televisions), charges, stared (comes
+// when it is looked at), smells (blood: how hurt you are).
 //
 // One player is only ever hunted by one of them. Another that finds you waits its turn (prowl):
 // it keeps its distance and gets in front of you. If you have not seen it, it may follow (creep).
@@ -19,7 +20,7 @@ import { watched } from './weapons.js';
 const G = 0.3;             // walking grid (m)
 const THINK = 0.3;         // s between new routes
 // s it stands and screams before a chase: your head start. first: the bandages or the veil come off.
-const NOTICE = { usual: 0.75, foghorn: 1.7, mascot: 0.5, exhibit: 0.9 }, BARING = { matron: 1.6, nun: 1.6 };
+const NOTICE = { usual: 0.75, dweller: 1.1, wendigo: 1.2, foghorn: 1.7, mascot: 0.5, exhibit: 0.9 }, BARING = { matron: 1.6, nun: 1.6 };
 const TUNE = 2.6, EMERGE = 2.1; // s a television hisses before she comes, and s she takes to climb out
 const BUSY = ['notice', 'hunt', 'windup', 'charge', 'reach', 'gloat', 'creep', 'tune', 'emerge']; // after somebody
 
@@ -160,6 +161,8 @@ export function yieldTo(m, other, job) {
   const id = m.target; if (!m.is.airs) { m.be('prowl'); m.goal = null; m.field = null; m.after = 0; }
   notice(other, job, id); other.bare = true;
 }
+// How badly somebody is bleeding, 0 to 1.
+const blood = (p, job) => (p.out > 0 ? 0 : Math.max(0, Math.min(1, 1 - p.health / job.healthMost())));
 const facing = (m, x, z, rate) => { m.yaw += wrap(Math.atan2(-(x - m.x), -(z - m.z)) - m.yaw) * rate; };
 
 // Somebody nearby wears the mask: it takes them for one of its own and walks behind them, in a
@@ -184,7 +187,7 @@ function following(m, job) {
 // A plain walk along the grid, for the procession.
 function walk(m, job, goal, speed) {
   const { sim, grid } = job, dt = TICK_DT; let [tx, tz] = goal;
-  if (!m.is.ghost && !grid.open(m.x, m.z, tx, tz)) {
+  if (!grid.open(m.x, m.z, tx, tz)) {
     if (!m.field || m.think <= dt) m.field = grid.field(grid.near(tx, tz), m.field || undefined);
     let c = grid.near(m.x, m.z); if (c < 0 || m.field[c] < 0) { m.speed = 0; return; }
     [tx, tz] = grid.at(c);
@@ -195,7 +198,6 @@ function walk(m, job, goal, speed) {
   m.yaw += wrap(Math.atan2(-dx, -dz) - m.yaw) * Math.min(1, dt * 11);
   const fx = m.x, fz = m.z, step = Math.min(d, m.speed * dt); m.x += (dx / d) * step; m.z += (dz / d) * step;
   if (inSafe(grid, m)) { m.x = fx; m.z = fz; return; }
-  if (m.is.ghost) return;
   const b = m.body; b.pos.x = m.x; b.pos.z = m.z; b.vel.x = (dx / d) * m.speed; b.vel.z = (dz / d) * m.speed; pushLeaves(sim.leaves, b, fx, fz, () => {});
 }
 
@@ -291,6 +293,18 @@ export function stepMonster(m, job) {
 
   if (following(m, job)) return;
 
+  if (is.stared && !['roam', 'search', 'creep', 'prowl'].includes(m.state)) m.lit = null;
+  // Two red lights, watching. It keeps still while you look; look too long and it comes.
+  if (is.stared && !calm && ['roam', 'search', 'creep', 'prowl'].includes(m.state)) {
+    if ((m.look = (m.look || 0) - dt) <= 0) { m.look = 0.05; m.lit = [...sim.players].find(([, p]) => !p.masked && !inSafe(grid, p.pos) && looksAt(p, m, sim, 0.95))?.[0] ?? null; }
+    if (m.lit !== null && m.lit !== 0) {
+      const p = sim.players.get(m.lit); m.stare += dt; m.speed = 0; if (p) facing(m, p.pos.x, p.pos.z, 0.1);
+      if (m.stare > HUNT.stared && p && !hunterOf(job, m.lit, m)) { m.stare = 0; const id = m.lit; m.lit = null; notice(m, job, id); }
+      return;
+    }
+    m.stare = Math.max(0, m.stare - dt * 0.5);
+  }
+
   // Who has it noticed?
   if (calm) {
     if (!is.still && m.state !== 'flee' && m.state !== 'stalk') for (const p of sim.players.values()) if (!inSafe(grid, p.pos) && !(p.out > 0) && flat(m, p.pos) < HUNT.keepAway && !m.keep) { m.be('flee'); m.goal = null; m.keep = 2; }
@@ -301,7 +315,7 @@ export function stepMonster(m, job) {
     for (const [id, p] of sim.players) {
       if (inSafe(grid, p.pos)) continue;
       const d = flat(m, p.pos), seen = canSee(m, p, sim, m.target === id && ['hunt', 'creep', 'prowl'].includes(m.state));
-      const heard = !seen && !m.deaf && d < noiseOf(p) * is.hear;
+      const heard = !seen && ((!m.deaf && d < noiseOf(p) * is.hear) || (is.smells && !p.masked && p.hide < 0 && d < blood(p, job) * HUNT.smell));
       if (seen || (heard && is.see === 0)) {
         if (id === m.target) m.sees = true;
         if (d < near) { near = d; best = id; }
@@ -410,9 +424,9 @@ export function stepMonster(m, job) {
     }
     if (m.state === 'hunt' && prey && prey.hide < 0) {
       const d = flat(m, prey.pos);
-      if (d < 1.15 && Math.abs(prey.pos.y - m.y) < 1.25 && (is.ghost || clearLine(sim, { x: m.x, y: m.y + 0.8, z: m.z }, { x: prey.pos.x, y: prey.pos.y + 0.6, z: prey.pos.z }))) { job.hit(m.target, is.hit, m); m.be('gloat'); return; }
+      if (d < 1.15 && Math.abs(prey.pos.y - m.y) < 1.25 && clearLine(sim, { x: m.x, y: m.y + 0.8, z: m.z }, { x: prey.pos.x, y: prey.pos.y + 0.6, z: prey.pos.z })) { job.hit(m.target, is.hit, m); m.be('gloat'); return; }
       // Can't get at you: you are up on something. It waits below, then loses interest.
-      m.stuck = d < 2.2 && prey.pos.y - m.y > 1.25 && !is.ghost ? m.stuck + dt : Math.max(0, m.stuck - dt);
+      m.stuck = d < 2.2 && prey.pos.y - m.y > 1.25 ? m.stuck + dt : Math.max(0, m.stuck - dt);
       if (m.stuck > 5) { m.stuck = 0; m.be('roam'); m.goal = mood.pick(); m.field = null; m.target = null; m.sees = false; }
     }
   } else if (m.state === 'reach') { // the door creaks, then a long arm comes in
@@ -451,30 +465,26 @@ export function stepMonster(m, job) {
       }
     }
   }
+  if (is.smells && prey && m.state === 'hunt') speed *= 1 + 0.27 * blood(prey, job);
   if (m.zapped) speed *= is.heavy ? 0.65 : 0.45;
   m.speed += (speed - m.speed) * Math.min(1, dt * (is.heavy ? 1.6 : 7));
   if (!goal || m.speed < 0.02) return;
 
   // Where to put the next foot.
   let tx = goal[0], tz = goal[1];
-  if (is.ghost) {
-    const up = m.state === 'hunt' && prey && m.sees ? prey.pos.y : 0;
-    m.y += Math.max(-1.5 * dt, Math.min(1.5 * dt, up - m.y));
-  } else {
-    if (thinking || !m.field) m.field = grid.field(grid.near(goal[0], goal[1]), m.field || undefined);
-    let c = grid.near(m.x, m.z);
-    if (c < 0 || m.field[c] < 0) { if (m.state !== 'return') m.goal = null; m.plan?.shift(); if (m.state === 'hunt') m.stuck += dt; return; }
-    if (!grid.open(m.x, m.z, tx, tz)) {
-      [tx, tz] = grid.at(c);
-      for (let i = 0; i < 14; i++) {
-        let next = -1;
-        for (const n of [c - 1, c + 1, c - grid.w, c + grid.w]) if (m.field[n] >= 0 && m.field[n] < m.field[c]) { next = n; if (m.rng() < 0.5) break; }
-        if (next < 0) break;
-        c = next;
-        const [nx, nz] = grid.at(c);
-        if (i > 1 && !grid.open(m.x, m.z, nx, nz)) break;
-        tx = nx; tz = nz;
-      }
+  if (thinking || !m.field) m.field = grid.field(grid.near(goal[0], goal[1]), m.field || undefined);
+  let c = grid.near(m.x, m.z);
+  if (c < 0 || m.field[c] < 0) { if (m.state !== 'return') m.goal = null; m.plan?.shift(); if (m.state === 'hunt') m.stuck += dt; return; }
+  if (!grid.open(m.x, m.z, tx, tz)) {
+    [tx, tz] = grid.at(c);
+    for (let i = 0; i < 14; i++) {
+      let next = -1;
+      for (const n of [c - 1, c + 1, c - grid.w, c + grid.w]) if (m.field[n] >= 0 && m.field[n] < m.field[c]) { next = n; if (m.rng() < 0.5) break; }
+      if (next < 0) break;
+      c = next;
+      const [nx, nz] = grid.at(c);
+      if (i > 1 && !grid.open(m.x, m.z, nx, nz)) break;
+      tx = nx; tz = nz;
     }
   }
   const dx = tx - m.x, dz = tz - m.z, d = Math.hypot(dx, dz);
@@ -482,7 +492,6 @@ export function stepMonster(m, job) {
   m.yaw += wrap(Math.atan2(-dx, -dz) - m.yaw) * Math.min(1, dt * (is.heavy ? 5 : 11));
   const step = Math.min(d, m.speed * dt), fx = m.x, fz = m.z;
   m.x += (dx / d) * step; m.z += (dz / d) * step;
-  if (is.ghost) { if (inSafe(grid, m)) { m.x = fx; m.z = fz; } return; }
   const b = m.body;
   b.pos.x = m.x; b.pos.y = 0; b.pos.z = m.z; b.vel.x = (dx / d) * m.speed; b.vel.z = (dz / d) * m.speed;
   pushLeaves(sim.leaves, b, fx, fz, () => {}); // doors never stop it, only slow the reveal

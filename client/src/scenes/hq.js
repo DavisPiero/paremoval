@@ -133,7 +133,8 @@ export function createHq(level, scene, preset) {
     rerun: (g) => { g.rect(-42, -56, 84, 8); g.rect(-42, 14, 84, 8); g.rect(-42, -56, 8, 78); g.rect(34, -56, 8, 78); g.ellipse(0, -8, 15, 20, 0, 0, 7); g.rect(-15, -8, 30, 44); g.rect(-30, 0, 8, 58); g.rect(22, 0, 8, 58); },
     exhibit: (g) => { g.ellipse(-26, -40, 24, 10, 0.15, 0, 7); g.ellipse(-4, -34, 13, 13, 0, 0, 7); g.ellipse(6, -4, 19, 28, -0.4, 0, 7); g.moveTo(14, 4); g.lineTo(54, 26); g.lineTo(12, 24); g.rect(-16, -10, 5, 30); g.rect(-2, 18, 9, 42); g.rect(12, 18, 9, 42); g.rect(-12, 54, 19, 7); },
     grub: (g) => { for (let i = 0; i < 6; i++) g.ellipse(-34 + i * 14, 34 - i * 3, 13 + i * 1.3, 15 + i * 1.6, 0, 0, 7); for (let i = 0; i < 6; i++) g.rect(-38 + i * 14, 44, 4, 16); },
-    mourner: (g) => { g.ellipse(0, -42, 15, 20, 0, 0, 7); g.moveTo(-14, -30); g.lineTo(14, -30); g.lineTo(26, 46); for (let i = 0; i < 6; i++) g.lineTo(20 - i * 9, i % 2 ? 40 : 62); g.lineTo(-26, 46); },
+    dweller: (g) => { g.ellipse(-22, -26, 14, 16, 0, 0, 7); g.ellipse(8, -14, 30, 13, 0.25, 0, 7); g.moveTo(-6, -20); g.lineTo(-22, 12); g.lineTo(-30, 60); g.lineTo(-22, 60); g.lineTo(-12, 14); g.lineTo(6, -8); g.moveTo(30, -6); g.lineTo(46, 22); g.lineTo(30, 60); g.lineTo(38, 60); g.lineTo(54, 20); g.lineTo(40, -10); },
+    wendigo: (g) => { g.ellipse(6, -22, 22, 26, 0.3, 0, 7); g.ellipse(-20, -38, 20, 8, 0.25, 0, 7); for (const [x, y] of [[-8, 0], [-22, 4]]) { g.rect(x, -72 + y, 4, 32); g.rect(x - 10, -64 + y, 12, 4); g.rect(x - 10, -76 + y, 4, 14); g.rect(x + 2, -56 + y, 12, 4); g.rect(x + 12, -68 + y, 4, 14); } g.rect(-22, -18, 7, 72); g.rect(26, -18, 7, 72); g.rect(-6, 0, 11, 60); g.rect(10, 0, 11, 60); },
   };
   Object.keys(SHADOWS).forEach((kind, i) => {
     const p = panel(0.66, 0.92, 420, (g, W, H) => {
@@ -142,7 +143,7 @@ export function createHq(level, scene, preset) {
       g.save(); g.translate(W / 2, H * 0.44); g.scale(H / 260, H / 260); g.fillStyle = '#1c1512'; g.beginPath(); SHADOWS[kind](g); g.fill('nonzero'); g.restore();
       const lines = ['']; g.font = `${H * 0.062}px ${FONT}`; for (const word of m.tip.split(' ')) { if (g.measureText(`${lines.at(-1)} ${word}`).width > W * 0.84) lines.push(''); lines[lines.length - 1] += `${lines.at(-1) ? ' ' : ''}${word}`; }
       lines.forEach((t, k) => write(g, t, W / 2, H * (0.83 - (lines.length - 1) * 0.031 + k * 0.062), H * 0.064, '#5a1410'));
-    }, { lit: false }).at(-2.9 + (i % 5) * 0.86 + (i > 4 ? 0.43 : 0), (i > 4 ? 1.1 : 2.06) + (i % 2) * 0.04, 5.885, Math.PI); p.mesh.rotation.z = [0.02, -0.03, 0.015, 0.035, -0.02][i % 5]; scene.add(p.mesh);
+    }, { lit: false }).at(-2.9 + (i % 5) * 0.86, (i > 4 ? 1.1 : 2.06) + (i % 2) * 0.04, 5.885, Math.PI); p.mesh.rotation.z = [0.02, -0.03, 0.015, 0.035, -0.02][i % 5]; scene.add(p.mesh);
   });
 
   // ---- Your locker, and the ones that aren't ----

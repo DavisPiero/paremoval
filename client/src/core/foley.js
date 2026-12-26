@@ -3,7 +3,7 @@
 import { CART } from '../../../shared/constants/game.js';
 import { clearLine } from '../../../shared/sim/interact.js';
 
-const FEET = { lodger: ['bare', 0.85, 0.8], matron: ['heel', 0.7, 0.7], nun: ['heel', 0.8, 0.55], foghorn: ['slab', 1.45, 1], mascot: ['plod', 1.05, 0.9], rerun: ['bare', 0.5, 0.75], exhibit: ['claw', 0.95, 0.95], grub: ['squelch', 0.6, 0.75], mourner: [null, 1, 0] }; // sound, metres between, loudness
+const FEET = { lodger: ['bare', 0.85, 0.8], matron: ['heel', 0.7, 0.7], nun: ['heel', 0.8, 0.55], foghorn: ['slab', 1.45, 1], mascot: ['plod', 1.05, 0.9], rerun: ['bare', 0.5, 0.75], exhibit: ['claw', 0.95, 0.95], grub: ['squelch', 0.6, 0.75], dweller: ['crawl', 0.62, 0.7], wendigo: ['hoof', 1.0, 1] }; // sound, metres between, loudness
 const AMBIENT = { house: ['groan', 'creak', 'knock'], hospital: ['drip', 'clang', 'groan'], construction: ['clang', 'groan', 'scrape'], tunnel: ['drip', 'drip', 'groan'], graveyard: ['whisper', 'owl', 'crow'], arcade: ['jingle', 'jingle', 'broadcast', 'clang'], theatre: ['oldTape', 'sweep', 'creak', 'broadcast'], museum: ['bell', 'groan', 'knock', 'scrape'] };
 // Now and then, anywhere: something is still broadcasting.
 const STRAY = ['broadcast', 'farSiren', 'oldTape'];

@@ -37,17 +37,18 @@ technical plan.
   is then never started. Every sound goes through `core/sound.js`, which respects it. M switches sound in the game. `?debug` (or F3) shows the
   performance panel. `?graphics=low|medium|high|ultra` picks the quality for this visit (otherwise the settings screen decides). `?level=yard` is the movement test space;
   `?seed=1234` goes straight into a building (the same number is always the same building),
-  `?site=house|hospital|construction|tunnel|graveyard` picks the kind and `?danger=1..3` how hard. `?test` drops the need
+  `?site=house|hospital|construction|tunnel|arcade|theatre|museum|graveyard` picks the kind and `?danger=1..3` how hard. `?test` drops the need
   for pointer lock and exposes `window.__game`; it also skips the waiting in vans and elevators (`&slow` keeps it). `?level=van` starts in the van. `?relic=staff` puts that artifact in the building (`none`: never one).
 - Benches (Node): `npm run bench` runs the movement bench, the level bench (500 of each kind of place),
   the job bench (whole contracts) and the sound bench.
   Run it after touching `shared/constants/game.js`, `shared/sim/` or `shared/levels/`.
   `node tools/level-bench.mjs --map 7` prints a map of building 7.
 - Pictures, saved to `review/`: `npm run tour` (every important moment; `npm run tour -- shop reach` for some), `npm run shot -- 7 --site=tunnel --room=4` (a place, or `hq`),
-  `node tools/model-shot.mjs worker|monster|goods|arms|items [close]` (the models), `icons` (slot pictures: run after changing a weapon model), `node tools/arms-shot.mjs [staff]` (in your hands), `faces` (every face), `moves [crouch,slide]` (film strips of the animations),
+  `node tools/model-shot.mjs worker|monster|goods|arms|items [close]` (the models; `monster wendigo act` = how one moves), `icons` (slot pictures: run after changing a weapon model), `node tools/arms-shot.mjs [staff]` (in your hands), `faces` (every face), `moves [crouch,slide]` (film strips of the animations),
   `node tools/film.mjs mantle|vault|cart|rip|trap|sprung` (film strips from the running game).
 - Smoke test (headless Chromium, no window, about a minute): `npm run smoke`. It loads the game,
   walks, jumps, slides, loads every kind of place, plays a whole job, checks the console for errors and saves `review/smoke.png`.
+- Freezes: `node tools/hitch-bench.mjs theatre medium 2 [--why]` plays the elevator, doors and a chase and lists late frames. Distrust one run.
 - Multiplayer: `./run.sh` also starts the server (port 8790). `npm run bench:net` (about 25 s) connects
   four real clients with a slow connection and checks they agree. `npm run crew` opens two headless
   browsers in one crew and saves pictures of them. `?join=CODE` is an invite link;
@@ -62,7 +63,7 @@ technical plan.
 - `client/src/main.js`: menu, then a session, then `game.js`, which draws it, runs the loop and
   rebuilds the scene when the crew drives somewhere.
 - `client/src/core/`: `config.js` (URL switches, env), `graphics.js` (quality levels, renderer), `settings.js` (what the player chose, kept in the browser; mods),
-  `loop.js` (fixed step), `camera-feel.js` (footsteps, landing, slide, mantle, view width),
+  `loop.js` (fixed step), `ready.js` (the loading screen: whatever appears for the first time in play must be warmed there), `shadowed.js`, `camera-feel.js` (footsteps, landing, slide, mantle, view width),
   `post.js` (corner shading, glow, grain, colour, danger at the edges), `adaptive.js` (drops effects, then sharpness, on slow computers),
   `sounds.js` (the list of sounds), `sound.js` (plays them, placed and muffled, and the theme song), `foley.js` (which sound when).
 - `client/src/net/`: `solo-session.js`, `net-session.js` (prediction, corrections, friends' positions).
@@ -70,7 +71,7 @@ technical plan.
 - `client/src/scenes/`: `building-scene.js` (draws generated buildings), `fittings.js` (its details), `textures.js`, `gi.js` + `gi-worker.js` (bounced light and the pencil hatching: every material goes through `lit()`),
   `looks.js` (colours, light and fog per place), `hands.js` (your hands, suit lamp, what you hold), `arms.js` (models of all guns and artifacts), `shots.js` (bolts, fire, sparks, holes),
   `test-scene.js` (the yard), `doors.js`, `dressing.js` (what makes each place itself: panelling, vaults, studs, railings, litter, stains; drawn only, never solid), `visibility.js` (which rooms are in view), `worker.js` (the character and how it moves), `face.js` (the display on its helmet),
-  `crew.js` (friends), `monsters.js`, `goods.js` (loot), `trap.js` + `trap-parts.js` (traps, set or at work), `front.js` (the scene behind the menu), `cart.js`, `hq.js` (board, shop, locker, van),
+  `crew.js` (friends), `monsters.js`, `screens.js` (arcade games, televisions, the harmless band), `goods.js` (loot), `trap.js` + `trap-parts.js` (traps, set or at work), `front.js` (the scene behind the menu), `cart.js`, `hq.js` (board, shop, locker, van),
   `lift.js` (elevator), `ride.js` (van ride), `grab.js` (the hand in the locker), `panel.js` (anything with writing),
   `beam.js` (carrying), `parts.js` (model helper).
 - `client/src/ui/`: `menu.js`, `settings.js` (the settings screen), `hud.js` (all text over the game), `stations.js` (the three screens at headquarters), `map.js` (the drill's map), `icons.js`, `perf.js` (F3 panel), `style.css`.

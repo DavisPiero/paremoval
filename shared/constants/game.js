@@ -146,6 +146,8 @@ export const HUNT = {
   apart: [8.5, 13.5],    // m the one that waits its turn keeps from you
   creep: 0.5,            // chance that one you have not seen follows you quietly first
   patience: 6.5,         // s you can stare at the mascot before he comes anyway
+  stared: 1.3,           // s of being looked at before the Dweller comes
+  smell: 26,             // m from which the Wendigo smells somebody who is nearly dead
   aired: [8, 16],        // s the girl stays in the televisions between visits
   out: 17,               // s she can stand being outside
   reel: 1.8,             // s it staggers if you burst out in its face
