@@ -6,11 +6,11 @@ import { getTextures } from './textures.js';
 import { shadowed } from '../core/shadowed.js';
 import { lit } from './gi.js';
 
-export const KINDS = ['lodger', 'matron', 'foreman', 'grub', 'mourner'];
+export const KINDS = ['lodger', 'matron', 'nun', 'foghorn', 'grub', 'mourner', 'mascot', 'rerun', 'exhibit'];
 // Little lights in the dark, on the head: x, y, z where it stands, size. The Foreman has none.
 const EYES = {
-  lodger: [[0.046, 2.156, -0.1235, 0.0052], [-0.046, 2.156, -0.1235, 0.0052]], matron: [[0.043, 1.849, -0.128, 0.0055]], foreman: [],
-  grub: [[-0.115, 0.54, -0.722, 0.007], [0.12, 0.53, -0.722, 0.008], [-0.185, 0.474, -0.735, 0.005], [0.195, 0.46, -0.742, 0.005]], mourner: [[0.036, 1.695, -0.106, 0.0055], [-0.036, 1.695, -0.106, 0.0055]],
+  lodger: [[0.046, 2.156, -0.1235, 0.0052], [-0.046, 2.156, -0.1235, 0.0052]], matron: [[0.043, 1.849, -0.128, 0.0055]], nun: [[0.036, 1.883, -0.1235, 0.004], [-0.036, 1.883, -0.1235, 0.004]], foghorn: [[0.006, 2.168, -0.113, 0.006]], rerun: [[0.031, 1.653, -0.1235, 0.0032]], exhibit: [[0.058, 1.95, -0.648, 0.0045], [-0.058, 1.95, -0.648, 0.0045]],
+  grub: [[-0.115, 0.54, -0.722, 0.007], [0.12, 0.53, -0.722, 0.008], [-0.185, 0.474, -0.735, 0.005], [0.195, 0.46, -0.742, 0.005]], mascot: [[0.076, 2.165, -0.2, 0.004], [-0.084, 2.156, -0.2, 0.004]], mourner: [[0.036, 1.695, -0.106, 0.0055], [-0.036, 1.695, -0.106, 0.0055]],
 };
 const RIP = { grab: 0.32, tear: 0.62, drop: 0.95, gone: 7 }; // s from first seeing you; the sound is timed to grab
 
@@ -113,7 +113,7 @@ export function createMonster(kind, preset) {
       if (yaw === null) yaw = m.yaw;
       let turn = (m.yaw - yaw) % (Math.PI * 2); if (turn > Math.PI) turn -= Math.PI * 2; else if (turn < -Math.PI) turn += Math.PI * 2;
       yaw += turn * (1 - Math.exp(-12 * dt));
-      if (m.state !== wasState) { if (kind === 'matron' && bareFor < 0) { if (m.state === 'notice') bareFor = 0; else if (hunting || m.state === 'gloat') bareFor = 99; } wasState = m.state; stateFor = 0; }
+      if (m.state !== wasState) { if ((kind === 'matron' || kind === 'nun') && bareFor < 0) { if (m.state === 'notice') bareFor = 0; else if (hunting || m.state === 'gloat') bareFor = 99; } wasState = m.state; stateFor = 0; }
       stateFor += dt; if (bareFor >= 0) bareFor += dt;
       chase = ease(chase, hunting ? 1 : 0, 5, dt); dazed = ease(dazed, m.state === 'dazed' ? 1 : 0, 6, dt);
       scream = ease(scream, m.state === 'notice' || m.state === 'trapped' ? 1 : 0, 12, dt); gloat = ease(gloat, m.state === 'gloat' ? 1 : 0, 9, dt);
@@ -121,7 +121,7 @@ export function createMonster(kind, preset) {
       caged = ease(caged, m.state === 'trapped' ? 1 : 0, 9, dt);
       watch = ease(watch, m.state === 'stalk' && speed < 0.2 ? 1 : 0, 3, dt);
       zap = m.zapped ? 0.6 + 0.4 * Math.random() : ease(zap, 0, 14, dt);
-      const heavy = kind === 'foreman', ghost = kind === 'mourner', skirt = kind === 'matron', tall = kind === 'lodger';
+      const heavy = kind === 'foghorn', ghost = kind === 'mourner', skirt = kind === 'matron' || kind === 'nun' || kind === 'rerun', tall = kind === 'lodger';
       stride += speed * dt * (heavy ? 2.1 : tall ? 2.0 : kind === 'grub' ? 3.4 : 2.4); go = ease(go, Math.min(1, speed / 2), 10, dt); sway = ease(sway, turn / Math.max(dt, 0.004), 5, dt); lean = ease(lean, speed, 4, dt);
       const s = Math.sin(stride), c = Math.cos(stride), idle = Math.sin(time * 1.3), jolt = () => Math.random() - 0.5, shake = zap * jolt() * 0.12 + scream * jolt() * 0.04;
       root.position.set(m.x + shake, m.y, m.z + shake); root.rotation.set(0, yaw, 0);

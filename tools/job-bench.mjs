@@ -3,7 +3,7 @@
 // Bots cheat at walking (they are placed next to things) so this tests rules, not routes.
 import { loadPhysics } from '../shared/sim/physics.js';
 import { Job } from '../shared/sim/job.js';
-import { SITE_IDS, SITES } from '../shared/levels/sites.js';
+import { SITE_IDS, SITES, hostOf } from '../shared/levels/sites.js';
 import { GOODS, MONSTERS, MONSTER_IDS } from '../shared/constants/goods.js';
 import { ARMS, GUNS, RELICS } from '../shared/constants/weapons.js';
 import { Monster } from '../shared/sim/monsters.js';
@@ -78,8 +78,9 @@ for (const site of SITE_IDS) {
     const spot = job.grid.at(job.cells.reduce((b, c) => { const [x, z] = job.grid.at(c), d = Math.abs(Math.hypot(x - m.x, z - m.z) - 4) + (job.grid.open(m.x, m.z, x, z) ? 0 : 50); return d < b[1] ? [c, d] : b; }, [0, 1e9])[0]);
     p.pos = { x: spot[0], y: 0.02, z: spot[1] };
     m.yaw = Math.atan2(-(p.pos.x - m.x), -(p.pos.z - m.z));
+    if (m.is.airs) { const s = job.sim.level.screens.find((o) => o.set && !job.grid.inSafe(o.front[0], o.front[2])), c = job.grid.at(job.cells.reduce((b, c) => { const [x, z] = job.grid.at(c), d = Math.abs(Math.hypot(x - s.front[0], z - s.front[2]) - 3); return d < b[1] ? [c, d] : b; }, [0, 1e9])[0]); p.pos = { x: c[0], y: 0.02, z: c[1] }; m.be('aired'); m.wait = 0; }
     let hunted = false; const full = p.health;
-    for (let t = 0; t < 600 && p.health === full; t++) { const [bx] = [Math.sin(t / 8)]; tick(job, { forward: bx > 0 ? 1 : -1, sprint: true, yaw: Math.atan2(m.x - p.pos.x, m.z - p.pos.z) }); /* back turned: the Grub fears the lamp */ hunted ||= m.state === 'hunt'; }
+    for (let t = 0; t < (m.is.airs ? 1500 : 600) && p.health === full; t++) { const [bx] = [Math.sin(t / 8)]; tick(job, { forward: bx > 0 ? 1 : -1, sprint: true, yaw: Math.atan2(m.x - p.pos.x, m.z - p.pos.z) }); /* back turned: the Grub fears the lamp */ hunted ||= m.state === 'hunt'; }
     if (hunted) chased++; if (p.health < full) caughtYou++;
     // Hiding unseen: it forgets you.
     job.monsters.length = 0;
@@ -98,7 +99,7 @@ for (const site of SITE_IDS) {
   check(`${n}: quota met, drives home paid`, met === runs, `${met} of ${runs}, quota ${Math.round((quota / total) * 100)}% of the loot, about $${Math.round(dollars / runs)}`);
   check(`${n}: left alone in the first minutes`, early === 0, early);
   check(`${n}: lockers let you in and out`, hid === runs, `${hid} of ${runs}`);
-  check(`${n}: ${MONSTERS[SITES[site].monster].name} hunts and hits`, chased === runs && caughtYou === runs, `${chased}, ${caughtYou} of ${runs}`);
+  check(`${n}: ${SITES[site].monsters.map((k) => MONSTERS[k].name).join(' or ')} hunts and hits`, chased === runs && caughtYou === runs, `${chased}, ${caughtYou} of ${runs}`);
   check(`${n}: monsters stay inside`, outside === 0, outside);
   check(`${n}: a step is cheap`, cost / steps < 1, `${(cost / steps).toFixed(3)} ms`);
 }

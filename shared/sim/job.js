@@ -5,11 +5,11 @@
 // A trip: headquarters -> van -> building (the elevator goes down, opens, and later goes up
 // again) -> van -> headquarters.
 import { BEAM, CART, HUNT, JOB, MATE, PLAYER, RIDE, THROW, TICK_DT } from '../constants/game.js';
-import { GOODS, HATS, LOOT, MONSTER_IDS, SHOP, SUITS, ownedOf, priceOf } from '../constants/goods.js';
+import { GOODS, HATS, LOOT, MONSTERS, MONSTER_IDS, SHOP, SUITS, ownedOf, priceOf } from '../constants/goods.js';
 import { GUNS, RELICS, RELIC_CHANCE, SLOTS } from '../constants/weapons.js';
 import { generateLevel } from '../levels/generate.js';
 import { HQ } from '../levels/hq.js';
-import { SITES, SITE_IDS } from '../levels/sites.js';
+import { SITES, SITE_IDS, hostOf } from '../levels/sites.js';
 import { TEST_YARD } from '../levels/test-yard.js';
 import { VAN } from '../levels/van.js';
 import { newBody, sizeOf, stepHeld, stepLoose, throwSpeed } from './carry.js';
@@ -142,9 +142,9 @@ export class Job {
     this.cells = [];
     for (let c = 0; c < field.length; c++) if (field[c] >= 0) this.cells.push(c);
     this.cells.sort((a, b) => field[a] - field[b]);
-    const kinds = [SITES[site].monster];
-    if (danger >= 2) kinds.push(danger === 2 ? kinds[0] : MONSTER_IDS[Math.floor(rng() * MONSTER_IDS.length)]);
-    if (danger >= 3) kinds.push(SITES[site].monster);
+    const own = SITES[site].monsters, first = hostOf(site, seed), second = own.find((k) => k !== first) || first, any = MONSTER_IDS.filter((k) => !MONSTERS[k].airs || own.includes(k)), kinds = [first];
+    if (danger >= 2) kinds.push(danger === 2 ? second : any[Math.floor(rng() * any.length)]);
+    if (danger >= 3) kinds.push(second);
     kinds.forEach((kind, i) => {
       const [x, z] = this.grid.at(this.cells[Math.floor(this.cells.length * (0.62 + 0.36 * rng()))]);
       this.monsters.push(new Monster(i + 1, kind, x, z, rng));
@@ -578,7 +578,7 @@ export class Job {
   dispose() { this.sim.dispose(); }
 }
 
-const STATES = ['roam', 'notice', 'hunt', 'gloat', 'flee', 'dazed', 'search', 'lurk', 'reach', 'stalk', 'reel', 'trapped', 'follow'];
+const STATES = ['roam', 'notice', 'hunt', 'gloat', 'flee', 'dazed', 'search', 'lurk', 'reach', 'stalk', 'reel', 'trapped', 'follow', 'creep', 'prowl', 'windup', 'charge', 'aired', 'tune', 'emerge', 'return'];
 const r2 = (v) => Math.round(v * 100) / 100;
-export const packMonster = (m) => [m.id, MONSTER_IDS.indexOf(m.kind), r2(m.x), r2(m.y), r2(m.z), r2(m.yaw), STATES.indexOf(m.state), r2(m.strength / m.most), (m.zapped > 0 ? 1 : 0) | (m.pin > 0 ? 2 : 0) | (m.deaf > 0 ? 4 : 0), r2(m.speed)];
-export const unpackMonster = ([id, kind, x, y, z, yaw, state, left, zapped, speed]) => ({ id, kind: MONSTER_IDS[kind], x, y, z, yaw, state: STATES[state], left, zapped: !!(zapped & 1), pin: !!(zapped & 2), deaf: !!(zapped & 4), speed });
+export const packMonster = (m) => [m.id, MONSTER_IDS.indexOf(m.kind), r2(m.x), r2(m.y), r2(m.z), r2(m.yaw), STATES.indexOf(m.state), r2(m.strength / m.most), (m.zapped > 0 ? 1 : 0) | (m.pin > 0 ? 2 : 0) | (m.deaf > 0 ? 4 : 0) | (m.frozen ? 8 : 0), r2(m.speed)];
+export const unpackMonster = ([id, kind, x, y, z, yaw, state, left, zapped, speed]) => ({ id, kind: MONSTER_IDS[kind], x, y, z, yaw, state: STATES[state], left, zapped: !!(zapped & 1), pin: !!(zapped & 2), deaf: !!(zapped & 4), frozen: !!(zapped & 8), speed });
