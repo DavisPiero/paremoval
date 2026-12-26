@@ -4,7 +4,7 @@ import { LOOK } from '../constants/game.js';
 
 export function emptyInput() {
   return { seq: 0, forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false,
-    hold: false, use: false, drop: false, fire: false, trap: false, heal: false };
+    hold: false, use: false, throw: false, fire: false, heal: false };
 }
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -28,9 +28,8 @@ export function sanitizeInput(raw) {
     crouch: r.crouch === true,
     hold: r.hold === true,   // jump held down: catch the next ledge
     use: r.use === true,     // pressed this tick: E
-    drop: r.drop === true,   // pressed this tick: G
+    throw: r.throw === true, // Q held down: winds up, and throws when you let go
     fire: r.fire === true,   // left mouse button held
-    trap: r.trap === true,   // pressed this tick: Q, put a stunned monster in a catalyst
     heal: r.heal === true,   // pressed this tick: H, use a first aid kit
   };
 }

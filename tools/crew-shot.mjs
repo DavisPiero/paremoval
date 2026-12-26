@@ -67,13 +67,26 @@ try {
   await b.keyboard.press('KeyE'); await b.waitForTimeout(300);
   await b.evaluate(() => { const g = window.__game, o = g.session.others()[0].state, s = g.state(); g.look(Math.atan2(-(o.x - s.x), -(o.z - s.z)) - s.yaw + 0.6, -0.05 - s.pitch); }); await b.waitForTimeout(700); await shot('carry');
   ok(await a.waitForFunction((id) => window.__game.view().items.find((i) => i.id === id).by, it.id, { timeout: 3000 }).then(() => true, () => false), 'David sees what Arlo holds');
-  await b.keyboard.press('KeyG'); early.view.cart = trolley; early.touch(); await b.waitForTimeout(200);
+  await b.keyboard.press('KeyQ'); early.view.cart = trolley; early.touch(); await b.waitForTimeout(200);
   const c = job.view.cart; Object.assign(p.pos, { x: c.x + Math.sin(c.yaw) * 1.2, y: 0, z: c.z + Math.cos(c.yaw) * 1.2 });
   await b.waitForTimeout(500); await lookAt(c.x, 0.8, c.z); await b.waitForTimeout(200); await b.keyboard.press('KeyE'); await b.waitForTimeout(400);
   await press(b, ['KeyW'], 900); await shot('cart'); await a.waitForTimeout(600); // until it stops rolling
   const seen = await a.evaluate(() => { const c = window.__game.view().cart; return [c.x, c.z, c.by]; });
   ok(seen[2] === arlo && Math.hypot(seen[0] - c.x, seen[1] - c.z) < 0.1, `David sees Arlo push the cart (${Math.hypot(seen[0] - c.x, seen[1] - c.z).toFixed(2)} m out)`);
   await b.keyboard.press('KeyE'); await b.waitForTimeout(300);
+
+  // David picks Arlo up and throws them.
+  const david = [...job.sim.players.keys()][0], d = job.sim.players.get(david); early.view.cart = null; early.touch();
+  Object.assign(d.pos, { x: 0, y: 0, z: 0.1 }); Object.assign(p.pos, { x: 0, y: 0, z: -1.5 }); await a.waitForTimeout(600); await face(a); await a.waitForTimeout(300);
+  await a.screenshot({ path: 'review/crew-lift-0.png' });
+  await a.keyboard.press('KeyE'); await a.waitForTimeout(700);
+  ok(d.carries === arlo, 'E picks a friend up');
+  await a.evaluate(() => window.__game.look(0, -window.__game.state().pitch - 0.05)); await b.evaluate(() => window.__game.look(Math.PI - window.__game.state().yaw, 0)); await a.waitForTimeout(500);
+  await a.screenshot({ path: 'review/crew-lift-1.png' }); await b.screenshot({ path: 'review/crew-lift-2.png' });
+  await a.keyboard.down('KeyQ'); await a.waitForTimeout(900); await a.screenshot({ path: 'review/crew-lift-3.png' }); await a.keyboard.up('KeyQ'); await a.waitForTimeout(180);
+  await a.screenshot({ path: 'review/crew-lift-4.png' }); await a.waitForTimeout(1500); await a.screenshot({ path: 'review/crew-lift-5.png' });
+  ok(!d.carries && Math.hypot(p.pos.x - d.pos.x, p.pos.z - d.pos.z) > 2.5, `and Q throws them (${Math.hypot(p.pos.x - d.pos.x, p.pos.z - d.pos.z).toFixed(1)} m away)`);
+  early.view.cart = trolley; early.touch(); await face(a); await a.waitForTimeout(300);
 
   // Smooth to look at: film Arlo running, tucking in and standing up, frame by frame, on David's screen.
   Object.assign(p.pos, { x: 0.3, y: 0, z: -1.6 }); await b.waitForTimeout(500);
@@ -89,9 +102,9 @@ try {
   // Hurt, then knocked out.
   const beast = job.monsters[0]; Object.assign(p.pos, { x: 0.3, y: 0, z: -2.2 }); Object.assign(beast, { x: 0.3, z: -3.4 }); await b.waitForTimeout(400); await face(b);
   job.hit(arlo, 10, beast); await a.waitForTimeout(260); await shot('hurt');
-  ok(await a.evaluate((id) => window.__game.crew.men.get(id).face.mood === 'hurt', arlo), 'his face shows it when he is hit');
+  ok(await a.evaluate((id) => window.__game.crew.men.get(id).face.mood === 'hurt', arlo), 'the face shows it when Arlo is hit');
   job.hit(arlo, 500, beast); await a.waitForTimeout(1100); await shot('out'); await a.screenshot({ path: 'review/crew-out-close.png', clip: { x: 480, y: 180, width: 420, height: 260 } });
-  ok(await a.evaluate((id) => window.__game.crew.men.get(id).face.mood === 'out', arlo), 'and when he is knocked out');
+  ok(await a.evaluate((id) => window.__game.crew.men.get(id).face.mood === 'out', arlo), 'and when knocked out');
   await b.waitForTimeout(3500);
 
   const [sa, sb] = [await a.evaluate(() => window.__game.state()), await b.evaluate(() => window.__game.session.others()[0].state)];

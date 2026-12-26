@@ -38,9 +38,10 @@ export function createCart(scene, preset) {
       if (!c) { was = null; this.speed = 0; return; }
       const dx = was ? c.x - was.x : 0, dz = was ? c.z - was.z : 0, d = Math.hypot(dx, dz);
       this.speed += ((dt > 0 && d < 1 ? d / dt : 0) - this.speed) * Math.min(1, dt * 10);
-      rattle += d * 40;
-      root.position.set(c.x, Math.abs(Math.sin(rattle)) * 0.004 * Math.min(1, this.speed), c.z);
-      root.rotation.set(0, c.yaw, Math.sin(rattle * 0.7) * 0.004 * Math.min(1, this.speed));
+      // Slow enough for any screen to show. Faster than about 60 radians a second it flickers instead of rolling.
+      rattle += d * 7;
+      root.position.set(c.x, (1 + Math.sin(rattle)) * 0.0015 * Math.min(1, this.speed), c.z);
+      root.rotation.set(0, c.yaw, Math.sin(rattle * 0.61) * 0.003 * Math.min(1, this.speed));
       if (d > 1e-4) for (const { arm, w } of wheels) { const want = Math.atan2(-dx, -dz) - c.yaw; arm.rotation.y += Math.atan2(Math.sin(want - arm.rotation.y), Math.cos(want - arm.rotation.y)) * Math.min(1, d * 12); w.rotation.x -= d / 0.075; }
       was = { x: c.x, z: c.z };
     },

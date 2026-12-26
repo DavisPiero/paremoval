@@ -8,19 +8,19 @@ const AMBIENT = { house: ['groan', 'creak', 'knock'], hospital: ['drip', 'clang'
 const any = (list) => list[Math.floor(Math.random() * list.length)], vary = (r = 0.08) => 1 + (Math.random() - 0.5) * 2 * r;
 
 export function createFoley(sfx) {
-  const beasts = new Map(), friends = new Map();
+  const beasts = new Map(), friends = new Map(), falls = new Map();
   let last = null, stride = 0, near = 0, beat = 0, ambient = 9, held = null, items = null, puff = 0, awake = null, ear = 0, lift = '';
   return {
-    reset() { beasts.clear(); friends.clear(); last = null; held = null; items = null; awake = null; lift = ''; },
+    reset() { beasts.clear(); friends.clear(); falls.clear(); last = null; held = null; items = null; awake = null; lift = ''; },
     // One frame. Everything is as drawn, so sound and picture agree.
-    update(dt, { sim, view, me, cur, feel, camera, yaw, monsters, others, cartSpeed, cartAt, liftScene, ride, zapping, calm }) {
+    update(dt, { sim, view, me, cur, feel, camera, yaw, monsters, others, cartSpeed, cartAt, liftScene, ride, zapping, calm, traps, items: flying = [] }) {
       sfx.listen(camera, yaw);
       const hidden = cur.hide >= 0, speed = Math.hypot(cur.vx, cur.vz), kind = view.stage.kind;
 
       // ---- You ----
       const foot = Math.floor(feel.stride / Math.PI);
       if (last) {
-        if (foot !== stride && cur.grounded && cur.mode === 'walk' && speed > 0.8 && !cur.pushing) sfx.play(speed > 5 ? 'stepHard' : 'step', { gain: cur.crouched ? 0.12 : speed > 5 ? 0.42 : 0.26, rate: vary(0.12) });
+        if (foot !== stride && cur.grounded && cur.mode === 'walk' && speed > 0.8 && !cur.pushing && !cur.carried) sfx.play(speed > 5 ? 'stepHard' : 'step', { gain: cur.crouched ? 0.12 : speed > 5 ? 0.42 : 0.26, rate: vary(0.12) });
         if (cur.landings !== last.landings && cur.landedSpeed > 2.5) sfx.play('thud', { gain: Math.min(0.8, cur.landedSpeed * 0.07), rate: vary() });
         if (last.grounded && !cur.grounded && cur.vy > 3) sfx.play('jump', { gain: 0.25, rate: vary() });
         if (cur.mode === 'climb' && last.mode !== 'climb') sfx.play('jump', { gain: 0.35, rate: 0.8 });
@@ -41,8 +41,20 @@ export function createFoley(sfx) {
         if (mine && held !== mine.id) sfx.play('grab', { gain: 0.4 });
         if (!mine && held !== null && now.get(held)?.slot < 0) sfx.play('drop', { gain: 0.3 });
         for (const [id, i] of now) if (i.slot >= 0 && (items.get(id) ?? i.slot) < 0) sfx.play('stow', { at: [view.cart.x, 0.6, view.cart.z], gain: 0.5, rate: vary() });
-        for (const i of view.items) if (i.kind === 'caught' && !items.has(i.id)) sfx.play('trap', { at: [i.x, 1, i.z], gain: 0.9 });
       }
+      for (const { what, at } of traps?.events || []) {
+        if (what === 'throw') sfx.play('jump', { at, gain: 0.4, rate: 1.3 }); else if (what === 'land') sfx.play('clang', { at, gain: 0.5, rate: 1.5 });
+        else if (what === 'open') sfx.play('gate', { at, gain: 0.35, rate: 1.9 }); else if (what === 'pull') sfx.play('scream', { at, gain: 0.8, rate: 0.75, reach: 34 });
+        else { sfx.play('trap', { at, gain: 0.9 }); sfx.play('clang', { at, gain: 0.8, rate: 0.9 }); }
+      }
+      for (const t of view.traps) sfx.loop('zap', 0.3, { at: [t.x, 0.5, t.z], rate: 0.6, key: `trap${t.id}` });
+      // Thrown things land with a bump.
+      for (const i of flying) {
+        const f = falls.get(i.id) || { y: i.y, v: 0 }, v = dt > 0 ? (i.y - f.y) / dt : 0;
+        if (!i.by && i.slot < 0 && f.v < -2 && v > -0.3) sfx.play('thud', { at: [i.x, i.y, i.z], gain: Math.min(0.7, -f.v * 0.07), rate: vary(0.1) + 0.3 });
+        falls.set(i.id, { y: i.y, v });
+      }
+      if (cur.wind === 0 && last?.wind > 0.02 && held !== null && !mine) sfx.play('jump', { gain: 0.25 + last.wind * 0.3, rate: 1.25 });
       held = mine ? mine.id : null; items = new Map(view.items.map((i) => [i.id, i.slot]));
       if (cartAt && cartSpeed > 0.2) sfx.loop('cart', Math.min(0.5, cartSpeed * 0.12), { at: [cartAt.x, CART.bed, cartAt.z], rate: 0.6 + cartSpeed * 0.1 });
 

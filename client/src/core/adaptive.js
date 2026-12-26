@@ -8,7 +8,8 @@ export function createAdaptive(apply, enabled) {
   return {
     get size() { return STEPS[step]; },
     frame(dt) {
-      if (!enabled || dt > 0.2) return; // a hidden tab is not a slow computer
+      if (!enabled()) { if (step) apply(STEPS[step = 0]); return; }
+      if (dt > 0.2) return; // a hidden tab is not a slow computer
       time += dt; frames++;
       if (time < 1) return;
       const slow = time / frames > SLOW;

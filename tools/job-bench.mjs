@@ -4,12 +4,14 @@
 import { loadPhysics } from '../shared/sim/physics.js';
 import { Job } from '../shared/sim/job.js';
 import { SITE_IDS, SITES } from '../shared/levels/sites.js';
-import { MONSTERS, MONSTER_IDS } from '../shared/constants/goods.js';
+import { GOODS, MONSTERS, MONSTER_IDS } from '../shared/constants/goods.js';
 import { Monster } from '../shared/sim/monsters.js';
 import { pushHome } from './bots.mjs';
 import { JOB } from '../shared/constants/game.js';
 import { sanitizeInput } from '../shared/schemas/input.js';
 import { eyeOf, findTarget, haul } from '../shared/sim/interact.js';
+import { newBody, stepLoose } from '../shared/sim/carry.js';
+import { seededRandom } from '../shared/sim/math.js';
 import { fits } from '../shared/sim/player-move.js';
 import { PLAYER } from '../shared/constants/game.js';
 
@@ -111,9 +113,10 @@ for (const site of SITE_IDS) {
   for (; t < 60 * 30 && m.state !== 'dazed'; t++) { m.x = x; m.z = z; hold(); aim(p, [m.x, m.y + 1.2, m.z]); tick(job, { fire: true }); }
   check('the zapper wears a monster down', m.state === 'dazed', `${(t / 60).toFixed(1)} s of zapping`);
   check('shooting one ends the quiet start', job.mood.calm <= 0);
-  p.pos = { x: m.x + 1.2, y: 0.02, z: m.z }; tick(job, { trap: true });
+  p.pos = { x: m.x + 1.2, y: 0.02, z: m.z }; tick(job, { use: true });
+  const pulling = m.state === 'trapped' && v.traps.length === 1; for (let i = 0; i < 60 * JOB.trapTime + 2; i++) { tick(job); p.health = 100; }
   const can = v.items.find((i) => i.kind === 'caught');
-  check('Q traps a stunned monster', can && !job.monsters.length && v.crew.me.cans === 1, can?.value);
+  check('E traps a stunned monster', pulling && !v.traps.length && can && !job.monsters.length && v.crew.me.cans === 1, can?.value);
   if (can) {
     use(job, [can.x, can.y + 0.15, can.z], () => can.by === 'me'); check('a full one is heavy', can.by === 'me' && p.pace < 0.9, p.pace.toFixed(2));
     const b = job.bodies.get(can.id), yaw = p.yaw; let most = 0;
@@ -130,6 +133,64 @@ for (const site of SITE_IDS) {
   job.dispose();
 }
 
+// Throwing. The same thing from the same spot: a tap, half, and all the way. Then into the cart, and at a shut door.
+{
+  const job = new Job(R, { seed: 7, quick: true, start: { kind: 'yard' } }), v = job.view, p = job.addPlayer('me', {}); p.health = 100;
+  const lob = (kind, held, from = [0, 8], yaw = Math.PI, pitch = 0.15) => {
+    v.items = [{ id: 1, kind, x: from[0], y: 1, z: from[1], by: 'me', slot: -1, value: 50 }];
+    job.bodies.clear(); job.bodies.set(1, newBody(from[0], 1, from[1], GOODS[kind].weight));
+    p.pos = { x: from[0], y: 0.02, z: from[1] }; p.vel = { x: 0, y: 0, z: 0 };
+    for (let i = 0; i < 50; i++) tick(job, { yaw, pitch });
+    for (let i = 0; i < Math.max(1, held * 60); i++) tick(job, { yaw, pitch, throw: true });
+    const by = v.items[0].by; tick(job, { yaw, pitch });
+    for (let i = 0; i < 240 && job.bodies.size; i++) tick(job, { yaw, pitch });
+    const i = v.items[0]; return { far: Math.hypot(i.x - from[0], i.z - from[1]), held: by === 'me', gone: !i.by, x: i.x, z: i.z };
+  };
+  const light = Object.keys(GOODS).find((k) => GOODS[k].weight === 1), heavy = Object.keys(GOODS).find((k) => GOODS[k].weight === 3), open = [-9, 8, -Math.PI / 2];
+  const at = (kind, held) => lob(kind, held, [open[0], open[1]], open[2]), tap = at(light, 0), half = at(light, 0.45), full = at(light, 1), big = at(heavy, 1);
+  check('Q throws, further the longer you hold it', full.held && full.gone && tap.far < half.far && half.far < full.far, [tap, half, full].map((t) => t.far.toFixed(1)).join(', ') + ' m');
+  check('heavy things fly less far', big.far < full.far, `${big.far.toFixed(1)} m`);
+  job.dispose();
+}
+{
+  // Every shut door in ten houses, from both sides.
+  let through = 0, thrown = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    const job = new Job(R, { seed, quick: true, start: { kind: 'site', site: 'house', seed } }), { sim } = job;
+    for (const l of sim.leaves) if (Math.abs(l.angle) < 0.01) for (const side of [-1, 1]) for (const v of [3, 13]) {
+      const nx = l.uz * side, nz = -l.ux * side, mx = l.hx + l.ux * l.len / 2, mz = l.hz + l.uz * l.len / 2;
+      const b = Object.assign(newBody(mx + nx * 0.8, 1, mz + nz * 0.8, 1), { vx: -nx * v, vz: -nz * v, loose: true }); thrown++;
+      for (let i = 0; i < 40; i++) stepLoose(sim, b, 1);
+      if ((b.x - mx) * nx + (b.z - mz) * nz < 0) through++;
+    }
+    job.dispose();
+  }
+  check('nothing flies through a shut door', thrown > 20 && !through, `${through} of ${thrown}`);
+}
+// Two people: pick up, carry, wriggle, throw.
+{
+  const job = new Job(R, { seed: 7, quick: true, start: { kind: 'yard' } }), a = job.addPlayer(1, {}), b = job.addPlayer(2, {}); let n = 0;
+  const both = (i = {}, j = {}) => { n++; job.play(1, sanitizeInput({ seq: n, yaw: a.yaw, pitch: a.pitch, ...i })); job.play(2, sanitizeInput({ seq: n, yaw: b.yaw, pitch: b.pitch, ...j })); job.step(); };
+  const grab = () => { a.pos = { x: -9, y: 0.02, z: 8 }; b.pos = { x: -7.6, y: 0.02, z: 8 }; a.vel = { x: 0, y: 0, z: 0 }; b.vel = { x: 0, y: 0, z: 0 }; for (let i = 0; i < 20; i++) both(); aim(a, [b.pos.x, b.pos.y + 0.8, b.pos.z]); both({ use: true }); };
+  grab(); check('E picks up a friend', a.carries === 2 && b.carriedBy === 1);
+  for (let i = 0; i < 60; i++) both({ forward: 1 }, { forward: -1 });
+  const near = Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z); check('they hang in front of you as you walk', near > 0.7 && near < 2.6 && a.pos.x > -8, `${near.toFixed(1)} m`);
+  both({}, { fire: true }); check('they can still shoot', b.zapping);
+  both({}, { jump: true }); check('Space wriggles free', !a.carries && !b.carriedBy);
+  const fly = (held) => { grab(); a.pitch = 0.1; for (let i = 0; i < 30; i++) both(); for (let i = 0; i < Math.max(1, held * 60); i++) both({ throw: true }); const x = b.pos.x, z = b.pos.z; for (let i = 0; i < 120; i++) both(); return Math.hypot(b.pos.x - x, b.pos.z - z); };
+  const soft = fly(0), hard = fly(1), hp = b.health; check('Q throws them, further the longer you hold it', hard > soft + 2 && hard < 14 && hp === 100, `${soft.toFixed(1)}, ${hard.toFixed(1)} m`);
+  // Let go anywhere: they always end up somewhere a body fits.
+  let bad = 0; const house = new Job(R, { seed: 5, quick: true, start: { kind: 'site', site: 'house', seed: 5 } }), c = house.addPlayer(1, {}), d = house.addPlayer(2, {}), rng = seededRandom(5); for (let i = 0; i < 40; i++) house.step(); house.monsters.length = 0;
+  for (let k = 0; k < 150; k++) {
+    const [x, z] = house.somewhere(); if (!fits(house.sim, x, 0.02, z, PLAYER.halfHeight)) continue;
+    c.pos = { x, y: 0.02, z }; d.pos = { x, y: 0.02, z }; c.carries = 2; d.carriedBy = 1; c.tow = { x, y: 0.7, z, vx: 0, vy: 0, vz: 0, loose: false, still: 0 }; const yaw = rng() * 6.28;
+    for (let i = 0; i < 45; i++) { n++; house.play(1, sanitizeInput({ seq: n, yaw: yaw + i * 0.04, forward: 1, throw: i < 44 })); house.play(2, sanitizeInput({ seq: n })); }
+    for (let i = 0; i < 60; i++) { n++; house.play(2, sanitizeInput({ seq: n })); }
+    if (c.carries || !fits(house.sim, d.pos.x, d.pos.y + 0.02, d.pos.z, d.crouched ? PLAYER.crouchHalfHeight : PLAYER.halfHeight) || d.pos.y < -0.2) bad++;
+  }
+  check('nobody is ever thrown into a wall', !bad, bad);
+  job.removePlayer(1); check('if the carrier leaves you are dropped', !b.carriedBy); job.dispose(); house.dispose();
+}
 // Lockers: everyone else gives up, the Lodger reaches in, and bursting out saves you.
 for (const kind of MONSTER_IDS) {
   const run = (burst) => {

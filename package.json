@@ -1,7 +1,7 @@
 {
   "name": "paremoval",
   "private": true,
-  "version": "0.6.0",
+  "version": "0.7.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -21,6 +21,7 @@
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
     "@fontsource/barlow-condensed": "^6.0.0",
+    "@fontsource/jersey-10": "^6.0.0",
     "@fontsource/vt323": "^5.3.1",
     "socket.io": "^4.8.4",
     "socket.io-client": "^4.8.4",

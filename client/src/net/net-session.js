@@ -4,11 +4,11 @@
 import { io } from 'socket.io-client';
 import { Sim } from '../../../shared/sim/sim.js';
 import { levelFor, unpackMonster } from '../../../shared/sim/job.js';
-import { newBody, sizeOf, stepHeld } from '../../../shared/sim/carry.js';
+import { newBody, sizeOf, stepHeld, stepLoose, throwSpeed } from '../../../shared/sim/carry.js';
 import { heldBy } from '../../../shared/sim/interact.js';
 import { GOODS } from '../../../shared/constants/goods.js';
 import { emptyInput } from '../../../shared/schemas/input.js';
-import { TICK_DT, TICK_RATE } from '../../../shared/constants/game.js';
+import { MATE, THROW, TICK_DT, TICK_RATE } from '../../../shared/constants/game.js';
 import { PROTOCOL, SEND_EVERY, packInput, unpackPlayer } from '../../../shared/net/protocol.js';
 
 const BEHIND = 7;        // steps friends are shown in the past
@@ -93,7 +93,8 @@ class NetSession {
       this.friends.clear();
       this.monsterLog = [];
       this.thingLog = [];
-      this.body = null;
+      this.body = this.flying = this.tow = this.flung = null; // see carry()
+      this.meLog = [];
       this.shift.x = this.shift.y = this.shift.z = 0;
     }
     this.view = this.mine(w.view);
@@ -110,7 +111,7 @@ class NetSession {
 
   // The server calls you by a number; the rest of the game calls you 'me'.
   mine(view) {
-    for (const i of view.items) if (i.by === this.you) i.by = ME;
+    for (const i of view.items) if (i.by === this.you) i.by = this.flying?.id === i.id && this.flying.age < 0.6 ? 0 : ME; // already thrown, the server just hasn't heard
     if (view.cart?.by === this.you) view.cart.by = ME;
     if (view.ride) view.ride.ready = view.ride.ready.map((id) => (id === this.you ? ME : id));
     view.crew[ME] = view.crew[this.you];
@@ -145,8 +146,27 @@ class NetSession {
     }
   }
 
-  // What you hold is simulated here too, so it answers your mouse at once.
+  // What you hold is simulated here too, so it answers your mouse at once. So is what you
+  // throw, until it lands: the server's news of it is a tenth of a second old.
   carry() {
+    const p = this.sim.players.get(ME), { flying, flung } = this;
+    if (p.carriedBy && this.meLog.length) { // in a friend's beam: go where the server says, smoothly
+      const { a, b, k } = this.between(this.meLog);
+      for (const f of ['x', 'y', 'z']) p.pos[f] += (a[f] + (b[f] - a[f]) * k - p.pos[f]) * 0.4;
+    }
+    if (p.toss && this.body) {
+      const item = heldBy(this.view, ME), { weight } = GOODS[item.kind], v = throwSpeed(p, p.toss, THROW.loot, weight);
+      this.flying = Object.assign(this.body, { vx: v.x, vy: v.y, vz: v.z, loose: true, still: 0, weight, age: 0 });
+      item.by = 0; this.body = null;
+    }
+    if (p.toss && p.carries && this.tow) {
+      const v = throwSpeed(p, p.toss, THROW.friend, 1);
+      this.flung = Object.assign(this.tow, { vx: v.x, vy: v.y, vz: v.z, loose: true, id: p.carries, age: 0 });
+      p.carries = 0; p.tow = this.tow = null;
+    }
+    if (flying && ((flying.age += TICK_DT) > 3 || stepLoose(this.sim, flying, flying.weight))) this.flying = null;
+    if (flung && ((flung.age += TICK_DT) > 0.5 || stepLoose(this.sim, flung, MATE.weight))) this.flung = null;
+    if (p.carries) { this.tow ||= { ...p.tow }; stepHeld(this.sim, p, this.tow, MATE.weight, this.view.up.beam, MATE.middle + 0.04); } else this.tow = null;
     const held = heldBy(this.view, ME);
     if (!held) { this.body = null; return; }
     const { weight } = GOODS[held.kind];
@@ -169,6 +189,8 @@ class NetSession {
       }
     }
     if (held) { held.x = this.body.x; held.y = this.body.y - sizeOf(GOODS[held.kind].weight); held.z = this.body.z; }
+    const f = this.flying && view.items.find((i) => i.id === this.flying.id);
+    if (f && !f.by && f.slot < 0) { f.x = this.flying.x; f.y = this.flying.y - sizeOf(this.flying.weight); f.z = this.flying.z; }
     const push = this.sim.players.get(ME).push;
     if (push && view.cart) { view.cart.x = push.x; view.cart.z = push.z; view.cart.yaw = push.yaw; }
   }
@@ -183,7 +205,7 @@ class NetSession {
 
   brief() {
     const p = this.sim.players.get(ME);
-    return { x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z, mode: p.mode, hide: p.hide, pace: p.pace, out: p.out, push: p.push ? p.push.yaw + p.push.load : null };
+    return { x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z, mode: p.mode, hide: p.hide, pace: p.pace, out: p.out, push: p.push ? p.push.yaw + p.push.load : null, mate: p.carries || p.carriedBy };
   }
 
   snapshot({ n, t, me, p, d, m, i, c }) {
@@ -205,12 +227,23 @@ class NetSession {
     }
     for (const [i, angle, vel] of d) this.auth[i] = [angle, vel];
 
+    if (me.carriedBy) { // nothing of yours to predict
+      const q = this.sim.players.get(ME);
+      if (!q.carriedBy) this.meLog = [];
+      this.meLog.push({ t, ...me.pos });
+      while (this.meLog.length > 30) this.meLog.shift();
+      while (this.pending.length && this.pending[0].cmd.seq <= me.lastSeq) this.pending.shift();
+      Object.assign(me, { pos: q.pos, yaw: q.yaw, pitch: q.pitch, wind: q.wind });
+      this.sim.players.set(ME, me);
+      return;
+    }
+
     // Compare with what we predicted for the last input the server has played.
     let was = null;
     while (this.pending.length && this.pending[0].cmd.seq <= me.lastSeq) was = this.pending.shift();
     if (!was || was.cmd.seq !== me.lastSeq) { if (this.pending.length) return; }
     const off = was ? Math.hypot(was.after.x - me.pos.x, was.after.y - me.pos.y, was.after.z - me.pos.z) : 1;
-    const wrong = off > 0.002 || was.after.mode !== me.mode || was.after.hide !== me.hide || was.after.pace !== me.pace || (was.after.out > 0) !== (me.out > 0) || (was.after.push === null) !== !me.push || (me.push && Math.abs(was.after.push - me.push.yaw - me.push.load) > 0.002) || Math.hypot(was.after.vx - me.vel.x, was.after.vy - me.vel.y, was.after.vz - me.vel.z) > 0.02;
+    const wrong = off > 0.002 || was.after.mode !== me.mode || was.after.hide !== me.hide || was.after.mate !== (me.carries || me.carriedBy) || was.after.pace !== me.pace || (was.after.out > 0) !== (me.out > 0) || (was.after.push === null) !== !me.push || (me.push && Math.abs(was.after.push - me.push.yaw - me.push.load) > 0.002) || Math.hypot(was.after.vx - me.vel.x, was.after.vy - me.vel.y, was.after.vz - me.vel.z) > 0.02;
     const now_ = this.sim.players.get(ME);
     now_.health = me.health; now_.battery = me.battery; now_.out = me.out; now_.zapping = me.zapping;
     if (!wrong && !this.auth.some((a, i) => Math.abs(a[0] - was.doors[i]) > 0.01)) return;
@@ -257,6 +290,12 @@ class NetSession {
       let turn = (b.s.yaw - a.s.yaw) % (Math.PI * 2);
       if (turn > Math.PI) turn -= Math.PI * 2; else if (turn < -Math.PI) turn += Math.PI * 2;
       s.yaw += turn * k;
+      const beam = this.tow && this.sim.players.get(ME).carries === c.id ? this.tow : this.flung?.id === c.id ? this.flung : null;
+      if (beam) { // the one you hold or have just thrown answers at once; then back to the server's story
+        const near = this.flung ? 1 - Math.max(0, (this.flung.age - 0.25) / 0.25) : 1;
+        s.x += (beam.x - s.x) * near; s.y += (beam.y - MATE.middle - s.y) * near; s.z += (beam.z - s.z) * near;
+        s.carried = true; s.grounded = false;
+      }
       out.push({ id: c.id, name: c.name, outfit: this.view.crew[c.id]?.outfit, state: s });
     }
     return out;

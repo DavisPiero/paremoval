@@ -2,7 +2,7 @@
 // out of the way until it is needed: on the cart's handle, or planted on a ledge as you climb.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CART, JOB } from '../../../shared/constants/game.js';
+import { CART, JOB, THROW } from '../../../shared/constants/game.js';
 import { COLORS } from '../../../shared/net/protocol.js';
 import { createBeam } from './beam.js';
 import { boltEnd, createBolt } from './bolt.js';
@@ -98,13 +98,13 @@ export function createHands(scene, camera, preset) {
   scene.add(group, palmR, palmL);
   const bolt = createBolt(scene), rope = createBeam(scene);
 
-  let on = true, level = 1, ready = false, up = 0, gone = 0, color = -1, ledge = null, kick = 0, time = 0, grip = 0;
+  let on = true, level = 1, ready = false, up = 0, gone = 0, color = -1, ledge = null, kick = 0, wound = 0, fling = 0, time = 0, grip = 0;
   const lagged = new THREE.Quaternion(), aim = new THREE.Quaternion();
   const v = new THREE.Vector3(), dir = new THREE.Vector3(), from = new THREE.Vector3(), to = new THREE.Vector3(), flat = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
   const amber = new THREE.Color(0xe8c898), green = new THREE.Color(0x70ff50);
 
   return {
-    group,
+    group, bounce,
     dress(c) { if (c !== color) { color = c; suit.color.setHex(COLORS[c]); } }, // which suit you wear
     get on() { return on; },
     hide(yes) { group.visible = !yes; if (yes) { bolt.hide(); rope.hide(); palmR.visible = palmL.visible = false; } this.hidden = yes; },
@@ -114,7 +114,8 @@ export function createHands(scene, camera, preset) {
     // adjusts, so a wall in your face isn't a white blob.
     // s: your player state. monsters: so the bolt can end on the one it bites.
     // wall: metres to the first solid thing. held: { x, y, z } of what hangs in the beam. cart: its place while you push it.
-    update(dt, cam, feel, { ahead = RANGE, s = {}, monsters = [], wall = ahead, held = null, cart = null } = {}) {
+    // lob: 0 to 1 through tossing a catalyst with the left hand.
+    update(dt, cam, feel, { ahead = RANGE, s = {}, monsters = [], wall = ahead, held = null, cart = null, lob = 1 } = {}) {
       time += dt;
       glare += (Math.min(1, Math.max(0.3, ahead / 2.2)) - glare) * (1 - Math.exp(-14 * dt));
       const eye = cam.position, view = cam.quaternion;
@@ -137,6 +138,11 @@ export function createHands(scene, camera, preset) {
       kick = firing ? Math.random() * 0.012 : 0;
       gun.position.set(HAND.x + sx - 0.05 * up + feel.slide * 0.03, HAND.y - 0.03 + sy + 0.05 * up - gone * 0.4, HAND.z - 0.04 * up + kick);
       gun.rotation.set(0.24 - 0.14 * up + sy * 1.5 + (held ? Math.sin(time * 9) * 0.006 : 0), 0.2 - 0.06 * up + sx * 1.5, 0.05 + feel.lean * 0.6);
+      // Winding up a throw it pulls back and trembles; letting go kicks it forward.
+      const wind = held ? (s.wind || 0) / THROW.full : 0;
+      if (wound > 0.05 && !wind && !held) fling = 0.35 + wound; wound = wind; fling = Math.max(0, fling - dt * 5);
+      gun.position.z += wind * 0.07 - fling * 0.13; gun.position.y += fling * 0.03; gun.rotation.x += wind * 0.16 - fling * 0.3;
+      if (wind) { gun.position.x += Math.sin(time * 47) * 0.0025 * wind; gun.position.y += Math.sin(time * 39) * 0.0025 * wind; }
       gun.visible = gone < 0.95;
       spark.visible = firing || !!held;
       spark.scale.setScalar((firing ? 1.6 + Math.random() : 1.3 + Math.sin(time * 16) * 0.25));
@@ -168,6 +174,13 @@ export function createHands(scene, camera, preset) {
           m.position.set(side * 0.2, CART.high + 0.105 - (1 - grip) * 0.3, CART.length / 2 + 0.15).applyQuaternion(flat);
           m.position.x += cart.x; m.position.z += cart.z;
         }
+      }
+
+      if (lob < 1 && !palmL.visible && !this.hidden) { // underarm: up from below, out, and away
+        const t = Math.sin(Math.min(1, lob * 1.15) * Math.PI);
+        palmL.visible = true; palmL.quaternion.copy(view);
+        palmL.position.set(-0.24 + lob * 0.06, -0.52 + t * 0.34, -0.34 - t * 0.26).applyQuaternion(view).add(eye);
+        palmL.rotateX(1.2 - lob * 1.5); palmL.rotateZ(Math.PI * 0.85);
       }
 
       // Both beams start at the prongs.

@@ -102,7 +102,7 @@ export function pushHome(job, p, tick, rooms = 3) {
     let set = null;
     for (let a = 0; a < 16 && !set; a++) { const yaw = (a / 16) * 6.283; if (cartFits(sim, x, z, yaw) && fits(sim, x + Math.sin(yaw) * 0.98, 0.02, z + Math.cos(yaw) * 0.98, PLAYER.halfHeight)) set = yaw; }
     if (set === null) continue;
-    p.pos = { x: x + Math.sin(set) * 0.98, y: 0.02, z: z + Math.cos(set) * 0.98 }; p.push = { x, z, yaw: set, load: 12 };
+    p.pos = { x: x + Math.sin(set) * 0.98, y: 0.02, z: z + Math.cos(set) * 0.98 }; p.push = { x, z, yaw: set, load: 12, spin: 0 };
     cost = plan();
     let t = 0, wasX = 0, wasZ = 0, back = 0, side = 1;
     const inside = () => p.push.x > lift.x0 && p.push.x < lift.x1 && p.push.z > lift.z0 + 0.4;

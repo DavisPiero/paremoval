@@ -86,7 +86,8 @@ export const JOB = {
   zapPower: 22,          // monster strength a second
   dazeTime: 9,           // s a beaten monster lies still
   catalysts: 2,          // empty ones each person takes on a job
-  trapReach: 3.6,        // m: how close to a stunned monster Q works
+  trapReach: 3.6,        // m: how close to a stunned monster E works
+  trapTime: 2.1,         // s from throwing the catalyst to the lid slamming shut
 };
 
 // How long the trips take (s). quick: for tests.
@@ -104,6 +105,17 @@ export const BEAM = {
   snap: 3.6,             // m: further from you than this and it slips off
 };
 
+// Q throws whatever hangs in the beam. Hold it to throw harder.
+export const THROW = {
+  full: 0.9,             // s of holding for a full throw
+  loot: [2.5, 13],       // m/s, from a tap to a full throw
+  friend: [3, 11],
+  byWeight: [1, 0.82, 0.64], // heavy things fly less far
+  up: 0.24,              // how much of the throw goes upwards on top of where you look
+};
+// A friend in the beam.
+export const MATE = { weight: 3, middle: 0.68, reach: 2.3, slow: 0.18 }; // middle: m from their feet to what the beam holds
+
 export const CART = {
   width: 0.7, length: 0.95, low: 0.35, high: 0.95, // m
   hold: 0.98,            // m from your middle to the cart's
@@ -112,11 +124,13 @@ export const CART = {
   walk: 3.9, fast: 5.6,  // m/s empty
   drag: 0.028,           // share of speed lost per unit of weight in it
   turn: 3.4,             // radians a second it can swing round, empty
+  swing: 26,             // radians a second, each second: how gently that starts
+  follow: 11,            // how closely it follows your eyes; it eases off as it catches up
 };
 
 // How monsters behave as a whole. See shared/sim/director.js.
 export const HUNT = {
-  calm: [150, 120, 90],  // s they leave you alone, by danger
+  calm: [120, 95, 70],   // s they leave you alone, by danger
   keepAway: 9,           // m they keep from you until then
   knows: 0.6,            // s it still guesses right after losing sight of you
   searchTime: 20,        // s it looks around where it lost you

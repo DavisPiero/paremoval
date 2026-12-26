@@ -31,7 +31,7 @@ export function grabCart(p, cart, fits) {
   const end = ends.find((e) => fits(e.x, e.z));
   if (!end) return null;
   p.pos.x = end.x; p.pos.z = end.z;
-  return { x: cart.x, z: cart.z, yaw: end.yaw, load: 0 };
+  return { x: cart.x, z: cart.z, yaw: end.yaw, load: 0, spin: 0 };
 }
 
 // Walking with the cart: it swings round to where you look, and you both stop at walls.
@@ -50,11 +50,14 @@ export function stepPush(sim, p, input) {
     p.pos.x = px; p.pos.y = py; p.pos.z = pz; c.x = x; c.z = z; c.yaw = yaw;
     return true;
   };
-  const most = CART.turn * heavy * dt, turn = Math.max(-most, Math.min(most, wrap(p.yaw - c.yaw)));
+  // The swing starts gently and eases off as it catches up with your eyes.
+  const most = CART.turn * heavy, want = Math.max(-most, Math.min(most, wrap(p.yaw - c.yaw) * CART.follow)), gain = CART.swing * heavy * dt;
+  c.spin += Math.max(-gain, Math.min(gain, want - c.spin));
+  const turn = c.spin * dt;
   if (Math.abs(turn) > 1e-5) {
     const yaw = wrap(c.yaw + turn);
     // Near a wall, step aside a little to make room for the swing.
-    if (!both(0, 0, yaw)) for (const [x, z] of NUDGE) if (both(x * 0.035, z * 0.035, yaw)) break;
+    if (!both(0, 0, yaw) && !NUDGE.some(([x, z]) => both(x * 0.035, z * 0.035, yaw))) c.spin = 0;
   }
   const speed = (input.sprint && input.forward > 0 ? CART.fast : CART.walk) * heavy * p.pace, sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
   const wx = (-sin * input.forward + cos * input.right) * speed, wz = (-cos * input.forward - sin * input.right) * speed, k = Math.min(1, dt * 7 * heavy);

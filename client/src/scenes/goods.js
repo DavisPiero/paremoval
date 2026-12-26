@@ -45,11 +45,12 @@ const MODELS = {
   candle: () => [can(BRASS, 0.05, 0.11, 0.04, 0, 0.02), can(BRASS, 0.015, 0.02, 0.3, 0, 0.18), smooth(new THREE.TorusGeometry(0.14, 0.012, 8, 24, Math.PI), BRASS, [0, 0.34, 0], [Math.PI, 0, 0]), ...[-0.14, 0, 0.14].flatMap((x) => [can(BRASS, 0.035, 0.02, 0.03, x, 0.35), can(BONE, 0.018, 0.018, 0.11, x, 0.42), ball(0xffc860, x, 0.49, 0, 0.009, 0.02, 0.009)])],
   medkit: () => [box(0xd8d4c4, 0.32, 0.2, 0.14, 0, 0.1, 0, undefined, 0.03), box(0xb42a2a, 0.12, 0.036, 0.01, 0, 0.1, -0.072), box(0xb42a2a, 0.036, 0.12, 0.011, 0, 0.1, -0.072), box(0xb42a2a, 0.12, 0.01, 0.036, 0, 0.201, 0), box(0xb42a2a, 0.036, 0.011, 0.12, 0, 0.201, 0), ring(DARK, 0.04, 0.009, 0, 0.21, 0)],
   catalyst: () => canister(0x3a5048),
-  caught: () => canister(0x9cff70),
+  caught: () => canister(0x2fae48),
 };
-function canister(core) {
-  return [can(0xd8a424, 0.16, 0.18, 0.08, 0, 0.04), can(core, 0.115, 0.115, 0.36, 0, 0.26), can(0xd8a424, 0.16, 0.16, 0.07, 0, 0.47), can(DARK, 0.07, 0.1, 0.05, 0, 0.53), ring(DARK, 0.07, 0.014, 0, 0.58, 0), ...[0, 1, 2, 3].map((i) => can(STEEL, 0.014, 0.014, 0.38, Math.cos(i * 1.571 + 0.785) * 0.135, 0.26, Math.sin(i * 1.571 + 0.785) * 0.135))];
-}
+// A catalyst comes in two pieces, because the lid opens (trap.js).
+export const canBody = (core) => [can(DARK, 0.09, 0.09, 0.01, 0, 0.441), can(0xd8a424, 0.16, 0.18, 0.08, 0, 0.04), can(core, 0.115, 0.115, 0.36, 0, 0.26), ring(0xd8a424, 0.135, 0.022, 0, 0.43, 0, [Math.PI / 2, 0, 0]), ...[0, 1, 2, 3].map((i) => can(STEEL, 0.014, 0.014, 0.38, Math.cos(i * 1.571 + 0.785) * 0.135, 0.26, Math.sin(i * 1.571 + 0.785) * 0.135))];
+export const canLid = (y = 0) => [can(0xd8a424, 0.16, 0.16, 0.07, 0, y + 0.02), can(DARK, 0.135, 0.12, 0.03, 0, y - 0.025), can(STEEL, 0.05, 0.05, 0.02, 0, y - 0.045), can(DARK, 0.07, 0.1, 0.05, 0, y + 0.08), ring(DARK, 0.07, 0.014, 0, y + 0.13, 0)];
+function canister(core) { return [...canBody(core), ...canLid(0.45)]; }
 export const GOODS_IDS = Object.keys(MODELS);
 
 const cache = {};

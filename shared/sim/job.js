@@ -4,14 +4,14 @@
 //
 // A trip: headquarters -> van -> building (the elevator goes down, opens, and later goes up
 // again) -> van -> headquarters.
-import { BEAM, CART, JOB, PLAYER, RIDE, TICK_DT } from '../constants/game.js';
+import { BEAM, CART, JOB, MATE, PLAYER, RIDE, THROW, TICK_DT } from '../constants/game.js';
 import { GOODS, HATS, LOOT, MONSTER_IDS, SHOP, SUITS, ownedOf, priceOf } from '../constants/goods.js';
 import { generateLevel } from '../levels/generate.js';
 import { HQ } from '../levels/hq.js';
 import { SITES, SITE_IDS } from '../levels/sites.js';
 import { TEST_YARD } from '../levels/test-yard.js';
 import { VAN } from '../levels/van.js';
-import { newBody, sizeOf, stepHeld, stepLoose } from './carry.js';
+import { newBody, sizeOf, stepHeld, stepLoose, throwSpeed } from './carry.js';
 import { grabCart, overCart, slotAt } from './cart.js';
 import { Director } from './director.js';
 import { clearLine, eyeOf, findTarget, gazeOf, haul, heldBy, inLift } from './interact.js';
@@ -45,7 +45,7 @@ export class Job {
     const n = (v, most) => (Number.isFinite(v) ? Math.max(0, Math.min(most, Math.floor(v))) : 0);
     this.view = {
       no: 0, stage: null, money: n(saved?.money, 1e7), day: Math.max(1, n(saved?.day, 9999)), up: {}, kits: n(saved?.kits, JOB.kitsMost), contracts: [], chosen: -1,
-      crew: {}, items: [], cart: null, hiding: [], site: null, ride: null, note: { n: 0, text: '' }, last: null,
+      crew: {}, items: [], traps: [], cart: null, hiding: [], site: null, ride: null, note: { n: 0, text: '' }, last: null,
     };
     for (const id of Object.keys(SHOP)) if (!SHOP[id].kit) this.view.up[id] = Math.min(SHOP[id].most, n(saved?.up?.[id] ?? (id === 'beam' ? saved?.up?.pockets : 0), 9)); // the beam used to be deeper pockets
     this.monsters = [];
@@ -76,7 +76,7 @@ export class Job {
     const { view } = this, old = this.sim;
     view.no++;
     view.stage = { kind: stage.kind, site: stage.site, seed: stage.seed, danger: stage.danger || 1, quota: stage.quota };
-    view.items = []; view.hiding = []; view.site = null; view.cart = null;
+    view.items = []; view.traps = []; view.hiding = []; view.site = null; view.cart = null;
     view.ride = stage.kind === 'van' ? { left: this.time(stage.home ? RIDE.home : RIDE.van), home: !!stage.home, ready: [] } : null;
     this.next = stage.next;
     this.monsters = []; this.grid = null; this.mood = null; this.bodies.clear();
@@ -162,7 +162,7 @@ export class Job {
   batteryMost() { return JOB.battery * (1 + 0.5 * this.view.up.battery); }
   pace(id) {
     const p = this.sim.players.get(id), held = heldBy(this.view, id), { up, items } = this.view;
-    p.pace = (1 + 0.04 * up.boots) * (1 - (held ? (JOB.loadSlow * GOODS[held.kind].weight) / (1 + BEAM.upgrade * 2 * up.beam) : 0));
+    p.pace = (1 + 0.04 * up.boots) * (1 - (held ? (JOB.loadSlow * GOODS[held.kind].weight) / (1 + BEAM.upgrade * 2 * up.beam) : p.carries ? MATE.slow : 0));
     if (p.push) p.push.load = items.reduce((n, i) => n + (i.slot >= 0 ? GOODS[i.kind].weight : 0), 0);
   }
   paceAll() { for (const id of this.sim.players.keys()) this.pace(id); }
@@ -170,6 +170,7 @@ export class Job {
   removePlayer(id) {
     const p = this.sim.players.get(id);
     if (!p) return;
+    if (p.carriedBy) this.letGo(p.carriedBy);
     this.letGo(id);
     this.unhide(p);
     this.sim.removePlayer(id);
@@ -193,10 +194,14 @@ export class Job {
     if (p.push && view.cart) { view.cart.x = p.push.x; view.cart.z = p.push.z; view.cart.yaw = p.push.yaw; }
     const held = heldBy(view, id);
     if (held && !stepHeld(sim, p, this.bodies.get(held.id), GOODS[held.kind].weight, view.up.beam)) this.letGo(id);
+    if (p.carries) {
+      const f = sim.players.get(p.carries);
+      if (stepHeld(sim, p, p.tow, MATE.weight, view.up.beam, MATE.middle + 0.04)) f.pos = { x: p.tow.x, y: p.tow.y - MATE.middle, z: p.tow.z }; else this.letGo(id);
+    }
+    if (p.carriedBy && input.jump) this.letGo(p.carriedBy);
     if (p.out > 0) return;
     if (input.heal && view.kits > 0 && p.health < this.healthMost() && view.stage.kind === 'site') { view.kits--; p.health = Math.min(this.healthMost(), p.health + JOB.kitHeals); this.touch(); }
-    if (input.trap) this.trap(id, p);
-    if (input.drop) this.letGo(id);
+    if (p.toss && (held || p.carries)) this.letGo(id, p.toss);
     if (input.use) this.use(id, p);
   }
 
@@ -216,10 +221,11 @@ export class Job {
   }
 
   use(id, p) {
-    const { view, sim } = this, t = findTarget(sim, view, this.monsters, id);
+    const { view, sim } = this, t = findTarget(sim, view, this.monsters, id, this.mates(id));
     if (!t || !t.able) return;
     const [what, arg] = t.id.split(':');
-    if (what === 'trap' || what === 'open') return; // Q does that; screens do that
+    if (what === 'open' || what === 'wriggle') return; // screens do that; Space does that
+    if (what === 'trap') return this.trap(id, p, Number(arg));
     if (what === 'ready') { view.ride.ready.push(id); return this.touch(); }
     if (what === 'unhide') {
       // Bursting out while something is reaching for you knocks it over backwards.
@@ -239,9 +245,15 @@ export class Job {
         view.items.splice(view.items.indexOf(i), 1); view.kits++;
         return this.say('First aid kit. Press H to use it.');
       }
-      Object.assign(i, { by: id, slot: -1 });
+      Object.assign(i, { by: id, slot: -1 }); p.wind = 0;
       this.bodies.set(i.id, newBody(...at, GOODS[i.kind].weight));
       this.paceAll();
+    } else if (what === 'mate') {
+      const [mid, f] = [...sim.players].find(([k]) => String(k) === arg);
+      this.letGo(mid);
+      p.carries = mid; f.carriedBy = id; p.wind = 0;
+      p.tow = { x: f.pos.x, y: f.pos.y + MATE.middle, z: f.pos.z, vx: 0, vy: 0, vz: 0, loose: false, still: 0 };
+      this.pace(id);
     } else if (what === 'load') this.stow(heldBy(view, id));
     else if (what === 'letgo' || what === 'leavecart') this.letGo(id);
     else if (what === 'cart') {
@@ -253,14 +265,25 @@ export class Job {
     this.touch();
   }
 
-  // Q: the nearest stunned monster goes into one of your catalysts.
-  trap(id, p) {
-    const { view } = this, me = view.crew[id];
-    const m = this.monsters.find((o) => o.state === 'dazed' && Math.hypot(o.x - p.pos.x, o.z - p.pos.z) < JOB.trapReach);
-    if (!m || !me.cans || p.hide >= 0) return;
+  // The others, as somebody who might pick one up sees them.
+  mates(id) {
+    return [...this.sim.players].filter(([k]) => k !== id).map(([k, p]) => ({ id: k, ...p.pos, free: p.hide < 0 && !(p.out > 0) && !p.push && !p.carries && !p.carriedBy && p.mode !== 'climb' }));
+  }
+
+  // E at a stunned monster: one of your catalysts lands beside it and starts to pull.
+  trap(id, p, which) {
+    const { view } = this, me = view.crew[id], m = this.monsters.find((o) => o.id === which);
     me.cans--;
-    this.monsters.splice(this.monsters.indexOf(m), 1);
-    const [x, z] = this.grid.near(m.x, m.z) < 0 ? [p.pos.x, p.pos.z] : this.grid.at(this.grid.near(m.x, m.z)); // a ghost may lie in a wall
+    const cell = this.grid.near(m.x, m.z), [x, z] = cell < 0 ? [p.pos.x, p.pos.z] : this.grid.at(cell); // a ghost may lie in a wall
+    m.be('trapped');
+    view.traps.push({ id: m.id, x, z, by: id });
+    this.touch();
+  }
+  // The lid slams: now it is something to carry.
+  trapped(m) {
+    const { view } = this, { x, z } = view.traps.find((t) => t.id === m.id);
+    view.traps = view.traps.filter((t) => t.id !== m.id);
+    this.monsters = this.monsters.filter((o) => o !== m);
     view.items.push({ id: Math.max(0, ...view.items.map((i) => i.id)) + 1, kind: 'caught', name: `${m.is.name}, trapped`, x, y: 0, z, by: 0, slot: -1, value: Math.round((m.is.value * DANGER[view.stage.danger - 1]) / 10) * 10 });
     this.say(`Got it. ${m.is.name} is in the can.`);
   }
@@ -276,13 +299,27 @@ export class Job {
   }
 
   // Lets go of whatever you hold: the thing in the beam flies on, or the cart stays put.
-  letGo(id) {
+  // toss: seconds Q was held, if it is being thrown.
+  letGo(id, toss = 0) {
     const { sim, view } = this, p = sim.players.get(id), item = heldBy(view, id);
     if (p.push) { Object.assign(view.cart, { x: p.push.x, z: p.push.z, yaw: p.push.yaw, by: 0 }); p.push = null; this.touch(); }
+    if (p.carries) {
+      const f = sim.players.get(p.carries), b = p.tow, v = toss ? throwSpeed(p, toss, THROW.friend, 1) : { x: b.vx * 0.5, y: 0, z: b.vz * 0.5 };
+      p.carries = 0; p.tow = null; p.toss = 0;
+      f.carriedBy = 0; f.vel = v; f.grounded = false; f.sinceGrounded = 99;
+      // A body needs more room than the beam does: tucked in, or back where you stand.
+      f.pos.y = Math.max(f.pos.y, p.pos.y - 0.3);
+      if (!fits(sim, f.pos.x, f.pos.y, f.pos.z, PLAYER.halfHeight)) {
+        if (fits(sim, f.pos.x, f.pos.y, f.pos.z, PLAYER.crouchHalfHeight)) f.crouched = true; else { f.pos = { ...p.pos }; f.crouched = p.crouched; }
+      }
+      this.pace(id); this.touch();
+      return true;
+    }
     if (!item) return false;
     const b = this.bodies.get(item.id), r = sizeOf(GOODS[item.kind].weight);
     Object.assign(item, { by: 0, x: b.x, y: b.y - r, z: b.z });
-    b.loose = true;
+    b.loose = true; b.still = 0;
+    if (toss) { const v = throwSpeed(p, toss, THROW.loot, GOODS[item.kind].weight); b.vx = v.x; b.vy = v.y; b.vz = v.z; p.toss = 0; }
     this.pace(id);
     this.touch();
     return true;
@@ -329,6 +366,7 @@ export class Job {
     if (!p || p.out > 0) return;
     p.health -= damage; p.hitBy = m.id; p.hitTick = this.sim.tick;
     const dx = p.pos.x - m.x, dz = p.pos.z - m.z, d = Math.hypot(dx, dz) || 1;
+    if (p.carriedBy) this.letGo(p.carriedBy);
     this.letGo(id);
     p.vel.x = (dx / d) * 6; p.vel.z = (dz / d) * 6; p.vel.y = 3.5;
     p.mode = 'walk'; p.climb = null; p.grounded = false; p.sinceGrounded = 99;
@@ -380,7 +418,7 @@ export class Job {
     if (view.site) this.stepLift();
     if (view.no !== no || !this.mood) return;
     if (view.site.lift.phase !== 'down') this.mood.step();
-    for (const m of this.monsters) stepMonster(m, this);
+    for (const m of [...this.monsters]) { stepMonster(m, this); if (m.state === 'trapped' && m.time > JOB.trapTime) this.trapped(m); }
   }
 
   stepLift() {
@@ -404,7 +442,7 @@ export class Job {
   dispose() { this.sim.dispose(); }
 }
 
-const STATES = ['roam', 'notice', 'hunt', 'gloat', 'flee', 'dazed', 'search', 'lurk', 'reach', 'stalk', 'reel'];
+const STATES = ['roam', 'notice', 'hunt', 'gloat', 'flee', 'dazed', 'search', 'lurk', 'reach', 'stalk', 'reel', 'trapped'];
 const r2 = (v) => Math.round(v * 100) / 100;
 export const packMonster = (m) => [m.id, MONSTER_IDS.indexOf(m.kind), r2(m.x), r2(m.y), r2(m.z), r2(m.yaw), STATES.indexOf(m.state), r2(m.strength / m.most), m.zapped > 0 ? 1 : 0, r2(m.speed)];
 export const unpackMonster = ([id, kind, x, y, z, yaw, state, left, zapped, speed]) => ({ id, kind: MONSTER_IDS[kind], x, y, z, yaw, state: STATES[state], left, zapped: !!zapped, speed });
