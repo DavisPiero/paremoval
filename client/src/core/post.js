@@ -78,13 +78,14 @@ const fragmentShader = /* glsl */`
 const shadeShader = /* glsl */`
   uniform sampler2D tDepth; uniform mat4 uUnproject; uniform vec2 uPx; uniform float uTall;
   varying vec2 vUv;
-  vec3 at(vec2 uv) { ivec2 dot_ = ivec2(uv / uPx); uv = (vec2(dot_) + 0.5) * uPx; float d = texelFetch(tDepth, dot_, 0).r; // exactly on a dot of the picture
-    vec4 p = uUnproject * vec4(vec3(uv, d) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+  // Counted in whole dots: a neighbour is never the same dot twice, whatever the sizes round to.
+  vec3 dotAt(ivec2 i) { i = clamp(i, ivec2(0), ivec2(1.0 / uPx - 0.5)); vec4 p = uUnproject * vec4(vec3((vec2(i) + 0.5) * uPx, texelFetch(tDepth, i, 0).r) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+  vec3 at(vec2 uv) { return dotAt(ivec2(uv / uPx)); }
   void main() {
-    vec2 me = vUv + uPx * 0.3; float raw = texelFetch(tDepth, ivec2(me / uPx), 0).r;
+    vec2 me = vUv + uPx * 0.3; ivec2 i0 = ivec2(me / uPx); float raw = texelFetch(tDepth, i0, 0).r;
     if (raw < 0.0201 || raw > 0.99999) { gl_FragColor = vec4(1.0); return; } // your own hands, the sky
-    vec3 p = at(me);
-    vec3 r = at(me + vec2(uPx.x, 0.0)) - p, l = p - at(me - vec2(uPx.x, 0.0)), u = at(me + vec2(0.0, uPx.y)) - p, d = p - at(me - vec2(0.0, uPx.y));
+    vec3 p = dotAt(i0);
+    vec3 r = dotAt(i0 + ivec2(1, 0)) - p, l = p - dotAt(i0 - ivec2(1, 0)), u = dotAt(i0 + ivec2(0, 1)) - p, d = p - dotAt(i0 - ivec2(0, 1));
     vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d));
     float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), dark = 0.0, wide = clamp(uTall * 0.42 / -p.z, 0.004, 0.16);
     for (int i = 0; i < 12; i++) {

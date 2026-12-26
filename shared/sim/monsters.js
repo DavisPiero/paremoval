@@ -153,7 +153,7 @@ export function stepMonster(m, job) {
   if (thinking) m.think = THINK * (0.8 + m.rng() * 0.4);
   if (is.statue || is.shy) {
     if ((m.look = (m.look || 0) - dt) <= 0) { m.look = 0.08; m.lit = torchOn(m, sim, is.statue ? 0.86 : 0.93, is.statue ? 20 : 11) ? 1 : 0; }
-    held = is.statue && m.lit > 0 && !calm;
+    held = is.statue && m.bare && m.lit > 0 && !calm; // light only stops her once the bandages are off: nobody misses that
     if (is.shy && m.lit && m.state !== 'flee') { m.be('flee'); m.goal = null; m.think = 0; }
   }
 

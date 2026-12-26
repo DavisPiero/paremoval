@@ -329,7 +329,7 @@ export class Job {
     view.traps = view.traps.filter((t) => t.who !== m.id);
     this.monsters = this.monsters.filter((o) => o !== m);
     view.items.push({ id: Math.max(0, ...view.items.map((i) => i.id)) + 1, kind: 'caught', name: `${m.is.name}, trapped`, x, y, z, by: 0, slot: -1, value: Math.round((m.is.value * DANGER[view.stage.danger - 1]) / 10) * 10 });
-    this.say(`Got it. ${m.is.name} is in the can.`);
+    this.say(`Got it. ${m.is.name} is in the trap. Get it to the elevator.`);
   }
 
   // Into the first free place in the cart.

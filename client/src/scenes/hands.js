@@ -131,7 +131,7 @@ export function createHands(scene, camera, preset) {
   let on = true, level = 1, ready = false, up = 0, gone = 0, color = -1, ledge = null, kick = 0, wound = 0, fling = 0, time = 0, grip = 0;
   const lagged = new THREE.Quaternion(), aim = new THREE.Quaternion();
   const v = new THREE.Vector3(), dir = new THREE.Vector3(), from = new THREE.Vector3(), to = new THREE.Vector3(), flat = new THREE.Quaternion(), tilt = new THREE.Quaternion(), turnBy = new THREE.Euler();
-  const thrown = new THREE.Vector3(), tone = new THREE.Color(), warm = new THREE.Color(0xe8d0b0), seen = new THREE.Color(0xe8d0b0);
+  let reachOut = 2; const tone = new THREE.Color(), warm = new THREE.Color(0xe8d0b0), seen = new THREE.Color(0xe8d0b0);
   const amber = new THREE.Color(0xffe8c6), green = new THREE.Color(0x70ff50);
 
   return {
@@ -166,7 +166,7 @@ export function createHands(scene, camera, preset) {
       // Up and forward while it works. Out of sight while both hands are on the cart or a ledge.
       up += ((firing || held ? 1 : 0) - up) * (1 - Math.exp(-(firing ? 22 : 11) * dt));
       const oneHand = s.mode === 'climb' && s.vault && feel.side < 0; // a vault on the left hand: the zapper only dips
-      gone += ((oneHand ? 0.3 : s.mode === 'climb' || (cart && !firing) ? 1 : 0) - gone) * (1 - Math.exp(-14 * dt));
+      gone += ((oneHand ? 0.3 : s.mode === 'climb' || (cart && !firing) ? 1 : 0) - gone) * (1 - Math.exp(-(s.mode === 'climb' ? 28 : 14) * dt));
       kick = firing ? Math.random() * 0.012 : 0;
       gun.position.set(HAND.x + sx - 0.05 * up + feel.slide * 0.03, HAND.y - 0.03 + sy + 0.05 * up - gone * 0.4, HAND.z - 0.04 * up + kick);
       gun.rotation.set(0.24 - 0.14 * up + sy * 1.5 + (held ? Math.sin(time * 9) * 0.006 : 0), 0.2 - 0.06 * up + sx * 1.5, 0.05 + feel.lean * 0.6);
@@ -197,8 +197,8 @@ export function createHands(scene, camera, preset) {
           const hit = Math.max(0, 1 - Math.abs(ledge.clock - late - 0.12) / 0.07); // the slap: it gives a little
           to.set(side * (ledge.vault ? 0.2 : lead ? 0.2 : 0.27), 0, lead ? -0.05 : 0.03).applyQuaternion(ledge.turn).add(ledge.at); to.y = ledge.y + 0.034 - hit * 0.012;
           // Kept in the bottom of the picture while it is doing the work, however low the ledge is.
-          v.set(side * 0.24, -0.4 - press * 0.06, -0.46 + press * 0.1).applyQuaternion(flat.setFromAxisAngle(UP, Math.atan2(-dir.set(0, 0, -1).applyQuaternion(view).x, -dir.z))).add(eye);
-          const show = Math.max(0, v.y - to.y); to.lerp(v, show > 0 ? 0.85 * (1 - mid(t, 0.6, 1)) : 0);
+          v.set(side * 0.25, (ledge.vault ? -0.2 : -0.14) - press * 0.1, -0.48 + press * 0.07).applyQuaternion(flat.setFromAxisAngle(UP, Math.atan2(-dir.set(0, 0, -1).applyQuaternion(view).x, -dir.z))).add(eye);
+          const show = Math.max(0, v.y - to.y); to.lerp(v, show > 0 ? 0.9 * (1 - mid(t, 0.72, 1.05)) : 0);
           v.set(side * 0.3, -0.62, -0.16).applyQuaternion(flat).add(eye); // where it comes from, and goes back to
           m.hand.position.lerpVectors(v, to, come); m.hand.position.y += Math.sin(come * Math.PI) * 0.13;
           v.y -= 0.12; m.hand.position.lerp(v, go);
@@ -241,8 +241,9 @@ export function createHands(scene, camera, preset) {
       const far = Math.min(wall, 9);
       if (firing) bounce.position.set(-0.7, 0.8, 1.1).applyQuaternion(view).add(eye);
       else {
-        to.copy(eye).addScaledVector(dir, far * 0.6);
-        thrown.lerp(to, thrown.distanceTo(to) > 4 ? 1 : 1 - Math.exp(-12 * dt)); bounce.position.copy(thrown);
+        // Never further out than what it hits: light sweeping past close to a wall would flash on it.
+        reachOut = far < reachOut ? far : reachOut + (far - reachOut) * (1 - Math.exp(-12 * dt));
+        bounce.position.copy(eye).addScaledVector(dir, reachOut * 0.6);
         if (paint) { v.copy(eye).addScaledVector(dir, far); paint(v.x, v.z, v.y < 0.25 || v.y > 2.6, tone); warm.copy(amber).multiply(tone).multiplyScalar(1.25 / Math.max(0.15, warm.r, warm.g, warm.b)); }
         seen.lerp(warm, 1 - Math.exp(-8 * dt));
       }

@@ -1,6 +1,7 @@
 // What is written over the game while you play: health and zapper top left, money top right,
 // what you have at the bottom, the prompt, company messages, and the cards for the van, the
 // elevator and being knocked out. Reads the job's view; never changes anything.
+import { Vector3 } from 'three';
 import { JOB, THROW } from '../../../shared/constants/game.js';
 import { GOODS, MONSTERS } from '../../../shared/constants/goods.js';
 import { SITES } from '../../../shared/levels/sites.js';
@@ -36,13 +37,27 @@ export function createHud() {
     return null;
   }
 
+  const spot = new Vector3();
+  // A sprung trap is marked through the walls, or at the edge of the picture on the side it is.
+  function mark(view, camera, off) {
+    const t = !off && camera && view.traps.find((o) => o.state === 'sprung');
+    const far = t ? Math.hypot(t.x - camera.position.x, t.z - camera.position.z) : 0;
+    show('alarm', far > 4); if (far <= 4) return;
+    const w = innerWidth, h = innerHeight;
+    spot.set(t.x, t.y + 1.4, t.z).applyMatrix4(camera.matrixWorldInverse); const behind = spot.z > -0.1;
+    let x, y; if (behind) { x = spot.x > 0 ? 1 : -1; y = -0.2; } else { spot.applyMatrix4(camera.projectionMatrix); ({ x, y } = spot); }
+    x = Math.max(-0.92, Math.min(0.92, x)); y = Math.max(-0.45, Math.min(0.55, y));
+    put('alarm-text', `${Math.round(far)} m`);
+    $('alarm').style.transform = `translate(${((x + 1) / 2) * w}px, ${((1 - y) / 2) * h}px) translate(-50%, -50%)`;
+  }
+
   return {
     placeName,
     get hurt() { return hurt; }, get money() { return money ?? 0; },
     // Black over everything while a place is built.
     cover(on) { $('cover').classList.toggle('on', on); },
     // off: a station is open. reach: something is coming in through the locker door.
-    update(dt, { view, me, cur, target, mate = '', crew, level, off = false, reach = false, slats = false }) {
+    update(dt, { view, me, cur, target, mate = '', crew, level, off = false, reach = false, slats = false, camera = null }) {
       clock += dt;
       const s = view.site, hq = view.stage.kind === 'hq', van = view.stage.kind === 'van', out = cur.out > 0;
       show('hud', !off);
@@ -87,6 +102,7 @@ export function createHud() {
       if (view.note.n !== note) { note = view.note.n; noteLeft = 4.5; put('note', view.note.text); $('note').classList.remove('fresh'); void $('note').offsetWidth; $('note').classList.add('fresh'); }
       noteLeft -= dt;
       show('note', noteLeft > 0 && !c);
+      mark(view, camera, off || out || van || !s);
       show('slats', slats); show('ko', out);
       if (out) put('ko-time', s && s.strikes >= JOB.strikes ? 'The contract is lost' : 'Dragging you back to the elevator');
       show('crosshair', !out && cur.hide < 0 && !off);

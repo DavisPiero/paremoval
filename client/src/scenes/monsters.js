@@ -41,9 +41,9 @@ function hide(preset) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <color_fragment>', `vec2 grimeAt = abs( vRestN.x ) > abs( vRestN.z ) ? vRest.zy : vRest.xy;
         float grime = texture2D( tStrokes, grimeAt * 0.7 ).b, pores = texture2D( tStrokes, grimeAt * 3.1 ).a;
-        diffuseColor.rgb = pow( vColor.rgb, vec3( 2.2 ) ) * mix( 0.55, 1.15, smoothstep( 0.1, 0.9, grime ) ) * mix( 0.8, 1.12, pores );`)
+        diffuseColor.rgb = pow( clamp( vColor.rgb, 0.0, 1.0 ), vec3( 2.2 ) ) * mix( 0.36, 0.8, smoothstep( 0.1, 0.9, grime ) ) * mix( 0.8, 1.12, pores );`)
       // Alpha is how wet it is.
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( 0.95, 0.2, vColor.a * mix( 0.7, 1.0, pores ) );');
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( 0.95, 0.2, clamp( vColor.a, 0.0, 1.0 ) * mix( 0.7, 1.0, pores ) );');
   }, { rest: true });
 }
 
@@ -83,7 +83,7 @@ export function createMonster(kind, preset) {
     }
     for (const [x, y, z, r] of EYES[kind]) { const e = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), glint); e.position.set(x, y, z).sub(at.head); j.head.add(e); eyes.push(e); }
   };
-  let bend = 0, stride = 0, chase = 0, dazed = 0, scream = 0, zap = 0, time = Math.random() * 50, yaw = null, gloat = 0, reachIn = 0, lurk = 0, watch = 0, reel = 0, stateFor = 0, wasState = '', sway = 0, lean = 0, go = 0;
+  let bend = 0, stride = 0, chase = 0, dazed = 0, scream = 0, caged = 0, zap = 0, time = Math.random() * 50, yaw = null, gloat = 0, reachIn = 0, lurk = 0, watch = 0, reel = 0, stateFor = 0, wasState = '', sway = 0, lean = 0, go = 0;
   let bareFor = -1; const fall = V(), held = V();
   load(kind).then(setUp).catch((e) => console.warn(`monster ${kind} did not load`, e.message));
 
@@ -119,6 +119,7 @@ export function createMonster(kind, preset) {
       chase = ease(chase, hunting ? 1 : 0, 5, dt); dazed = ease(dazed, m.state === 'dazed' ? 1 : 0, 6, dt);
       scream = ease(scream, m.state === 'notice' || m.state === 'trapped' ? 1 : 0, 12, dt); gloat = ease(gloat, m.state === 'gloat' ? 1 : 0, 9, dt);
       reachIn = ease(reachIn, m.state === 'reach' ? 1 : 0, 7, dt); lurk = ease(lurk, m.state === 'lurk' ? 1 : 0, 4, dt); reel = ease(reel, m.state === 'reel' ? 1 : 0, 12, dt);
+      caged = ease(caged, m.state === 'trapped' ? 1 : 0, 9, dt);
       watch = ease(watch, m.state === 'stalk' && speed < 0.2 ? 1 : 0, 3, dt);
       zap = m.zapped ? 0.6 + 0.4 * Math.random() : ease(zap, 0, 14, dt);
       const heavy = kind === 'foreman', ghost = kind === 'mourner', skirt = kind === 'matron', tall = kind === 'lodger';
@@ -175,6 +176,8 @@ export function createMonster(kind, preset) {
       const flat = clamp(reach) * 1.35, claw = zap * jolt() * 0.8 - scream * 0.35 - chase * 0.12;
       handR.rotation.set(chase * 0.45 - dazed * 0.2, flat, Math.sin(time * 1.7) * 0.08); handL.rotation.set(chase * 0.5 - dazed * 0.2, -flat, Math.sin(time * 1.5 + 2) * 0.08);
       if (gripR) gripR.rotation.z = -(0.22 + claw + gloat * 0.7 + Math.max(0, Math.sin(time * 4.3)) * 0.2 * (1 - scream)); if (gripL) gripL.rotation.z = 0.22 + claw + gloat * 0.7 + Math.max(0, Math.sin(time * 3.7 + 1)) * 0.2 * (1 - scream);
+      // In a cage there is no room: hands up against the bars, hammering.
+      if (caged > 0.01) for (const [arm, fore, q] of [[armR, foreR, 1], [armL, foreL, -1]]) { arm.rotation.x += (0.75 + Math.sin(time * 26 + q) * 0.12 - arm.rotation.x) * caged; arm.rotation.z += (q * -0.06 - arm.rotation.z) * caged; fore.rotation.x += (1.55 + Math.sin(time * 26 + q) * 0.25 - fore.rotation.x) * caged; }
       if (reachIn > 0.01) { armR.rotation.x += reachIn * (1.25 + Math.sin(stateFor * 7) * 0.08); foreR.rotation.x += reachIn * (0.5 - Math.min(1, stateFor) * 0.65); armL.rotation.x += reachIn * 2.0; armL.rotation.z -= reachIn * 0.35; }
 
       if (j.legR) for (const [S, side] of [['R', 1], ['L', -1]]) {
@@ -213,10 +216,10 @@ export function createMonsters(scene, preset) {
         if (!now.has(m.id)) { now.set(m.id, createMonster(m.kind, preset)); scene.add(now.get(m.id).root); }
         now.get(m.id).update(m, dt);
         const p = m.state === 'trapped' && pull(m.id);
-        if (p) { // drawn out long and thin, spun, and down the hole
+        if (p) { // crushed down inside the cage as it folds, spun, and down the hole
           const { root } = now.get(m.id), { k } = p, go = k ** 2.2, thin = (1 - go) ** 1.3 * (1 - 0.35 * Math.sin(k * Math.PI)), shake = Math.sin(k * 90) * 0.05 * (1 - k);
-          root.position.set(m.x + (p.x - m.x) * go + shake, m.y + Math.sin(Math.min(1, k * 1.5) * Math.PI) * 0.35 + (p.y - m.y) * go, m.z + (p.z - m.z) * go);
-          root.scale.set(Math.max(0.02, thin), Math.max(0.02, (1 - go) * (1 + 0.55 * Math.sin(k * Math.PI))), Math.max(0.02, thin));
+          root.position.set(m.x + (p.x - m.x) * go + shake, m.y + (p.y - m.y) * go, m.z + (p.z - m.z) * go);
+          root.scale.set(Math.max(0.02, thin), Math.max(0.02, 0.94 * (1 - k * k * (3 - 2 * k))), Math.max(0.02, thin));
           root.rotation.y += k * k * 19;
         }
       }

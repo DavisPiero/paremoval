@@ -1,5 +1,6 @@
 // Draws a level from its box list (the same list the physics uses), plus
 // plain lighting. The movement test yard only: grey boxes, no art.
+import { lit } from './gi.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createDoors, leafBoxes } from './doors.js';
@@ -13,7 +14,7 @@ export function buildLevelScene(level, preset, leaves) {
 
   // One material per kind, shared by every box of that kind.
   const mats = {};
-  for (const [kind, color] of Object.entries(COLORS)) mats[kind] = new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
+  for (const [kind, color] of Object.entries(COLORS)) mats[kind] = lit(new THREE.MeshStandardMaterial({ color, roughness: 0.9 }));
   const unit = new THREE.BoxGeometry(1, 1, 1);
 
   for (const box of level.boxes) {

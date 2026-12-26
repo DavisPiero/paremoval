@@ -283,7 +283,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     scare += (Math.max(fear * (hunted ? 1 : 0.4), grabbed >= 0 ? 1 : 0) - scare) * (1 - Math.exp(-5 * dt));
     target = findTarget(sim, view, list, me, others.map((o) => ({ id: o.id, name: o.name, x: o.state.x, y: o.state.y, z: o.state.z, free: !['hidden', 'down', 'pushing', 'carried', 'carrying'].some((k) => o.state[k]) && o.state.mode !== 'climb' })));
     self.update(dt, cur, { holding: !!held, scared: list.some((m) => m.state !== 'trapped' && Math.hypot(m.x - cur.x, m.z - cur.z) < 9), gain: hud.money }, faces);
-    hud.update(dt, { view, me, cur, target, mate: cur.carrying ? others.filter((o) => o.state.carried).sort((a, b) => near_(a) - near_(b))[0]?.name : '', crew: session.crew, level: sim.level, off: !!stations.kind, reach: grabbed >= 0, slats: hidden && !glide });
+    hud.update(dt, { view, me, cur, target, mate: cur.carrying ? others.filter((o) => o.state.carried).sort((a, b) => near_(a) - near_(b))[0]?.name : '', crew: session.crew, level: sim.level, off: !!stations.kind, reach: grabbed >= 0, slats: hidden && !glide, camera });
 
     // In a locker your eyes get used to the dark, so you can watch what is out there.
     renderer.toneMappingExposure += ((grabbed >= 0 ? 3 : hidden && !glide ? 20 : 1) - renderer.toneMappingExposure) * (1 - Math.exp(-(hidden && grabbed < 0 ? 2.5 : 8) * dt));

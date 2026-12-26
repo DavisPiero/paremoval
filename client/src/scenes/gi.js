@@ -48,8 +48,8 @@ const ON_REST = `( abs( vRestN.x ) > abs( vRestN.z ) ? vRest.zy : vRest.xy ) * 1
 // Goes where three.js adds its own ambient light. Needs vGiPos.
 export const GI_LIGHT = /* glsl */`
   #if defined( RE_IndirectDiffuse )
-    vec3 giFace = inverseTransformDirection( normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ), viewMatrix );
-    vec3 giNormal = inverseTransformDirection( geometryNormal, viewMatrix );
+    vec3 giNormal = inverseTransformDirection( geometryNormal, viewMatrix ), giFlat = cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ); float giSize = length( giFlat );
+    vec3 giFace = giSize > 1e-9 ? inverseTransformDirection( giFlat / giSize, viewMatrix ) : giNormal; // a sliver has no facing: that made black dots
     if ( dot( giFace, giNormal ) < 0.0 ) giFace = - giFace;
     vec3 giEven, giShine;
     gBounced( vGiPos, giNormal, inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix ), giFace, giEven, giShine );
