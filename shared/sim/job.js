@@ -299,7 +299,7 @@ export class Job {
         if (RELICS[was]) this.leave(was, i.x, i.y, i.z);
         bag[k] = i.kind; view.items.splice(view.items.indexOf(i), 1); this.bodies.delete(i.id); view.crew[id].got = { slot: k, n: (view.crew[id].got?.n || 0) + 1 };
         if (view.ancient === 'hidden') view.ancient = 'found';
-        return this.say(`${RELICS[i.kind].name}. ${RELICS[i.kind].what}`);
+        return this.touch(); // its name and what it does come up with it in your hand
       }
       Object.assign(i, { by: id, slot: -1 }); p.wind = 0;
       this.bodies.set(i.id, newBody(...at, GOODS[i.kind].weight));

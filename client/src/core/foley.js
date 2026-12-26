@@ -10,15 +10,18 @@ const ECHO = { house: 0.07, hospital: 0.22, construction: 0.16, tunnel: 0.34, gr
 // What your boots sound like on each material. Everything else is hard floor.
 const STEP = { boards: 'stepWood', parquet: 'stepWood', wood: 'stepWood', carpet: 'stepWood', earth: 'stepGravel', soil: 'stepGravel' };
 const TRAP = { throw: ['jump', 0.4, 1.3], land: ['trapSet', 0.75, 1], snap: ['trapSnap', 1, 1], morph: ['trapMorph', 0.9, 1], close: ['trapMorph', 0.7, 1.35], pull: ['trapSuck', 0.9, 1], shut: ['trapShut', 1, 1] };
+// Each weapon as it goes off: sound, how loud in your own hands, how far friends hear it (m).
+const SHOT = { pistol: ['gunPistol', 0.42, 34], smg: ['gunSmg', 0.3, 34], rifle: ['gunRifle', 0.36, 42], minigun: ['gunMinigun', 0.27, 44], shotgun: ['gunShotgun', 0.62, 48], deagle: ['gunDeagle', 0.6, 48], sniper: ['gunSniper', 0.65, 70], staff: ['staffShot', 0.5, 30], nail: ['nailShot', 0.5, 26], launcher: ['launch', 0.6, 40] };
+const HEARD = { hit: ['boltHit', 0.4, 26], thump: ['boneHit', 0.7, 26], boom: ['staffBoom', 0.8, 48], nail: ['nailIn', 0.7, 32] };
 const any = (list) => list[Math.floor(Math.random() * list.length)], vary = (r = 0.08) => 1 + (Math.random() - 0.5) * 2 * r;
 
 export function createFoley(sfx) {
   const beasts = new Map(), friends = new Map(), falls = new Map();
-  let last = null, stride = 0, near = 0, beat = 0, ambient = 9, held = null, items = null, puff = 0, awake = null, ear = 0, lift = '', alarm = 0, squeak = 3, zapped = false, swings = new Map();
+  let last = null, stride = 0, near = 0, beat = 0, ambient = 9, held = null, items = null, puff = 0, awake = null, ear = 0, lift = '', alarm = 0, squeak = 3, inHand = null, flat = false, chimed = false, swings = new Map();
   return {
-    reset() { beasts.clear(); friends.clear(); falls.clear(); last = null; held = null; items = null; awake = null; lift = ''; alarm = null; swings.clear(); },
+    reset() { beasts.clear(); friends.clear(); falls.clear(); last = null; held = null; items = null; awake = null; lift = ''; alarm = null; chimed = false; inHand = null; swings.clear(); },
     // One frame. Everything is as drawn, so sound and picture agree.
-    update(dt, { sim, view, me, cur, feel, camera, yaw, monsters, others, cartSpeed, cartAt, liftScene, ride, zapping, calm, traps, items: flying = [], ground = () => '' }) {
+    update(dt, { sim, view, me, cur, feel, camera, yaw, monsters, others, cartSpeed, cartAt, liftScene, ride, calm, traps, items: thrown = [], news = [], arm, ground = () => '' }) {
       sfx.listen(camera, yaw);
       const hidden = cur.hide >= 0, speed = Math.hypot(cur.vx, cur.vz), kind = view.stage.kind, soft = (x, z) => (kind === 'site' && view.stage.site === 'graveyard' ? 'stepGrass' : STEP[ground(x, z)]);
       sfx.echo = ECHO[kind === 'site' ? view.stage.site : kind] || 0.1;
@@ -38,7 +41,21 @@ export function createFoley(sfx) {
       }
       stride = foot;
       if (cur.mode === 'slide' && cur.grounded) sfx.loop('slide', Math.min(0.4, speed * 0.05), { rate: 0.7 + speed * 0.05 });
-      if (zapping) { sfx.loop('zap', 0.34); if (!zapped) sfx.play('zapOn', { gain: 0.5 }); } zapped = zapping;
+
+      // ---- Weapons: yours in your head, everybody else's where they stand ----
+      if (arm !== inHand && inHand !== null && arm) sfx.play('gunDraw', { gain: 0.22, rate: vary() });
+      inHand = arm || '';
+      if (cur.flat && !flat && arm !== 'mask') sfx.play('gunEmpty', { gain: 0.45 });
+      flat = cur.flat;
+      if (cur.spin > 0.02) sfx.loop('spin', 0.05 + cur.spin * 0.13, { rate: 0.5 + cur.spin * 0.7 });
+      if (cur.dig) sfx.loop('drill', 0.4, { rate: 0.8 });
+      for (const [what, ...e] of news) {
+        const own = e[0] === me, who = own ? null : others.find((o) => o.id === e[0])?.state, at = who ? [who.x, who.y + 1.2, who.z] : null;
+        if (what === 'shot') { const s = SHOT[e[1]], eye = e[3]; if (s) sfx.play(s[0], { at: own ? null : [eye.x, eye.y, eye.z], gain: own ? s[1] : s[1] * 1.6, rate: vary(0.05), reach: s[2] }); }
+        else if (own || who) { if (what === 'swing') sfx.play('swing', { at, gain: 0.5, rate: e[1] === 'horn' ? 0.7 : vary() }); else if (what === 'mask') sfx.play('maskOn', { at, gain: 0.6 }); else if (what === 'dig' || what === 'rise') sfx.play('scrape', { at, gain: 0.6, rate: 0.7 }); }
+        else if (HEARD[what]) { const [name, gain, reach] = HEARD[what], horn = what === 'thump' && e[0] === 'horn'; sfx.play(horn ? 'hornHit' : name, { at: e.slice(1, 4), gain: horn ? 0.95 : gain, rate: vary(), reach: horn ? 60 : reach }); }
+      }
+      if (!chimed && view.ancient === 'hidden' && view.site?.lift.phase === 'open') { chimed = true; sfx.play('ancient', { gain: 0.7 }); }
       puff += ((speed > 5.5 ? 1 : 0) - puff) * dt * (speed > 5.5 ? 0.22 : 0.3);
 
       // ---- Carrying ----
@@ -56,7 +73,7 @@ export function createFoley(sfx) {
       if (alarm !== null && rang > alarm) sfx.play('trapAlarm', { at: [view.alarm.x, 1, view.alarm.z], gain: 0.9, reach: 90 });
       alarm = rang;
       // Thrown things land with a bump.
-      for (const i of flying) {
+      for (const i of thrown) {
         const f = falls.get(i.id) || { y: i.y, v: 0 }, v = dt > 0 ? (i.y - f.y) / dt : 0;
         if (!i.by && i.slot < 0 && f.v < -2 && v > -0.3) sfx.play('thud', { at: [i.x, i.y, i.z], gain: Math.min(0.7, -f.v * 0.07), rate: vary(0.1) + 0.3 });
         falls.set(i.id, { y: i.y, v });
@@ -84,7 +101,7 @@ export function createFoley(sfx) {
         const s = o.state, f = friends.get(o.id) || { d: 0 }, v = Math.hypot(s.vx, s.vz);
         f.d += v * dt;
         if (f.d > 0.85 + v * 0.1 && s.grounded) { f.d = 0; if (!s.crouched) sfx.play(soft(s.x, s.z) || (v > 5 ? 'stepHard' : 'step'), { at: [s.x, s.y, s.z], gain: 0.5, rate: vary(0.12), reach: 16 }); }
-        if (s.zapping) sfx.loop('zap', 0.5, { at: [s.x, s.y + 1, s.z], key: `zap${o.id}`, reach: 18 });
+        if (s.dig) sfx.loop('drill', 0.5, { at: [s.x, s.y + 0.5, s.z], key: `drill${o.id}`, reach: 22 });
         friends.set(o.id, f);
       }
 

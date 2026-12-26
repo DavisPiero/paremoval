@@ -16,7 +16,7 @@ export const GOODS = Object.fromEntries([
 
 // stat: what the bar in the shop shows, at none, one, two... bought.
 export const SHOP = {
-  battery: { name: 'Bigger battery', what: 'The zapper fires for longer.', stat: 'Zapper charge', levels: [100, 150, 200, 250], price: 600, most: 3 },
+  battery: { name: 'Bigger battery', what: 'Every gun fires for longer.', stat: 'Battery', levels: [100, 150, 200, 250], price: 600, most: 3 },
   beam: { name: 'Stronger beam', what: 'Heavy things swing less and slow you down less.', stat: 'Beam strength', levels: [100, 122, 144, 166], price: 700, most: 3 },
   suit: { name: 'Thicker suit', what: 'More health for the whole crew.', stat: 'Health', levels: [100, 125, 150, 175], price: 500, most: 3 },
   boots: { name: 'Good boots', what: 'Everybody runs a little faster.', stat: 'Speed', levels: [100, 104, 108], price: 800, most: 2 },

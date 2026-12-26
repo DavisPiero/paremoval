@@ -14,7 +14,7 @@ const el = (tag, cls, html = '') => { const e = document.createElement(tag); if 
 const VIEWS = { board: [[0, 1.42, -3.2], 0, 0.02, 60], shop: [[-4.25, 1.72, -0.2], Math.PI / 2, -0.42, 56], locker: [[10.25, 1.16, 0.05], -Math.PI / 2 - 0.27, -0.02, 54] };
 const SHELVES = { guns: ['Weapons', Object.keys(GUNS).filter((k) => GUNS[k].price)], gear: ['Upgrades', Object.keys(SHOP)] };
 // What a gun is like, in three bars. Each from 0 to 1.
-const GUN_BARS = [['Damage a second', (g) => Math.min(1, (g.hurt * g.bolts) / Math.max(0.4, g.every) / 62)], ['Reach', (g) => Math.min(1, g.far / 60)], ['Bang per battery', (g) => Math.min(1, (g.hurt * g.bolts) / g.cost / 1.9)]];
+const GUN_BARS = [['Damage a second', (g) => Math.min(1, (g.hurt * g.bolts) / g.every / 62)], ['Reach', (g) => Math.min(1, g.far / 60)], ['Bang per battery', (g) => Math.min(1, (g.hurt * g.bolts) / g.cost / 1.9)]];
 
 export function createStations({ order, sfx, onClose }) {
   const root = $('station'), body = $('station-body'), mouse = new THREE.Vector2(9, 9), ray = new THREE.Raycaster();
@@ -58,7 +58,7 @@ export function createStations({ order, sfx, onClose }) {
       const arrows = () => { const row = el('div', 'arrows'); for (const by of [-1, 1]) { const b = el('button', 'arrow', by < 0 ? '&#9664;' : '&#9654;'); b.setAttribute('aria-label', by < 0 ? 'Previous item' : 'Next item'); b.onclick = () => page(by); row.append(b); } return row; };
       if (shelf === 'guns') {
         const id = wares()[item], g = GUNS[id], own = view.guns.includes(id), short = view.money < g.price;
-        const info = el('div', 'plate ware', `<h3>${g.name}<small>${item + 1} / ${wares().length}</small></h3><p>${g.what}</p>${GUN_BARS.map(([name, f]) => `<div class="stat"><span>${name}</span></div><div class="bar"><i style="width:${Math.max(4, f(g) * 100)}%"></i></div>`).join('')}<div class="pips"><span>${own ? 'Yours. Pack it at your locker' : 'One for everybody in the crew'}</span></div>`);
+        const info = el('div', 'plate ware', `<h3>${g.name}<small>${item + 1} / ${wares().length}</small></h3><p>${g.what}</p>${GUN_BARS.map(([name, f]) => `<div class="gauge"><span>${name}</span><div class="bar"><i style="width:${Math.max(4, f(g) * 100)}%"></i></div></div>`).join('')}<div class="pips"><span>${own ? 'Yours. Pack it at your locker' : 'One for everybody in the crew'}</span></div>`);
         const b = el('button', `plate buy${own || short ? ' cannot' : ''}`, own ? 'Already yours' : short ? `${cash(g.price)} &middot; you are ${cash(g.price - view.money)} short` : `Buy for ${cash(g.price)}`); b.onclick = buy; info.append(b);
         body.replaceChildren(el('div', 'wallet', `Bank <b>${cash(view.money)}</b>`), tabs, arrows(), el('div', 'spacer'), info, back()); return;
       }

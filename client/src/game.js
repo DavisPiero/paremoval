@@ -316,7 +316,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     place.hq?.update(dt, view, me, camera);
     seen = place.update(dt, camera, list);
 
-    const fear = foley.update(dt, { sim, view, me, cur, feel, camera, yaw: camera.rotation.y, monsters: list, others, cartSpeed: Math.abs(place.cart.speed || 0), cartAt: cart, liftScene: place.lift, ride: place.ride, zapping: cur.zapping, calm: view.site && !view.site.awake, traps: place.traps, items, ground: place.ground, news, flying: place.shots.flying });
+    const fear = foley.update(dt, { sim, view, me, cur, feel, camera, yaw: camera.rotation.y, monsters: list, others, cartSpeed: Math.abs(place.cart.speed || 0), cartAt: cart, liftScene: place.lift, ride: place.ride, arm: view.crew[me]?.bag?.[input.slot], calm: view.site && !view.site.awake, traps: place.traps, items, ground: place.ground, news });
     const hunted = list.some((m) => m.state === 'hunt' || m.state === 'notice' || m.state === 'reach');
     scare += (Math.max(fear * (hunted ? 1 : 0.4), grabbed >= 0 ? 1 : 0) - scare) * (1 - Math.exp(-5 * dt));
     target = findTarget(sim, view, list, me, others.map((o) => ({ id: o.id, name: o.name, x: o.state.x, y: o.state.y, z: o.state.z, free: !['hidden', 'down', 'pushing', 'carried', 'carrying'].some((k) => o.state[k]) && o.state.mode !== 'climb' })));

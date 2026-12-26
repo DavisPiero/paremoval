@@ -173,7 +173,7 @@ export function createHq(level, scene, preset) {
   return {
     papers: papers.map((p) => p.p.mesh),
     // What a screen wants shown: a station (or null), the shop item, the paper under the mouse.
-    show(s, id = item, over = -1) { station = s; item = id; hover = over; },
+    show(s, id = item, over = -1) { if (id !== item || s !== station) spin = 0.35; station = s; item = id; hover = over; }, // a new one is shown side on first
     turn(by) { spin += by; },
     update(dt, view, me, camera) {
       time += dt;

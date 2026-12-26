@@ -2,11 +2,11 @@
 // Each petal is five plates that slide out of one another, with a tooth on the end. Standing up,
 // slid out and with the teeth folded in, the same pieces are a cage; slid back in, a catalyst.
 import * as THREE from 'three';
-import { rounded, smooth } from './parts.js';
+import { slab, smooth } from './parts.js';
 
 export const PETALS = 6, PLATES = 5, PLATE = 0.36, BASE = 0.075; // PLATE: length of one plate (m)
 const STEEL = 0x8b9698, DARK = 0x23262a, YELLOW = 0xe0a020, CORE = 0x8a3414;
-const can = (c, a, b, h, x = 0, y = 0, z = 0, rot, n = 24) => smooth(new THREE.CylinderGeometry(a, b, h, n), c, [x, y, z], rot), box = (c, w, h, d, x = 0, y = 0, z = 0, rot, r = 0.006) => smooth(rounded(w, h, d, r), c, [x, y, z], rot), ring = (c, r, t, y) => smooth(new THREE.TorusGeometry(r, t, 8, 30), c, [0, y, 0], [Math.PI / 2, 0, 0]);
+const can = (c, a, b, h, x = 0, y = 0, z = 0, rot, n = 24) => smooth(new THREE.CylinderGeometry(a, b, h, n), c, [x, y, z], rot), box = (c, w, h, d, x = 0, y = 0, z = 0, rot, r = 0.004) => slab(c, w, h, d, x, y, z, rot, r, 0.25), ring = (c, r, t, y) => smooth(new THREE.TorusGeometry(r, t, 8, 30), c, [0, y, 0], [Math.PI / 2, 0, 0]);
 
 export const base = () => [
   can(DARK, 0.2, 0.215, 0.05, 0, 0.025, 0, undefined, 6), can(YELLOW, 0.185, 0.198, 0.022, 0, 0.058, 0, undefined, 6), can(DARK, 0.13, 0.15, 0.02, 0, 0.073), ring(STEEL, 0.1, 0.012, 0.085), ring(YELLOW, 0.058, 0.008, 0.086),

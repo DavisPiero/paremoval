@@ -73,3 +73,13 @@ export function wear(g, much = 0.4) {
   }
   return g;
 }
+// A front view cut out of a slab: pts [across, up], d deep, its middle at pos. Edges rubbed bare.
+export function cut(color, pts, d, pos = [0, 0, 0], { rot = [0, 0, 0], bevel = 0.008, worn = 0.35, holes = [] } = {}) {
+  const shape = new THREE.Shape(pts.map(([a, b]) => new THREE.Vector2(a, b))), b = Math.min(bevel, d / 2 - 0.0005);
+  for (const h of holes) shape.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, y))));
+  const g = new THREE.ExtrudeGeometry(shape, { depth: d - b * 2, bevelEnabled: true, bevelSize: b, bevelOffset: -b, bevelThickness: b, bevelSegments: 1 });
+  g.translate(0, 0, b - d / 2);
+  return wear(smooth(g, color, pos, rot), worn);
+}
+// A box with its edges knocked off. Twenty-eight triangles, where a rounded one takes over four hundred.
+export const slab = (color, w, h, d, x = 0, y = 0, z = 0, rot = [0, 0, 0], bevel = 0.01, worn = 0.3) => cut(color, [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], d, [x, y, z], { rot, bevel: Math.min(bevel, w / 2.2, h / 2.2), worn });

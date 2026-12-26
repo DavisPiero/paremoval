@@ -144,6 +144,7 @@ kbd { display: inline-block; min-width: 1em; padding: 0 0.3em; border-radius: 0;
 .tabs { display: flex; gap: 10px; } #station .tab { width: auto; padding: 9px 22px; } #station .tab.on { border-color: var(--yellow); color: var(--yellow); }
 .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } #station .tile { display: flex; flex-direction: column; align-items: center; padding: 9px 2px 5px; border: 2px solid #7c6a20; border-radius: 6px; background: radial-gradient(#0f3a26, #04120b 75%); color: #e8e2c0; font-size: 20px; white-space: nowrap; } .tile svg { width: 74%; height: clamp(54px, 11vh, 92px); }
 #station .tile:hover { border-color: var(--yellow); background: radial-gradient(#1a5a3a, #06180f 75%); color: var(--white); box-shadow: none; } #station .tile.on { border-color: var(--yellow); box-shadow: 0 0 16px rgba(255, 214, 46, 0.55); color: var(--yellow); }
+.shop .tabs { position: absolute; left: 34px; top: 30px; } .gauge { display: grid; grid-template-columns: 9.5em 1fr; align-items: center; gap: 10px; line-height: 1.15; } .gauge .bar { margin: 0; }
 .grid.guns { grid-template-columns: repeat(3, 1fr); } .tile img { width: 88%; height: clamp(50px, 10vh, 84px); object-fit: contain; } .tile small { opacity: 0.7; font-size: 17px; }
 @media (max-height: 620px) { #station { font-size: 20px; } .tile svg { height: 44px; } .side h2 { font-size: 36px; } }
 
