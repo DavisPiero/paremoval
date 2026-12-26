@@ -46,7 +46,7 @@ export function createSettings() {
       return [pick, el('p', 'note', custom ? 'Your own mix. Pick a level to reset it.' : 'Slow or jerky? Go one level down.'),
         ...Object.entries(FEATURES).map(([id, [name, what]]) => toggle(name, what, now.features[id], ['Off', 'On'], (on) => settings.set({ features: { ...settings.all.features, [id]: on } })))];
     },
-    sound: () => [slider('Volume', settings.all.volume, 0, 100, 5, (volume) => settings.set({ volume })), el('p', 'note', 'M switches all sound off and on while you play.')],
+    sound: () => [slider('Volume', settings.all.volume, 0, 100, 5, (volume) => settings.set({ volume })), slider('Music', settings.all.music, 0, 100, 5, (music) => settings.set({ music })), el('p', 'note', 'M switches all sound off and on while you play.')],
     controls() {
       const list = el('dl', 'keys');
       for (const [key, what] of KEYS) list.append(el('dt', '', key), el('dd', '', what));

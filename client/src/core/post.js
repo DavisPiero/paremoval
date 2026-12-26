@@ -12,6 +12,9 @@ const fragmentShader = /* glsl */`
   uniform sampler2D tScene;
   uniform vec2 uRes;      // size of the small picture
   uniform float uPart;    // how much of it is in use (see core/adaptive.js)
+  uniform sampler2D tShade;  // how open to light each spot is, 1 = fully
+  uniform sampler2D tGlow;   // bright things, smeared out
+  uniform vec2 uExtra;       // how much of each
   uniform float uSeed;
   uniform float uExposure;
   uniform float uBulge;
@@ -44,13 +47,17 @@ const fragmentShader = /* glsl */`
     vec2 off = c * r2 * 0.005;
     vec3 col = vec3(shot(uv + off).r, shot(uv).g, shot(uv - off).b);
 
+    vec2 q = 1.0 / vec2(textureSize(tShade, 0)); vec2 su = uv;
+    float open = 0.25 * (texture2D(tShade, su + q * vec2(-0.75, -0.75)).r + texture2D(tShade, su + q * vec2(0.75, -0.75)).r + texture2D(tShade, su + q * vec2(-0.75, 0.75)).r + texture2D(tShade, su + q * vec2(0.75, 0.75)).r);
+    col *= mix(1.0, open, uExtra.x);
+    col += texture2D(tGlow, uv).rgb * uExtra.y;
     col = film(max(col, 0.0) * uExposure);
 
     // Grade: bruised purple shadows, sickly green middle, dirty amber highlights.
     float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    vec3 tint = mix(vec3(1.05, 0.90, 1.20), vec3(0.96, 1.05, 0.88), smoothstep(0.0, 0.16, l));
-    tint = mix(tint, vec3(1.07, 1.00, 0.84), smoothstep(0.25, 0.85, l));
-    col = mix(vec3(l), col, 1.12) * tint;
+    vec3 tint = mix(vec3(1.02, 0.94, 1.12), vec3(0.98, 1.02, 0.96), smoothstep(0.0, 0.16, l));
+    tint = mix(tint, vec3(1.03, 1.00, 0.93), smoothstep(0.25, 0.85, l));
+    col = mix(vec3(l), col, 0.98) * tint;
     float k = dot(col, vec3(0.32, 0.6, 0.08));
     col = mix(col, vec3(smoothstep(0.0, 0.8, pow(k, 0.62))), uMono);
     col = mix(col, max(vec3(0.0), mix(vec3(k), col, 1.75)) * 1.25 + vec3(0.004, 0.0, 0.008), uToy);
@@ -67,6 +74,41 @@ const fragmentShader = /* glsl */`
     gl_FragColor = vec4(col, 1.0);
   }`;
 
+// Corners and creases get less light than open floor. Read from the depth picture alone.
+const shadeShader = /* glsl */`
+  uniform sampler2D tDepth; uniform mat4 uUnproject; uniform vec2 uPx; uniform float uTall;
+  varying vec2 vUv;
+  vec3 at(vec2 uv) { ivec2 dot_ = ivec2(uv / uPx); uv = (vec2(dot_) + 0.5) * uPx; float d = texelFetch(tDepth, dot_, 0).r; // exactly on a dot of the picture
+    vec4 p = uUnproject * vec4(vec3(uv, d) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+  void main() {
+    vec2 me = vUv + uPx * 0.3; float raw = texelFetch(tDepth, ivec2(me / uPx), 0).r;
+    if (raw < 0.0201 || raw > 0.99999) { gl_FragColor = vec4(1.0); return; } // your own hands, the sky
+    vec3 p = at(me);
+    vec3 r = at(me + vec2(uPx.x, 0.0)) - p, l = p - at(me - vec2(uPx.x, 0.0)), u = at(me + vec2(0.0, uPx.y)) - p, d = p - at(me - vec2(0.0, uPx.y));
+    vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d));
+    float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), dark = 0.0, wide = clamp(uTall * 0.42 / -p.z, 0.004, 0.16);
+    for (int i = 0; i < 12; i++) {
+      float k = (float(i) + noise) / 12.0, a = (float(i) * 2.4 + noise * 6.283);
+      vec3 v = at(clamp(me + vec2(cos(a) * uPx.x / uPx.y, sin(a)) * k * wide, 0.001, 0.999)) - p;
+      float far = dot(v, v);
+      dark += max(0.0, dot(v, n) - 0.012 + p.z * 0.0015) / (far + 0.012) * max(0.0, 1.0 - far / 0.36) * 0.62;
+    }
+    gl_FragColor = vec4(vec3(clamp(1.0 - dark / 3.4, 0.0, 1.0)), 1.0);
+  }`;
+// Bright spots, shrunk and smeared, for the glow round lamps.
+const glowShader = /* glsl */`
+  uniform sampler2D tFrom; uniform vec2 uStep; uniform float uPart; uniform float uFirst;
+  varying vec2 vUv;
+  void main() {
+    vec3 c = vec3(0.0); float w = 0.0;
+    for (int i = -6; i <= 6; i++) {
+      float k = exp(-float(i * i) / 14.0); vec3 s = max(texture2D(tFrom, min(vUv + uStep * float(i), 0.999) * uPart).rgb, 0.0);
+      if (uFirst > 0.5) { float b = max(s.r, max(s.g, s.b)); s *= min(1.0, 6.0 / max(b, 0.001)) * smoothstep(2.4, 7.0, b); }
+      c += s * k; w += k;
+    }
+    gl_FragColor = vec4(c / w, 1.0);
+  }`;
+
 export function createPost(renderer, preset, mods = { grain: true }) {
   const target = new THREE.WebGLRenderTarget(1, 1, {
     type: THREE.HalfFloatType, // keeps banding out of near-dark rooms
@@ -75,11 +117,17 @@ export function createPost(renderer, preset, mods = { grain: true }) {
     magFilter: THREE.LinearFilter,
     generateMipmaps: false,
   });
+  target.depthTexture = new THREE.DepthTexture(1, 1, THREE.FloatType);
+  const small = (type) => new THREE.WebGLRenderTarget(1, 1, { type, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
+  const shade = small(THREE.UnsignedByteType), glowA = small(THREE.HalfFloatType), glowB = small(THREE.HalfFloatType);
+  const pass = (fragment, u) => new THREE.ShaderMaterial({ uniforms: u, vertexShader, fragmentShader: fragment, depthTest: false, depthWrite: false, toneMapped: false });
+  const shadeMat = pass(shadeShader, { tDepth: { value: target.depthTexture }, uUnproject: { value: new THREE.Matrix4() }, uPx: { value: new THREE.Vector2() }, uTall: { value: 1 } });
+  const glowMat = pass(glowShader, { tFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uPart: { value: 1 }, uFirst: { value: 0 } });
   const uniforms = {
     tScene: { value: target.texture },
     uRes: { value: new THREE.Vector2(1, 1) },
     uPart: { value: 1 },
-    uSeed: { value: 0 },
+    uSeed: { value: 0 }, tShade: { value: shade.texture }, tGlow: { value: glowA.texture }, uExtra: { value: new THREE.Vector2() },
     uExposure: { value: 1 },
     uBulge: { value: 0.03 },
     uDread: { value: 0 },
@@ -105,7 +153,8 @@ export function createPost(renderer, preset, mods = { grain: true }) {
     bw = buffer.x; bh = buffer.y;
     const k = Math.min(1, (uniforms.uPixels.value ? 216 : preset.renderHeight ?? 640) / Math.max(1, bh));
     const w = Math.max(1, Math.round(bw * k)), h = Math.max(1, Math.round(bh * k));
-    target.setSize(w, h);
+    target.depthTexture.dispose(); target.depthTexture = new THREE.DepthTexture(w, h, THREE.FloatType); shadeMat.uniforms.tDepth.value = target.depthTexture;
+    target.setSize(w, h); target.dispose(); shade.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); glowA.setSize(Math.ceil(w / 5), Math.ceil(h / 5)); glowB.setSize(Math.ceil(w / 5), Math.ceil(h / 5));
     uniforms.uRes.value.set(w, h);
     setPart(part);
   }
@@ -140,6 +189,21 @@ export function createPost(renderer, preset, mods = { grain: true }) {
       uniforms.uExposure.value = renderer.toneMappingExposure;
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
+      const draw = (mat, into) => { quad.material = mat; renderer.setRenderTarget(into); renderer.render(quadScene, quadCamera); };
+      uniforms.uExtra.value.set(preset.corners === false ? 0 : 1, preset.glow === false ? 0 : 0.5);
+      if (preset.corners !== false) {
+        const u = shadeMat.uniforms;
+        u.uUnproject.value.copy(camera.projectionMatrixInverse); u.uPx.value.set(1 / Math.round(target.width * part), 1 / Math.round(target.height * part)); u.uTall.value = camera.projectionMatrix.elements[5] * 0.5;
+        draw(shadeMat, shade);
+      }
+      if (preset.glow !== false) {
+        const u = glowMat.uniforms;
+        u.tFrom.value = target.texture; u.uPart.value = part; u.uFirst.value = 1; u.uStep.value.set(1.4 / glowA.width, 0); draw(glowMat, glowB);
+        u.uPart.value = 1; u.uFirst.value = 0; u.tFrom.value = glowB.texture; u.uStep.value.set(0, 1.4 / glowA.height); draw(glowMat, glowA);
+        u.tFrom.value = glowA.texture; u.uStep.value.set(3.2 / glowA.width, 0); draw(glowMat, glowB);
+        u.tFrom.value = glowB.texture; u.uStep.value.set(0, 3.2 / glowA.height); draw(glowMat, glowA);
+      }
+      quad.material = material;
       renderer.setRenderTarget(null);
       renderer.render(quadScene, quadCamera);
     },
@@ -148,6 +212,6 @@ export function createPost(renderer, preset, mods = { grain: true }) {
       renderer.setSize(w, h, false);
       sync();
     },
-    dispose() { target.dispose(); material.dispose(); tri.dispose(); },
+    dispose() { for (const o of [target.depthTexture, shade, glowA, glowB, shadeMat, glowMat]) o.dispose(); target.dispose(); material.dispose(); tri.dispose(); },
   };
 }

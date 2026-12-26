@@ -10,7 +10,7 @@ import { startLoop } from './core/loop.js';
 import { createPost } from './core/post.js';
 import { createFoley } from './core/foley.js';
 import { settings } from './core/settings.js';
-import { createSound } from './core/sound.js';
+import { getSound } from './core/sound.js';
 import { buildBuildingScene } from './scenes/building-scene.js';
 import { createCart } from './scenes/cart.js';
 import { createCrew } from './scenes/crew.js';
@@ -43,7 +43,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   const post = createPost(renderer, preset, settings.all.mods);
   const adaptive = createAdaptive(post.setPart, () => preset.features.auto && !config.fixedRes);
   const perf = new PerfPanel(document.getElementById('perf'), config.debug);
-  const hud = createHud(), sfx = createSound(config.muted), foley = createFoley(sfx), self = createSelf(), faces = [document.getElementById('hud-face'), document.getElementById('pause-face')];
+  const hud = createHud(), sfx = getSound(config.muted), foley = createFoley(sfx), self = createSelf(), faces = [document.getElementById('hud-face'), document.getElementById('pause-face')];
   const stations = createStations({
     order: (o) => session.order(o), sfx,
     onClose() { input.still = !!fading; input.forget(); if (!config.test) canvas.requestPointerLock()?.catch?.(() => onUnlocked()); },
@@ -62,9 +62,9 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   // Everything that belongs to one place.
   function build() {
     const { sim } = session, { level } = sim;
-    const { scene, update } = (level.rooms ? buildBuildingScene : buildLevelScene)(level, preset, sim.leaves);
+    const { scene, update, dispose, ground, paint } = (level.rooms ? buildBuildingScene : buildLevelScene)(level, preset, sim.leaves);
     return {
-      level, scene, update,
+      level, scene, update, dispose, ground, paint,
       hands: createHands(scene, camera, preset),
       crew: session.code ? createCrew(scene, preset) : null,
       monsters: createMonsters(scene, preset), goods: createGoods(scene, preset), traps: createTraps(scene), cart: createCart(scene, preset),
@@ -74,7 +74,8 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
       ride: level.id === 'van' ? createRide(level, scene) : null,
     };
   }
-  function clear({ scene }) {
+  function clear({ scene, dispose }) {
+    dispose?.();
     scene.traverse((o) => {
       o.geometry?.dispose();
       for (const m of [o.material].flat()) m?.dispose();
@@ -82,7 +83,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     });
   }
 
-  let place, cur, prev, feel, time = 0, seen = null, target = null, list = [], scare = 0, moved = false, wasOut = false, wasHid = -1, outfit = '', lob = 1, lobbed;
+  let place, cur, prev, feel, time = 0, seen = null, target = null, list = [], scare = 0, moved = false, wasOut = false, wasHid = -1, outfit = '';
   let fading = 0;            // s left of the black screen
   let health = 0;
   let near = 0;              // 0..1 how far the camera is over at a station
@@ -107,7 +108,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   // The settings screen. Most things change at once; some need the place built again.
   settings.watch((s) => {
     const next = presetFor(s), was = structureOf(preset);
-    sfx.volume = s.volume / 100;
+    sfx.volume = s.volume / 100; sfx.musicVolume = s.music / 100;
     input.sensitivity = 0.0022 * (s.mouse / 100);
     Object.assign(preset, next);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, preset.pixelRatio));
@@ -264,9 +265,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     };
     for (const m of list) someone(m.x, m.z);
     for (const o of others) someone(o.state.x, o.state.z);
-    const tossing = view.traps.find((t) => t.by === me);
-    lob = tossing ? Math.min(1, lobbed === tossing.id ? lob + dt / 0.42 : 0) : 1; lobbed = tossing?.id;
-    hands.update(dt, camera, feel, { ahead, s: cur, monsters: list, wall, held, cart: ownCart, lob });
+    hands.update(dt, camera, feel, { ahead, s: cur, monsters: list, wall, held, cart: ownCart, lob: place.traps.lob(me), paint: place.paint });
     crew?.update(dt, others, camera, (s, max) => sim.reach(s, max), items, list, { x: cur.x, y: cur.y, z: cur.z, carried: cur.carried });
     place.traps.update(dt, view.traps, (id) => { // out of your left hand, or theirs
       const man = place.crew?.men.get(id);
@@ -279,7 +278,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     place.hq?.update(dt, view, me, camera);
     seen = place.update(dt, camera, list);
 
-    const fear = foley.update(dt, { sim, view, me, cur, feel, camera, yaw: camera.rotation.y, monsters: list, others, cartSpeed: Math.abs(place.cart.speed || 0), cartAt: cart, liftScene: place.lift, ride: place.ride, zapping: cur.zapping, calm: view.site && !view.site.awake, traps: place.traps, items });
+    const fear = foley.update(dt, { sim, view, me, cur, feel, camera, yaw: camera.rotation.y, monsters: list, others, cartSpeed: Math.abs(place.cart.speed || 0), cartAt: cart, liftScene: place.lift, ride: place.ride, zapping: cur.zapping, calm: view.site && !view.site.awake, traps: place.traps, items, ground: place.ground });
     const hunted = list.some((m) => m.state === 'hunt' || m.state === 'notice' || m.state === 'reach');
     scare += (Math.max(fear * (hunted ? 1 : 0.4), grabbed >= 0 ? 1 : 0) - scare) * (1 - Math.exp(-5 * dt));
     target = findTarget(sim, view, list, me, others.map((o) => ({ id: o.id, name: o.name, x: o.state.x, y: o.state.y, z: o.state.z, free: !['hidden', 'down', 'pushing', 'carried', 'carrying'].some((k) => o.state[k]) && o.state.mode !== 'climb' })));

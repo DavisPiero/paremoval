@@ -4,7 +4,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { GOODS } from '../../../shared/constants/goods.js';
 import { slotAt } from '../../../shared/sim/cart.js';
 import { rounded, smooth } from './parts.js';
+import { lit } from './gi.js';
 import { getTextures } from './textures.js';
+import { closed } from './trap-parts.js';
 
 const ball = (c, x, y, z, a, b = a, d = a) => smooth(new THREE.SphereGeometry(1, 20, 14), c, [x, y, z], [0, 0, 0], [a, b, d]);
 const can = (c, a, b, h, x = 0, y = 0, z = 0, rot) => smooth(new THREE.CylinderGeometry(a, b, h, 24), c, [x, y, z], rot);
@@ -44,13 +46,9 @@ const MODELS = {
   bust: () => [box(0xc4c4b8, 0.3, 0.1, 0.26, 0, 0.05), can(0xc4c4b8, 0.07, 0.11, 0.1, 0, 0.15), ball(0xd0d0c4, 0, 0.27, 0, 0.21, 0.12, 0.12), can(0xd0d0c4, 0.055, 0.07, 0.12, 0, 0.39), ball(0xd0d0c4, 0, 0.52, 0, 0.09, 0.125, 0.105), ball(0xb8b8ac, 0, 0.58, 0.02, 0.1, 0.09, 0.105), ball(0xd0d0c4, 0, 0.51, -0.105, 0.015, 0.03, 0.02)],
   candle: () => [can(BRASS, 0.05, 0.11, 0.04, 0, 0.02), can(BRASS, 0.015, 0.02, 0.3, 0, 0.18), smooth(new THREE.TorusGeometry(0.14, 0.012, 8, 24, Math.PI), BRASS, [0, 0.34, 0], [Math.PI, 0, 0]), ...[-0.14, 0, 0.14].flatMap((x) => [can(BRASS, 0.035, 0.02, 0.03, x, 0.35), can(BONE, 0.018, 0.018, 0.11, x, 0.42), ball(0xffc860, x, 0.49, 0, 0.009, 0.02, 0.009)])],
   medkit: () => [box(0xd8d4c4, 0.32, 0.2, 0.14, 0, 0.1, 0, undefined, 0.03), box(0xb42a2a, 0.12, 0.036, 0.01, 0, 0.1, -0.072), box(0xb42a2a, 0.036, 0.12, 0.011, 0, 0.1, -0.072), box(0xb42a2a, 0.12, 0.01, 0.036, 0, 0.201, 0), box(0xb42a2a, 0.036, 0.011, 0.12, 0, 0.201, 0), ring(DARK, 0.04, 0.009, 0, 0.21, 0)],
-  catalyst: () => canister(0x3a5048),
-  caught: () => canister(0x2fae48),
+  catalyst: () => closed(0x3a5048),
+  caught: () => closed(),
 };
-// A catalyst comes in two pieces, because the lid opens (trap.js).
-export const canBody = (core) => [can(DARK, 0.09, 0.09, 0.01, 0, 0.441), can(0xd8a424, 0.16, 0.18, 0.08, 0, 0.04), can(core, 0.115, 0.115, 0.36, 0, 0.26), ring(0xd8a424, 0.135, 0.022, 0, 0.43, 0, [Math.PI / 2, 0, 0]), ...[0, 1, 2, 3].map((i) => can(STEEL, 0.014, 0.014, 0.38, Math.cos(i * 1.571 + 0.785) * 0.135, 0.26, Math.sin(i * 1.571 + 0.785) * 0.135))];
-export const canLid = (y = 0) => [can(0xd8a424, 0.16, 0.16, 0.07, 0, y + 0.02), can(DARK, 0.135, 0.12, 0.03, 0, y - 0.025), can(STEEL, 0.05, 0.05, 0.02, 0, y - 0.045), can(DARK, 0.07, 0.1, 0.05, 0, y + 0.08), ring(DARK, 0.07, 0.014, 0, y + 0.13, 0)];
-function canister(core) { return [...canBody(core), ...canLid(0.45)]; }
 export const GOODS_IDS = Object.keys(MODELS);
 
 const cache = {};
@@ -59,8 +57,8 @@ const glowing = {};
 // The mesh for one kind of thing. Shapes are shared; valuables catch a little light of their own.
 export function goodsMesh(kind, preset) {
   const geometry = (cache[kind] ||= mergeGeometries(MODELS[kind]().map((g) => { g.setIndex(null); return g; })));
-  material ||= new THREE.MeshStandardMaterial({ vertexColors: true, map: getTextures(preset).metal, roughness: 0.42, metalness: 0.12, emissive: 0xffffff, emissiveIntensity: 0.03 });
-  if (kind === 'caught') glowing.caught ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: 0x50ff40, emissiveIntensity: 0.35 });
+  material ||= lit(new THREE.MeshStandardMaterial({ vertexColors: true, map: getTextures(preset).metal, roughness: 0.42, metalness: 0.12, emissive: 0xffffff, emissiveIntensity: 0.03 }));
+  if (kind === 'caught') glowing.caught ||= lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.3, emissive: 0x50ff40, emissiveIntensity: 0.12 }));
   const m = new THREE.Mesh(geometry, glowing[kind] || material);
   m.castShadow = m.receiveShadow = true;
   return m;
