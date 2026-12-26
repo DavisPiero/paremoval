@@ -38,6 +38,7 @@ try {
     g.look(yaw - s.yaw, up - s.pitch);
   });
   const shot = async (name) => { await face(a); await a.waitForTimeout(140); await a.screenshot({ path: `review/crew-${name}.png` }); };
+  const early = game.rooms.get(code).job, trolley = early.view.cart; early.view.cart = null; early.touch(); // out of the picture for now
   await press(b, ['KeyW'], 620);
   await face(b); await b.waitForTimeout(400);
   await b.evaluate(() => window.__game.look(0.35, 0.1)); // torch just past David, so he isn't blinded
@@ -52,7 +53,6 @@ try {
   await b.keyboard.down('KeyC'); await b.waitForTimeout(160); await shot('slide');
   for (const k of ['KeyC', 'KeyW', 'ShiftLeft']) await b.keyboard.up(k);
   await b.waitForTimeout(900);
-  await a.keyboard.press('KeyF'); await shot('their-light'); await a.keyboard.press('KeyF');
 
   await b.mouse.down(); await b.waitForTimeout(300); await shot('zap');
   ok(await a.waitForFunction(() => window.__game.session.others()[0].state.zapping, null, { timeout: 3000 }).then(() => true, () => false), 'David sees Arlo fire the zapper');
@@ -67,13 +67,32 @@ try {
   await b.keyboard.press('KeyE'); await b.waitForTimeout(300);
   await b.evaluate(() => { const g = window.__game, o = g.session.others()[0].state, s = g.state(); g.look(Math.atan2(-(o.x - s.x), -(o.z - s.z)) - s.yaw + 0.6, -0.05 - s.pitch); }); await b.waitForTimeout(700); await shot('carry');
   ok(await a.waitForFunction((id) => window.__game.view().items.find((i) => i.id === id).by, it.id, { timeout: 3000 }).then(() => true, () => false), 'David sees what Arlo holds');
-  await b.keyboard.press('KeyG');
+  await b.keyboard.press('KeyG'); early.view.cart = trolley; early.touch(); await b.waitForTimeout(200);
   const c = job.view.cart; Object.assign(p.pos, { x: c.x + Math.sin(c.yaw) * 1.2, y: 0, z: c.z + Math.cos(c.yaw) * 1.2 });
   await b.waitForTimeout(500); await lookAt(c.x, 0.8, c.z); await b.waitForTimeout(200); await b.keyboard.press('KeyE'); await b.waitForTimeout(400);
   await press(b, ['KeyW'], 900); await shot('cart'); await a.waitForTimeout(600); // until it stops rolling
   const seen = await a.evaluate(() => { const c = window.__game.view().cart; return [c.x, c.z, c.by]; });
   ok(seen[2] === arlo && Math.hypot(seen[0] - c.x, seen[1] - c.z) < 0.1, `David sees Arlo push the cart (${Math.hypot(seen[0] - c.x, seen[1] - c.z).toFixed(2)} m out)`);
-  await b.keyboard.press('KeyE');
+  await b.keyboard.press('KeyE'); await b.waitForTimeout(300);
+
+  // Smooth to look at: film Arlo running, tucking in and standing up, frame by frame, on David's screen.
+  Object.assign(p.pos, { x: 0.3, y: 0, z: -1.6 }); await b.waitForTimeout(500);
+  await b.evaluate(() => { const g = window.__game; g.look(Math.PI / 2 - g.state().yaw, -g.state().pitch); });
+  const film = a.evaluate((id) => new Promise((done) => { const man = window.__game.crew.men.get(id), log = [], end = performance.now() + 2600; const tick = () => { log.push([performance.now(), man.eyeHeight, man.root.position.x, man.root.position.z]); if (performance.now() < end) requestAnimationFrame(tick); else done(log); }; tick(); }), arlo);
+  await b.keyboard.down('KeyA'); await b.waitForTimeout(350); await b.keyboard.up('KeyA'); await b.keyboard.down('KeyD'); await b.keyboard.down('KeyC'); await b.waitForTimeout(800); await b.keyboard.up('KeyC'); await b.keyboard.up('KeyD');
+  const frames = await film; let jump = 0, drop = 0;
+  for (let i = 1; i < frames.length; i++) { const dt = Math.max(1 / 120, (frames[i][0] - frames[i - 1][0]) / 1000); jump = Math.max(jump, Math.hypot(frames[i][2] - frames[i - 1][2], frames[i][3] - frames[i - 1][3]) / dt); drop = Math.max(drop, Math.abs(frames[i][1] - frames[i - 1][1]) / dt); }
+  const tall = Math.max(...frames.map((f) => f[1])), small = Math.min(...frames.map((f) => f[1]));
+  ok(small < 0.5 && tall > 1.3, `Arlo tucks right in (helmet from ${tall.toFixed(2)} to ${small.toFixed(2)} m)`);
+  ok(jump < 13 && drop < 18, `and moves without jumps (fastest ${jump.toFixed(1)} m/s along, ${drop.toFixed(1)} m/s down, ${frames.length} frames)`);
+
+  // Hurt, then knocked out.
+  const beast = job.monsters[0]; Object.assign(p.pos, { x: 0.3, y: 0, z: -2.2 }); Object.assign(beast, { x: 0.3, z: -3.4 }); await b.waitForTimeout(400); await face(b);
+  job.hit(arlo, 10, beast); await a.waitForTimeout(260); await shot('hurt');
+  ok(await a.evaluate((id) => window.__game.crew.men.get(id).face.mood === 'hurt', arlo), 'his face shows it when he is hit');
+  job.hit(arlo, 500, beast); await a.waitForTimeout(1100); await shot('out'); await a.screenshot({ path: 'review/crew-out-close.png', clip: { x: 480, y: 180, width: 420, height: 260 } });
+  ok(await a.evaluate((id) => window.__game.crew.men.get(id).face.mood === 'out', arlo), 'and when he is knocked out');
+  await b.waitForTimeout(3500);
 
   const [sa, sb] = [await a.evaluate(() => window.__game.state()), await b.evaluate(() => window.__game.session.others()[0].state)];
   ok(Math.hypot(sa.x - sb.x, sa.z - sb.z) < 0.1, 'Arlo sees David where David is');

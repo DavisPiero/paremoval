@@ -1,5 +1,5 @@
 // Pictures of the models on a plain floor, headless.
-//   node tools/model-shot.mjs worker|monster|goods [close]   -> review/model-*.png
+//   node tools/model-shot.mjs worker|faces|moves|monster|goods [close | which moves]   -> review/model-*.png
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 const [what = 'worker', close] = process.argv.slice(2);
@@ -9,7 +9,8 @@ const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gp
 try {
   const page = await browser.newPage({ viewport: { width: 1500, height: 800 } });
   page.on('pageerror', (e) => console.log('ERROR', e.message)); page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log(m.text().slice(0, 600)); });
-  await page.goto(`${web.resolvedUrls.local[0]}tools/model.html?what=${what}${close ? '&close' : ''}`);
+  if (what === 'moves') await page.setViewportSize({ width: 1440, height: (close || ' '.repeat(14).replaceAll(' ', ',')).split(',').length * 190 });
+  await page.goto(`${web.resolvedUrls.local[0]}tools/model.html?what=${what}${close ? `&close&only=${close}` : ''}`);
   await page.waitForFunction(() => document.title === 'ready', null, { timeout: 30000 });
-  await page.screenshot({ path: `review/model-${what}${close ? '-close' : ''}.png` });
+  await page.screenshot({ path: `review/model-${what}${close && what !== 'moves' ? '-close' : ''}.png` });
 } finally { await browser.close(); await web.close(); }

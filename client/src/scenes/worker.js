@@ -1,17 +1,19 @@
-// The company's worker: nobody has ever seen one out of the suit. A round quilted suit with a
-// glass visor, two pale eyes behind it, black rubber at the joints and two gold air bottles.
+// The company's worker: nobody has ever seen one out of the suit. A round quilted suit with
+// black rubber at the joints, two gold air bottles, and a helmet whose front is a pixel display
+// (face.js). To crouch it sucks its whole body up into the helmet and scuttles on its boots.
 // Suit colour and hat are chosen at the locker. All the wobble is springs driven by how it
 // moves. Looks only; it never touches the game.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PLAYER } from '../../../shared/constants/game.js';
 import { SUITS } from '../../../shared/constants/goods.js';
+import { createFace } from './face.js';
 import { rounded, smooth } from './parts.js';
 import { getTextures } from './textures.js';
 import { zapperParts } from './zapper.js';
 
 const SUIT = 0xffffff; // takes the player's colour
-const RUBBER = 0x17181b, GLOVE = 0x22252a, STEEL = 0x98a2a6, DULL = 0x565f66, GOLD = 0xc9a227, LAMP = 0xd0772c, PATCH = 0xe8e2c8;
+const RUBBER = 0x17181b, GLOVE = 0x22252a, STEEL = 0x98a2a6, DULL = 0x565f66, GOLD = 0xc9a227, ORANGE = 0xd0772c, PATCH = 0xe8e2c8;
 const HIP = 0.36, SHOULDER = 0.98, NECK = 1.13, HEAD = 1.375; // m
 const SKULL = [0.325, 0.285, 0.3]; // the head's half sizes
 const ease = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
@@ -38,30 +40,23 @@ function torsoParts() {
   const on = (a, y, off = 0) => V(Math.sin(a) * (wide(y) + off), y, -Math.cos(a) * (wide(y) + off) * 0.9);
   return [
     smooth(new THREE.LatheGeometry(line, 64), SUIT, [0, 0, 0], [0, 0, 0], [1, 1, 0.9]),
-    // Zip under a flap, off centre because it was sewn in a hurry.
-    rope(DULL, (t) => on(0.05, 0.66 + t * 0.44, 0.004), 0.008, 24), rope(SUIT, (t) => on(0.12, 0.66 + t * 0.44, 0.002), 0.017, 24), ball(STEEL, on(0.05, 1.0, 0.02).toArray(), [0.012, 0.022, 0.01]),
-    // Belt, buckle, two pouches, a loop of cable.
-    rope(RUBBER, (t) => on(t * Math.PI * 2, 0.61, 0.012), 0.034, 72, true, 12), box(STEEL, 0.13, 0.085, 0.03, on(0, 0.61, 0.045).toArray(), undefined, 0.012), box(GOLD, 0.07, 0.04, 0.02, on(0, 0.61, 0.062).toArray(), undefined, 0.008),
-    ...[-0.85, 0.8].flatMap((a) => { const p = on(a, 0.59, 0.05).toArray(); return [box(0x3a3f45, 0.13, 0.13, 0.075, p, [0, -a, 0], 0.025), box(0x4a5158, 0.136, 0.05, 0.085, [p[0], p[1] + 0.045, p[2]], [0, -a, 0], 0.018)]; }),
-    // Chest patch: the company's P.
-    ...(() => { const p = on(-0.5, 0.88, 0.004), r = [-0.22, 0.5, 0]; const at = (u, v, w) => { const q = V(u, v, -w).applyEuler(new THREE.Euler(...r)); return [p.x + q.x, p.y + q.y, p.z + q.z]; }; return [box(PATCH, 0.12, 0.12, 0.016, at(0, 0, 0), r, 0.008), box(0x2f7a4a, 0.02, 0.08, 0.02, at(0.02, 0, 0.002), r, 0.004), box(0x2f7a4a, 0.045, 0.018, 0.02, at(-0.002, 0.031, 0.002), r, 0.004), box(0x2f7a4a, 0.045, 0.018, 0.02, at(-0.002, -0.004, 0.002), r, 0.004), box(0x2f7a4a, 0.018, 0.05, 0.02, at(-0.02, 0.014, 0.002), r, 0.004)]; })(),
-    // The lamp on its right breast, on a black clip.
-    box(RUBBER, 0.09, 0.09, 0.05, on(0.52, 0.93, 0.012).toArray(), [-0.25, -0.5, 0], 0.02), can(LAMP, 0.05, 0.036, 0.055, on(0.52, 0.93, 0.055).toArray(), [-Math.PI / 2, 0, -0.5]),
-    // Harness, pack, two gold bottles with valves, and a hose round to the collar.
-    ...[-1, 1].map((s) => hose(RUBBER, [[s * 0.17, 1.09, 0.17], [s * 0.21, 1.1, -0.02], [s * 0.225, 1.0, -0.2], [s * 0.26, 0.8, -0.3], [s * 0.3, 0.64, -0.26]], 0.02, 30)),
+    // A plain rubber belt.
+    rope(RUBBER, (t) => on(t * Math.PI * 2, 0.61, 0.012), 0.034, 72, true, 12),
+    // Pack, two gold bottles with valves, and a hose round to the collar.
     box(0x56616a, 0.46, 0.5, 0.2, [0, 0.83, 0.38], undefined, 0.05), box(0x3e474e, 0.4, 0.06, 0.24, [0, 0.62, 0.39], undefined, 0.02),
     ...[-0.12, 0.12].flatMap((x) => [smooth(new THREE.CapsuleGeometry(0.095, 0.32, 12, 28), GOLD, [x, 0.87, 0.53]), can(RUBBER, 0.098, 0.098, 0.03, [x, 0.95, 0.53]), can(RUBBER, 0.098, 0.098, 0.03, [x, 0.77, 0.53]), can(DULL, 0.028, 0.034, 0.07, [x, 1.15, 0.53]), ring(0xb03a2a, 0.034, 0.01, [x, 1.19, 0.53])]),
-    hose(RUBBER, [[0.12, 1.17, 0.53], [0.3, 1.24, 0.42], [0.36, 1.18, 0.18], [0.27, 1.12, 0.02]], 0.022), hose(RUBBER, [[-0.12, 1.17, 0.53], [-0.26, 1.2, 0.4], [-0.27, 1.13, 0.16]], 0.016),
+    hose(RUBBER, [[0.12, 1.17, 0.53], [0.3, 1.24, 0.42], [0.36, 1.18, 0.18], [0.27, 1.12, 0.02]], 0.022),
     // Collar.
     ring(RUBBER, 0.25, 0.048, [0, NECK, 0], [Math.PI / 2, 0, 0], [1, 0.95, 1]), ring(STEEL, 0.262, 0.014, [0, NECK + 0.045, 0], [Math.PI / 2, 0, 0], [1, 0.95, 1]),
   ];
 }
 
-// Built round the middle of the head. The eyes are separate: they blink.
+// Built round the middle of the head.
 const visor = () => { // a sheet of glass lying on the front of the head, bulging a little
   const rings = new THREE.RingGeometry(0.0001, 1, 48, 14), p = rings.attributes.position;
   for (let i = 0; i < p.count; i++) { const u = p.getX(i), v = p.getY(i), x = u * 0.264, y = v * 0.154 + 0.005; p.setXYZ(i, x, y, -SKULL[2] * Math.sqrt(Math.max(0.05, 1 - (x / SKULL[0]) ** 2 - (y / SKULL[1]) ** 2)) - 0.004 - 0.02 * (1 - u * u - v * v)); }
   rings.computeVertexNormals();
+  const uv = rings.attributes.uv; for (let i = 0; i < p.count; i++) uv.setX(i, 1 - uv.getX(i)); // seen from the front, left is left
   return rings;
 };
 function headParts() {
@@ -81,7 +76,7 @@ const HAT_PARTS = [
   () => [turned(0xe6c01c, [[0.335, 0.09], [0.33, 0.17], [0.27, 0.29], [0.15, 0.36], [0.001, 0.38]]), rope(0xe6c01c, (t) => V(0, 0.115 + Math.sin(t * Math.PI) * 0.285, Math.cos(t * Math.PI) * 0.31), 0.026, 36), brim(0xe6c01c, 0.09, 0.355), ball(0xe6c01c, [0, 0.09, -0.27], [0.24, 0.016, 0.17]), box(PATCH, 0.12, 0.07, 0.02, [0, 0.19, -0.305], [-0.35, 0, 0], 0.01)],
   () => [box(0xd45a1c, 0.56, 0.03, 0.56, [0, 0.19, 0], undefined, 0.014), turned(0xd45a1c, [[0.235, 0.2], [0.05, 0.68], [0.03, 0.695], [0.001, 0.695]]), turned(0xeae6da, [[0.197, 0.312], [0.144, 0.446]]), turned(0xeae6da, [[0.118, 0.515], [0.083, 0.605]])],
   () => [turned(0x8d9a98, [[0.35, 0.03], [0.365, 0.035], [0.35, 0.06], [0.28, 0.4], [0.265, 0.412], [0.001, 0.412]]), band(DULL, 0.13, 0.338, 0.008), band(DULL, 0.32, 0.3, 0.008), rope(DULL, (t) => V(Math.cos(t * Math.PI) * 0.355, 0.07 - Math.sin(t * Math.PI) * 0.06, 0.05 + Math.sin(t * Math.PI) * 0.36), 0.009, 40)],
-  () => [turned(0x5a4a3a, [[0.332, 0.06], [0.325, 0.16], [0.26, 0.27], [0.14, 0.325], [0.001, 0.34]]), band(RUBBER, 0.11, 0.333, 0.018), can(STEEL, 0.075, 0.055, 0.08, [0, 0.2, -0.31], [-Math.PI / 2 + 0.05, 0, 0]), ring(LAMP, 0.073, 0.012, [0, 0.202, -0.35], [0.05, 0, 0]), hose(RUBBER, [[0, 0.24, -0.27], [0.02, 0.35, -0.1], [0, 0.33, 0.12], [0, 0.12, 0.31]], 0.011)],
+  () => [turned(0x5a4a3a, [[0.332, 0.06], [0.325, 0.16], [0.26, 0.27], [0.14, 0.325], [0.001, 0.34]]), band(RUBBER, 0.11, 0.333, 0.018), can(STEEL, 0.075, 0.055, 0.08, [0, 0.2, -0.31], [-Math.PI / 2 + 0.05, 0, 0]), ring(ORANGE, 0.073, 0.012, [0, 0.202, -0.35], [0.05, 0, 0]), hose(RUBBER, [[0, 0.24, -0.27], [0.02, 0.35, -0.1], [0, 0.33, 0.12], [0, 0.12, 0.31]], 0.011)],
   () => [...[0xd83a3a, 0x3a7ad8, 0xe8c832, 0x3aa85a, 0xd83a3a, 0x3a7ad8, 0xe8c832, 0x3aa85a].map((c, i) => smooth(new THREE.SphereGeometry(1, 10, 12, (i * Math.PI) / 4, Math.PI / 4 + 0.01, 0, 1.25), c, [0, 0.02, 0], [0, 0, 0], [0.345, 0.32, 0.325])), can(STEEL, 0.012, 0.012, 0.1, [0, 0.38, 0])],
   () => [brim(0x1b1a20, 0.2, 0.36, 0.022), rope(0x1b1a20, (t) => V(Math.cos(t * 6.283) * 0.36, 0.2 + Math.abs(Math.cos(t * 6.283)) * 0.025, Math.sin(t * 6.283) * 0.36), 0.014, 60, true), turned(0x232128, [[0.232, 0.2], [0.222, 0.36], [0.24, 0.6], [0.23, 0.612], [0.001, 0.612]]), turned(0x9a2436, [[0.236, 0.215], [0.231, 0.285]])],
   () => [turned(GOLD, [[0.262, 0.17], [0.285, 0.17], [0.29, 0.27], [0.27, 0.27], [0.262, 0.17]]), ...Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4; return [smooth(new THREE.ConeGeometry(0.07, 0.15, 4), GOLD, [Math.sin(a) * 0.28, 0.335, -Math.cos(a) * 0.28], [0, -a, 0], [1, 1, 0.3]), ball([0xc03048, 0x3a9a5a, 0x3a6ac8][i % 3], [Math.sin(a) * 0.29, 0.225, -Math.cos(a) * 0.29], 0.022), ball(PATCH, [Math.sin(a) * 0.28, 0.415, -Math.cos(a) * 0.28], 0.018)]; }).flat()],
@@ -92,11 +87,27 @@ function limbs() {
     ...[-0.04, 0, 0.04].map((z) => smooth(new THREE.CapsuleGeometry(0.03, 0.04, 6, 14), GLOVE, [-s * 0.012, -0.325, z], [0, 0, s * 0.2])), smooth(new THREE.CapsuleGeometry(0.026, 0.035, 6, 14), GLOVE, [-s * 0.04, -0.27, -0.06], [0.9, 0, 0])];
   const upper = () => mergeGeometries([ball(SUIT, [0, 0, 0], [0.108, 0.1, 0.108]), can(SUIT, 0.098, 0.082, 0.2, [0, -0.1, 0]), ring(SUIT, 0.082, 0.016, [0, -0.13, 0])]);
   const fore = (s) => mergeGeometries([ball(SUIT, [0, 0, 0], 0.084), can(SUIT, 0.082, 0.074, 0.16, [0, -0.085, 0]), ...mitt(s)]);
-  const leg = mergeGeometries([ball(SUIT, [0, 0.02, 0], [0.145, 0.11, 0.14]), can(SUIT, 0.13, 0.112, 0.17, [0, -0.07, 0]), ring(SUIT, 0.113, 0.02, [0, -0.13, 0]), can(RUBBER, 0.118, 0.11, 0.05, [0, -0.17, 0]), can(GLOVE, 0.108, 0.115, 0.08, [0, -0.225, 0]), ball(GLOVE, [0, -0.275, -0.055], [0.122, 0.07, 0.185]), ball(RUBBER, [0, -0.338, -0.052], [0.128, 0.022, 0.195]), can(RUBBER, 0.11, 0.11, 0.03, [0, -0.343, 0.01])]);
-  return { armR: upper(), armL: upper(), foreR: fore(1), foreL: fore(-1), leg };
+  const thigh = mergeGeometries([ball(SUIT, [0, 0.02, 0], [0.145, 0.11, 0.14]), can(SUIT, 0.13, 0.112, 0.17, [0, -0.07, 0]), ring(SUIT, 0.113, 0.02, [0, -0.13, 0])]);
+  const boot = mergeGeometries([can(RUBBER, 0.118, 0.11, 0.05, [0, -0.17, 0]), can(GLOVE, 0.108, 0.115, 0.08, [0, -0.225, 0]), ball(GLOVE, [0, -0.275, -0.055], [0.122, 0.07, 0.185]), ball(RUBBER, [0, -0.338, -0.052], [0.128, 0.022, 0.195]), can(RUBBER, 0.11, 0.11, 0.03, [0, -0.343, 0.01])]);
+  return { armR: upper(), armL: upper(), foreR: fore(1), foreL: fore(-1), thigh, boot };
 }
 
 // ---- Materials ----
+
+// Crouching: every point of the body slides up through the collar and stops there, pinched to
+// fit through it, bulging just below like something swallowed. Done on the graphics chip.
+const SLURP = NECK - 0.3; // m it travels
+const slurping = (shader, suck) => {
+  shader.uniforms.uSuck = suck;
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uSuck;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+      if (uSuck > 0.001 && !(transformed.y > ${(NECK - 0.055).toFixed(3)} && length(transformed.xz) < 0.33)) { // all but the collar
+        float top = ${(NECK - 0.02).toFixed(3)}, y = min(top, transformed.y + uSuck * ${SLURP.toFixed(3)}), under = top - y;
+        float reach = length(transformed.xz), most = 0.17 + 1.5 * under, bulge = 1.0 + 0.3 * uSuck * exp(-pow((under - 0.22) / 0.1, 2.0));
+        transformed.xz *= min(bulge, mix(bulge, most / max(reach, 0.001), smoothstep(0.0, 0.12, uSuck)));
+        if (transformed.y < top) transformed.y = y;
+      }`);
+};
 
 function skinMaterial(preset, textures) {
   const m = preset.rich === false ? new THREE.MeshLambertMaterial({ vertexColors: true, map: textures.fabric })
@@ -121,6 +132,15 @@ function skinMaterial(preset, textures) {
   m.customProgramCacheKey = () => `worker-${preset.rich === false}`;
   m.recolor = (c) => suit.set(c);
   return m;
+}
+// The torso's own copy of that, which can be slurped, with shadows to match.
+function bodyMaterials(preset, textures, suck) {
+  const m = skinMaterial(preset, textures), paint = m.onBeforeCompile;
+  m.onBeforeCompile = (shader) => { paint(shader); slurping(shader, suck); };
+  m.customProgramCacheKey = () => `worker-body-${preset.rich === false}`;
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), distance = new THREE.MeshDistanceMaterial();
+  for (const d of [depth, distance]) { d.onBeforeCompile = (shader) => slurping(shader, suck); d.customProgramCacheKey = () => 'worker-slurp'; }
+  return { m, depth, distance };
 }
 
 // A name over the head. Hidden by walls like anything else, so it gives nothing away.
@@ -151,32 +171,30 @@ class Spring {
 
 let shared = null;
 export function createWorker({ name, outfit }, preset) {
-  shared ||= { torso: mergeGeometries(torsoParts()), head: mergeGeometries(headParts()), ...limbs(), zapper: mergeGeometries(zapperParts()), hats: [], stalk: rope(RUBBER, (t) => V(t * t * 0.03, t * 0.26, 0), 0.011, 12), blades: mergeGeometries([box(0xd83a3a, 0.24, 0.012, 0.05, [0.12, 0.44, 0], [0.35, 0, 0], 0.006), box(0xe8c832, 0.24, 0.012, 0.05, [-0.12, 0.44, 0], [-0.35, 0, 0], 0.006), ball(STEEL, [0, 0.44, 0], 0.02)]), eye: new THREE.SphereGeometry(1, 20, 14), visor: visor() };
-  const textures = getTextures(preset), material = skinMaterial(preset, textures);
-  const glass = new THREE.MeshStandardMaterial({ color: 0x050d0a, roughness: 0.08, metalness: 0.35, emissive: 0x04140c, side: THREE.DoubleSide });
-  const pale = new THREE.MeshBasicMaterial({ color: 0xe8fff2 }), pink = new THREE.MeshStandardMaterial({ color: 0xff7f9a, roughness: 0.35, emissive: 0xff4a70, emissiveIntensity: 0.55 });
+  shared ||= { torso: mergeGeometries(torsoParts()), head: mergeGeometries(headParts()), ...limbs(), zapper: mergeGeometries(zapperParts()), hats: [], stalk: rope(RUBBER, (t) => V(t * t * 0.03, t * 0.26, 0), 0.011, 12), blades: mergeGeometries([box(0xd83a3a, 0.24, 0.012, 0.05, [0.12, 0.44, 0], [0.35, 0, 0], 0.006), box(0xe8c832, 0.24, 0.012, 0.05, [-0.12, 0.44, 0], [-0.35, 0, 0], 0.006), ball(STEEL, [0, 0.44, 0], 0.02)]), bulb: new THREE.SphereGeometry(1, 20, 14), visor: visor() };
+  const textures = getTextures(preset), material = skinMaterial(preset, textures), suck = { value: 0 }, body3 = bodyMaterials(preset, textures, suck), face = createFace();
+  const pink = new THREE.MeshStandardMaterial({ color: 0xff7f9a, roughness: 0.35, emissive: 0xff4a70, emissiveIntensity: 0.55 });
   const glow = new THREE.MeshBasicMaterial({ color: 0xfff0c8 });
   const make = (g, mat = material) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; };
 
   const root = new THREE.Group(), body = new THREE.Group(), torso = new THREE.Group(), head = new THREE.Group(); // root: place and heading. body: lean, squash.
-  const armR = make(shared.armR), armL = make(shared.armL), foreR = make(shared.foreR), foreL = make(shared.foreL), legR = make(shared.leg), legL = make(shared.leg);
+  const armR = make(shared.armR), armL = make(shared.armL), foreR = make(shared.foreR), foreL = make(shared.foreL);
   foreR.position.y = foreL.position.y = -0.19;
   armR.add(foreR); armL.add(foreL);
   const gun = make(shared.zapper); // its barrel points down the forearm, away from the elbow
   gun.position.set(0, -0.28, -0.02); gun.rotation.x = -Math.PI / 2; gun.scale.setScalar(1.15);
   foreR.add(gun);
-  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.043, 20), glow);
-  { const a = 0.52, y = 0.93, r = wide(y) + 0.092; lens.position.set(Math.sin(a) * r, y, -Math.cos(a) * r * 0.9); lens.rotation.set(0, Math.PI - a, 0); }
-  torso.add(make(shared.torso), lens, head);
-  head.add(make(shared.head));
-  const eyes = [-1, 1].map((s) => { const e = new THREE.Mesh(shared.eye, pale); e.position.set(s * 0.088, 0.015, -0.305); e.rotation.y = -s * 0.3; head.add(e); return e; });
-  head.add(make(shared.visor, glass));
-  const antenna = new THREE.Group(), bulb = make(shared.eye, pink);
+  const belly = make(shared.torso, body3.m);
+  belly.customDepthMaterial = body3.depth; belly.customDistanceMaterial = body3.distance;
+  torso.add(belly, head);
+  const display = new THREE.Mesh(shared.visor, face.material);
+  head.add(make(shared.head), display);
+  const antenna = new THREE.Group(), bulb = make(shared.bulb, pink);
   bulb.scale.setScalar(0.052); bulb.position.set(0.03, 0.295, 0);
   antenna.add(make(shared.stalk), bulb); antenna.position.set(0.1, 0.262, 0);
   head.add(antenna);
-  legR.position.set(0.165, HIP, 0); legL.position.set(-0.165, HIP, 0);
-  body.add(torso, armR, armL, legR, legL);
+  const legs = [1, -1].map((side) => { const g = new THREE.Group(), thigh = make(shared.thigh), boot = make(shared.boot); g.add(thigh, boot); return { g, thigh, boot, side }; });
+  body.add(torso, armR, armL, legs[0].g, legs[1].g);
   root.add(body);
   const tag = name ? nameTag(name) : null;
   if (tag) root.add(tag);
@@ -187,26 +205,30 @@ export function createWorker({ name, outfit }, preset) {
   function dress(o) {
     const key = `${o.color}.${o.hat}`;
     if (key === worn) return;
+    if (worn) pleased = 1.6;
     worn = key;
-    material.recolor((SUITS[o.color] || SUITS[0])[1]);
+    for (const m of [material, body3.m]) m.recolor((SUITS[o.color] || SUITS[0])[1]);
     extras.clear(); blades = null;
     antenna.visible = !HAT_PARTS[o.hat];
     if (!HAT_PARTS[o.hat]) return;
     shared.hats[o.hat] ||= mergeGeometries(HAT_PARTS[o.hat]());
     extras.add(make(shared.hats[o.hat]));
-    if (o.hat === 4) { const l = new THREE.Mesh(shared.eye, glow); l.scale.set(0.058, 0.058, 0.01); l.position.set(0, 0.202, -0.35); extras.add(l); }
+    if (o.hat === 4) { const l = new THREE.Mesh(shared.bulb, glow); l.scale.set(0.058, 0.058, 0.01); l.position.set(0, 0.202, -0.35); extras.add(l); }
     if (o.hat === 5) { blades = make(shared.blades); extras.add(blades); }
   }
+
+  const jig = { up: new Spring(240, 7.5, 0.3), fwd: new Spring(170, 9, 0.36), side: new Spring(170, 9, 0.36), nod: new Spring(120, 8, 0.4), bob: new Spring(190, 4.5, 0.9), sway: new Spring(170, 4, 0.9), flap: new Spring(110, 7, 1.6), gulp: new Spring(260, 11, 0.35) };
+  const go = { crouch: 0, slide: 0, climb: 0, vault: 0, air: 0, fall: 0, walk: 0, run: 0, down: 0, hold: 0, carry: 0, push: 0, scare: 0 }; // each pose, 0 to 1
+  let heading = null, stride = 0, landings = null, last = null, time = Math.random() * 9, spin = 0, ax = 0, ay = 0, az = 0;
+  let pleased = 0, dizzy = 0, idle = 0, wasLow = false, straining = 0, flop = 0, fx = 0, fz = -1, headHigh = HEAD;
   dress(outfit || { color: 0, hat: 0 });
 
-  const jig = { up: new Spring(240, 7.5, 0.3), fwd: new Spring(170, 6, 0.36), side: new Spring(170, 6, 0.36), nod: new Spring(120, 6, 0.4), bob: new Spring(190, 4.5, 0.9), sway: new Spring(170, 4, 0.9), flap: new Spring(110, 7, 1.6) };
-  let heading = null, stride = 0, crouch = 0, slide = 0, climb = 0, air = 0, walk = 0, down = 0, hold = 0, push = 0, landings = null, last = null, blink = 2, shut = 0, dart = [0, 0], nextDart = 1, scared = 0, time = Math.random() * 9, spin = 0;
-
   return {
-    root, material, dress,
+    root, material, dress, face,
+    get eyeHeight() { return headHigh; }, // m above its feet: where the helmet is now
     tip: new THREE.Vector3(), // where the zapper's prongs are, in the world
-    // s: what the server says. extra: { beam: holding something, scare: something is close, bare: no zapper }
-    update(s, dt, { beam = false, scare = 0, bare = false } = {}) {
+    // s: what the server says. extra: { beam: holding something, scare: something is close, bare: no zapper, mood: force a face }
+    update(s, dt, { beam = false, scare = 0, bare = false, mood = null } = {}) {
       dt = Math.min(dt, 0.04); time += dt;
       if (heading === null) { heading = s.yaw; landings = s.landings; last = s; }
       root.visible = !s.hidden;
@@ -215,69 +237,99 @@ export function createWorker({ name, outfit }, preset) {
       heading += turn * (1 - Math.exp(-9 * dt)); // the belly follows the eyes, late
       const cos = Math.cos(heading), sin = Math.sin(heading);
       const speed = Math.hypot(s.vx, s.vz), ahead = -s.vx * sin - s.vz * cos, across = s.vx * cos - s.vz * sin;
+      // How it is being thrown about, smoothed: over the network speed arrives in steps.
       const jolt = (v) => Math.max(-60, Math.min(60, dt > 0 ? v / dt : 0));
-      const ax = jolt(s.vx - last.vx), ay = jolt(s.vy - last.vy), az = jolt(s.vz - last.vz), fwd = ax * sin + az * cos, sideways = ax * cos - az * sin;
+      ax = ease(ax, jolt(s.vx - last.vx), 22, dt); ay = ease(ay, jolt(s.vy - last.vy), 22, dt); az = ease(az, jolt(s.vz - last.vz), 22, dt);
+      const fwd = ax * sin + az * cos, sideways = ax * cos - az * sin;
       last = s;
 
-      crouch = ease(crouch, s.crouched && s.mode !== 'slide' ? 1 : 0, 12, dt);
-      slide = ease(slide, s.mode === 'slide' ? 1 : 0, 11, dt);
-      climb = ease(climb, s.mode === 'climb' ? 1 : 0, 16, dt);
-      air = ease(air, !s.grounded && s.mode === 'walk' ? 1 : 0, 10, dt);
-      walk = ease(walk, s.grounded && s.mode === 'walk' && !s.down ? Math.min(1, speed / 4) : 0, 10, dt);
-      down = ease(down, s.down ? 1 : 0, 9, dt);
-      hold = ease(hold, s.zapping ? 1 : beam ? 0.85 : 0, 14, dt);
-      push = ease(push, s.pushing ? 1 : 0, 10, dt);
-      scared = ease(scared, scare, 6, dt);
-      stride += (1.9 + speed * 0.36) * Math.PI * dt * (speed > 0.3 ? 1 : 0);
-      if (s.landings !== landings) { landings = s.landings; jig.up.v -= Math.min(5.5, s.landedSpeed * 0.5); jig.nod.v += Math.min(4, s.landedSpeed * 0.3); }
+      const onFoot = s.mode === 'walk' && !s.down, low = s.crouched && s.mode !== 'slide' && !s.down;
+      if (low !== wasLow) { // in: a gulp. Out: it pops back and overshoots.
+        wasLow = low; straining = 0.32;
+        jig.gulp.v += low ? 4.2 : 1.5; if (!low) jig.up.v += 3.4;
+      }
+      const to = (k, on, rate) => { go[k] = ease(go[k], on, rate, dt); };
+      to('crouch', low ? 1 : 0, low ? 8.5 : 13); to('slide', s.mode === 'slide' ? 1 : 0, 12); to('climb', s.mode === 'climb' ? 1 : 0, 16);
+      to('vault', s.mode === 'climb' && s.vault ? 1 : 0, 16); to('air', !s.grounded && onFoot ? 1 : 0, 11); to('fall', !s.grounded && onFoot && s.vy < -3 ? 1 : 0, 6);
+      to('walk', s.grounded && onFoot ? Math.min(1, speed / 3) : 0, 11); to('run', s.grounded && onFoot && !low ? Math.max(0, Math.min(1, (speed - 4.4) / 1.8)) : 0, 8);
+      to('down', s.down ? 1 : 0, 7); to('hold', s.zapping ? 1 : beam ? 0.85 : 0, 14); to('carry', beam ? 1 : 0, 8); to('push', s.pushing ? 1 : 0, 10); to('scare', scare, 6);
+      const { crouch, slide, climb, vault, air, fall, walk, run, down, hold, carry, push } = go;
+      if (speed > 0.4) { fx = ease(fx, across / speed, 12, dt); fz = ease(fz, ahead / speed, 12, dt); } // which way the feet go
+      // Quick little steps, quicker when tucked in. Turning on the spot shuffles.
+      const shuffle = speed < 0.4 && s.grounded ? Math.min(1, Math.abs(turn) * 1.6) : 0;
+      stride = (stride + (speed > 0.3 ? 2.1 + speed * (0.46 + crouch * 1.1) : shuffle * 3.4) * Math.PI * dt) % (Math.PI * 200);
+      const pace = Math.max(walk, shuffle * 0.35);
 
-      const step = Math.sin(stride), bounce = Math.abs(Math.cos(stride)), breath = Math.sin(time * (2.2 + scared * 3));
+      if (s.landings !== landings) {
+        landings = s.landings; jig.up.v -= Math.min(6.5, s.landedSpeed * 0.62); jig.nod.v += Math.min(4, s.landedSpeed * 0.3);
+        if (s.landedSpeed > 9.5) dizzy = 1.6;
+      }
+      if (s.down && flop === 0) { flop = 1; jig.up.v -= 3; } else if (!s.down) flop = 0;
+      idle = speed > 0.3 || Math.abs(turn) > 0.03 || low || beam || scare || !s.grounded ? 0 : idle + dt;
+      pleased = Math.max(0, pleased - dt); dizzy = Math.max(0, dizzy - dt); straining = Math.max(0, straining - dt);
+      face.update(dt, { down: s.down, hurt: s.hurt, dizzy: dizzy > 0, sucking: straining > 0, zapping: s.zapping, scared: scare > 0.5, sliding: s.mode === 'slide', climbing: s.mode === 'climb', pushing: s.pushing, holding: beam, weak: s.weak, pleased: pleased > 0, crouched: low, idle }, mood);
+
+      const step = Math.sin(stride), swing = Math.cos(stride), bounce = Math.abs(swing), breath = Math.sin(time * (2.2 + go.scare * 3));
       if (dt > 0) {
-        jig.up.step(-ay * 0.0014 + (bounce - 0.5) * 0.12 * walk + breath * 0.012, dt);
+        jig.up.step(-ay * 0.0014 + (bounce - 0.5) * (0.1 + 0.06 * run) * walk * (1 - crouch) + breath * 0.012, dt);
         jig.fwd.step(fwd * 0.004, dt); jig.side.step(-sideways * 0.004 + step * 0.06 * walk, dt);
         jig.nod.step(fwd * 0.004 + (bounce - 0.5) * 0.08 * walk, dt);
         jig.bob.step(fwd * 0.012 + (bounce - 0.5) * 0.5 * walk, dt); jig.sway.step(-sideways * 0.012 + step * 0.25 * walk + turn * 0.4, dt);
-        jig.flap.step(air * 1.3 + Math.max(0, -s.vy) * 0.05, dt);
+        jig.flap.step(air * 1.3 + Math.max(0, -s.vy) * 0.05, dt); jig.gulp.step(0, dt);
       }
-      const squash = Math.max(-0.3, Math.min(0.26, jig.up.x)), fat = 1 / Math.sqrt(1 + squash), tall = 1 - 0.42 * crouch;
+      const squash = Math.max(-0.3, Math.min(0.26, jig.up.x)), fat = 1 / Math.sqrt(1 + squash * (1 - crouch));
 
       root.position.set(s.x, s.y, s.z);
       root.rotation.y = heading;
-      body.scale.set((1 + 0.12 * crouch) * fat, tall * (1 + squash), (1 + 0.12 * crouch) * fat);
+      body.scale.set(fat, 1 + squash * (1 - crouch * 0.6), fat);
       // Waddles: the whole suit rocks from foot to foot. Sliding, it goes over on its back.
-      body.position.set(-step * 0.03 * walk, bounce * 0.06 * walk + slide * 0.2 + down * 0.42, slide * 0.35);
-      body.rotation.set(slide * 1.1 + down * 1.5 - (ahead / PLAYER.maxSpeed) * 0.28 * (1 - slide) - push * 0.16 - climb * 0.3 + jig.fwd.x * 0.5, 0, step * 0.12 * walk - (across / PLAYER.maxSpeed) * 0.3 + jig.side.x * 0.4 + slide * 0.1);
-      torso.rotation.set(jig.fwd.x * 0.3, step * 0.09 * walk, jig.side.x * 0.4);
-      head.position.set(0, HEAD + breath * 0.006 - Math.abs(jig.nod.x) * 0.03, 0);
-      head.rotation.set(s.pitch * 0.55 * (1 - down) + jig.nod.x * 0.5 - slide * 0.7, Math.max(-0.9, Math.min(0.9, turn)) + dart[0] * 0.15, Math.sin(time * 1.3) * 0.04 - jig.side.x * 0.5 - step * 0.06 * walk, 'YXZ');
-      antenna.rotation.set(jig.bob.x, 0, jig.sway.x + Math.sin(time * 5) * 0.05);
-      if (blades) { spin += dt * (4 + speed * 5 + air * 25); blades.rotation.y = spin; }
+      const lying = Math.min(1, down * 1.15), lean = (ahead / PLAYER.maxSpeed) * (0.2 + 0.16 * run) * (1 - slide) * (1 - crouch * 0.6);
+      body.position.set(-step * 0.035 * pace * fz, bounce * (0.05 + 0.05 * run) * walk * (1 - crouch * 0.7) + slide * 0.24 + lying * 0.5 + Math.abs(Math.sin(lying * Math.PI)) * 0.12, slide * 0.1 - lying * 0.7);
+      body.rotation.set(
+        slide * 1.12 + lying * 1.5 - lean - push * 0.2 - climb * (0.25 + 0.5 * Math.sin(Math.min(1, s.climb) * Math.PI)) * (1 - vault * 0.4) + carry * 0.1 * (1 - crouch) + jig.fwd.x * 0.5,
+        slide * 0.12 * Math.sin(time * 7),
+        step * (0.11 + 0.04 * run) * pace * (1 - crouch * 0.4) - (across / PLAYER.maxSpeed) * 0.26 + jig.side.x * 0.4 + slide * 0.12 + vault * 0.35 + lying * 0.12);
 
-      // Eyes: dart about, blink, go wide when it matters, and turn into two lines when out cold.
-      blink -= dt; nextDart -= dt;
-      if (blink < 0) { blink = 1.6 + Math.random() * 3.5; shut = 1; }
-      shut = Math.max(0, shut - dt * 7);
-      if (nextDart < 0) { nextDart = 0.5 + Math.random() * 2.2; dart = Math.random() < 0.5 ? [0, 0] : [(Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2]; }
-      const open = Math.max(0.07, 1 - Math.max(s.down ? 0.95 : 0, Math.sin(Math.min(1, shut) * Math.PI))) * (1 + scared * 0.35);
-      eyes.forEach((e, i) => { e.position.x = (i ? 1 : -1) * 0.088 + dart[0] * 0.014; e.position.y = 0.012 + dart[1] * 0.008; e.scale.set(0.031 * (1 + scared * 0.15), 0.036 * open, 0.03); });
+      // The slurp. A hard landing pushes it in a little too.
+      suck.value = Math.min(1, crouch + Math.max(0, -squash - 0.06) * 1.1 + climb * 0.12);
+      const drop = 0.955 * suck.value;
+      torso.position.set(0, -drop + crouch * bounce * 0.025 * walk, 0);
+      torso.rotation.set(jig.fwd.x * 0.3 * (1 - crouch), step * 0.12 * pace * fz * (1 - crouch * 0.5), jig.side.x * 0.4);
+      const puff = 1 + Math.max(-0.12, jig.gulp.x);
+      head.position.set(0, HEAD + breath * 0.006 - Math.abs(jig.nod.x) * 0.03, 0);
+      head.scale.set(puff, 1 / Math.sqrt(puff), puff);
+      const glance = idle > 3 && idle < 25 ? Math.sin(time * 0.55) * Math.max(0, Math.sin(time * 0.21)) * 0.6 : 0, doze = idle > 25 ? 0.32 + breath * 0.05 : 0;
+      head.rotation.set(s.pitch * (0.55 - crouch * 0.25) * (1 - down) + jig.nod.x * 0.5 - slide * 0.75 - doze + lean * 0.6 - lying * 0.55, Math.max(-0.9, Math.min(0.9, turn)) + glance + dizzy * 0.2 * Math.sin(time * 9), Math.sin(time * 1.3) * 0.04 - jig.side.x * 0.5 - step * 0.07 * pace + dizzy * 0.14 * Math.cos(time * 9) + lying * 0.3, 'YXZ');
+      antenna.rotation.set(jig.bob.x, 0, jig.sway.x + Math.sin(time * 5) * 0.05);
+      if (blades) { spin = (spin + dt * (4 + speed * 5 + air * 25)) % (Math.PI * 200); blades.rotation.y = spin; }
 
       // Right arm: the zapper, low by default, up when it works. Left arm: along for the ride.
-      const free = 1 - Math.max(climb, slide * 0.7, push), sy = SHOULDER + squash * 0.1;
-      armR.position.set(0.35, sy, -0.02); armL.position.set(-0.35, sy, -0.02);
-      armR.rotation.set((0.2 + hold * (0.4 + s.pitch * 0.6)) * free + climb * 2.6 + push * 1.15 - slide * 0.4 - step * 0.35 * walk * (1 - hold), 0, 0.42 - hold * 0.12 + jig.flap.x * 0.35 * free + slide * 0.6 - push * 0.3, 'YXZ');
-      foreR.rotation.set((0.7 + hold * (0.17 + s.pitch * 0.4)) * (1 - climb) + 0.1 - push * 0.4, 0, -0.18 - hold * 0.1);
-      armL.rotation.set(-step * 1.05 * walk * free + climb * 2.8 + push * 1.15 + slide * 0.4 + beam * 0.25, 0, -0.42 - Math.abs(jig.flap.x) * 0.9 * free - slide * 0.9 + push * 0.3);
-      foreL.rotation.set(0.3 + walk * 0.55 * free + push * 0.1, 0, 0.18);
+      // Tucked in, only the hands stick out from under the helmet.
+      const free = (1 - Math.max(climb, slide * 0.7, push, down)) * (1 - crouch), sy = SHOULDER + squash * 0.1 - (SHOULDER - 0.3) * crouch, sx = 0.35 - 0.07 * crouch;
+      const pull = climb * (1 - vault), reach = 2.7 - 2.3 * Math.min(1, s.climb * 1.25), wind = Math.sin(time * 17) * fall;
+      armR.position.set(sx, sy, -0.02 - crouch * 0.1); armL.position.set(-sx, sy, -0.02 - crouch * 0.1);
+      const tuck = 1 - 0.42 * crouch; armR.scale.setScalar(tuck); armL.scale.setScalar(tuck);
+      armR.rotation.set((0.2 + hold * (0.4 + s.pitch * 0.6)) * free - step * 0.4 * walk * fz * (1 - hold) * free - run * 0.5 * free * (1 - hold) + pull * reach + vault * 0.6 + push * 1.15 + slide * 0.7 + crouch * (0.95 + step * 0.25 * walk) + lying * 0.5 + wind * 0.8, 0,
+        0.42 - hold * 0.12 + jig.flap.x * (0.5 + fall * 0.9) * free + slide * 1.3 - push * 0.3 + crouch * 0.25 + lying * 1.1 - pull * 0.35, 'YXZ');
+      foreR.rotation.set((0.7 + hold * (0.17 + s.pitch * 0.4)) * (1 - climb) * (1 - lying) + 0.1 - push * 0.4 - crouch * 0.1, 0, -0.18 - hold * 0.1);
+      armL.rotation.set(step * 1.0 * walk * fz * free - run * 0.5 * free + pull * reach + vault * 0.35 + push * 1.15 + slide * 0.7 + carry * 1.05 * free + crouch * (0.95 - step * 0.25 * walk) + lying * 0.2 - wind * 0.8, 0,
+        -0.42 - Math.abs(jig.flap.x) * (0.9 + fall * 0.5) * free - slide * 1.3 + push * 0.3 - crouch * 0.25 - vault * 0.35 - lying * 1.3 + pull * 0.35 + carry * 0.3 * free, 'YXZ');
+      foreL.rotation.set((0.3 + walk * 0.6 + run * 0.4) * free + push * 0.1 + carry * 0.35 * free + crouch * 0.4, 0, 0.18);
       gun.visible = !bare && push < 0.5 && climb < 0.5;
 
-      const kick = climb * Math.sin(s.climb * 14) * 0.9;
-      legR.rotation.set(step * 1.0 * walk + slide * 0.35 + air * 0.7 + kick + down * 0.25, 0, 0.05 + slide * 0.2);
-      legL.rotation.set(-step * 1.0 * walk + slide * 0.05 - air * 0.5 - kick + down * 0.15, 0, -0.05 - slide * 0.3);
-      lens.visible = !!s.light;
-      tag?.position.set(0, 2.02 * (tall * (1 - slide * 0.35) * (1 - down * 0.4)) + 0.05, 0);
+      // Feet: swing the way it is going, lift on the way forward, stay flat on the way back.
+      for (const { g, thigh, side } of legs) {
+        const phase = side * step, up = Math.max(0, side * swing) * pace, amp = (0.8 + 0.3 * run) * (1 - crouch * 0.35) * pace;
+        const kick = climb * Math.sin(s.climb * 15 + side) * 0.8 * (1 - vault);
+        g.position.set(side * (0.165 - crouch * 0.01), HIP + up * (0.07 + 0.05 * run) * (1 - crouch * 0.4) + air * 0.1 - lying * 0.02, -crouch * 0.03);
+        g.rotation.set(phase * amp * fz + slide * (side > 0 ? 0.4 : 0.1) + air * (side > 0 ? 0.8 : -0.35) * (1 - fall * 0.5) + kick + vault * 0.9 + lying * (side > 0 ? 0.35 : 0.1) + wind * side * 0.3, -side * 0.12, phase * amp * 0.7 * -fx * side * side + side * (0.05 + slide * 0.25 + lying * 0.3) + vault * 0.5);
+        thigh.scale.setScalar(Math.max(0.01, 1 - suck.value * 1.05));
+      }
+      headHigh = (HEAD - drop) * (1 - slide * 0.5) * (1 - down * 0.7);
+      tag?.position.set(0, headHigh + 0.62 + down * 0.45, 0);
       root.updateMatrixWorld();
       gun.localToWorld(this.tip.set(0, 0, -0.33));
     },
-    dispose() { root.removeFromParent(); for (const m of [material, glass, pale, pink, glow]) m.dispose(); lens.geometry.dispose(); tag?.material.map.dispose(); tag?.material.dispose(); },
+    dispose() { root.removeFromParent(); face.dispose(); for (const m of [material, body3.m, body3.depth, body3.distance, pink, glow]) m.dispose(); tag?.material.map.dispose(); tag?.material.dispose(); },
   };
 }

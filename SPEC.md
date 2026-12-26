@@ -37,6 +37,7 @@ beating a monster and trapping it.
 
 ## Movement (numbers in `shared/constants/game.js`, measured by `npm run bench`)
 - Walk 4.2 m/s, sprint 6.6 m/s, full speed in a tenth of a second. Jump clears 1 m.
+- **The lamp is always on** (David), except inside a locker. There is no key for it.
 - **Crouch (C):** 0.7 m tall, fits in any gap of 0.8 m. You can't stand up under something.
 - **Slide (C while sprinting):** a burst to about 9 m/s that fades over 7 to 8 m, longer
   downhill. Jump out of it and keep the speed.
@@ -57,8 +58,8 @@ beating a monster and trapping it.
 ## Look
 - Gritty "friendslop": near-dark, murky colour, scratchy surfaces, film grain. **The lamp
   on your suit is the main light.** Your hands hold the zapper, never a torch.
-- **The character:** a round hazmat suit with a dark glass visor, two white eyes and a bobbing pink
-  antenna. **No human head, ever** (David). Suit colour and hat are chosen in the locker.
+- **The character:** a round, plain hazmat suit with two air bottles and a bobbing pink antenna. The front of
+  the helmet is a pixel display whose face reacts like a virtual pet. To crouch he sucks his body into the helmet. **No human head, ever** (David). Suit colour and hat are chosen in the locker.
 - **Nothing on screen may make it hard to see** (David): no static, wobble or blur. Danger only
   darkens and reddens the edges.
 - **Screens:** the game itself uses big slanted lettering straight on the picture; menus and stations
