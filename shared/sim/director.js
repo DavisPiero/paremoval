@@ -18,11 +18,22 @@ export class Director {
 
   // Somewhere for a monster to wander to. Far from people while they are keeping away.
   pick() {
+    const bait = this.bait();
+    if (bait) return bait;
     const { job } = this, prey = this.prey();
     if (!prey.length || (this.calm <= 0 && this.relief <= 0)) return job.somewhere();
     let best = null, most = -1;
     for (let i = 0; i < 9; i++) { const c = job.somewhere(), d = Math.min(...prey.map((p) => Math.hypot(c[0] - p.pos.x, c[1] - p.pos.z))); if (d > most) { most = d; best = c; } }
     return best;
+  }
+  // A set trap one of them might wander to: loot beside it is bait, and smells much further.
+  bait() {
+    const { job } = this, m = job.asking;
+    if (!m || job.rng() > HUNT.baitEvery) return null;
+    const near = job.view.traps.filter((t) => t.state === 'set' && Math.hypot(t.x - m.x, t.z - m.z) < (job.baited(t) ? HUNT.baitSmell : HUNT.baitSmell / 4));
+    if (!near.length) return null;
+    const t = near[Math.floor(job.rng() * near.length)];
+    return [t.x, t.z];
   }
   // An open spot about this far from a point.
   around(x, z, least, most) {

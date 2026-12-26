@@ -4,7 +4,7 @@
 //
 // A trip: headquarters -> van -> building (the elevator goes down, opens, and later goes up
 // again) -> van -> headquarters.
-import { BEAM, CART, JOB, MATE, PLAYER, RIDE, THROW, TICK_DT } from '../constants/game.js';
+import { BEAM, CART, HUNT, JOB, MATE, PLAYER, RIDE, THROW, TICK_DT } from '../constants/game.js';
 import { GOODS, HATS, LOOT, MONSTER_IDS, SHOP, SUITS, ownedOf, priceOf } from '../constants/goods.js';
 import { generateLevel } from '../levels/generate.js';
 import { HQ } from '../levels/hq.js';
@@ -16,7 +16,7 @@ import { grabCart, overCart, slotAt } from './cart.js';
 import { Director } from './director.js';
 import { clearLine, eyeOf, findTarget, gazeOf, haul, heldBy, inLift } from './interact.js';
 import { seededRandom } from './math.js';
-import { Monster, WalkGrid, stepMonster, zap } from './monsters.js';
+import { Monster, WalkGrid, stepMonster, stun, zap } from './monsters.js';
 import { fits } from './player-move.js';
 import { Sim } from './sim.js';
 
@@ -76,7 +76,7 @@ export class Job {
     const { view } = this, old = this.sim;
     view.no++;
     view.stage = { kind: stage.kind, site: stage.site, seed: stage.seed, danger: stage.danger || 1, quota: stage.quota };
-    view.items = []; view.traps = []; view.hiding = []; view.site = null; view.cart = null;
+    view.items = []; view.traps = []; view.alarm = null; view.hiding = []; view.site = null; view.cart = null;
     view.ride = stage.kind === 'van' ? { left: this.time(stage.home ? RIDE.home : RIDE.van), home: !!stage.home, ready: [] } : null;
     this.next = stage.next;
     this.monsters = []; this.grid = null; this.mood = null; this.bodies.clear();
@@ -94,7 +94,7 @@ export class Job {
     const p = this.sim.addPlayer(id, [x + u, y, z + v]);
     if (was) { p.lastSeq = was.lastSeq; }
     p.health = this.healthMost(); p.battery = this.batteryMost();
-    if (this.view.crew[id]) this.view.crew[id].cans = JOB.catalysts + this.view.up.catalyst;
+    if (this.view.crew[id]) this.view.crew[id].traps = JOB.traps + this.view.up.catalyst;
     this.pace(id);
     return p;
   }
@@ -166,7 +166,7 @@ export class Job {
     if (p.push) p.push.load = items.reduce((n, i) => n + (i.slot >= 0 ? GOODS[i.kind].weight : 0), 0);
   }
   paceAll() { for (const id of this.sim.players.keys()) this.pace(id); }
-  addPlayer(id, outfit) { this.view.crew[id] = { outfit: cleanOutfit(outfit), cans: 0 }; this.touch(); return this.seat(id); }
+  addPlayer(id, outfit) { this.view.crew[id] = { outfit: cleanOutfit(outfit), traps: 0 }; this.touch(); return this.seat(id); }
   removePlayer(id) {
     const p = this.sim.players.get(id);
     if (!p) return;
@@ -202,6 +202,7 @@ export class Job {
     if (p.out > 0) return;
     if (input.heal && view.kits > 0 && p.health < this.healthMost() && view.stage.kind === 'site') { view.kits--; p.health = Math.min(this.healthMost(), p.health + JOB.kitHeals); this.touch(); }
     if (p.toss && (held || p.carries)) this.letGo(id, p.toss);
+    if (input.set) this.set(id, p);
     if (input.use) this.use(id, p);
   }
 
@@ -226,6 +227,7 @@ export class Job {
     const [what, arg] = t.id.split(':');
     if (what === 'open' || what === 'wriggle') return; // screens do that; Space does that
     if (what === 'trap') return this.trap(id, p, Number(arg));
+    if (what === 'lift') { view.traps = view.traps.filter((o) => o.id !== Number(arg)); view.crew[id].traps++; return this.touch(); }
     if (what === 'ready') { view.ride.ready.push(id); return this.touch(); }
     if (what === 'unhide') {
       // Bursting out while something is reaching for you knocks it over backwards.
@@ -270,21 +272,63 @@ export class Job {
     return [...this.sim.players].filter(([k]) => k !== id).map(([k, p]) => ({ id: k, ...p.pos, free: p.hide < 0 && !(p.out > 0) && !p.push && !p.carries && !p.carriedBy && p.mode !== 'climb' }));
   }
 
-  // E at a stunned monster: one of your catalysts lands beside it and starts to pull.
+  // ---- Traps: view.traps, [{ id, x, y, z, yaw, by, state, who }] ----
+  //   set     lies open on the floor, waiting. E picks it up again.
+  //   sprung  a monster that was still on its feet walked in: it is stunned, and this trap is spent
+  //   catch   closing on a stunned monster (who): it folds up into a catalyst with the thing inside
+
+  addTrap(t) { this.traps = (this.traps || 0) + 1; this.view.traps.push({ id: this.traps, y: 0, yaw: 0, who: 0, ...t }); this.touch(); }
+  // T: one of yours goes down on whatever is in front of you.
+  set(id, p) {
+    const { view, sim } = this, me = view.crew[id], { R } = sim;
+    if (view.stage.kind !== 'site' || p.hide >= 0 || p.carriedBy || p.mode === 'climb') return;
+    const down = this.monsters.find((m) => m.state === 'dazed' && Math.hypot(m.x - p.pos.x, m.z - p.pos.z) < JOB.trapReach);
+    if (!me.traps) return this.say('No traps left. Pick one up.');
+    if (down) return this.trap(id, p, down.id);
+    const eye = eyeOf(p), dx = -Math.sin(p.yaw), dz = -Math.cos(p.yaw);
+    for (let far = JOB.trapReachSet; far > 0.2; far -= 0.2) { // nearer, if something is in the way
+      const x = p.pos.x + dx * far, z = p.pos.z + dz * far, hit = sim.world.castRay(new R.Ray({ x, y: eye.y, z }, { x: 0, y: -1, z: 0 }), 4, true, R.QueryFilterFlags.ONLY_FIXED);
+      if (!hit || !hit.timeOfImpact) continue;
+      const y = eye.y - hit.timeOfImpact;
+      if (y > p.pos.y + 0.6 || !clearLine(sim, eye, { x, y: y + 0.12, z }) || view.traps.some((t) => Math.hypot(t.x - x, t.z - z) < 0.5)) continue;
+      me.traps--;
+      return this.addTrap({ x, y, z, yaw: p.yaw, by: id, state: 'set' });
+    }
+    this.say('No room for a trap here.');
+  }
+  // Is there loot lying by it?
+  baited(t) { return this.view.items.some((i) => !i.by && i.slot < 0 && i.value > 0 && Math.hypot(i.x - t.x, i.z - t.z) < HUNT.baitNear); }
+  // E at a stunned monster: one of your traps lands beside it and starts to pull.
   trap(id, p, which) {
-    const { view } = this, me = view.crew[id], m = this.monsters.find((o) => o.id === which);
-    me.cans--;
+    const { view } = this, m = this.monsters.find((o) => o.id === which);
+    view.crew[id].traps--;
     const cell = this.grid.near(m.x, m.z), [x, z] = cell < 0 ? [p.pos.x, p.pos.z] : this.grid.at(cell); // a ghost may lie in a wall
+    this.addTrap({ x, z, by: id, state: 'catch', who: m.id });
     m.be('trapped');
-    view.traps.push({ id: m.id, x, z, by: id });
-    this.touch();
+  }
+  // Does a set trap have something in it?
+  stepTraps() {
+    const { view } = this;
+    for (const t of view.traps) {
+      if (t.state === 'sprung' && !this.monsters.some((m) => m.id === t.who && m.snared && m.state === 'dazed')) { view.traps = view.traps.filter((o) => o !== t); this.touch(); continue; }
+      if (t.state !== 'set') continue;
+      const m = this.monsters.find((o) => o.state !== 'trapped' && !o.snared && Math.abs(o.y - t.y) < 1 && Math.hypot(o.x - t.x, o.z - t.z) < JOB.trapBite + (o.is.heavy || o.is.shy ? 0.2 : 0));
+      if (!m) continue;
+      t.who = m.id;
+      if (m.state === 'dazed') { t.state = 'catch'; m.be('trapped'); } else { // on its feet: stunned, and everybody hears about it
+        t.state = 'sprung'; stun(m, true); m.x = t.x; m.z = t.z;
+        view.alarm = { n: (view.alarm?.n || 0) + 1, x: t.x, y: t.y, z: t.z, who: m.id };
+        this.say(`Trap sprung! ${m.is.name} is stunned. Get another trap on it.`);
+      }
+      this.touch();
+    }
   }
   // The lid slams: now it is something to carry.
   trapped(m) {
-    const { view } = this, { x, z } = view.traps.find((t) => t.id === m.id);
-    view.traps = view.traps.filter((t) => t.id !== m.id);
+    const { view } = this, { x, y, z } = view.traps.find((t) => t.who === m.id && t.state === 'catch');
+    view.traps = view.traps.filter((t) => t.who !== m.id);
     this.monsters = this.monsters.filter((o) => o !== m);
-    view.items.push({ id: Math.max(0, ...view.items.map((i) => i.id)) + 1, kind: 'caught', name: `${m.is.name}, trapped`, x, y: 0, z, by: 0, slot: -1, value: Math.round((m.is.value * DANGER[view.stage.danger - 1]) / 10) * 10 });
+    view.items.push({ id: Math.max(0, ...view.items.map((i) => i.id)) + 1, kind: 'caught', name: `${m.is.name}, trapped`, x, y, z, by: 0, slot: -1, value: Math.round((m.is.value * DANGER[view.stage.danger - 1]) / 10) * 10 });
     this.say(`Got it. ${m.is.name} is in the can.`);
   }
 
@@ -418,6 +462,7 @@ export class Job {
     if (view.site) this.stepLift();
     if (view.no !== no || !this.mood) return;
     if (view.site.lift.phase !== 'down') this.mood.step();
+    if (view.traps.length) this.stepTraps();
     for (const m of [...this.monsters]) { stepMonster(m, this); if (m.state === 'trapped' && m.time > JOB.trapTime) this.trapped(m); }
   }
 

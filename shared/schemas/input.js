@@ -4,7 +4,7 @@ import { LOOK } from '../constants/game.js';
 
 export function emptyInput() {
   return { seq: 0, forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false,
-    hold: false, use: false, throw: false, fire: false, heal: false };
+    hold: false, use: false, throw: false, fire: false, heal: false, set: false };
 }
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -31,5 +31,6 @@ export function sanitizeInput(raw) {
     throw: r.throw === true, // Q held down: winds up, and throws when you let go
     fire: r.fire === true,   // left mouse button held
     heal: r.heal === true,   // pressed this tick: H, use a first aid kit
+    set: r.set === true,     // pressed this tick: T, set a trap
   };
 }

@@ -2,7 +2,7 @@
 // (shared/schemas/input.js). Nothing else in the game reads the keyboard.
 import { LOOK } from '../../../shared/constants/game.js';
 
-const ONCE = ['jump', 'use', 'throw', 'heal']; // count once per press
+const ONCE = ['jump', 'use', 'throw', 'heal', 'set']; // count once per press
 const BINDS = {
   forward: ['KeyW', 'ArrowUp'],
   back: ['KeyS', 'ArrowDown'],
@@ -14,6 +14,7 @@ const BINDS = {
   use: ['KeyE'],
   throw: ['KeyQ'],
   heal: ['KeyH'],
+  set: ['KeyT'],
 };
 
 export class Input {
@@ -72,6 +73,7 @@ export class Input {
       use: !!this.queued.use,
       throw: !!this.queued.throw || this.held('throw'), // a quick tap still counts as one step
       heal: !!this.queued.heal,
+      set: !!this.queued.set,
       fire: this.active && this.firing,
     };
     this.forget();

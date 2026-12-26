@@ -66,7 +66,7 @@ export function createHud() {
       put('hud-strikes', s?.strikes ? `Knock-outs ${s.strikes} of ${JOB.strikes}` : '');
       put('hud-crew', crew.length > 1 ? crew.map((c) => (c.here ? c.name : `${c.name} (lost)`)).join('\n') : '');
 
-      const cans = view.crew[me]?.cans ?? 0, mine = view.items.find((i) => i.by === me);
+      const cans = view.crew[me]?.traps ?? 0, mine = view.items.find((i) => i.by === me);
       show('slots', !!s && !out);
       put('slot-cans', String(cans)); put('slot-kits', String(view.kits));
       flag('slot-can', 'none', !cans); flag('slot-kit', 'none', !view.kits); flag('slot-kit', 'want', view.kits > 0 && cur.health < healthMost * 0.6); flag('slot-gun', 'live', !!cur.zapping);

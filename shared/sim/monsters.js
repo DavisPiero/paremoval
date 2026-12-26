@@ -139,7 +139,7 @@ export function stepMonster(m, job) {
   m.zapped = Math.max(0, m.zapped - dt);
   if (m.state === 'trapped') return; // on its way into the can (job.js)
   if (m.state === 'dazed') {
-    if (m.time > JOB.dazeTime) { m.strength = m.most * 0.5; m.be('roam'); }
+    if (m.time > (m.snared ? JOB.snareTime : JOB.dazeTime)) { m.strength = m.most * 0.5; m.snared = false; m.be('roam'); }
     return;
   }
   if (m.zapped && calm) mood.wake();
@@ -256,7 +256,7 @@ export function stepMonster(m, job) {
   } else { // roam
     if (m.rest > 0) m.rest -= dt;
     else {
-      if (!m.goal) { m.goal = mood.pick(); m.field = null; m.curious = false; }
+      if (!m.goal) { job.asking = m; m.goal = mood.pick(); job.asking = null; m.field = null; m.curious = false; }
       goal = m.goal; speed = is.walk * (m.curious ? 1.8 : 1);
       if (Math.hypot(goal[0] - m.x, goal[1] - m.z) < 0.9 || m.time > 25) {
         if (m.curious) startSearch(m, job, m.x, m.z);
@@ -303,6 +303,10 @@ export function stepMonster(m, job) {
   pushLeaves(sim.leaves, b, fx, fz, () => {}); // doors never stop it, only slow the reveal
 }
 
+// Down it goes. snared: by a trap it walked into, which holds longer but is not a real stun:
+// the trap that did it is spent.
+export function stun(m, snared = false) { m.be('dazed'); m.snared = snared; m.speed = 0; m.target = null; m.sees = false; m.y = 0; }
+
 // A player's zapper: wears down the first monster in the beam. Returns true if it bites.
 export function zap(p, monsters, sim) {
   const eye = eyeOf(p), g = gazeOf(p);
@@ -320,6 +324,6 @@ export function zap(p, monsters, sim) {
   if (!best) return false;
   best.strength -= JOB.zapPower * TICK_DT;
   best.zapped = 0.25;
-  if (best.strength <= 0) { best.strength = 0; best.be('dazed'); best.speed = 0; best.target = null; best.sees = false; best.y = 0; }
+  if (best.strength <= 0) { best.strength = 0; stun(best); }
   return true;
 }
