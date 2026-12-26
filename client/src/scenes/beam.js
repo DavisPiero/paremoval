@@ -1,4 +1,4 @@
-// The beam that carries things: a soft green rope of light from the zapper to what it holds,
+// The beam that carries things: a soft orange rope of light from the weapon in your hand to what it holds,
 // bending as the thing lags behind. Pulses run back along it.
 import * as THREE from 'three';
 
@@ -24,7 +24,7 @@ export function createBeam(scene) {
       void main() {
         float d = abs(vUv.y - 0.5) * 2.0, core = smoothstep(0.42, 0.0, d), halo = pow(max(0.0, 1.0 - d), 2.0);
         float pulse = 0.65 + 0.35 * sin(vUv.x * 22.0 + uTime * 16.0), fade = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
-        vec3 c = mix(vec3(0.25, 1.0, 0.45), vec3(1.0, 0.75, 0.2), uStrain);
+        vec3 c = mix(vec3(1.0, 0.52, 0.14), vec3(1.0, 0.12, 0.05), uStrain);
         gl_FragColor = vec4(c * (core * 1.5 * pulse + halo * 0.35), min(1.0, core * 0.9 + halo * 0.35)) * fade;
       }`,
   });

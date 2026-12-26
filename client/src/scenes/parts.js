@@ -54,3 +54,22 @@ export function rounded(w, h, d, r = 0.03) {
   }
   return g;
 }
+
+// A side view cut out of a slab, edges rounded off and worn bare. pts: [forward, up] in metres;
+// w: how thick. The way to get a strong outline for few polygons.
+export function profile(color, pts, w, { bevel = 0.006, x = 0, worn = 0.4, holes = [] } = {}) {
+  const shape = new THREE.Shape(pts.map(([a, b]) => new THREE.Vector2(a, b)));
+  for (const h of holes) shape.holes.push(new THREE.Path(h.map(([a, b]) => new THREE.Vector2(a, b))));
+  const b = Math.min(bevel, w / 2 - 0.001), g = new THREE.ExtrudeGeometry(shape, { depth: w - b * 2, bevelEnabled: true, bevelSize: b, bevelOffset: -b, bevelThickness: b, bevelSegments: 1, curveSegments: 6 });
+  g.rotateY(Math.PI / 2); g.translate(x - w / 2 + b, 0, 0);
+  return wear(smooth(g, color), worn);
+}
+// Rubs the paint off the edges: wherever a face looks neither up, along nor across.
+export function wear(g, much = 0.4) {
+  const n = g.attributes.normal, c = g.attributes.color;
+  for (let i = 0; i < n.count; i++) {
+    const k = Math.max(0, Math.min(1, (Math.abs(Math.abs(n.getX(i)) - 0.7) < 0.3 ? 1 : 0))) * much;
+    c.setXYZ(i, c.getX(i) + (0.62 - c.getX(i)) * k, c.getY(i) + (0.6 - c.getY(i)) * k, c.getZ(i) + (0.56 - c.getZ(i)) * k);
+  }
+  return g;
+}

@@ -7,7 +7,7 @@ const web = await createServer({ configFile: false, root: '.', publicDir: 'clien
 await web.listen();
 const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 try {
-  const page = await browser.newPage({ viewport: { width: 1500, height: 800 } });
+  const page = await browser.newPage({ viewport: { width: 1500, height: 900 } });
   page.on('pageerror', (e) => console.log('ERROR', e.message)); page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log(m.text().slice(0, 600)); });
   if (what === 'moves') await page.setViewportSize({ width: 1440, height: (close || ' '.repeat(14).replaceAll(' ', ',')).split(',').length * 190 });
   await page.goto(`${web.resolvedUrls.local[0]}tools/model.html?what=${what}${close ? `&close&only=${close}` : ''}`);

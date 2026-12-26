@@ -1,15 +1,14 @@
-// Your own hands and the lamp on your suit. The zapper is in your right hand. The left stays
-// out of the way until it is needed: on the cart's handle, or planted on a ledge as you climb.
+// Your own hands and the lamp on your suit. What you hold is in your right hand (the models are in
+// arms.js). The left steadies the big ones, and does the rest: the cart, ledges, tossing traps.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CART, JOB, THROW } from '../../../shared/constants/game.js';
+import { CART, THROW } from '../../../shared/constants/game.js';
 import { COLORS } from '../../../shared/net/protocol.js';
+import { armColor, armMaterials, HOT, makeArm } from './arms.js';
 import { createBeam } from './beam.js';
-import { boltEnd, createBolt } from './bolt.js';
 import { lit } from './gi.js';
 import { rounded, smooth } from './parts.js';
 import { getTextures, torchCookie } from './textures.js';
-import { zapperParts } from './zapper.js';
 
 const BEAM = 70;             // brightness of the spotlight
 const BOUNCE = 4.5;           // light thrown back off whatever the beam hits, per metre of distance or so
@@ -31,6 +30,9 @@ const sleeve = (side) => [
   smooth(tube(0.058, 0.1, 0.6), SLEEVE, [0.19 * side, -0.14, 0.37], [-1.15, 0, 0.5 * side]),
   smooth(new THREE.TorusGeometry(0.062, 0.011, 8, 20), SLEEVE, [0.075 * side, -0.03, 0.155], [0.42, 0.42 * side, 0]),
 ];
+// How hard each one kicks: back (m), up (radians), and what your head feels of it.
+const KICK = { pistol: [0.05, 0.16, 0.006], smg: [0.02, 0.03, 0.003], shotgun: [0.13, 0.34, 0.034], deagle: [0.1, 0.5, 0.024], rifle: [0.03, 0.035, 0.0045], sniper: [0.16, 0.26, 0.045], minigun: [0.018, 0.012, 0.004], staff: [0.05, -0.35, 0.012], nail: [-0.24, -0.3, 0.006], launcher: [0.17, 0.2, 0.04], bone: [0, 0, 0.006], horn: [0, 0, 0.018], mask: [0, 0, 0], borer: [0, 0, 0] };
+const SWING = { bone: 0.44, horn: 0.8 }; // s a swing takes
 const cuff = (side) => smooth(tube(0.058, 0.054, 0.04), CUFF, [0.05 * side, -0.014, 0.115], [-1.15, 0, 0.5 * side]);
 // Back of the hand up: a fat mitt over a handle, fingers curling round, thumb along the top.
 const fist = (side) => [
@@ -39,6 +41,13 @@ const fist = (side) => [
   smooth(finger(0.019, 0.05), GLOVE, [0.012 * side, 0.043, -0.03], [Math.PI / 2 + 0.12, 0, 0.12 * side]),
   ...[-0.012, 0.024, 0.06, 0.093].map((z, i) => smooth(finger(0.0205 - i * 0.001, 0.045), GLOVE, [-0.03 * side, 0.004 - i * 0.002, z], [0, 0, -0.5 * side])),
   cuff(side),
+];
+
+// The same hand closed round something upright: a pistol grip, a staff, a club.
+const clasp = () => [
+  smooth(ball(0.052), GLOVE, [0.018, -0.03, 0.036], [0.15, 0, -0.1], [0.92, 1.12, 0.92]), smooth(ball(0.036), GLOVE, [0.028, -0.068, 0.034], [0, 0, 0], [0.95, 1, 1.05]),
+  ...[-0.012, -0.0355, -0.059, -0.082].flatMap((y, i) => { const r = 0.0375 - i * 0.0012; return [smooth(new THREE.TorusGeometry(r, 0.0142 - i * 0.0006, 7, 16, 3.5), GLOVE, [0.002, y, 0.004 + i * 0.003], [Math.PI / 2, 0, -3.75]), smooth(ball(0.0148 - i * 0.0006), GLOVE, [0.002 + Math.cos(3.75) * r, y, 0.004 + i * 0.003 - Math.sin(3.75) * -r * -1], [0, 0, 0])]; }),
+  smooth(finger(0.0158, 0.04), GLOVE, [-0.031, 0.013, 0.004], [Math.PI / 2 - 0.12, 0, -0.1]), smooth(ball(0.02), GLOVE, [-0.012, 0.006, 0.04], [0, 0, 0], [1.3, 0.9, 1]),
 ];
 
 // A free arm: palm down, fingers that bend in two places, a wrist, an elbow and a shoulder.
@@ -77,15 +86,16 @@ export function createHands(scene, camera, preset) {
   scene.add(spot, spot.target, bounce);
 
   const fill = { value: 0 }; // what spills from your own lamp onto your sleeves
-  const make = () => lit(new THREE.MeshStandardMaterial({ color: 0xe8e8e8, vertexColors: true, map: getTextures(preset).leather, normalMap: getTextures(preset).bumps('leather'), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.62, metalness: 0.05 }), 'hands', (shader) => {
+  const own = (shader) => {
     shader.uniforms.uFill = fill;
-  // The beam starts at the player's side, behind the zapper, so it has to
-  // ignore spotlights or it would be lit by its own beam.
+    // The beam starts at the player's side, behind what you hold, so it has to
+    // ignore spotlights or it would be lit by its own beam.
     shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>',
       `${THREE.ShaderChunk.lights_fragment_begin.replace('NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', 'NUM_SPOT_LIGHTS > 0 ) && 0')}
       irradiance += vec3( 1.0, 0.88, 0.72 ) * uFill * ( 0.25 + max( 0.0, dot( geometryNormal, normalize( vec3( -0.5, 0.75, 0.6 ) ) ) ) );`)
       .replace('#include <common>', '#include <common>\nuniform float uFill;');
-  });
+  };
+  const make = () => lit(new THREE.MeshStandardMaterial({ color: 0xe8e8e8, vertexColors: true, map: getTextures(preset).leather, normalMap: getTextures(preset).bumps('leather'), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.62, metalness: 0.05 }), 'hands', own);
   const material = make(), suit = make();
   // Drawn into the nearest sliver of the depth range, so it is always in front of the
   // world and never pokes into a wall, without a second scene or camera.
@@ -96,8 +106,22 @@ export function createHands(scene, camera, preset) {
     mesh.onAfterRender = (r) => r.getContext().depthRange(0, 1);
     return mesh;
   };
-  const arm = (model, cloth) => { const g = new THREE.Group(); g.add(near(new THREE.Mesh(model, material)), near(new THREE.Mesh(cloth, suit))); return g; };
-  const gun = arm(mergeGeometries([...zapperParts(), ...fist(1)]), mergeGeometries(sleeve(1)));
+  // gun: the whole right arm. posed: what tilts with the thing in your hand. body: that thing.
+  const gun = new THREE.Group(), posed = new THREE.Group(), body = new THREE.Group(), cloth = near(new THREE.Mesh(mergeGeometries(sleeve(1)), suit));
+  const fists = { bar: near(new THREE.Mesh(mergeGeometries(fist(1)), material)), grip: near(new THREE.Mesh(mergeGeometries([...clasp(), cuff(1).translate(-0.012, -0.045, -0.012)]), material)) };
+  posed.add(fists.bar, fists.grip, body); gun.add(posed, cloth);
+  const mats = armMaterials(preset, own), armory = {}, NONE = { at: [0, 0, 0], tilt: [0, 0, 0], hand: [0, 0, 0], tip: new THREE.Vector3(0, 0, -0.06), hold: 'bar', update() {} };
+  // Bright spikes at the muzzle for a frame or two. And the battery, on the back of every gun.
+  const star = near(new THREE.Mesh(mergeGeometries([0, 1, 2].map((i) => new THREE.PlaneGeometry(0.05, 0.34).rotateZ((i * Math.PI) / 3)).concat([new THREE.PlaneGeometry(0.05, 0.3).rotateX(Math.PI / 2).translate(0, 0, -0.13), new THREE.PlaneGeometry(0.05, 0.3).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).translate(0, 0, -0.13)])), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
+  const strip = near(new THREE.Mesh(new THREE.BoxGeometry(1, 0.012, 0.004), new THREE.MeshBasicMaterial())); body.add(star, strip); star.visible = strip.visible = false;
+  function take(kind) {
+    if (held_ === kind) return; held_ = kind; for (const a of Object.values(armory)) a.root.visible = false;
+    now = kind ? (armory[kind] ||= makeArm(kind, mats, near)) : NONE; if (now.root) { body.add(now.root); now.root.visible = true; }
+    fists.bar.visible = now.hold === 'bar'; fists.grip.visible = !fists.bar.visible; for (const f of Object.values(fists)) f.position.set(...now.hand);
+    cloth.position.set(now.hand[0], now.hand[1] - (fists.grip.visible ? 0.045 : 0), now.hand[2]); posed.rotation.set(...now.tilt); star.position.copy(now.tip);
+    if (now.gauge) strip.position.set(now.gauge[0], now.gauge[1], now.gauge[2]); strip.visible = !!now.gauge;
+  }
+  let held_ = '', now = NONE, wish = '', draw = 0, flash = 0, back = 0, rise = 0, swing_ = 9, side_ = 1, worn = 0;
   const nearGeo = nearPart(), tipGeo = tipPart(), foreGeo = sleeving(0.053, 0.07), upperGeo = sleeving(0.07, 0.092);
   const freeArm = (side) => {
     const root = new THREE.Group(), hand = new THREE.Group(), knuckles = new THREE.Group(), joints = new THREE.Group(), fore = near(new THREE.Mesh(foreGeo, suit)), upper = near(new THREE.Mesh(upperGeo, suit));
@@ -121,32 +145,32 @@ export function createHands(scene, camera, preset) {
     };
   };
   const UP = new THREE.Vector3(0, 1, 0), right = freeArm(1), left = freeArm(-1), palmR = right.root, palmL = left.root;
-  const spark = near(new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), new THREE.MeshBasicMaterial({ color: 0x9cffb0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
-  spark.position.set(0, 0, -0.335);
-  gun.add(spark);
   group.add(gun);
   scene.add(group, palmR, palmL);
-  const bolt = createBolt(scene), rope = createBeam(scene);
+  const rope = createBeam(scene), muzzle = new THREE.Vector3(); take(null);
 
-  let on = true, level = 1, ready = false, up = 0, gone = 0, color = -1, ledge = null, kick = 0, wound = 0, fling = 0, time = 0, grip = 0;
+  let on = true, level = 1, ready = false, up = 0, gone = 0, color = -1, ledge = null, wound = 0, fling = 0, time = 0, grip = 0;
   const lagged = new THREE.Quaternion(), aim = new THREE.Quaternion();
   const v = new THREE.Vector3(), dir = new THREE.Vector3(), from = new THREE.Vector3(), to = new THREE.Vector3(), flat = new THREE.Quaternion(), tilt = new THREE.Quaternion(), turnBy = new THREE.Euler();
   let reachOut = 2; const tone = new THREE.Color(), warm = new THREE.Color(0xe8d0b0), seen = new THREE.Color(0xe8d0b0);
-  const amber = new THREE.Color(0xffe8c6), green = new THREE.Color(0x70ff50);
+  const amber = new THREE.Color(0xffe8c6), flare = new THREE.Color();
 
   return {
-    group, bounce,
+    group, bounce, muzzle, jolt: 0, // muzzle: where your shots leave, in the world. jolt: what a shot does to your head
+    get kind() { return held_; },
+    // You fired. The gun answers at once.
+    fired(kind) { const k = KICK[kind] || KICK.pistol; back = Math.min(0.2, Math.max(-0.26, back + k[0])); rise += k[1]; this.jolt = Math.min(0.07, this.jolt + k[2]); if (SWING[kind]) { swing_ = 0; side_ = -side_; } else if (kind !== 'nail' && kind !== 'mask') flash = 1; },
     dress(c) { if (c !== color) { color = c; suit.color.setHex(COLORS[c]); } }, // which suit you wear
     get on() { return on; },
-    hide(yes) { group.visible = !yes; if (yes) { bolt.hide(); rope.hide(); palmR.visible = palmL.visible = false; } this.hidden = yes; },
+    hide(yes) { group.visible = !yes; if (yes) { rope.hide(); palmR.visible = palmL.visible = false; } this.hidden = yes; },
     toggle() { on = !on; return on; },
     // Call after the camera has moved. feel = the camera's CameraFeel: hand and head walk in step.
     // ahead: metres to whatever you're looking at. Close up the lamp dims, the way an eye
     // adjusts, so a wall in your face isn't a white blob.
-    // s: your player state. monsters: so the bolt can end on the one it bites.
+    // s: your player state. arm: what is in your hand. full: battery, 0 to 1. work: the drill is busy, 0 to 1.
     // wall: metres to the first solid thing. held: { x, y, z } of what hangs in the beam. cart: its place while you push it.
     // lob: 0 to 1 through tossing a trap with the left hand.
-    update(dt, cam, feel, { ahead = RANGE, s = {}, monsters = [], wall = ahead, held = null, cart = null, lob = 1, paint = null } = {}) {
+    update(dt, cam, feel, { ahead = RANGE, s = {}, wall = ahead, held = null, cart = null, lob = 1, paint = null, arm: kind = null, full = 1, work = 0 } = {}) {
       time += dt;
       glare += (Math.min(1, Math.max(0.1, (ahead / 2.2) ** 1.25)) - glare) * (1 - Math.exp(-14 * dt));
       const eye = cam.position, view = cam.quaternion;
@@ -156,7 +180,7 @@ export function createHands(scene, camera, preset) {
       if (behind > MAX_LAG) lagged.slerp(view, 1 - MAX_LAG / behind);
 
       // The arm swings with the stride, sinks on landing and drops away while you mantle.
-      const w = feel.walk * (1 + feel.run * 0.9), swing = Math.sin(feel.stride), breath = Math.sin(feel.breath), firing = !!s.zapping;
+      const w = feel.walk * (1 + feel.run * 0.9), swing = Math.sin(feel.stride), breath = Math.sin(feel.breath), firing = !!s.zapping, busy = firing || flash > 0.05;
       const sx = swing * 0.011 * w, sy = -Math.abs(Math.cos(feel.stride)) * 0.014 * w + breath * 0.0022 + feel.dip * 0.16 + feel.fall * 0.35;
 
       // The hand stays nearer the view than the lamp does.
@@ -164,20 +188,35 @@ export function createHands(scene, camera, preset) {
       group.position.copy(eye);
       group.quaternion.copy(aim);
       // Up and forward while it works. Out of sight while both hands are on the cart or a ledge.
-      up += ((firing || held ? 1 : 0) - up) * (1 - Math.exp(-(firing ? 22 : 11) * dt));
+      up += ((busy || held ? 1 : 0) - up) * (1 - Math.exp(-(busy ? 22 : 5) * dt));
+      // Changing weapons: down with the one, up with the other.
+      if (kind !== wish) wish = kind; draw += ((wish === held_ ? 0 : 1) - draw) * (1 - Math.exp(-(wish === held_ ? 13 : 30) * dt)); if (wish !== held_ && draw > 0.86) take(wish);
       const oneHand = s.mode === 'climb' && s.vault && feel.side < 0; // a vault on the left hand: the zapper only dips
-      gone += ((oneHand ? 0.3 : s.mode === 'climb' || (cart && !firing) ? 1 : 0) - gone) * (1 - Math.exp(-(s.mode === 'climb' ? 28 : 14) * dt));
-      kick = firing ? Math.random() * 0.012 : 0;
-      gun.position.set(HAND.x + sx - 0.05 * up + feel.slide * 0.03, HAND.y - 0.03 + sy + 0.05 * up - gone * 0.4, HAND.z - 0.04 * up + kick);
+      gone += ((oneHand ? 0.3 : s.mode === 'climb' || (cart && !busy) ? 1 : 0) - gone) * (1 - Math.exp(-(s.mode === 'climb' ? 28 : 14) * dt));
+      gun.position.set(HAND.x + sx - 0.05 * up + feel.slide * 0.03, HAND.y - 0.03 + sy + 0.05 * up - gone * 0.4, HAND.z - 0.04 * up);
       gun.rotation.set(0.24 - 0.14 * up + sy * 1.5 + (held ? Math.sin(time * 9) * 0.006 : 0), 0.2 - 0.06 * up + sx * 1.5, 0.05 + feel.lean * 0.6);
       // Winding up a throw it pulls back and trembles; letting go kicks it forward.
       const wind = held ? (s.wind || 0) / THROW.full : 0;
       if (wound > 0.05 && !wind && !held) fling = 0.35 + wound; wound = wind; fling = Math.max(0, fling - dt * 5);
       gun.position.z += wind * 0.07 - fling * 0.13; gun.position.y += fling * 0.03; gun.rotation.x += wind * 0.16 - fling * 0.3;
       if (wind) { gun.position.x += Math.sin(time * 47) * 0.0025 * wind; gun.position.y += Math.sin(time * 39) * 0.0025 * wind; }
-      gun.visible = gone < 0.95;
-      spark.visible = firing || !!held;
-      spark.scale.setScalar((firing ? 1.6 + Math.random() : 1.3 + Math.sin(time * 16) * 0.25));
+      // The kick, the swing, the mask going up to your face, the shake of a motor.
+      back *= Math.exp(-13 * dt); rise *= Math.exp(-(rise > 0.2 ? 9 : 12) * dt); flash = Math.max(0, flash - dt * (held_ === 'minigun' ? 9 : 14)); this.jolt *= Math.exp(-14 * dt);
+      const [ax, ay, az] = now.at, spin = s.spin || 0, hum = spin * 0.0022 + work * 0.004;
+      gun.position.x += ax + (hum ? (Math.random() - 0.5) * hum : 0); gun.position.y += ay - draw * 0.34 + rise * 0.02 + (hum ? (Math.random() - 0.5) * hum : 0); gun.position.z += az + back;
+      gun.rotation.x += rise - draw * 0.9; gun.rotation.z += rise * 0.12;
+      if (work) { gun.rotation.x -= work * 0.85; gun.position.y += work * 0.05; }
+      if (SWING[held_] && (swing_ += dt / SWING[held_]) < 1) { // back over the shoulder, across, and through
+        const t = swing_, wind = mid(t, 0, 0.2) - mid(t, 0.2, 0.42), hit = mid(t, 0.2, 0.42) * (1 - mid(t, 0.55, 1)), heavy = held_ === 'horn' ? 1 : 0;
+        gun.rotation.x += wind * 0.7 - hit * (1.05 + heavy * 0.25); gun.rotation.y += -wind * 0.35 + hit * (0.75 - heavy * 0.3); gun.rotation.z += (-wind * 0.5 + hit * 0.85) * (heavy ? 0.5 : 1);
+        gun.position.x += wind * 0.06 - hit * 0.2; gun.position.y += wind * 0.12 - hit * (0.02 - heavy * 0.06); gun.position.z += wind * 0.08 - hit * 0.17;
+      }
+      worn += ((s.masked > 0 && held_ === 'mask' ? 1 : 0) - worn) * (1 - Math.exp(-9 * dt));
+      if (worn > 0.01) { gun.position.lerp(v.set(0, -0.215, -0.1), worn); gun.rotation.x *= 1 - worn; gun.rotation.y *= 1 - worn; gun.rotation.z *= 1 - worn; posed.rotation.set(now.tilt[0] * (1 - worn), now.tilt[1] * (1 - worn), now.tilt[2] * (1 - worn)); }
+      gun.visible = gone < 0.95 && worn < 0.86;
+      now.update(dt, Math.max(spin, work), held_ === 'staff' ? 1.1 + Math.sin(time * 5) * 0.15 + flash * 3 + (held ? 0.5 : 0) : 1.15 + flash * 3 + spin * 1.5 + (held ? 0.6 : 0));
+      star.visible = flash > 0.35; if (star.visible) { star.material.color.copy(armColor(held_)).multiplyScalar(0.5 + flash * 0.8); star.rotation.z = Math.random() * 6.28; star.scale.setScalar((SWING[held_] ? 0 : { shotgun: 1.7, sniper: 1.7, deagle: 1.5, launcher: 1.6, smg: 0.7, rifle: 0.8, minigun: 0.9 }[held_] || 1) * (0.7 + Math.random() * 0.4)); }
+      if (strip.visible) { strip.scale.x = Math.max(0.001, now.gauge[3] * full); strip.material.color.copy(HOT).multiplyScalar(full < 0.2 ? 0.2 + (Math.sin(time * 14) > 0 ? 0.5 : 0) : 0.55); }
 
       // Climbing: the leading hand slaps down on the ledge, the other just after it. They stay
       // where they landed while you come up past them, elbows rising, and push off one by one.
@@ -225,9 +264,17 @@ export function createHands(scene, camera, preset) {
         left.hand.rotateX(1.2 - lob * 1.5); left.hand.rotateZ(Math.PI * 0.85); left.bend(cam, lob < 0.5 ? 0.6 : 0.1);
       }
 
-      // Both beams start at the prongs.
+      // The big ones take two hands.
+      if (now.left && !palmL.visible && !this.hidden && gone < 0.5 && gun.visible) {
+        const [lx, ly, lz, how] = now.left, over = how === 'over', { hand } = left;
+        tilt.setFromEuler(gun.rotation); hand.quaternion.copy(aim).multiply(tilt).multiply(flat.setFromEuler(turnBy.set(...(over ? [0.1, -1.25, 0] : how === 'side' ? [0.5, -0.7, -1.75] : [0.15, -0.55, Math.PI - 0.35]), 'YXZ')));
+        hand.position.set(lx + (over ? 0 : how === 'side' ? -0.03 : -0.012), ly + (over ? 0.026 : how === 'side' ? 0 : -0.028), lz).applyQuaternion(tilt).add(gun.position).applyQuaternion(aim).add(eye);
+        left.bend(cam, over ? 0.95 : 0.72);
+      }
+
+      // Where shots leave, and the rope of what you carry.
       dir.set(0, 0, -1).applyQuaternion(view);
-      from.set(0, 0, -0.34).applyEuler(gun.rotation).add(gun.position).applyQuaternion(aim).add(eye);
+      from.copy(now.tip).applyEuler(posed.rotation).applyEuler(gun.rotation).add(gun.position).applyQuaternion(aim).add(eye); muzzle.copy(from);
       if (held && !this.hidden) rope.show(from, dir, to.set(held.x, held.y, held.z), cam, time); else rope.hide();
 
       // The beam starts beside the eye, inside the player's own body width, so it
@@ -237,9 +284,10 @@ export function createHands(scene, camera, preset) {
       spot.target.position.copy(v);
       spot.target.updateMatrixWorld();
       // The light your beam throws back: from in front of whatever it hits, in that thing's colour,
-      // stronger the more of the room the beam covers. While you zap, the bolt lights things instead.
+      // stronger the more of the room the beam covers. The flash of a shot lights things instead.
       const far = Math.min(wall, 9);
-      if (firing) bounce.position.set(-0.7, 0.8, 1.1).applyQuaternion(view).add(eye);
+      const lights = flash > 0.12 && !SWING[held_];
+      if (lights) bounce.position.set(0.1, 0.25, -0.9).applyQuaternion(view).add(eye);
       else {
         // Never further out than what it hits: light sweeping past close to a wall would flash on it.
         reachOut = far < reachOut ? far : reachOut + (far - reachOut) * (1 - Math.exp(-12 * dt));
@@ -252,12 +300,9 @@ export function createHands(scene, camera, preset) {
       level += ((on ? 1 : 0) - level) * (1 - Math.exp(-(on ? 40 : 28) * dt));
       if (level < 0.002) level = 0;
       spot.intensity = BEAM * level * glare;
-      bounce.intensity = firing ? 5 * (0.5 + Math.random()) : BOUNCE * level * glare * Math.min(1.5, 0.35 + Math.min(wall, 9) * 0.28) + (held ? 0.5 : 0);
-      bounce.color.copy(firing || (held && !level) ? green : seen);
+      bounce.intensity = lights ? (held_ === 'smg' || held_ === 'minigun' || held_ === 'rifle' ? 3 : 6.5) * flash : BOUNCE * level * glare * Math.min(1.5, 0.35 + Math.min(wall, 9) * 0.28) + (held ? 0.5 : 0);
+      bounce.color.copy(lights || (held && !level) ? flare.copy(armColor(held_)).multiplyScalar(1 / 4.4) : seen);
       fill.value = 1.1 * level + 0.12;
-      if (firing) {
-        bolt.show(from, boltEnd(to, from, dir, monsters, Math.max(0.3, wall - 0.7), JOB.zapRange), cam);
-      } else bolt.hide();
       if (preset.shadows) spot.shadow.autoUpdate = level > 0;
     },
   };

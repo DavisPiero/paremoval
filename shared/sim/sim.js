@@ -84,8 +84,12 @@ export class Sim {
     const c = Math.cos(p.pitch);
     const eye = { x: p.x, y: p.y + (p.crouched ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight), z: p.z };
     const dir = { x: -Math.sin(p.yaw) * c, y: Math.sin(p.pitch), z: -Math.cos(p.yaw) * c };
-    const hit = this.world.castRay(new this.R.Ray(eye, dir), max, true, this.R.QueryFilterFlags.ONLY_FIXED);
-    return rayLeaves(this.leaves, eye, dir, hit ? hit.timeOfImpact : max);
+    return this.ray(eye, dir, max);
+  }
+  // Metres from a point, along a direction, to the first wall or door.
+  ray(from, dir, max) {
+    const hit = this.world.castRay(new this.R.Ray(from, dir), max, true, this.R.QueryFilterFlags.ONLY_FIXED);
+    return rayLeaves(this.leaves, from, dir, hit ? hit.timeOfImpact : max);
   }
 
   // What others need to see of a player, and what the camera needs of your own.
