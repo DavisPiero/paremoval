@@ -5,7 +5,7 @@ import { CART } from '../../../shared/constants/game.js';
 import { clearLine } from '../../../shared/sim/interact.js';
 import { createUnease } from './unease.js';
 
-const FEET = { lodger: ['bare', 0.85, 0.8], matron: ['heel', 0.7, 0.7], nun: ['heel', 0.8, 0.55], foghorn: ['slab', 1.45, 1], mascot: ['plod', 1.05, 0.9], rerun: ['bare', 0.5, 0.75], exhibit: ['claw', 0.95, 0.95], grub: ['squelch', 0.6, 0.75], dweller: ['crawl', 0.62, 0.7], wendigo: ['hoof', 1.0, 1], clown: ['flop', 0.95, 0.85], yeti: ['stomp', 1.3, 1], stowaway: ['skitter', 0.55, 0.7], landlord: ['hoof', 1.05, 1] }; // sound, metres between, loudness
+const FEET = { lodger: ['bare', 0.85, 0.35], matron: ['heel', 0.7, 0.7], nun: ['heel', 0.8, 0.55], foghorn: ['slab', 1.45, 1], mascot: ['plod', 1.05, 0.9], rerun: ['bare', 0.5, 0.75], exhibit: ['claw', 0.95, 0.95], grub: ['squelch', 0.6, 0.75], dweller: ['crawl', 0.62, 0.7], wendigo: ['hoof', 1.0, 1], clown: ['flop', 0.95, 0.85], yeti: ['stomp', 1.3, 1], stowaway: ['skitter', 0.55, 0.7], landlord: ['hoof', 1.05, 1] }; // sound, metres between, loudness
 const AIR = { house: 'airHouse', hospital: 'airHospital', construction: 'airConstruction', tunnel: 'airTunnel', graveyard: 'airGraveyard', arcade: 'airArcade', theatre: 'airTheatre', museum: 'airMuseum', fair: 'airFair', snow: 'airSnow', ship: 'airShip', underworld: 'airUnderworld' };
 const ECHO = { house: 0.07, hospital: 0.22, construction: 0.16, tunnel: 0.34, graveyard: 0.04, arcade: 0.12, theatre: 0.24, museum: 0.3, fair: 0.08, snow: 0.06, ship: 0.26, underworld: 0.36, hq: 0.13, van: 0.02 };
 // What your boots sound like on each material. Everything else is hard floor.
@@ -158,7 +158,14 @@ export function createFoley(sfx) {
           if (m.state === 'reel') sfx.play(`${m.kind}Call`, { at, gain: 0.8, rate: 1.2 });
           b.state = m.state; b.for = 0;
         }
-        if ((b.growl -= dt * (m.state === 'snared' ? 5 : m.state === 'lurk' ? 3 : m.state === 'hunt' ? 0.5 : 1)) < 0 && m.state !== 'dazed' && !creep && !still && !mute && m.state !== 'taunt') { b.growl = 7 + Math.random() * 12; sfx.play(`${m.kind}Talk`, { at, gain: 0.8, rate: vary(0.15), wall: b.wall, reach: 17 }); }
+        // El Sibone's whistle lies about how far he is, never about where: loud and dry at your ear when he
+        // is at the other end of the building, faint and far off when he is upon you.
+        if (m.kind === 'lodger' && m.state !== 'snared') {
+          if ((b.growl -= dt * (m.state === 'hunt' || m.state === 'lurk' ? 1.7 : 1)) < 0 && !still && !mute && !['dazed', 'reel', 'taunt', 'reach', 'snared'].includes(m.state)) {
+            b.growl = 6 + Math.random() * 5; const seems = Math.min(27, Math.max(1.5, 29 - d)) / Math.max(d, 0.5), close = d < 14;
+            sfx.play(close ? 'whistleFar' : 'whistle', { at: [cur.x + (m.x - cur.x) * seems, at[1], cur.z + (m.z - cur.z) * seems], gain: 1.1, rate: vary(0.03), wall: close ? 0.6 : 0, reach: 40, over: !close });
+          }
+        } else if ((b.growl -= dt * (m.state === 'snared' ? 5 : m.state === 'lurk' ? 3 : m.state === 'hunt' ? 0.5 : 1)) < 0 && m.state !== 'dazed' && !creep && !still && !mute && m.state !== 'taunt') { b.growl = 7 + Math.random() * 12; sfx.play(`${m.kind}Talk`, { at, gain: 0.8, rate: vary(0.15), wall: b.wall, reach: 17 }); }
         // While it is after you it does not mutter, it pants and snarls, more the closer it gets.
         if ((m.state === 'hunt' || m.state === 'charge') && (b.snarl -= dt) < 0) { b.snarl = 1.3 + Math.random() * 1.8 + Math.min(1.5, d * 0.08); if (b.for > 0.8) sfx.play(`${m.kind}Hunt`, { at, gain: 1.15, rate: vary(0.08), wall: b.wall, reach: 30, over: d < 8 }); }
         beasts.set(m.id, b);

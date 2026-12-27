@@ -169,7 +169,7 @@ function canSee(m, p, sim, hunting) {
 }
 
 // Places to look, nearest trouble first: where it lost you, the way you were running, a locker or two,
-// then round about. The Lodger reaches into lockers. The others can only stand outside, and listen.
+// then round about. El Sibone reaches into lockers. The others can only stand outside, and listen.
 // escaped: who got away just now. Whoever keeps hiding will find them looking there first.
 function startSearch(m, job, x, z, escaped = null) {
   const { grid, mood, sim } = job, { wits } = mood;
@@ -516,7 +516,7 @@ export function stepMonster(m, job) {
   } else if (m.state === 'hunt') {
     if (!prey || prey.out > 0 || prey.dig || inSafe(grid, prey.pos)) { m.sees = false; m.angry = false; startSearch(m, job, ...(m.last || [m.x, m.z])); m.target = null; } else if (prey.hide >= 0) {
       const l = sim.level.lockers[prey.hide];
-      // Saw you climb in: it comes to the door. Only the Lodger can do anything about it.
+      // Saw you climb in: it comes to the door. Only El Sibone can do anything about it.
       if (m.sawAt >= (prey.hidAt ?? 0) - 25) {
         goal = [l.front[0], l.front[2]]; speed = is.run; m.locker = prey.hide;
         if (Math.hypot(goal[0] - m.x, goal[1] - m.z) < 0.75 || m.lost > 9) { m.be(is.reaches && m.lost < 9 ? 'reach' : 'lurk'); m.did = m.tried = false; m.wait = 3.5 + m.rng() * 4; return; }

@@ -1,4 +1,4 @@
-// Makes every sound in the game out of real recordings, all of them CC0 (free for any use) from
+// Makes the game's sounds out of real recordings (only El Sibone's whistle is made here), all of them CC0 (free for any use) from
 // bigsoundbank.com, by Joseph Sardin. Downloads, cuts, layers, levels, and packs one file per
 // sound into client/public/sounds/, with a list of what is where in client/src/core/sounds.js.
 //   node tools/build-sounds.mjs [name clown* ...]     only those; the rest stay as they are
@@ -17,6 +17,7 @@ const only = process.argv.slice(2), fits = (name) => !only.length || only.some((
 //   len: s kept. loop: joined end to start without a seam. rate: 0.5 is an octave down, and slower.
 //   low, high: filters (Hz). hall: s of echo. gain. at: s after the start of the first layer.
 //   back: played backwards. drive: crushed. wow: an old tape's wobble (0.02 is a tired machine).
+//   whistle: [[[Hz, s], ...], ...] made, not recorded: lips whistling these notes, one tune a take.
 //   bend: [[s, speed], ...] how the speed runs, for a siren winding up. cut: stops dead, no fade.
 // A sound: one layer or a list of them, laid over each other. Take k uses each layer's k-th cut.
 const hits = (from, len, more) => ({ from, len, hits: 3, ...more }), one = (from, len, more) => ({ from, len, ...more }), loop = (from, len, more) => ({ from, len, loop: true, ...more });
@@ -30,6 +31,12 @@ const WILD = {
   raven: '9/91/Yellowstone_sound_library_-_Common_Raven_-_001.mp3', cat: '5/56/Cat_hissing_-_Zabuhailo.wav', demon: 'e/e6/Nick121087_-_Demonic_Woman_Scream_%28cc0%29_%28freesound%29.mp3', ahhh: '3/32/UncleSigmund_-_ahhh_%28cc0%29_%28freesound%29.mp3',
 };
 const HALL = 1.6;
+// Not quite in tune, and the last note sinks.
+const TUNES = [
+  [[831, 0.42], [928, 0.34], [1040, 0.34], [1108, 0.5], [1244, 0.34], [1391, 0.36], [1540, 1.1]],
+  [[831, 0.5], [928, 0.4], [1040, 0.4], [1108, 1.2]],
+  [[831, 0.36], [928, 0.3], [1040, 0.3], [1108, 0.4], [1244, 0.3], [1391, 0.7], [1318, 1.2]],
+];
 const deep = (gain, rate) => hits([2452, 2453, 2454, 2455, 2456], 0.45, { hits: 1, rate: rate * 0.7, low: 190, drive: 3, gain }); // the part of a bang you feel in your chest
 const SOUNDS = {
   // Boots, by floor.
@@ -87,6 +94,8 @@ const SOUNDS = {
   lodgerCall: [voice({ len: 2.4, f: [[0, 62], [0.3, 170], [1.3, 215], [2.4, 74]], mouth: 'uoaao', size: 0.82, rough: 0.8, air: 0.2 }, { hall: HALL }), wild('growls', 2.2, { rate: 0.72, drive: 2, gain: 0.75, hall: HALL }), made('bones', { len: 1.8, many: 22 }, { gain: 0.35 })],
   lodgerTalk: [voice({ len: 2.6, f: [[0, 34], [1.4, 27], [2.6, 21]], mouth: 'uou', size: 0.85, rough: 0.5, air: 0.25 }, { hall: 0.8 }), made('bones', { len: 2.4, many: 9, hz: 760 }, { gain: 0.35, hall: 0.6 })],
   lodgerHunt: [voice({ len: 1.1, f: [[0, 90], [0.3, 135], [1.1, 70]], mouth: 'oa', size: 0.82, rough: 0.9, air: 0.4 }, { hall: 0.5 }), made('bones', { len: 1, many: 14 }, { gain: 0.5 })],
+  // El Sibone: seven notes, up the scale. The first is at your ear, the second a street away.
+  whistle: { from: [], whistle: TUNES, hall: 0.25 }, whistleFar: { from: [], whistle: TUNES, low: 1500, hall: 3 },
   matronCall: [wild('demon', 2.3, { best: 1, rate: 0.72, drive: 2, hall: HALL }), voice({ len: 2.5, f: [[0, 260], [0.35, 590], [1.4, 640], [2.5, 300]], mouth: 'eaya', size: 1.12, rough: 0.65, air: 0.2 }, { takes: 2, hall: HALL }), made('wet', { len: 2.2, many: 34 }, { gain: 0.35 })],
   matronTalk: [voice({ len: 3.4, f: [[0, 220], [0.6, 222], [0.65, 262], [1.2, 260], [1.25, 247], [1.8, 246], [1.9, 196], [3.4, 185]], mouth: 'mmumm', size: 1.1, rough: 0.12, air: 0.25, shake: 0.03, loud: [[0, 0], [0.15, 0.8], [0.55, 0.5], [0.7, 0.9], [1.15, 0.5], [1.3, 0.9], [2, 0.8], [3.4, 0]] }, { wow: 0.012, hall: 1.4 }), made('rasp', { len: 3.4, hz: 1300, flutter: 31, how: [[0, 0], [2.1, 0], [2.6, 0.9], [3.4, 0]] }, { gain: 0.5 })],
   matronHunt: [made('rasp', { len: 1.2, hz: 1500, flutter: 27, how: [[0, 0], [0.35, 1], [0.5, 0], [0.7, 0.9], [1.2, 0]] }, {}), voice({ len: 1.1, f: [[0, 330], [0.25, 520], [1.1, 260]], mouth: 'ya', size: 1.12, rough: 0.8, air: 0.45 }, { gain: 0.8, hall: 0.5 })],
@@ -252,8 +261,23 @@ function stretches(x, len, most, skip) {
   sums.sort((a, b) => b.v - a.v); const picked = []; for (const s of sums) if (picked.length < most + skip && picked.every((p) => Math.abs(p.i - s.i) > w * 0.75)) picked.push(s);
   const good = picked.slice(skip); return (good.length ? good : picked).map((p) => Math.max(0, p.i * hop - 200));
 }
+function whistled(notes, low = 9000) {
+  const T = notes.reduce((n, [, s]) => n + s, 0) + 0.1, x = new Float32Array(Math.round(T * RATE));
+  let k = 0, from = 0, f = notes[0][0] * 0.94, phase = 0, breath = 0, dark = 0, seed = 7;
+  for (let i = 0; i < x.length; i++) {
+    const t = i / RATE; while (k < notes.length - 1 && t > from + notes[k][1]) from += notes[k++][1];
+    const u = t - from, left = notes[k][1] - u, last = k === notes.length - 1;
+    f += (notes[k][0] * (last ? 1 - 0.05 * Math.max(0, u - 0.4) : 1) - f) * 0.0011; // the lips slide to the next note
+    phase += (Math.PI * 2 * f * (1 + 0.006 * Math.min(1, u * 3) * Math.sin(t * 33))) / RATE;
+    seed = (seed * 16807) % 2147483647; breath += (seed / 1073741824 - 1 - breath) * 0.25;
+    const loud = Math.min(1, u / 0.05 + (k ? 0.45 : 0)) * Math.min(1, Math.max(0, left) / (last ? 0.5 : 0.04) + (last ? 0 : 0.45));
+    const v = loud * (Math.sin(phase) + 0.06 * Math.sin(phase * 2) + breath * 0.16);
+    dark += (v - dark) * Math.min(1, (Math.PI * 2 * low) / RATE); x[i] = dark;
+  }
+  return x;
+}
 async function cuts(layer, name = '') {
-  const all = [];
+  const all = (layer.whistle || []).map((n) => fade(normal(whistled(n, layer.low)), 0.01, 0.1));
   if (layer.made) for (let k = 0; k < (layer.loop ? 1 : layer.takes); k++) {
     let x = MADE[layer.made](layer.with, [...name].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) % 9973 + k * 101 + 1);
     if (layer.low || layer.high || layer.drive || (layer.rate || 1) !== 1) x = decode(x, layer);

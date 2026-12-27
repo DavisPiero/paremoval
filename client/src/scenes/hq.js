@@ -146,7 +146,7 @@ export function createHq(level, scene, preset) {
   }, { lit: false }).at(7.885, 3.0, 0, -Math.PI / 2).mesh);
   // Know your monster: what each is weak to, on the wall you pass on the way to the van.
   const SHADOWS = {
-    lodger: (g) => { g.ellipse(0, -52, 9, 15, 0.2, 0, 7); g.rect(-9, -38, 18, 48); g.rect(-20, -36, 6, 76); g.rect(14, -36, 6, 76); g.rect(-9, 8, 7, 52); g.rect(3, 8, 7, 52); },
+    lodger: (g) => { g.ellipse(0, -56, 9, 13, 0, 0, 7); g.ellipse(0, -62, 32, 6, 0, 0, 7); g.ellipse(0, -69, 11, 10, 0, 0, 7); g.rect(-10, -42, 20, 50); g.rect(-20, -38, 6, 74); g.rect(14, -38, 6, 40); g.ellipse(27, -12, 17, 27, 0.25, 0, 7); g.rect(-9, 8, 7, 52); g.rect(3, 8, 7, 52); },
     matron: (g) => { g.ellipse(0, -46, 11, 15, 0, 0, 7); g.rect(-11, -68, 22, 10); g.moveTo(-10, -32); g.lineTo(10, -32); g.lineTo(30, 60); g.lineTo(-30, 60); g.rect(-34, -28, 26, 6); g.rect(8, -28, 26, 6); },
     nun: (g) => { g.ellipse(0, -48, 10, 14, 0, 0, 7); g.moveTo(0, -72); g.lineTo(20, -48); g.lineTo(26, -8); g.lineTo(-26, -8); g.lineTo(-20, -48); g.rect(-15, -10, 30, 70); g.rect(-30, -6, 7, 50); g.rect(23, -6, 7, 50); },
     foghorn: (g) => { g.rect(-3, -44, 6, 20); g.moveTo(-4, -56); g.lineTo(-38, -74); g.lineTo(-38, -36); g.lineTo(-4, -48); g.lineTo(4, -48); g.lineTo(38, -36); g.lineTo(38, -74); g.lineTo(4, -56); g.rect(-9, -26, 18, 40); g.rect(-24, -24, 5, 78); g.rect(19, -24, 5, 78); g.rect(-9, 14, 6, 48); g.rect(3, 14, 6, 48); },
