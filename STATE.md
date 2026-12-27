@@ -1,16 +1,18 @@
 # PAREMOVAL: state
 
-_Updated 2026-12-27 (every monster rebuilt; version 0.14.0, merged and pushed at David's request)._
+_Updated 2026-12-27 (scarier; version 0.15.0, merged and pushed at David's request)._
 
 ## Where we are
 Live at https://davispiero.github.io/paremoval/ (published from main). **The live site has no multiplayer until the server is online.**
-New in 0.14.0: all 14 monsters remodelled, rigged and animated in Blender, each with its own skeleton and walk; the Lodger is now **El Sibone**, whose whistle lies about distance.
+New in 0.15.0: a horror director with moods, some forty things that may happen, monsters that look, wait, search and learn, one monster a building,
+monsters that guns hardly hurt, higher quotas, new voices for all fourteen monsters, a loud lever and a siren.
+In 0.14.0: all 14 monsters remodelled, rigged and animated in Blender, each with its own skeleton and walk; the Lodger is now **El Sibone**, whose whistle lies about distance.
 Before that, 0.13.0: a key room and a rule of its own for all twelve places (table in SPEC.md), rooms behind low hatches, second floors at the building site and
 the fair, special files in the cabinet, traps that hold but don't stun, guns that sound and kick like guns, artifacts that swing big.
 Earlier: four far places and being toyed with (0.12.0), arcade, theatre, museum and ten monsters (0.11.0), guns and artifacts (0.10.0).
 
 ## Next
-1. David listens and plays: **nobody has heard the new sounds yet**, they were only measured.
+1. David listens and plays with headphones: **nobody has heard the new monster voices**, they were only measured.
 2. Put the server online (needs a free Render account from David), then a **first playtest** with someone new.
 3. Set aside from session 3: **bowling** (a thrown friend knocks a monster over), **bait noise** (thrown loot draws monsters), **cart ride**.
 4. Places: building events (power cut first, then flooding, a moving elevator), a floor plan recipe each, lockers with their own view, fog and light beams (with a switch). No shaft in the graveyard.
@@ -21,7 +23,7 @@ Earlier: four far places and being toyed with (0.12.0), arcade, theatre, museum 
 ## Open with David
 0. The new monsters: which face or walk is not right yet? Can you use El Sibone's whistle, or is it only confusing?
 1. Which of the four rules I made up stay: spirit board, breaker, transmitter, bell? And do the guns hit hard enough?
-2. Is it scary now that they toy with you? Too many tricks, or too few? Which sounds should go, and is the siren too loud or not loud enough?
+2. This was the third pass at scarier. Is it, now? Which monster's voice does not suit it? Is the lever's siren too loud? Is it now too hard to get rid of a monster?
 3. Is the ink right at 100%, or should the normal be lighter? (Settings, Graphics, Ink strength.)
 4. Is it too dark anywhere?
 5. Is there a weak computer to try it on?
@@ -34,8 +36,9 @@ Earlier: four far places and being toyed with (0.12.0), arcade, theatre, museum 
 - 0.13.0 (numbers in `shared/constants/places.js`): a drip holds 110 health; beetle bones are $130 to $230; something is in the vent 28% of the time and does 26;
   a snowball slows a monster 1.6 s; the wheel goes round in 26 s; a cinder pays 60%; the breaker rests 75 s; Charon's lines. Swimming in the Styx hurts.
   Monsters stay off the second floor and out of hatches. What each key room looks like, and the tip for each place.
-- 0.12.0: all four names and rules, every price, poster and tip. A trick every 20 to 46 s; a silence lasts 5.5 to 11 s and four in ten end in nothing;
-  a face behind you at most about every 70 s; one chase in three is only for show. The numbers are `TOY` in `shared/constants/game.js`.
+- 0.15.0 (numbers in `shared/constants/horror.js`): a bolt does 35% to a monster on its feet, artifacts 65%; it holds 1.6 times as much and heals after 4 s. A trap
+  holds 22, 18 or 14 s by danger. All monsters may stand at your locker and try the handle; only El Sibone gets in. Caught monsters pay double.
+- 0.12.0: all four names and rules, every price, poster and tip.
 - 0.11.0: names (the Sister, Uncle Barnaby, the Rerun, the Exhibit). Stare at Barnaby 6.5 s and he comes anyway. Look at the Dweller 1.3 s and it comes.
   The Wendigo smells you from up to 26 m and runs up to 27% faster. The Sister lives in the hospital, one building in two. The Grub is 14% smaller. The arm
   in Barnaby's mouth holds prize tickets. Every price, poster and tip.
@@ -44,7 +47,7 @@ Earlier: four far places and being toyed with (0.12.0), arcade, theatre, museum 
   (holds one that is awake, cans one that is stunned); a full bag swaps the artifact for what you hold; a knock-out drops it; Q throws it.
 - Guns and blasts shove friends but never hurt them. A masked friend looks like a monster to you too.
 - The crystal is icy blue now, so green stays for health and screens.
-- Traps: three each, T sets one, a sprung one holds a monster 22 s (awake now), bait is loot within 2.4 m and is smelled from 24 m.
+- Traps: three each, T sets one, bait is loot within 2.4 m and is smelled from 24 m.
 - The Matron runs at 6.4 (you sprint at 6.6). Wounds last until the job ends or a knock-out.
 - What was left behind in each place, and the writing on the walls.
 - The Matron's reveal: 1.6 s. 
@@ -55,10 +58,11 @@ Earlier: four far places and being toyed with (0.12.0), arcade, theatre, museum 
 - Lever: 10 s countdown, $50 for each person left behind. The cart holds 18 things.
 
 ## Known weak spots
+- The bot meets about ten chases in ten minutes, more than a careful player should. Real tension is rare for it (6% of the time).
 - Nobody new has played it. Gun balance is worked out on paper and by bots, not felt. Monster difficulty is tested by bots only.
 - Speed is measured on an M1 Max only, never on a weak computer.
 - Rebuilding a place still leaves about one small picture in memory. The new structure is drawn, not solid: rooms still have the same shapes underneath.
-- The whole game is a 40 MB download now, behind the loading screen.
+- The whole game is a 43 MB download now, behind the loading screen.
 - A single late frame still happens now and then; other programs on the computer make the measurements jump.
 - Multiplayer is tested on one computer, not over the internet. Setting traps and using artifacts other than the staff online have no check of their own.
 

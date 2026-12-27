@@ -14,7 +14,7 @@ export const GUNS = {
   shotgun: { name: 'Shotgun', what: 'Eight bolts at once. Shoves monsters back. Shoot the floor to jump higher.', price: 700, every: 0.95, cost: 22, hurt: 4.2, bolts: 8, wide: 0.085, speed: 42, far: 11, shove: 1.1, kick: 6.5, loud: 20 },
   deagle: { name: 'Deagle', what: 'Six shots to a battery. Each one matters.', price: 900, every: 0.6, cost: 16, hurt: 24, bolts: 1, wide: 0.004, speed: 60, far: 30, shove: 2.6, kick: 1.5, loud: 20 },
   rifle: { name: 'Assault rifle', what: 'Quick, straight, reaches down a corridor.', price: 1100, every: 0.125, cost: 3.2, hurt: 4.7, bolts: 1, wide: 0.014, speed: 58, far: 34, shove: 0.35, kick: 0, loud: 17 },
-  sniper: { name: 'Sniper rifle', what: 'Two hits put most things down. Right mouse looks through the scope.', price: 1500, every: 1.35, cost: 34, hurt: 62, bolts: 1, wide: 0, speed: 130, far: 70, shove: 3.4, kick: 2, loud: 26, zoom: 3.6 },
+  sniper: { name: 'Sniper rifle', what: 'Three hits put down whatever is stuck in a trap. Right mouse looks through the scope.', price: 1500, every: 1.35, cost: 34, hurt: 62, bolts: 1, wide: 0, speed: 130, far: 70, shove: 3.4, kick: 2, loud: 26, zoom: 3.6 },
   minigun: { name: 'Minigun', what: 'Takes a moment to spin up. After that, nothing else does.', price: 2400, every: 0.045, cost: 1.5, hurt: 2.7, bolts: 1, wide: 0.05, speed: 50, far: 24, shove: 0.22, kick: 0, loud: 24, spin: 0.75, slow: 0.55 },
 };
 

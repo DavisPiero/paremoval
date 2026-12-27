@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { HATS, MONSTERS, SHOP, SUITS, ownedOf, priceOf } from '../../../shared/constants/goods.js';
 import { GUNS, SLOTS } from '../../../shared/constants/weapons.js';
-import { SITES, hostOf } from '../../../shared/levels/sites.js';
+import { SITES, livesIn } from '../../../shared/levels/sites.js';
 import { FILES, PAPERS } from '../../../shared/sim/job.js';
 import { HAT_ICONS } from './icons.js';
 
@@ -51,8 +51,8 @@ export function createStations({ order, sfx, onClose }) {
     board() {
       const n = hover >= 0 && hover !== CABINET ? hover : view.chosen, c = view.contracts[n], info = el('div', 'plate info');
       if (c) {
-        const s = SITES[c.site], m = MONSTERS[hostOf(c.site, c.seed)];
-        info.innerHTML = `<h3>${s.name} <small>${['Quiet', 'Uneasy', 'Bad'][c.danger - 1]}</small></h3>${s.special ? `<p class="inspired">Inspired by: <b>${s.special}</b></p>` : ''}<p>Reported: <b>${m.name}</b>. ${m.tip}</p><p class="dim">${n === view.chosen ? 'This is your next job. Click it again to put it back.' : 'Click it to take the job.'}</p>`;
+        const s = SITES[c.site], who = livesIn(c.site, c.seed).map((k) => MONSTERS[k]);
+        info.innerHTML = `<h3>${s.name} <small>${['It wanders', 'It looks for you', 'It learns'][c.danger - 1]}</small></h3>${s.special ? `<p class="inspired">Inspired by: <b>${s.special}</b></p>` : ''}<p>Reported: ${who.map((m) => `<b>${m.name}</b>. ${m.tip}`).join(' ')}</p><p class="dim">${n === view.chosen ? 'This is your next job. Click it again to put it back.' : 'Click it to take the job.'}</p>`;
       } else if (files) info.innerHTML = '<h3>Special files</h3><p class="dim">Places you may have seen before. Click a file, or press 1 to 3.</p>'; else info.innerHTML = '<h3>Pick a job</h3><p>Fill the quota, get it to the elevator, get out.</p><p class="dim">Click a paper, or press 1 to 5.</p>';
       const b = el('button', 'plate cabinet', files ? 'Shut the drawer <i>F</i>' : 'Special files: the cabinet <i>F</i>'); b.onclick = () => drawer(!files);
       const row = el('div', 'pair'); row.append(b, back());

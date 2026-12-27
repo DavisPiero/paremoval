@@ -1,6 +1,10 @@
-# Hand-off (2026-12-27, every monster rebuilt)
+# Hand-off (2026-12-27, scarier)
 
-Done and merged: all 14 monsters rebuilt in Blender, El Sibone (0.14.0), on top of the places (0.13.0). How: docs/MONSTERS.md.
+Done and merged: scares, moods and voices (0.15.0), all 14 monsters rebuilt in Blender (0.14.0, how: docs/MONSTERS.md), the places (0.13.0).
+Branch `emotes` in the main folder belongs to another session: it must merge main first.
+
+- A new scare: one line in `SCARES` (`shared/sim/scares.js`), its sound in `unease.js`. `sound-bench.mjs` fails if nobody would hear it, `horror-bench.mjs` checks the rhythm.
+- A new monster also needs `<kind>Hunt`. Rebuild sounds by name only (`node tools/build-sounds.mjs 'clown*'`): some old recordings are no longer in the cache and may not be downloaded by a program.
 
 - A new place needs: SITES with `key`, `gear` and `trick` (`shared/levels/sites.js`), a key room (`shared/levels/key-rooms.js`), looks and dressing. A new rule: `shared/sim/places.js`, its numbers in `shared/constants/places.js`, how it looks in `client/src/scenes/gear.js`, how it sounds in the GEAR table in `foley.js`.
 - `level.gear` lists everything usable, `pits`, `hills`, `river`, `noGo` (monsters stay out) and `ups` (steps to the second floor). Floor dressing must stay off pits and hills: `bare()` in `dressing.js`.
@@ -9,7 +13,7 @@ Done and merged: all 14 monsters rebuilt in Blender, El Sibone (0.14.0), on top 
 - A new monster needs: MONSTERS (`shared/constants/goods.js`), SITES (`shared/levels/sites.js`), a file in `art/creatures/` (docs/MONSTERS.md), KINDS (`scenes/monsters.js`), a poster (`hq.js` SHADOWS), FEET (`foley.js`), `<kind>Call` and `<kind>Talk` (`tools/build-sounds.mjs`). The camera finds its face by itself (`face()` in `monsters.js`).
 - A shape cut off flat, or with holes, has a `regions` box that is too small.
 - Rules by flag in `shared/sim/monsters.js`: still, airs, charges, stared, smells, loud, shy, reaches, wounds. Turns: `hunterOf`, `prowl`, `yieldTo`, `director.js`.
-- Playing with the player: `shared/sim/toy.js`, numbers in `TOY`. The client hears `['trick', who, what, ...]`. No monsters in the building means no tricks.
+- Playing with the player: `shared/sim/toy.js`, numbers in `shared/constants/horror.js`. The client hears `['trick', who, what, ...]`. No monsters in the building means no tricks.
 - See a scare without playing: `node tools/film.mjs boo` (also booyeti, booship, boolord, booman, lamps).
 - Two parts of a shape that must open need a `cut` between them, or they fuse into one skin.
 - Sounds: layers can `bend`, `wow`, `cut`. `sfx.play(..., { over: true })` is heard through a `sfx.hush()`.

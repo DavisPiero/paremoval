@@ -1,31 +1,38 @@
 // Decides how the monsters behave as a whole, so fear comes in waves. It always knows where
 // you are; the monsters never do. All it may tell one of them is a rough area to look in.
-//   calm    the first minutes: they keep away, and sometimes stand and watch you
+//   calm    the first minutes: they keep away. Nobody is told when that is over
 //   hunting they search with their own eyes and ears, helped by a vague hint now and then
 //   relief  after a long chase they all go somewhere else for a while
+// Beside that every player has a mood of their own (mood.js), and there is a list of things that may happen to them (toy.js, scares.js).
 import { HUNT, TICK_DT } from '../constants/game.js';
-import { clearLine } from './interact.js';
-import { eyeOf } from './math.js';
+import { HORROR, MOODS, WITS } from '../constants/horror.js';
 import { yieldTo } from './monsters.js';
+import { Mood } from './mood.js';
 import { Toy } from './toy.js';
 
 const flat = (m, p) => Math.hypot(m.x - p.pos.x, m.z - p.pos.z);
 
 export class Director {
-  constructor(job, danger) { Object.assign(this, { job, calm: HUNT.calm[danger - 1], tension: 0, relief: 0, hint: 6, watch: 18 }); this.toy = new Toy(job); }
+  constructor(job, danger) {
+    Object.assign(this, { job, danger, calm: HUNT.calm[danger - 1] * (0.95 + job.rng() * 0.75), tension: 0, relief: 0, hint: 6, moods: new Map(), hid: new Map() });
+    this.wits = Object.fromEntries(Object.entries(WITS).map(([k, v]) => [k, v[danger - 1]])); this.toy = new Toy(job);
+  }
+  of(id) { if (!this.moods.has(id)) this.moods.set(id, new Mood(this.job.rng)); return this.moods.get(id); }
 
   prey() { const { sim, grid } = this.job; return [...sim.players.values()].filter((p) => !(p.out > 0) && !grid.inSafe(p.pos.x, p.pos.z)); }
   // They stop holding back: time is up, or somebody shot one.
-  wake() { if (this.calm <= 0) return; this.calm = 0; this.hint = 4; this.job.say('Something has noticed you.'); this.job.woke(); }
+  wake() { this.relief = 0; if (this.calm <= 0) return; this.calm = 0; this.hint = 6 + this.job.rng() * 14; this.job.woke(); if (this.job.rng() < 0.3) this.toy.tell(0, 'howl'); }
 
   // Somewhere for a monster to wander to. Far from people while they are keeping away.
   pick() {
     const bait = this.bait();
     if (bait) return bait;
     const { job } = this, prey = this.prey();
-    if (!prey.length || (this.calm <= 0 && this.relief <= 0)) return job.somewhere();
+    // Nobody is on edge: it keeps to its own side of the building, more or less.
+    const early = this.calm > 0 || this.relief > 0, quiet = [...this.moods.values()].every((o) => o.now === 'calm' || o.now === 'relief');
+    if (!prey.length || !(early || quiet)) return job.somewhere();
     let best = null, most = -1;
-    for (let i = 0; i < 9; i++) { const c = job.somewhere(), d = Math.min(...prey.map((p) => Math.hypot(c[0] - p.pos.x, c[1] - p.pos.z))); if (d > most) { most = d; best = c; } }
+    for (let i = 0; i < (early ? 9 : 4); i++) { const c = job.somewhere(), d = Math.min(...prey.map((p) => Math.hypot(c[0] - p.pos.x, c[1] - p.pos.z))); if (d > most) { most = d; best = c; } }
     return best;
   }
   // A set trap one of them might wander to: loot beside it is bait, and smells much further.
@@ -44,24 +51,23 @@ export class Director {
     return best;
   }
 
+  // Enough for now: they go somewhere else, and keep away for a while, unless somebody shoots or pulls the lever.
+  rest(seconds) {
+    this.tension = 0; this.relief = Math.max(this.relief, seconds); this.hint = Math.max(this.hint, seconds + this.job.rng() * 20);
+    for (const m of this.job.monsters) if (['roam', 'search', 'hunt', 'lurk', 'prowl', 'creep'].includes(m.state)) { m.be('roam'); m.target = null; m.sees = false; m.goal = this.pick(); m.field = null; m.rest = 0; m.curious = false; }
+  }
   step() {
     const { job } = this, { monsters, rng } = job, prey = this.prey(), dt = TICK_DT;
+    for (const [id, p] of job.sim.players) { // told to the client only when it changes, or for the F3 panel now and then
+      const mood = this.of(id), changed = mood.step(p, id, job, dt, job.force);
+      if (changed && mood.now === 'relief' && monsters.every((m) => m.target === null || m.target === id)) this.rest(mood.stay * 0.8);
+      if (changed || job.sim.tick % 120 === 0) this.toy.tell(id, 'mood', 0, 0, 0, [MOODS.indexOf(mood.now), Math.round(mood.pressure * 100), this.toy.last || '']);
+    }
     if (!monsters.length) return;
     this.toy.step(); if (this.toy.hush) return; // nobody moves while it is quiet
     const free = monsters.filter((m) => m.state === 'roam' && !m.is.still);
     if (this.calm > 0) {
-      if ((this.calm -= dt) <= 0) { this.calm = 1; this.wake(); return; }
-      if ((this.watch -= dt) > 0 || !prey.length || !free.length) return;
-      this.watch = 22 + rng() * 22;
-      // One of them goes to stand where you might catch sight of it.
-      const p = prey[Math.floor(rng() * prey.length)], eye = eyeOf(p);
-      for (let i = 0; i < 60; i++) {
-        const [x, z] = job.somewhere(), d = Math.hypot(x - p.pos.x, z - p.pos.z);
-        if (d < 9 || d > 16 || !clearLine(job.sim, eye, { x, y: 1.5, z })) continue;
-        const m = free.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) < Math.hypot(b.x - x, b.z - z) ? a : b));
-        m.be('stalk'); m.goal = [x, z]; m.field = null; m.target = [...job.sim.players].find(([, q]) => q === p)[0]; m.seen = 0;
-        break;
-      }
+      if ((this.calm -= dt) <= 0) { this.calm = 1; this.wake(); }
       return;
     }
     // Two of them take turns: after a while the one that waited comes, and this one falls back.
@@ -73,14 +79,15 @@ export class Director {
     const hunting = monsters.some((m) => ['hunt', 'reach', 'windup', 'charge', 'creep'].includes(m.state)), close = prey.some((p) => monsters.some((m) => !['dazed', 'snared'].includes(m.state) && flat(m, p) < 7));
     this.tension = Math.max(0, this.tension + dt * (hunting ? 1 : close ? 0.5 : -0.5));
     if (this.tension > HUNT.tension && !monsters.some((m) => m.state === 'hunt' && prey.some((p) => flat(m, p) < 6))) {
-      this.tension = 0; this.relief = HUNT.relief; this.hint = 5;
-      for (const m of monsters) if (['roam', 'search', 'hunt', 'lurk', 'prowl', 'creep'].includes(m.state)) { m.be('roam'); m.target = null; m.goal = this.pick(); m.field = null; m.rest = 0; }
-      return;
+      this.rest(HUNT.relief); return;
     }
-    if (hunting) { this.hint = HUNT.hintEvery * 0.6; return; }
+    if (hunting) { this.hint = this.wits.hint * 0.6; return; }
     if ((this.hint -= dt) > 0 || !prey.length || !free.length) return;
-    this.hint = HUNT.hintEvery * (0.7 + rng() * 0.6);
-    const p = prey[Math.floor(rng() * prey.length)], m = free[Math.floor(rng() * free.length)];
-    m.goal = this.around(p.pos.x, p.pos.z, ...HUNT.hintOff); m.field = null; m.rest = 0; m.curious = true; m.time = 0;
+    // Somebody who is only just getting over it is left alone. The more tense, the sooner.
+    const soon = { calm: 0.6, uneasy: 0.9, tension: 1.4, danger: 1, relief: 0 }, able = [...job.sim.players].filter(([id, p]) => prey.includes(p) && soon[this.of(id).now]);
+    if (!able.length) { this.hint = 4; return; }
+    const [id, p] = able[Math.floor(rng() * able.length)], m = free[Math.floor(rng() * free.length)];
+    this.hint = (this.wits.hint * (0.6 + rng() * 0.9)) / soon[this.of(id).now] / Math.max(0.05, HORROR.encounters);
+    m.goal = this.around(p.pos.x, p.pos.z, ...this.wits.off); m.field = null; m.rest = 0; m.curious = true; m.time = 0;
   }
 }

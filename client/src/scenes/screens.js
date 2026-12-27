@@ -26,7 +26,7 @@ function pictures() {
 export function createScreens(level, scene, preset) {
   const list = level.screens || [], figures = level.figures || [];
   if (!list.length && !figures.length) return null;
-  const uTime = { value: 0 }; let mesh = null, state = null, glow = null, time = 0;
+  const uTime = { value: 0 }; let mesh = null, state = null, glow = null, time = 0, odd = -1, until = 0;
   if (list.length) {
     const plane = new THREE.PlaneGeometry(1, 1); state = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3); state.setUsage(THREE.DynamicDrawUsage); plane.setAttribute('aShow', state); // picture, how bright, its own number
     const material = new THREE.MeshBasicMaterial({ color: 0xffffff }), tPictures = { value: pictures() };
@@ -52,6 +52,8 @@ export function createScreens(level, scene, preset) {
 
   return {
     warm() { for (const b of band) b.root.visible = true; return () => { for (const b of band) b.root.visible = false; }; },
+    // One of them does something by itself for a while: a game shows only his face, a set finds a picture.
+    wake(i, secs) { odd = i; until = time + secs; },
     // monsters: all of them, also the one that is nowhere but in a set.
     update(dt, seen, monsters) {
       time += dt; uTime.value = time % 600;
@@ -60,6 +62,7 @@ export function createScreens(level, scene, preset) {
       const her = monsters.find((m) => (m.state === 'tune' || m.state === 'emerge') && m.kind !== 'clown'), at = her && list.reduce((a, s) => (s.set && (!a || Math.hypot(s.pos[0] - her.x, s.pos[2] - her.z) < Math.hypot(a.pos[0] - her.x, a.pos[2] - her.z)) ? s : a), null);
       list.forEach((s, i) => {
         const own = (i * 0.618) % 1;
+        if (i === odd && time < until) { const on = Math.sin(time * 37) * Math.sin(time * 5.3) > -0.4; state.setXYZ(i, s.set || level.site !== 'arcade' ? STATIC : 7, on ? 1.6 : 0.1, own * 40); return; }
         if (!s.set && level.site === 'arcade') state.setXYZ(i, Math.floor(((i * 7) % 8) + (own > 0.7 ? Math.floor(time / 5 + own * 9) : 0)) % 8, Math.sin(time * 9 + i * 5) > 0.97 ? 0.35 : 1.15, own * 40);
         else { const hiss = s === at, ship = level.site === 'ship'; state.setXYZ(i, STATIC, hiss ? 1.6 + Math.sin(time * 31) * 0.5 : own < (ship ? 0.6 : 0.25) ? (ship ? 0.4 : 0.22) : 0.025, own * 40); }
       });

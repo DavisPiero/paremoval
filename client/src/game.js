@@ -23,6 +23,7 @@ import { createGrab } from './scenes/grab.js';
 import { createHands } from './scenes/hands.js';
 import { createHq } from './scenes/hq.js';
 import { createLift } from './scenes/lift.js';
+import { createOmens } from './scenes/omens.js';
 import { createMonsters } from './scenes/monsters.js';
 import { createRide } from './scenes/ride.js';
 import { createScreens } from './scenes/screens.js';
@@ -38,7 +39,7 @@ import { JOB, MATE } from '../../shared/constants/game.js';
 import { MONSTERS } from '../../shared/constants/goods.js';
 import { BREAKER } from '../../shared/constants/places.js';
 import { GUNS } from '../../shared/constants/weapons.js';
-import { SITES, hostOf } from '../../shared/levels/sites.js';
+import { SITES, hostOf, livesIn } from '../../shared/levels/sites.js';
 import { findTarget } from '../../shared/sim/interact.js';
 
 const FADE = config.test ? 0.05 : 0.32; // s to black, and from black, when the place changes
@@ -75,7 +76,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   resize();
 
   // Who might be in there. (Online the first news of them comes a moment later.)
-  function expected() { const { stage } = session.view; return stage.kind !== 'site' ? [] : session.monsters.length ? session.monsters.map((m) => m.kind) : [hostOf(stage.site, stage.seed)]; }
+  function expected() { const { stage } = session.view; return stage.kind !== 'site' ? [] : session.monsters.length ? session.monsters.map((m) => m.kind) : livesIn(stage.site, stage.seed); }
   // Everything that belongs to one place.
   function build() {
     const { sim } = session, { level } = sim;
@@ -87,7 +88,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
       monsters: createMonsters(scene, preset, expected(), level.doors), goods: createGoods(scene, preset), traps: createTraps(scene), shots: createShots(scene, preset), cart: createCart(scene, preset),
       grab: level.lockers.length ? createGrab(scene, camera) : null,
       hq: level.id === 'hq' ? createHq(level, scene, preset) : null,
-      screens: createScreens(level, scene, preset), gear: createGear(level, scene, preset), cams: level.site === 'arcade' ? camerasOf(level) : [],
+      screens: createScreens(level, scene, preset), omens: createOmens(scene, level.site), gear: createGear(level, scene, preset), cams: level.site === 'arcade' ? camerasOf(level) : [],
       lift: level.lift ? createLift(level, scene) : null,
       ride: level.id === 'van' ? createRide(level, scene) : null,
     };
@@ -352,8 +353,10 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
       if (e[0] === 'gear') { if (e[1] === 'breaker') place.blaze?.(BREAKER.on); if (e[1] === 'glass') place.shots.spray(e[2], 1.1, e[4], 'glass'); if (e[1] === 'burn') { place.shots.spray(e[2], -0.4, e[4], 'burn'); quake(e[2], e[4], 0.5, 12); } if (e[1] === 'bell') quake(e[2], e[4], 0.25, 9); continue; }
       const [what, id, kind] = e, own = id === me, man = !own && place.crew?.men.get(id);
       if (what === 'trick') { // they are only playing (shared/sim/toy.js)
-        if (kind === 'dark') { place.dark?.(...e[6]); const r = sim.level.rooms?.find((o) => o.id === e[6][0]); if (r && cur.x > r.x && cur.x < r.x + r.w && cur.z > r.z && cur.z < r.z + r.d) hands.falter(1.5); } // your own lamp too
+        if (kind === 'dark') { place.dark?.(...e[6]); if (e[6][2]) continue; const r = sim.level.rooms?.find((o) => o.id === e[6][0]); if (r && cur.x > r.x && cur.x < r.x + r.w && cur.z > r.z && cur.z < r.z + r.d) hands.falter(1.5); } // your own lamp too
         if (kind === 'boo' && own) { face = { id: e[6], time: 0, long: 0.95, close: 14 }; scare = 1.4; }
+        if (own && kind === 'prints') place.omens?.prints(e.slice(3, 6), e[6]);
+        if (own && (kind === 'game' || kind === 'set')) place.screens?.wake(...e[6]);
         continue;
       }
       if (what === 'shot') { if (own) { hands.fired(kind); feel.shake(...(BANG[kind] || [0.1, 0])); } else quake(e[4].x, e[4].z, (BANG[kind]?.[0] || 0) * 0.6, 7); place.shots.fire(kind, e[3], e[4], e[5], own ? (hands.hidden ? null : hands.muzzle) : man?.tip, own, sim); } else if (what === 'swing') { if (own) hands.fired(kind); else man?.swing(); } else if (what !== 'mask') { place.shots.event(e, list); felt(e, hands); }
@@ -365,9 +368,10 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     place.cart.update(dt, cart);
     place.grab?.update(grabbed);
     place.hq?.update(dt, view, me, camera);
-    seen = place.update(dt, camera, list); place.screens?.update(dt, seen || new Set(), all);
+    seen = place.update(dt, camera, list); place.screens?.update(dt, seen || new Set(), all); place.omens?.update(dt);
 
     const fear = foley.update(dt, { sim, view, me, cur: still, feel, camera: ears, yaw: ears.rotation.y, gear: place.gear, monsters: list, inside: all.find((m) => m.state === 'tune'), others, cartSpeed: Math.abs(place.cart.speed || 0), cartAt: cart, liftScene: place.lift, ride: place.ride, arm: view.crew[me]?.bag?.[input.slot], calm: view.site && !view.site.awake, traps: place.traps, items, ground: place.ground, news, shots: place.shots });
+    if (foley.unease.shake > 0.02) feel.shake(foley.unease.shake * dt * 2.2);
     const hunted = list.some((m) => ['hunt', 'notice', 'reach', 'windup', 'charge', 'emerge'].includes(m.state));
     scare += (Math.max(fear * (hunted ? 1 : 0.4), grabbed >= 0 ? 1 : 0) - scare) * (1 - Math.exp(-5 * dt));
     target = findTarget(sim, view, list, me, others.map((o) => ({ id: o.id, name: o.name, x: o.state.x, y: o.state.y, z: o.state.z, free: !['hidden', 'down', 'pushing', 'carried', 'carrying'].some((k) => o.state[k]) && o.state.mode !== 'climb' })));
@@ -386,6 +390,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
       `pos     ${cur.x.toFixed(1)} ${cur.y.toFixed(2)} ${cur.z.toFixed(1)}\n` +
       `speed   ${speed.toFixed(1)} m/s  ${cur.crouched && cur.mode === 'walk' ? 'crouch' : cur.mode} ${cur.grounded ? 'ground' : 'air'}\n` +
       `level   ${place.level.id}${seen ? `  rooms drawn ${seen.size}` : ''}\n` +
+      `mood    ${foley.unease.info.mood} ${foley.unease.info.pressure}%  ${foley.unease.info.last}\n` +
       `gfx     ${settings.all.quality}  size ${Math.round(adaptive.size * 100)}%` +
       (session.code ? `\ncrew    ${session.code}  corrections ${session.corrections.count}, worst ${(session.corrections.worst * 100).toFixed(0)} cm` : ''));
   }

@@ -3,9 +3,10 @@
 // elevator and being knocked out. Reads the job's view; never changes anything.
 import { Vector3 } from 'three';
 import { JOB, THROW } from '../../../shared/constants/game.js';
+import { WITS } from '../../../shared/constants/horror.js';
 import { GOODS, MONSTERS } from '../../../shared/constants/goods.js';
 import { ARMS, RELICS, SLOTS } from '../../../shared/constants/weapons.js';
-import { SITES, hostOf } from '../../../shared/levels/sites.js';
+import { SITES, livesIn } from '../../../shared/levels/sites.js';
 import { haul } from '../../../shared/sim/interact.js';
 
 const $ = (id) => document.getElementById(id);
@@ -31,8 +32,8 @@ export function createHud() {
       }
       const next = view.contracts[view.chosen];
       if (!next) return ['On the road', '', wait];
-      const s = SITES[next.site], m = MONSTERS[hostOf(next.site, next.seed)];
-      return [`To: ${s.name}`, `Quota ${cash(next.quota)}\nReported on site: ${m.name}\n${m.tip}\n${s.trick}`, wait];
+      const s = SITES[next.site], who = livesIn(next.site, next.seed).map((k) => MONSTERS[k]);
+      return [`To: ${s.name}`, `Quota ${cash(next.quota)}\nReported on site: ${who.map((m) => m.name).join(' and ')}\n${who.map((m) => m.tip).join('\n')}\n${s.trick}`, wait];
     }
     const lift = view.site?.lift;
     if (lift?.phase === 'down') return [placeName(view), `Bring ${cash(view.site.quota)} back to this elevator.`];
@@ -51,7 +52,7 @@ export function createHud() {
     let x, y; if (behind) { x = spot.x > 0 ? 1 : -1; y = -0.2; } else { spot.applyMatrix4(camera.projectionMatrix); ({ x, y } = spot); }
     x = Math.max(-0.92, Math.min(0.92, x)); y = Math.max(-0.45, Math.min(0.55, y));
     if (sprung.id !== t.id) { sprung.id = t.id; sprung.at = clock; }
-    put('alarm-text', `${Math.round(far)} m, ${Math.max(0, Math.ceil(JOB.snareTime - clock + sprung.at))} s`);
+    put('alarm-text', `${Math.round(far)} m, ${Math.max(0, Math.ceil(WITS.snare[(view.stage.danger || 1) - 1] - clock + sprung.at))} s`);
     $('alarm').style.transform = `translate(${((x + 1) / 2) * w}px, ${((1 - y) / 2) * h}px) translate(-50%, -50%)`;
   }
 

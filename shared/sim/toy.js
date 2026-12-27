@@ -1,48 +1,71 @@
-// They play with you. Between hunts the director picks on somebody, the one who is most alone, and does
-// small things to them: a sound, a door, the lamps, a silence. What makes it work is not knowing:
-//   most silences end in nothing. Some end with one of them standing right behind you.
+// They play with you. Between hunts something is picked from the list in scares.js for whoever is most
+// alone. When, depends on that player's mood (mood.js), and is drawn anew every time. Nothing repeats
+// soon, big frights are followed by a long rest, and most of it means nothing at all.
+// What makes it work is not knowing: most silences end in nothing. Some end with one of them behind you.
 // Nothing in here ever hurts anybody. Clients hear of it as news: ['trick', who, what, x, y, z, more].
-import { HUNT, TICK_DT, TOY } from '../constants/game.js';
+import { HUNT, TICK_DT } from '../constants/game.js';
+import { TOY } from '../constants/horror.js';
 import { clearLine } from './interact.js';
 import { eyeOf, gazeOf } from './math.js';
+import { SCARES, door, inView, knock } from './scares.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const HAUNTING = ['boo', 'scare', 'gone', 'taunt'];
-// Can p see something standing at x, z? near: how far from the middle of the view still counts (cosine).
-function inView(p, x, z, sim, near = 0.35) {
-  if (p.hide >= 0 || p.out > 0) return false;
-  const eye = eyeOf(p), g = gazeOf(p), dx = x - eye.x, dz = z - eye.z, d = Math.hypot(dx, dz) || 0.01;
-  return (dx * g.x + dz * g.z) / d / Math.max(0.05, Math.hypot(g.x, g.z)) > near && (clearLine(sim, eye, { x, y: 1.7, z }) || clearLine(sim, eye, { x, y: 0.7, z }));
-}
+const BUSY = ['notice', 'hunt', 'windup', 'charge', 'reach', 'gloat', 'creep', 'tune', 'emerge', 'stalk', 'lurk', ...HAUNTING];
+const CHASE = ['hunt', 'charge', 'reach', 'gloat', 'emerge', 'lurk', 'taunt'];
+const between = (rng, [a, b]) => a + rng() * (b - a);
 
 export class Toy {
-  constructor(job) { Object.assign(this, { job, next: TOY.first, boo: TOY.booGap * 0.5, hush: null, queue: [], last: '', feigned: false }); }
+  constructor(job) {
+    const { rng } = job;
+    Object.assign(this, { job, next: between(rng, TOY.first), hush: null, queue: [], feigned: false, clock: 0, was: new Map(), times: {}, lately: [], faces: rng() < TOY.faces ? 1 : 0 });
+    this.list = SCARES.filter((s) => !s.sites || s.sites.includes(job.view.stage.site));
+  }
   tell(id, what, x = 0, y = 0, z = 0, more = 0) { this.job.arsenal.tell('trick', id, what, x, y, z, more); }
   roomAt(x, z) { return this.job.sim.level.rooms.find((r) => x > r.x && x < r.x + r.w && z > r.z && z < r.z + r.d); }
+  silence(id) { const left = between(this.job.rng, TOY.hush); this.hush = { id, left }; this.tell(id, 'hush', 0, 0, 0, left); return true; }
 
   // Will this chase be only for show? Never twice running.
   feint(m) {
-    if (m.is.still || m.is.airs || m.is.charges || this.feigned) { this.feigned = false; return false; }
+    if (m.is.still || m.is.airs || m.is.charges || this.feigned || m.angry) { this.feigned = false; return false; }
     return (this.feigned = this.job.rng() < TOY.feint);
   }
 
   step() {
     const { job } = this, { sim, rng, monsters } = job, dt = TICK_DT;
-    this.boo -= dt;
+    this.clock += dt;
     for (const q of this.queue) if ((q.wait -= dt) <= 0) q.go();
-    this.queue = this.queue.filter((q) => q.wait > 0);
+    if (this.queue.length) this.queue = this.queue.filter((q) => q.wait > 0);
     // A real chase needs no help.
-    if (monsters.some((m) => ['notice', 'hunt', 'windup', 'charge', 'reach', 'gloat', 'creep', 'tune', 'emerge', ...HAUNTING].includes(m.state))) { this.hush = null; this.next = Math.max(this.next, TOY.after); return; }
+    if (monsters.some((m) => BUSY.includes(m.state))) {
+      this.hush = null; this.busy = true;
+      if (monsters.some((m) => CHASE.includes(m.state))) { if (!this.rest) this.rest = between(rng, TOY.after); this.next = Math.max(this.next, this.rest); }
+      return;
+    }
+    this.busy = false; this.rest = 0;
     if (this.hush) {
       const p = sim.players.get(this.hush.id);
       if (!p || p.out > 0) this.hush = null; else if ((this.hush.left -= dt) <= 0) { const { id } = this.hush; this.hush = null; this.payoff(id, p); }
       return;
     }
-    if ((this.next -= dt) > 0) return;
-    this.next = TOY.every[0] + rng() * (TOY.every[1] - TOY.every[0]);
-    const found = this.victim(); if (!found) return;
-    const [id, p] = found, deck = p.hide >= 0 ? ['knock'] : ['steps', 'door', 'lamps', 'knock', 'ear', 'hush', 'hush', 'hush'].filter((t) => t !== this.last || t === 'hush');
-    for (let k = 0; k < 4; k++) { const trick = deck[Math.floor(rng() * deck.length)]; if (this[`do_${trick}`](id, p)) { this.last = trick; return; } }
+    if (job.horror <= 0 || (this.next -= dt * job.horror) > 0) return;
+    const found = this.victim(); if (!found) { this.next = 8; return; }
+    const [id, p] = found, mood = job.mood.of(id).now, every = TOY.every[mood];
+    if (!every) { this.next = 5; return; } // hunted, or getting over it: leave them be
+    this.next = between(rng, every) * (rng() < TOY.long ? 2 : 1);
+    this.play(id, p, mood);
+  }
+  // Something from the list, by weight. What this building has already done counts for less.
+  play(id, p, mood) {
+    const { rng } = this.job, ok = this.list.filter((s) => s.when.includes(mood) && (p.hide < 0 || s.hide) && this.clock - (this.was.get(s.id) ?? -1e9) > s.rest && (this.times[s.id] || 0) < (s.most || 99) && !this.lately.includes(s.id));
+    for (let k = 0; k < 5 && ok.length; k++) {
+      const worth = ok.map((s) => s.weight / (1 + (this.times[s.id] || 0))); let dice = rng() * worth.reduce((a, b) => a + b, 0), i = 0;
+      while (i < ok.length - 1 && (dice -= worth[i]) > 0) i++;
+      const [s] = ok.splice(i, 1); if (!s.do(this, id, p)) continue;
+      this.was.set(s.id, this.clock); this.times[s.id] = (this.times[s.id] || 0) + 1; this.lately.push(s.id); if (this.lately.length > TOY.again) this.lately.shift();
+      this.last = s.id; this.job.mood.of(id).fright(s.size); return s.id;
+    }
+    return null;
   }
   // Whoever is furthest from the others.
   victim() {
@@ -53,36 +76,13 @@ export class Toy {
     return list.sort((a, b) => alone(b) - alone(a))[0];
   }
 
-  // ---- The tricks. Each returns whether it could be done. ----
-  do_steps(id) { this.tell(id, 'steps', 0, 0, 0, 5 + this.job.rng() * 4); return true; } // somebody walks when you walk
-  do_ear(id) { this.tell(id, 'ear'); return true; }
-  do_hush(id) { const left = TOY.hush[0] + this.job.rng() * (TOY.hush[1] - TOY.hush[0]); this.hush = { id, left }; this.tell(id, 'hush', 0, 0, 0, left); return true; }
-  do_knock(id, p) { // three, on the nearest wall that is not in front of you. On your own locker, if you are in one
-    if (p.hide >= 0) { const l = this.job.sim.level.lockers[p.hide]; this.tell(id, 'knock', l.front[0], 1.4, l.front[2]); return true; }
-    const r = this.roomAt(p.pos.x, p.pos.z); if (!r) return false;
-    const g = gazeOf(p), sides = [[r.x, p.pos.z], [r.x + r.w, p.pos.z], [p.pos.x, r.z], [p.pos.x, r.z + r.d]].filter(([x, z]) => (x - p.pos.x) * g.x + (z - p.pos.z) * g.z < 0.3).sort((a, b) => Math.hypot(a[0] - p.pos.x, a[1] - p.pos.z) - Math.hypot(b[0] - p.pos.x, b[1] - p.pos.z));
-    if (!sides.length) return false;
-    this.tell(id, 'knock', sides[0][0], 1.4, sides[0][1]); return true;
-  }
-  do_door(id, p, hard = false) { // one opens by itself, or falls shut behind you
-    const near = this.job.sim.leaves.filter((l) => { const d = Math.hypot(l.hx - p.pos.x, l.hz - p.pos.z); return d > 1.9 && d < 10 && (hard ? Math.abs(l.angle) > 0.35 : l.angle === 0) && ![...this.job.sim.players.values()].some((o) => Math.hypot(l.hx - o.pos.x, l.hz - o.pos.z) < 1.9); });
-    if (!near.length) return false;
-    const l = near[Math.floor(this.job.rng() * near.length)]; l.vel = hard ? -Math.sign(l.angle) * 6 : (this.job.rng() < 0.5 ? 1 : -1) * 2.6; return true;
-  }
-  do_lamps(id, p) { // out, one room after another, towards you
-    const { level } = this.job.sim, r = this.roomAt(p.pos.x, p.pos.z); if (!r) return false;
-    const beside = level.doors.filter((d) => d.a === r.id || d.b === r.id).map((d) => (d.a === r.id ? d.b : d.a)).filter((o) => !this.job.grid.safe.some((s) => s.id === o)).slice(0, 2), list = [...beside, r.id];
-    list.forEach((room, i) => this.queue.push({ wait: 0.01 + i * 1.15, go: () => this.tell(id, 'dark', 0, 0, 0, [room, 5.5 - i * 1.15 + (i === list.length - 1 ? 1.2 : 0)]) }));
-    return true;
-  }
-
   // How a silence ends.
   payoff(id, p) {
-    const { job } = this, calm = job.mood.calm > 0, dice = job.rng();
+    const { job } = this, { rng } = job, dice = rng();
     if (dice < TOY.nothing) return;
-    if (!calm && this.boo <= 0 && dice < TOY.nothing + TOY.face && this.behind(id, p)) return;
-    if (dice < 0.86 && this.do_door(id, p, true)) return;
-    if (dice < 0.93) this.do_knock(id, p); else this.do_ear(id);
+    if (job.mood.calm <= 0 && this.faces > 0 && dice < TOY.nothing + TOY.face && this.behind(id, p)) { this.faces--; job.mood.of(id).fright(1); this.next = Math.max(this.next, between(rng, TOY.afterBig)); return; }
+    if (rng() < 0.6 && door(this, id, p, true)) return;
+    knock(this, id, p);
   }
   // Puts one of them right behind somebody, where nobody can see it arrive.
   behind(id, p) {
@@ -94,14 +94,14 @@ export class Toy {
       const a = way + Math.PI + (rng() - 0.5) * 1.5, d = 1.7 + rng() * 0.9, x = p.pos.x + Math.sin(a) * d, z = p.pos.z + Math.cos(a) * d;
       if (grid.g[grid.cell(x, z)] || grid.inSafe(x, z) || !grid.open(p.pos.x, p.pos.z, x, z) || !clearLine(sim, eyeOf(p), { x, y: 1.4, z }) || all.some((q) => inView(q, x, z, sim))) continue;
       Object.assign(m, { target: id, put: [x, z], then: 'boo', wait: 0.25, goal: null, field: null, plan: null, called: false, sees: false, curious: false }); m.be('gone');
-      this.boo = TOY.booGap * (0.8 + rng() * 0.7); return true;
+      return true;
     }
     return false;
   }
 }
 
 // Away, to somewhere nobody is looking.
-function vanish(m, job) {
+export function vanish(m, job) {
   const all = [...job.sim.players.values()]; let best = null, far = -1;
   for (let i = 0; i < 14; i++) { const c = job.somewhere(), d = Math.min(...all.map((p) => Math.hypot(c[0] - p.pos.x, c[1] - p.pos.z))) - (all.some((p) => inView(p, c[0], c[1], job.sim, 0)) ? 50 : 0); if (d > far || !best) { far = d; best = c; } }
   Object.assign(m, { put: best, then: 'roam', wait: 0.6, target: null, sees: false, goal: null, field: null, rest: 3 }); m.be('gone');
@@ -114,7 +114,7 @@ export function haunt(m, job) {
   if (m.state === 'gone') {
     m.y = -30; m.shoveX = m.shoveZ = 0;
     // Somebody turned round in the meantime: not now.
-    if (m.time >= m.wait && m.then === 'boo' && [...sim.players.values()].some((q) => inView(q, m.put[0], m.put[1], sim, 0.2))) { vanish(m, job); return true; }
+    if (m.time >= m.wait && m.then !== 'roam' && [...sim.players.values()].some((q) => inView(q, m.put[0], m.put[1], sim, m.then === 'boo' ? 0.2 : m.game === 'cross' ? -0.2 : 0.5))) { vanish(m, job); return true; }
     if (m.time >= m.wait) { [m.x, m.z] = m.put; m.body.pos.x = m.x; m.body.pos.z = m.z; m.y = 0; m.be(m.then); if (p && m.then === 'boo') face(1); }
     return true;
   }
