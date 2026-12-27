@@ -33,7 +33,7 @@ export function offerGear(sim, view, id, p, held, offer) {
     else if (g.kind === 'cams') put('Watch the cameras', true, g.pos, 2.6);
     else if (g.kind === 'vent') { const to = ventTo(level, g.id); put(held ? 'Your hands are full' : `Crawl through to ${nameOf(level, to)}`, !held); }
     else if (g.kind === 'sled') { if (!s.taken) put(p.sled ? 'You have a sled' : 'Take the sled. Run, then hold C', !p.sled, [g.pos[0], g.pos[1] + 0.35, g.pos[2]]); }
-    else if (g.kind === 'wheel') { const a = lowest(sim), at = [g.pos[0], 1, g.pos[2]]; if (p.pos.y < 1) offer(at, 1.2, () => ({ id: `wheel:${g.id}`, label: held ? 'Hold on with both hands: put that down' : 'Climb aboard', able: !held, a }), 3.4); }
+    else if (g.kind === 'wheel') { const a = lowest(sim), at = [g.pos[0], 1, g.pos[2]]; if (p.pos.y < 1) offer(at, 1.7, () => ({ id: `wheel:${g.id}`, label: held ? 'Hold on with both hands: put that down' : 'Climb aboard', able: !held, a }), 3.4); }
     else if (g.kind === 'dock' && view.boat) { const here = view.boat.at === g.end; put(view.boat.going ? 'The boat is on the water' : here ? 'Ask Charon for a ride' : 'Ring for the boat', !view.boat.going && !(here && held), [g.pos[0], 1.1, g.pos[2]], 3.1, 1.3); }
     else if (g.kind === 'breaker') put(s.rest ? 'The fuse is cooling down' : 'Throw the breaker', !s.rest);
     else if (g.kind === 'desk') put(s.rest ? 'The transmitter is warming up' : 'Take the station off the air', !s.rest);
