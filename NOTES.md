@@ -7,6 +7,7 @@ Done and merged: the trailer and the Gameplay tab (0.17.0), emotes (0.16.0).
 - The headless test browser plays no mp4. To see the player work, use the real Chrome, headless (`channel: 'chrome'`).
 
 Done and merged: scares, moods and voices (0.15.0), all 14 monsters rebuilt in Blender (0.14.0, how: docs/MONSTERS.md), the places (0.13.0).
+Speed (0.16.1): `core/cheaper.js` rewrites three.js's light and shadow shader and reports an error if a new three.js words it differently. A transparent, two-sided material needs `forceSinglePass: true`, or it is worked out twice every frame.
 
 - A new scare: one line in `SCARES` (`shared/sim/scares.js`), its sound in `unease.js`. `sound-bench.mjs` fails if nobody would hear it, `horror-bench.mjs` checks the rhythm.
 - A new monster also needs `<kind>Hunt`. Rebuild sounds by name only (`node tools/build-sounds.mjs 'clown*'`): some old recordings are no longer in the cache and may not be downloaded by a program.

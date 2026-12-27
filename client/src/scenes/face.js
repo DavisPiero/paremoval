@@ -83,7 +83,7 @@ export function createFace() {
   }
 
   return {
-    canvas, material, get mood() { return mood; },
+    canvas, material, get mood() { return mood; }, get drawn() { return drawn; },
     // force: show this mood whatever happens (for pictures)
     update(dt, feelings, force = null) {
       time += dt; blink -= dt; nextLook -= dt; since += dt; shut = Math.max(0, shut - dt);
@@ -113,7 +113,7 @@ export function createFace() {
 // Your own face, for beside your health and on the pause screen. It feels what your friends
 // see on your helmet; cur is your player state (see worker.js for theirs).
 export function createSelf() {
-  const face = createFace();
+  const face = createFace(), copied = new Map(); // which face each picture shows
   let dizzy = 0, squeeze = 0, pleased = 0, idle = 0, flung = false, was = null, rich = 0;
   return {
     get mood() { return face.mood; },
@@ -129,9 +129,9 @@ export function createSelf() {
       dizzy = Math.max(0, dizzy - dt); squeeze = Math.max(0, squeeze - dt); pleased = Math.max(0, pleased - dt);
       face.update(dt, { down: cur.out > 0, hurt: cur.hurt, dizzy: dizzy > 0, sucking: squeeze > 0, zapping: cur.zapping, scared, sliding: cur.mode === 'slide' || cur.carried || flung, climbing: cur.mode === 'climb', pushing: cur.pushing, holding, weak: cur.weak, pleased: pleased > 0 || cur.emote > 0, crouched: cur.crouched, idle });
       for (const c of canvases) {
-        if (!c.clientWidth) continue; // not on screen
-        if (c.width !== face.canvas.width) { c.width = face.canvas.width; c.height = face.canvas.height; }
-        c.getContext('2d').drawImage(face.canvas, 0, 0);
+        if (copied.get(c) === face.drawn || !c.clientWidth) continue; // nothing new, or not on screen. In this order: asking for its size makes the browser lay out the page
+        if (c.width !== face.canvas.width) { c.width = face.canvas.width; c.height = face.canvas.height; copied.delete(c); }
+        copied.set(c, face.drawn); c.getContext('2d').drawImage(face.canvas, 0, 0);
       }
     },
   };

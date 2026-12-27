@@ -38,8 +38,8 @@ const fragmentShader = /* glsl */`
 
   // Squashed while it is averaged, so one bright dot can't win over its neighbours.
   vec3 soft(vec2 uv) { vec3 c = max(texture2D(tScene, min(uv * uPart, uPart - 0.5 / uRes)).rgb, 0.0); return c / (1.0 + max(c.r, max(c.g, c.b))); }
-  vec3 smoothed(vec2 uv) {
-    vec2 q = 1.0 / (uRes * uPart); const vec3 w = vec3(0.3, 0.6, 0.1); vec3 m = soft(uv), g = vec3(1.0);
+  vec3 smoothed(vec2 uv, vec3 mid) {
+    vec2 q = 1.0 / (uRes * uPart); const vec3 w = vec3(0.3, 0.6, 0.1); vec3 m = mid / (1.0 + max(mid.r, max(mid.g, mid.b)));
     if (uSmooth > 0.5) {
       float a = sqrt(dot(soft(uv + q * vec2(-1, -1)), w)), b = sqrt(dot(soft(uv + q * vec2(1, -1)), w)), c = sqrt(dot(soft(uv + q * vec2(-1, 1)), w)), d = sqrt(dot(soft(uv + q), w)), e = sqrt(dot(m, w));
       float lo = min(e, min(min(a, b), min(c, d))), hi = max(e, max(max(a, b), max(c, d)));
@@ -70,12 +70,12 @@ const fragmentShader = /* glsl */`
     // Bulge, zoomed so the corners never leave the picture.
     vec2 uv = 0.5 + c * (1.0 + uBulge * uLens * r2) / (1.0 + uBulge * uLens * 0.5);
     // Red and blue land a hair apart, more towards the edges, as in a cheap old camera.
-    vec3 col = smoothed(uv);
-    if (uLens > 0.5) { vec2 off = c * (0.0011 + r2 * 0.005); vec3 mid = shot(uv); col.r = max(0.0, col.r + shot(uv + off).r - mid.r); col.b = max(0.0, col.b + shot(uv - off).b - mid.b); }
+    vec3 mid = max(shot(uv), 0.0), col = smoothed(uv, mid);
+    if (uLens > 0.5) { vec2 off = c * (0.0011 + r2 * 0.005); col.r = max(0.0, col.r + shot(uv + off).r - mid.r); col.b = max(0.0, col.b + shot(uv - off).b - mid.b); }
     vec2 line = uInk > 0.0 ? pen(uv) : vec2(0.0); line.x *= uInk;
 
     vec2 q = 1.0 / vec2(textureSize(tShade, 0)); vec2 su = uv;
-    float open = 0.25 * (texture2D(tShade, su + q * vec2(-0.75, -0.75)).r + texture2D(tShade, su + q * vec2(0.75, -0.75)).r + texture2D(tShade, su + q * vec2(-0.75, 0.75)).r + texture2D(tShade, su + q * vec2(0.75, 0.75)).r);
+    float open = 0.5 * (texture2D(tShade, su + q * vec2(-0.75, -0.5)).r + texture2D(tShade, su + q * vec2(0.75, 0.5)).r);
     col *= mix(1.0, open, uExtra.x);
     col += texture2D(tGlow, uv).rgb * uExtra.y;
     col *= 1.0 - min(0.92, line.x * 0.95);
@@ -115,13 +115,13 @@ const shadeShader = /* glsl */`
     vec3 r = dotAt(i0 + ivec2(1, 0)) - p, l = p - dotAt(i0 - ivec2(1, 0)), u = dotAt(i0 + ivec2(0, 1)) - p, d = p - dotAt(i0 - ivec2(0, 1));
     vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d));
     float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), dark = 0.0, wide = clamp(uTall * 0.42 / -p.z, 0.004, 0.1);
-    for (int i = 0; i < 12; i++) {
-      float k = (float(i) + noise) / 12.0, a = (float(i) * 2.4 + noise * 6.283);
+    for (int i = 0; i < 8; i++) {
+      float k = (float(i) + noise) / 8.0, a = (float(i) * 2.4 + noise * 6.283);
       vec3 v = at(clamp(me + vec2(cos(a) * uPx.x / uPx.y, sin(a)) * k * wide, 0.001, 0.999)) - p;
       float far = dot(v, v);
       dark += max(0.0, dot(v, n) - 0.012 + p.z * 0.0015) / (far + 0.012) * max(0.0, 1.0 - far / 0.36) * 0.62;
     }
-    gl_FragColor = vec4(vec3(clamp(1.0 - dark / 4.4, 0.0, 1.0)), 1.0);
+    gl_FragColor = vec4(vec3(clamp(1.0 - dark / 2.93, 0.0, 1.0)), 1.0);
   }`;
 // Bright spots, shrunk and smeared, for the glow round lamps.
 const glowShader = /* glsl */`
@@ -139,7 +139,8 @@ const glowShader = /* glsl */`
 
 export function createPost(renderer, preset, mods = { grain: true }) {
   const target = new THREE.WebGLRenderTarget(1, 1, {
-    type: THREE.HalfFloatType, // keeps banding out of near-dark rooms
+    // Bright and dark in fine steps, so near-dark rooms show no bands, in half the memory of the usual kind: every dot of every surface goes through here.
+    type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat,
     samples: preset.samples ?? 0,
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,

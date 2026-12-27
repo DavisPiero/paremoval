@@ -136,3 +136,7 @@ One line each: date, decision, reason.
 - 2026-12-27: Monster voices are real animals under throats we make ourselves. Bigsoundbank asks programs not to fetch its files any more, so nothing new comes from there.
 - 2026-12-27: The trailer is filmed in the running game, frame by frame, so it is smooth on any computer and can be made again when the game changes. Monsters and crew are staged; nothing in it is missing from the game.
 - 2026-12-27: Gameplay is a tab of its own (David), with the trailer at the bottom. The small film is fetched only when played.
+- 2026-12-27: Lamp shadows are read twice per dot instead of five times, and lights that can't reach a dot are skipped on everything, not only walls: the largest saving on Medium and High (`core/cheaper.js`).
+- 2026-12-27: Loot and monsters in rooms out of view aren't drawn, nor put into your lamp's shadow. Same rule as the rooms themselves (`visibility.js`).
+- 2026-12-27: The textures stay as they are. Leaving out each part of the wall look in turn (stains, bumps, worn edges, hatching) saved nothing that could be measured, so plainer walls would have been a loss for no gain.
+- 2026-12-27: The 3D picture is kept in a format of half the size (11 bits a colour). Old and new pictures look the same; if bands ever show in the dark, this is the first thing to put back (`post.js`).

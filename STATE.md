@@ -6,6 +6,7 @@ _Updated 2026-12-27 (the trailer; version 0.17.0, merged and pushed at David's r
 Live at https://davispiero.github.io/paremoval/ (published from main). **The live site has no multiplayer until the server is online.**
 New in 0.17.0: **a trailer** (49 s) and a **Gameplay** tab in the settings: view width, footstep sway, and Watch the trailer at the bottom.
 The full-quality film is `trailer/paremoval-trailer.mp4` on David's computer, not in git.
+In 0.16.1: **smoother**. Medium and High draw a frame some 15 to 35% faster with the same look; rooms behind two-storey doorways no longer go black.
 In 0.16.0: **emotes**. Hold B, point, let go: a dance to the theme song, a wave, a thumbs up. You see yourself from outside while you do it.
 In 0.15.0: a horror director with moods, some forty things that may happen, monsters that look, wait, search and learn, one monster a building,
 monsters that guns hardly hurt, higher quotas, new voices for all fourteen monsters, a loud lever and a siren.
@@ -25,6 +26,7 @@ Earlier: four far places and being toyed with (0.12.0), arcade, theatre, museum 
 
 ## Open with David
 - The trailer: does the music work (**nobody has heard it**, only measured)? Are the words right? Which shot would you swap?
+- Where does it stutter for you: a place, a moment, or everywhere? The benches could not tell the game's freezes from a busy computer.
 0. The new monsters: which face or walk is not right yet? Can you use El Sibone's whistle, or is it only confusing?
 1. Which of the four rules I made up stay: spirit board, breaker, transmitter, bell? And do the guns hit hard enough?
 2. This was the third pass at scarier. Is it, now? Which monster's voice does not suit it? Is the lever's siren too loud? Is it now too hard to get rid of a monster?
@@ -36,6 +38,7 @@ Earlier: four far places and being toyed with (0.12.0), arcade, theatre, museum 
 
 ## Guesses (until David confirms)
 - 0.17.0: every word in the trailer, its joke at the end, the place names; view width (65 to 95) and footstep sway in the Gameplay tab. The film has its own lights and brightness, and staged monsters and crew.
+- 0.16.1: "Keep it fast" goes down two steps at once under about 32 frames a second.
 - 0.16.0: the steps of the dance; the camera swinging outside; you must stand still; anything you do or a hit ends it; the dance's song is heard to 24 m by friends, and monsters ignore it.
 - 0.14.0: El Sibone's seven notes every 6 to 11 s, turning from loud to faint at about 14 m, soft footsteps, the faces on his sack; his whistle tells the truth about direction.
   The Matron's mouth clamp and needle fingers, the Sister's neck that grows, the cap cross that is no longer bright red. A monster stuck in a trap uses its caged movement.
