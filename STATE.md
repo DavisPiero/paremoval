@@ -1,6 +1,6 @@
 # PAREMOVAL: state
 
-_Updated 2026-12-28 (phones, quests and polish; version 0.19.0, merged and pushed at David's request)._
+_Updated 2026-12-28 (phones, quests and polish; version 0.19.1, merged and pushed at David's request)._
 
 ## Where we are
 Live at https://davispiero.github.io/paremoval/ (published from main). **The live site has no multiplayer until the server is online.**

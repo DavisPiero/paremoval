@@ -7,7 +7,9 @@ import { ask } from './ui/ask.js';
 const root = document.getElementById('ask');
 device.choose(device.known() || await ask());
 if (device.mobile) phonePage();
-try { await import('./main.js'); root.remove(); } catch (e) {
+// The menu is on the page before its buttons work: until then it takes no clicks.
+const menu = document.getElementById('menu'); menu.inert = true;
+try { await import('./main.js'); menu.inert = false; root.remove(); } catch (e) {
   console.error(e); root.hidden = false; root.querySelector('p').textContent = 'The game did not come through. Check your connection, then try again.';
   const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Try again'; b.onclick = () => device.restart({ search: location.search }); root.querySelector('div').replaceChildren(b);
 }
