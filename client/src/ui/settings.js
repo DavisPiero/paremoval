@@ -1,5 +1,6 @@
 // The settings screen: Graphics, Sound, Controls, Mods. Opened from the main menu and from
 // pause; whatever is behind it stays in view, so you see each change as you make it.
+import { device } from '../core/device.js';
 import { presetFor } from '../core/graphics.js';
 import { CHOICES, FEATURES, LEVELS, MODS, SLIDERS, settings } from '../core/settings.js';
 
@@ -7,9 +8,13 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
 const KEYS = [['W A S D', 'Move'], ['Mouse', 'Look'], ['Shift', 'Sprint'], ['Space', 'Jump. Hold it to climb and vault'], ['C', 'Crouch. Slide, if you are sprinting'],
   ['E', 'Use, pick up, trap a stunned monster, push the cart, hide'], ['Q', 'Throw what you carry, or shove the cart off. Hold it for more: the ring closes at full power'], ['Left mouse', 'Fire, swing, wear it, open the drill\'s map'], ['Right mouse', 'Aim down any weapon. Steadier and tighter, but you walk slower'], ['1 to 5, wheel', 'What is in your hand'], ['T', 'Set a trap on the floor. Loot beside it is bait'], ['H', 'First aid kit'], ['B', 'Emotes. Hold it, point, let go'], ['M', 'Sound on or off'], ['Esc', 'Pause']];
+const THUMBS = [['Left thumb', 'Move. All the way to the rim sprints'], ['Right thumb', 'Look around. It may start on a button too'], ['Two arrows up', 'Jump. Hold it to climb and vault'], ['Arrow down', 'Tap to crouch and to stand, or hold it. At a run it slides'],
+  ['Green button', 'Whatever it says: pick up, hide, trap it, push the cart'], ['Arrow over', 'Throw what you carry, or shove the cart off. Hold it for more'], ['Target', 'Fire, swing, wear it, open the drill\'s map'], ['Eye', 'Aim down any weapon. Tap it or hold it. You walk slower'], ['Slots', 'Tap what you want in your hand'],
+  ['Trap', 'Set a trap on the floor. Loot beside it is bait'], ['First aid', 'Shows up when you are hurt. Tap it'], ['Face', 'Emotes. Then tap one'], ['Two bars', 'Pause']];
 const TABS = { graphics: 'Graphics', sound: 'Sound', controls: 'Controls', mods: 'Mods' };
 
 export function createSettings() {
+  let sure = false; // starting again throws away the job you are on
   const root = $('settings'), tabs = $('settings-tabs'), page = $('settings-page');
   let tab = 'graphics', after = () => {};
 
@@ -36,6 +41,15 @@ export function createSettings() {
     row.append(el('b', '', name), all); return row;
   };
 
+  // What you play on. Another answer starts the game again: nearly everything hangs on it.
+  const playing = () => {
+    const other = device.mobile ? 'computer' : 'mobile', b = el('button', 'row toggle'), text = el('span', 'what'); b.type = 'button'; b.id = 'play-on';
+    text.append(el('b', '', `Playing on a ${device.mobile ? 'phone or tablet' : 'computer'}`), el('small', '', sure ? 'You lose the job you are on.' : 'Changing it starts the game again'));
+    b.append(text, el('i', 'state', sure ? 'Sure?' : 'Change'));
+    b.onclick = () => { if (!sure && document.getElementById('menu').hidden) { sure = true; paint(); return; } device.restart({ as: other }); };
+    return b;
+  };
+
   const PAGES = {
     graphics() {
       const { quality, features } = settings.all, pick = el('div', 'levels'), now = presetFor(settings.all);
@@ -54,11 +68,12 @@ export function createSettings() {
         ...Object.keys(CHOICES).map((id) => choice(id, now.tune[id])),
         ...Object.entries(FEATURES).map(([id, [name, what]]) => toggle(name, what, now.features[id], ['Off', 'On'], (on) => settings.set({ features: { ...settings.all.features, [id]: on } })))];
     },
-    sound: () => [slider('Volume', settings.all.volume, 0, 100, 5, (volume) => settings.set({ volume })), slider('Music', settings.all.music, 0, 100, 5, (music) => settings.set({ music })), el('p', 'note', 'M switches all sound off and on while you play.')],
+    sound: () => [slider('Volume', settings.all.volume, 0, 100, 5, (volume) => settings.set({ volume })), slider('Music', settings.all.music, 0, 100, 5, (music) => settings.set({ music })), el('p', 'note', device.mobile ? 'No sound on an iPhone? Look at the silent switch on its side.' : 'M switches all sound off and on while you play.')],
     controls() {
       const list = el('dl', 'keys');
-      for (const [key, what] of KEYS) list.append(el('dt', '', key), el('dd', '', what));
-      return [slider('Mouse speed', settings.all.mouse, 20, 300, 5, (mouse) => settings.set({ mouse })), list];
+      for (const [key, what] of device.mobile ? THUMBS : KEYS) list.append(el('dt', '', key), el('dd', '', what));
+      if (device.mobile) return [slider('Look speed', settings.all.touch, 30, 250, 5, (touch) => settings.set({ touch })), toggle('Left-handed', 'The stick on the right, the buttons on the left', settings.all.lefty, ['Off', 'On'], (lefty) => settings.set({ lefty })), playing(), list];
+      return [slider('Mouse speed', settings.all.mouse, 20, 300, 5, (mouse) => settings.set({ mouse })), playing(), list];
     },
     mods: () => [el('p', 'note', 'Mods change how the whole game looks.'),
       ...Object.entries(MODS).map(([id, [name, what]]) => toggle(name, what, !!settings.all.mods[id], ['Install', 'Installed'], (on) => settings.set({ mods: { ...settings.all.mods, [id]: on } })))],
@@ -75,11 +90,11 @@ export function createSettings() {
   for (const [id, name] of Object.entries(TABS)) {
     const b = el('button', 'tab', name);
     b.type = 'button'; b.dataset.tab = id; b.setAttribute('role', 'tab');
-    b.onclick = () => { tab = id; paint(); };
+    b.onclick = () => { tab = id; sure = false; paint(); };
     tabs.append(b);
   }
   const close = () => { if (root.hidden) return; root.hidden = true; after(); };
   $('settings-back').onclick = close;
   addEventListener('keydown', (e) => { if (e.code === 'Escape' && !root.hidden) { e.preventDefault(); close(); } });
-  return { close, open(then = () => {}) { after = then; root.hidden = false; paint(); $('settings-back').focus({ preventScroll: true }); } };
+  return { close, open(then = () => {}) { after = then; sure = false; root.hidden = false; paint(); $('settings-back').focus({ preventScroll: true }); } };
 }

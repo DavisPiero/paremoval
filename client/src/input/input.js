@@ -1,5 +1,6 @@
 // Keyboard and mouse become one input command per simulation tick
-// (shared/schemas/input.js). Nothing else in the game reads the keyboard.
+// (shared/schemas/input.js). Nothing else in the game reads the keyboard. On a phone the thumbs
+// fill in `pad` (touch.js), and `engaged` stands for having the mouse.
 import { LOOK } from '../../../shared/constants/game.js';
 import { easeLook } from '../../../shared/sim/hideout.js';
 import { SLOTS } from '../../../shared/constants/weapons.js';
@@ -26,6 +27,8 @@ export class Input {
     this.sensitivity = sensitivity;
     this.requireLock = requireLock;
     this.down = new Set();
+    this.pad = null;       // { forward, right, sprint, jump, crouch, throw } on a phone
+    this.engaged = false;  // on a phone: playing, not paused
     this.forget();
     this.firing = false;   // left mouse button: what is in your hand
     this.aiming = false;   // right mouse button: the weapon to your eye, or put the map away
@@ -54,7 +57,7 @@ export class Input {
     addEventListener('wheel', (e) => { if (this.active && Date.now() - (this.rolled || 0) > 70 && e.deltaY) { this.rolled = Date.now(); this.roll(Math.sign(e.deltaY)); } }, { passive: true });
     addEventListener('contextmenu', (e) => { if (this.active) e.preventDefault(); });
     // The click that takes the mouse is not a shot: it lands before the mouse is ours.
-    addEventListener('mousedown', (e) => { if (!this.active) return; if (e.button === 2) this.aiming = true; if (e.button === 0) { if (this.wheel) this.choose(); else if (this.cursor) this.clicked = true; else this.firing = true; } });
+    addEventListener('mousedown', (e) => { if (!this.active || this.pad) return; if (e.button === 2) this.aiming = true; if (e.button === 0) { if (this.wheel) this.choose(); else if (this.cursor) this.clicked = true; else this.firing = true; } });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.firing = false; if (e.button === 2) this.aiming = false; });
     addEventListener('mousemove', (e) => {
       if (!this.locked) return;
@@ -67,7 +70,7 @@ export class Input {
   forget() { this.queued = {}; }
   choose() { if (this.active && this.wheel.pick) this.queued.emote = this.wheel.pick; this.wheel = null; }
   get locked() { return document.pointerLockElement === this.canvas; }
-  get active() { return (this.locked || !this.requireLock) && !this.still; }
+  get active() { return (this.pad ? this.engaged : this.locked || !this.requireLock) && !this.still; }
 
   roll(by) { for (let i = 1; i < SLOTS; i++) { const n = (this.slot + by * i + SLOTS * i) % SLOTS; if (this.bag[n]) { this.slot = n; return; } } }
 
@@ -78,14 +81,15 @@ export class Input {
     this.pitch = Math.min(LOOK.maxPitch, Math.max(-LOOK.maxPitch, this.pitch + dPitch));
   }
 
-  held(action) { return this.active && BINDS[action].some((c) => this.down.has(c)); }
+  held(action) { return this.active && (this.pad?.[action] === true || BINDS[action].some((c) => this.down.has(c))); }
+  axis(name, more, less) { const v = (this.held(more) ? 1 : 0) - (this.held(less) ? 1 : 0) + (this.active && this.pad ? this.pad[name] : 0); return Math.max(-1, Math.min(1, v)); }
 
   // Called once per simulation tick.
   sample() {
     const cmd = {
       seq: ++this.seq,
-      forward: (this.held('forward') ? 1 : 0) - (this.held('back') ? 1 : 0),
-      right: (this.held('right') ? 1 : 0) - (this.held('left') ? 1 : 0),
+      forward: this.axis('forward', 'forward', 'back'),
+      right: this.queued.side || this.axis('right', 'right', 'left'), // side: one step to the next camera
       yaw: this.yaw,
       pitch: this.pitch,
       jump: !!this.queued.jump,
@@ -96,7 +100,7 @@ export class Input {
       throw: !!this.queued.throw || this.held('throw'), // a quick tap still counts as one step
       heal: !!this.queued.heal,
       set: !!this.queued.set,
-      fire: this.active && this.firing && !this.cursor,
+      fire: this.active && (this.firing || !!this.queued.fire) && !this.cursor,
       aim: this.active && this.aiming && !this.cursor,
       slot: this.slot,
       emote: this.queued.emote || 0,

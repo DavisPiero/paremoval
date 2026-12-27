@@ -5,6 +5,7 @@
 // tears her bandages off and the Sister her veil.
 import * as THREE from 'three';
 import { getTextures } from './textures.js';
+import { device } from '../core/device.js';
 import { shadowed } from '../core/shadowed.js';
 import { loadMonster, Mixer, reliefOf } from './monster-files.js';
 import { lit } from './gi.js';
@@ -12,7 +13,7 @@ import { lit } from './gi.js';
 export const KINDS = ['lodger', 'matron', 'nun', 'foghorn', 'grub', 'dweller', 'wendigo', 'mascot', 'rerun', 'exhibit', 'clown', 'yeti', 'stowaway', 'landlord'];
 const RIP = { grab: 0.32, tear: 0.62, drop: 0.95, gone: 7 }; // s from first seeing you; the sound is timed to grab
 const GLOW = { dweller: 0.085, landlord: 0.06 }; // eyes that shine in the dark, and how wide
-export const loadMonsters = () => Promise.all(KINDS.map(loadMonster));
+export const loadMonsters = (kinds = KINDS) => Promise.all(kinds.map(loadMonster));
 
 function hide(preset, kind) {
   getTextures(preset); // the pencil strokes
@@ -213,9 +214,9 @@ function doorways(list) {
 // kinds: the ones expected here. They are put together beforehand and wait, unseen. doors: of this place.
 export function createMonsters(scene, preset, kinds = [], doors = []) {
   const now = new Map(), at = doors.length ? doorways(doors) : null, spare = kinds.map((kind) => { const m = createMonster(kind, preset); m.kind = kind; m.root.visible = false; scene.add(m.root); return m; });
-  loadMonsters().catch(() => {}); // ready before the first one walks in
+  const files = loadMonsters(device.mobile ? kinds : KINDS).catch(() => {}); // ready before the first one walks in; a phone only gets who is here
   return {
-    now,
+    now, files,
     face: (id, into) => now.get(id)?.face(into),
     // Shows the waiting ones for one picture (core/ready.js). Returns how to hide them again.
     warm() { for (const m of spare) m.root.visible = true; return () => { for (const m of spare) m.root.visible = false; }; },

@@ -237,7 +237,7 @@ try {
   // What a new player sees: the menu, then the game after one click.
   const front = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   front.on('pageerror', (e) => errors.push(e.message));
-  await front.goto(`${url}?mute&seed=7`);
+  await front.goto(`${url}?mute&play=computer&seed=7`);
   await front.screenshot({ path: 'review/menu.png' });
   await front.click('#solo');
   ok(await front.waitForFunction(() => document.getElementById('menu').hidden && !document.getElementById('hud').hidden, null, { timeout: 60000 }).then(() => true, () => false), 'the menu starts a game alone');

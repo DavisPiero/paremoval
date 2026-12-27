@@ -1,6 +1,6 @@
 // Pictures of what your hands and eyes do: every shape of the mark in the middle, the throw ring, the view
 // out of every hiding place, the cart being shoved off. Headless and muted.
-//   node tools/handling-shot.mjs [marks] [ring] [gaps] [grab] [cart]   -> review/hand-*.png
+//   node tools/handling-shot.mjs [marks] [ring] [gaps] [grab] [cart] [--phone]   -> review/hand-*.png
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -8,24 +8,24 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), want = process.argv.slice(2), all = !want.length, on = (k) => all || want.includes(k);
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), small = process.argv.includes('--phone'), want = process.argv.slice(2).filter((a) => a[0] !== '-'), all = !want.length, on = (k) => all || want.includes(k);
 const HOLES = { slats: 'hospital', punched: 'hospital', curtain: 'arcade', eyes: 'museum', plank: 'graveyard', hatch: 'fair', keyhole: 'fair', ajar: 'snow', porthole: 'ship', visor: 'underworld' };
 const cacheDir = mkdtempSync(join(tmpdir(), 'paremoval-hand-')); let server, browser, bad = 0;
 try {
   server = await createServer({ configFile: join(root, 'vite.config.js'), root: join(root, 'client'), cacheDir, logLevel: 'error', server: { port: +process.env.PORT || 8894, hmr: false, watch: null } });
   await server.listen(); mkdirSync(join(root, 'review'), { recursive: true });
   browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const page = await browser.newPage(small ? { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } });
   page.on('pageerror', (e) => { bad++; console.log('ERROR', e.stack?.slice(0, 400)); }); page.on('console', (m) => { if (m.type() === 'error') { bad++; console.log(m.text().slice(0, 400)); } });
   const open = async (site, seed = 7) => {
-    await page.goto(`${server.resolvedUrls.local[0]}?mute&test&fixedres&graphics=high&relic=bone&site=${site}&seed=${seed}`); await page.waitForFunction(() => window.__game && !window.__game.busy, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+    await page.goto(`${server.resolvedUrls.local[0]}?mute&test${small ? '&play=mobile' : ''}&fixedres&graphics=high&relic=bone&site=${site}&seed=${seed}`); await page.waitForFunction(() => window.__game && !window.__game.busy, null, { timeout: 60000 }); await page.waitForTimeout(2500);
     await page.evaluate(() => {
       const g = window.__game, j = g.session.job, r = [...g.level.rooms].filter((o) => !['entrance', 'lift'].includes(o.type)).sort((a, b) => b.w * b.d - a.w * a.d)[0]; j.mood.calm = 1e9; j.mood.toy.next = 1e9; window.kept = j.monsters[0]; j.monsters.length = 0;
       window.g = g; window.j = j; window.r = r; window.p = () => j.sim.players.get('me'); window.spot = [r.x + r.w / 2, r.z + r.d / 2];
       window.look = (x, y, z) => { const e = p().pos; g.input.yaw = Math.atan2(-(x - e.x), -(z - e.z)); g.input.pitch = Math.atan2(y - e.y - 1.45, Math.hypot(x - e.x, z - e.z)); };
     });
   };
-  const snap = (name) => page.screenshot({ path: join(root, 'review', `hand-${name}.png`) }), wait = (ms) => page.waitForTimeout(ms);
+  const snap = (name) => page.screenshot({ path: join(root, 'review', `hand-${small ? 'phone-' : ''}${name}.png`) }), wait = (ms) => page.waitForTimeout(ms);
   if (on('marks') || on('ring') || on('cart')) {
     await open('hospital');
     const at = (code) => page.evaluate((c) => new Function(c)(), code);

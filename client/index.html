@@ -2,11 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content" />
+  <meta name="theme-color" content="#03120a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Paremoval" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./app/icon-192.png" />
+  <link rel="apple-touch-icon" href="./app/icon-180.png" />
   <title>PAREMOVAL</title>
   <link rel="stylesheet" href="./src/ui/style.css" />
+  <link rel="stylesheet" href="./src/ui/mobile.css" />
 </head>
 <body>
+  <section id="ask" hidden aria-label="What are you playing on?"><h2>What are you playing on?</h2><div></div><p>You can change it later in the settings.</p></section>
+  <section id="turn" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M34 8h32v58H34zM44 14h12"/><path d="M78 40c10 12 8 30-6 40M72 80l9-1M72 80l1-9"/><path class="dash" d="M20 74h50v22H20z"/></svg><h2>Turn your phone</h2><p>We work sideways. If nothing happens, switch off the rotation lock.</p></section>
   <canvas id="view"></canvas>
   <div id="slats" hidden></div>
   <div id="crosshair"></div>
@@ -57,7 +68,7 @@
         <button id="host" type="button">Start a crew</button>
         <button id="join-open" type="button" aria-expanded="false" aria-controls="join-form">Join a crew</button>
         <form id="join-form" hidden>
-          <input id="code" autocomplete="off" spellcheck="false" placeholder="CODE" aria-label="Crew code" />
+          <input id="code" autocomplete="off" spellcheck="false" placeholder="CODE" autocapitalize="characters" autocorrect="off" enterkeyhint="go" aria-label="Crew code" />
           <button id="join">Join</button>
         </form>
         <button id="menu-settings" type="button">Settings</button>
@@ -66,7 +77,7 @@
     </div>
     <div id="badge">
       <label for="name">Employee</label>
-      <input id="name" autocomplete="off" spellcheck="false" placeholder="Your name" />
+      <input id="name" autocomplete="off" spellcheck="false" placeholder="Your name" autocorrect="off" enterkeyhint="done" />
       <div id="colors" role="group" aria-label="Suit colour"></div>
     </div>
   </main>
@@ -105,6 +116,6 @@
   </section>
   <p id="toast" role="status" hidden></p>
   <pre id="perf" hidden></pre>
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/boot.js"></script>
 </body>
 </html>
