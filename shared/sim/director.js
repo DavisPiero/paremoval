@@ -70,7 +70,7 @@ export class Director {
       if (next && p && flat(m, p) > 2.5 && flat(next, p) < 20) { yieldTo(m, next, job); break; }
     }
     if (this.relief > 0) { this.relief -= dt; return; }
-    const hunting = monsters.some((m) => ['hunt', 'reach', 'windup', 'charge', 'creep'].includes(m.state)), close = prey.some((p) => monsters.some((m) => m.state !== 'dazed' && flat(m, p) < 7));
+    const hunting = monsters.some((m) => ['hunt', 'reach', 'windup', 'charge', 'creep'].includes(m.state)), close = prey.some((p) => monsters.some((m) => !['dazed', 'snared'].includes(m.state) && flat(m, p) < 7));
     this.tension = Math.max(0, this.tension + dt * (hunting ? 1 : close ? 0.5 : -0.5));
     if (this.tension > HUNT.tension && !monsters.some((m) => m.state === 'hunt' && prey.some((p) => flat(m, p) < 6))) {
       this.tension = 0; this.relief = HUNT.relief; this.hint = 5;

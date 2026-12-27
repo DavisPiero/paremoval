@@ -11,7 +11,8 @@ import { generateLevel } from '../shared/levels/generate.js';
 import { climbRoute } from './bots.mjs';
 
 const SHELL = new Set(['floor', 'wall', 'ceiling', 'sky', 'trim']);
-const KINDS = new Set([...SHELL, 'wood', 'metal', 'fabric', 'ledge', 'crate', 'sheet', 'curtain', 'enamel', 'pole', 'concrete', 'sack', 'hazard', 'pipe', 'stone', 'earth', 'bark', 'door', 'game', 'game2', 'game3', 'iron', 'marquee', 'hidden', 'stripe', 'horse', 'straw', 'glass', 'snow', 'ice', 'hull', 'hull2', 'glow', 'resin', 'egg', 'basalt', 'ember', 'hole', 'face', 'shoe', 'cabinet', 'frame', 'scenery', 'paper', 'bone', 'gilt', 'gilt2']);
+const KINDS = new Set([...SHELL, 'wood', 'metal', 'fabric', 'ledge', 'crate', 'sheet', 'curtain', 'enamel', 'pole', 'concrete', 'sack', 'hazard', 'pipe', 'stone', 'earth', 'bark', 'door', 'game', 'game2', 'game3', 'iron', 'marquee', 'hidden', 'stripe', 'horse', 'straw', 'glass', 'snow', 'ice', 'hull', 'hull2', 'glow', 'resin', 'egg', 'basalt', 'ember', 'hole', 'face', 'shoe', 'cabinet', 'frame', 'scenery', 'paper', 'bone', 'gilt', 'gilt2', 'rail', 'bank', 'bulb']);
+const UP = 3.8; // the second floor
 const SITE = (process.argv.find((a) => a.startsWith('--site=')) || '--site=house').slice(7); // house, hospital, construction, tunnel, arcade, theatre, museum, graveyard, fair, snow, ship, underworld
 const STAND = 2 * (PLAYER.halfHeight + PLAYER.radius);
 const CROUCH = 0.7;
@@ -38,7 +39,8 @@ function bounds(level) {
 }
 
 // Marks every grid point where a body of this radius and height, feet on the floor, is blocked.
-function blockedGrid(level, radius, height) {
+// base: the floor they are on. Upstairs that is the second floor and the gallery round the key room.
+function blockedGrid(level, radius, height, base = 0) {
   const [x0, z0, x1, z1] = bounds(level);
   const w = Math.round((x1 - x0) / G) + 1, d = Math.round((z1 - z0) / G) + 1, g = new Uint8Array(w * d).fill(1);
   const paint = (b, grow, value) => {
@@ -50,8 +52,9 @@ function blockedGrid(level, radius, height) {
       if (g[c] !== value && planDistance(b, x0 + i * G, z0 + j * G) <= grow + (value ? -1e-6 : 1e-6)) g[c] = value;
     }
   };
-  for (const b of level.boxes) if (b.kind === 'floor') paint(b, 0, 0);
-  for (const b of level.boxes) if (hi(b, 1) > PLAYER.stepHeight && lo(b, 1) < height) paint(b, radius, 1);
+  for (const b of level.boxes) if (Math.abs(hi(b, 1) - base) < 0.01 && (b.kind === 'floor' || (base && b.kind === 'ledge'))) paint(b, 0, 0);
+  for (const b of level.boxes) if (hi(b, 1) > base + PLAYER.stepHeight && lo(b, 1) < base + height) paint(b, radius, 1);
+  for (const h of level.hills) if (!base) paint({ pos: [(h.x0 + h.x1) / 2, 0, (h.z0 + h.z1) / 2], size: [h.x1 - h.x0, 1, h.z1 - h.z0] }, radius, 1);
   return { g, w, d, x0, z0, cell: (x, z) => Math.round((z - z0) / G) * w + Math.round((x - x0) / G) };
 }
 function flood(grid, starts) {
@@ -70,7 +73,7 @@ const near = (grid, seen, x, z, r) => {
 // Air inside must not reach the outside. Cuts space along every shell face, so it is
 // exact: a gap of any width between walls, floors and ceilings shows up.
 function leaks(level) {
-  const shell = level.boxes.filter((b) => SHELL.has(b.kind));
+  const shell = level.boxes.filter((b) => SHELL.has(b.kind) || hi(b, 1) < 0); // and what lines a pit
   const cuts = [0, 1, 2].map((a) => {
     const v = [...new Set(shell.flatMap((b) => [lo(b, a), hi(b, a)].map((n) => Math.round(n * 1e4))))].sort((p, q) => p - q);
     return [v[0] - 1e4, ...v, v[v.length - 1] + 1e4];
@@ -121,7 +124,7 @@ function inspect(level) {
   if (met.size !== rooms.length) fail('all rooms connected');
   if (doors.length < rooms.length + 2) fail('at least 3 loops', `${doors.length - rooms.length + 1}`);
   if (rooms.length < 15 || rooms.length > 21 || car.type !== 'lift') fail('14 to 20 rooms', `${rooms.length - 1}`); // and the elevator
-  if (boxes.length > 900) fail('at most 900 boxes', `${boxes.length}`);
+  if (boxes.length > 960) fail('at most 960 boxes', `${boxes.length}`);
   if (boxes.some((b) => !KINDS.has(b.kind) || !room(b.room) || b.size.some((v) => !(v > 0)) || b.pos.some((v) => !Number.isFinite(v)))) fail('boxes well formed');
   if (leaks(level)) fail('sealed');
 
@@ -132,23 +135,37 @@ function inspect(level) {
   // Nothing overlaps anything (ceilings and floors are meant to run into the walls).
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
     const a = boxes[i], b = boxes[j];
+    if (a.ramp || b.ramp) continue; // a slope, and the steps that fill it
     if (['floor', 'ceiling', 'sky'].includes(a.kind) && b.kind === 'wall') continue;
     if (['floor', 'ceiling', 'sky'].includes(b.kind) && a.kind === 'wall') continue;
     if (intersect(a, b)) { fail('no overlapping boxes', `${a.kind} and ${b.kind} in room ${a.room}`); i = boxes.length; break; }
   }
 
   for (const d of doors) {
-    if (d.width < 1.4 || d.width > 2 || d.height !== 2.2) fail('doors 1.4 to 2 m wide');
+    if (d.crawl ? d.width < 1 || d.height < 0.8 || d.leaves.length : d.width < 1.4 || d.width > 2 || d.height !== 2.2) fail('doors 1.4 to 2 m wide');
     const half = d.width / 2 - 0.01, zone = d.axis === 'x' ? [2.6, 2 * half] : [2 * half, 2.6];
-    const air = { pos: [d.pos[0], 1.1, d.pos[2]], size: [zone[0], 2.18, zone[1]] };
-    const hit = boxes.find((b) => intersect(b, air));
+    const air = { pos: [d.pos[0], d.height / 2, d.pos[2]], size: [zone[0], d.height - 0.02, zone[1]] };
+    const hit = boxes.find((b) => intersect(b, air) || (d.up && intersect(b, { ...air, pos: [d.pos[0], d.up + 1.1, d.pos[2]] })));
     if (hit) fail('doors clear 1.2 m both sides', `${hit.kind} at ${d.a}-${d.b}`);
   }
 
   // Walking, standing up: a 1 m wide body reaches every door and every room.
   const wide = blockedGrid(level, 0.48, STAND), wideSeen = flood(wide, [wide.cell(level.spawn[0], level.spawn[2])]);
-  if (doors.some((d) => !near(wide, wideSeen, d.pos[0], d.pos[2], 0.1))) fail('1 m route to every door');
-  const stand = blockedGrid(level, PLAYER.radius, STAND), seen = flood(stand, [stand.cell(level.spawn[0], level.spawn[2])]);
+  if (doors.some((d) => !d.crawl && !near(wide, wideSeen, d.pos[0], d.pos[2], 0.1))) fail('1 m route to every door');
+  const stand = blockedGrid(level, PLAYER.radius, STAND), low = blockedGrid(level, PLAYER.radius, 0.8);
+  let seen = flood(stand, [stand.cell(level.spawn[0], level.spawn[2])]);
+  if (rooms.some((r) => r.den && [0, 1].every(() => seen[stand.cell(r.x + r.w / 2, r.z + r.d / 2)]))) fail('dens only by crawling');
+  { // then through the holes
+    const under = []; for (let c = 0; c < seen.length; c++) if (seen[c] && !low.g[c]) under.push(c);
+    const through = flood(low, under), more = []; for (let c = 0; c < seen.length; c++) if (seen[c] || (through[c] && !stand.g[c])) more.push(c);
+    seen = flood(stand, more);
+  }
+  if (rooms.filter((r) => r.type === 'key').length < 1) fail('a key room');
+  if (rooms.some((r) => r.up)) { // walk the whole second floor from the gallery
+    const k = rooms.find((r) => r.type === 'key'), top = blockedGrid(level, 0.4, STAND, UP), all = flood(top, [top.cell(k.x + k.w / 2, k.z + 1.1)]);
+    if (doors.some((d) => d.up && !near(top, all, d.pos[0], d.pos[2], 0.15))) fail('second floor all joined up');
+    if (rooms.filter((r) => r.up).length < 4 || !climbs.some((c) => c.base && room(c.room).type !== 'key')) fail('second floor all joined up', 'too small');
+  }
   const area = rooms.map(() => 0);
   let open = 0, reached = 0;
   for (let c = 0; c < seen.length; c++) { if (!stand.g[c]) open++; if (seen[c]) reached++; }
@@ -163,6 +180,7 @@ function inspect(level) {
   for (let c = 0; c < seen.length; c++) if (seen[c] && !crawl.g[c]) starts.push(c);
   const crawled = flood(crawl, starts);
   for (const h of hides) {
+    if (h.pos[1] > 1) continue; // upstairs
     const [x, , z] = h.pos;
     const roof = boxes.filter((b) => lo(b, 1) > 0.1 && lo(b, 1) < STAND && planDistance(b, x, z) === 0);
     if (!roof.length || Math.min(...roof.map((b) => lo(b, 1))) < 0.8) fail('hides covered, 0.8 m high', `room ${h.room}`);
@@ -176,7 +194,7 @@ function inspect(level) {
     const [x, y, z] = c.pos;
     if (!boxes.some((b) => Math.abs(hi(b, 1) - y) < 0.002 && planDistance(b, x, z) === 0)) fail('climbs have a top', `room ${c.room}`);
     if (boxes.some((b) => hi(b, 1) > y + 0.01 && lo(b, 1) < y + STAND && planDistance(b, x, z) < 0.2)) fail('climbs have headroom', `room ${c.room} y ${y}`);
-    if (y > REACH && room(c.room).type !== 'shaft') {
+    if (y > REACH && !['shaft', 'key'].includes(room(c.room).type) && !c.base) {
       const top = boxes.find((b) => Math.abs(hi(b, 1) - y) < 0.002 && planDistance(b, x, z) === 0);
       const step = top && boxes.some((b) => b.room === c.room && !SHELL.has(b.kind) && hi(b, 1) < y - 0.3 && y - hi(b, 1) <= REACH
         && Math.min(b.size[0], b.size[2]) >= 0.7 && Math.abs(b.pos[0] - top.pos[0]) < extent(b)[0] + extent(top)[0] + 0.3 && Math.abs(b.pos[2] - top.pos[2]) < extent(b)[1] + extent(top)[1] + 0.3);
@@ -191,6 +209,9 @@ function inspect(level) {
     if (room(id).h - steps.at(-1)[1] > 4.2) fail('shaft climbs to the top', `room ${id}`);
     for (let i = 1; i < steps.length; i++) if (steps[i][1] - steps[i - 1][1] > REACH) fail('shaft shelves within reach', `room ${id} shelf ${i}`);
   }
+
+  // Things to use: somebody can stand in front of them.
+  for (const g of level.gear) if (!['balls', 'sled', 'wheel'].includes(g.kind) && !near(stand, seen, g.front[0], g.front[2], 0.45)) fail('gear can be reached', `${g.kind} in room ${g.room} ${room(g.room).theme}`);
 
   // Doors: every leaf fits its frame, and no furniture stands where it swings.
   for (const d of doors) for (const l of d.leaves) {
@@ -248,9 +269,9 @@ if (args[0] === '--map') {
 
 const COUNT = Number(args[0]) || 500;
 const RULES = ['same seed, same building', 'boxes well formed', 'sealed', 'all rooms connected', 'at least 3 loops', '14 to 20 rooms', 'entrance on the edge',
-  'at most 900 boxes', 'no overlapping boxes', 'doors 1.4 to 2 m wide', 'doors clear 1.2 m both sides', '1 m route to every door', 'room floor reachable',
+  'at most 960 boxes', 'no overlapping boxes', 'doors 1.4 to 2 m wide', 'doors clear 1.2 m both sides', '1 m route to every door', 'room floor reachable',
   'hides covered, 0.8 m high', 'hides fit a crouched player', 'hides can be reached', '6 hides in 4 rooms',
-  'climbs have a top', 'climbs have headroom', 'high ledges have a way up', '6 climbs',
+  'a key room', 'dens only by crawling', 'second floor all joined up', 'gear can be reached', 'climbs have a top', 'climbs have headroom', 'high ledges have a way up', '6 climbs',
   'one climbing shaft', 'shaft climbs to the top', 'shaft shelves within reach', 'doors swing freely', 'about 1 in 8 lamps on'];
 const broken = new Map(RULES.map((r) => [r, []]));
 const stats = { 'build time (ms)': [], boxes: [], rooms: [], doors: [], 'dead-end rooms': [], hides: [], climbs: [], 'floor reachable (%)': [] };
@@ -300,7 +321,7 @@ for (const seed of PHYSICS) {
   // People push doors away from the hinge, so the route keeps off the hinge side.
   for (const l of level.doors.flatMap((d) => d.leaves)) for (let k = 0; k <= 0.6; k += G / 2) grid.g[grid.cell(l.hinge[0] + l.along[0] * k, l.hinge[1] + l.along[1] * k)] = 1;
   let ok = true;
-  for (const d of level.doors) {
+  for (const d of level.doors.filter((o) => !o.crawl)) {
     const target = grid.cell(d.pos[0], d.pos[2]), dist = new Int32Array(grid.g.length).fill(-1), queue = [target];
     dist[target] = 0;
     for (let q = 0; q < queue.length; q++) for (const n of [1, -1, grid.w, -grid.w]) {
@@ -334,6 +355,19 @@ for (let seed = 1; seed <= SHAFTS; seed++) {
   sim.dispose();
 }
 results.push({ name: 'physics: a bot climbs every shaft', ok: climbed === SHAFTS, value: `${climbed} of ${SHAFTS} ${fell}` });
+// Through every hole, crouched; up everything in the key rooms that is meant to be climbed; and
+// up and down every hill.
+let holes = 0, ways = 0, tops = 0, all = [0, 0, 0], where = ['', '', ''];
+for (let seed = 1; seed <= Math.min(COUNT, 40); seed++) {
+  const level = generateLevel(seed, SITE), sim = new Sim(R, level), p = sim.addPlayer('p');
+  const run = (from, to, cmd, time) => { Object.assign(p.pos, from); Object.assign(p.vel, { x: 0, y: 0, z: 0 }); p.crouched = !!cmd.crouch; p.mode = 'walk'; p.climb = null; for (let t = 0; t < time * TICK_RATE; t++) { const dx = to[0] - p.pos.x, dz = to[2] - p.pos.z; if (Math.hypot(dx, dz) < 0.3) return true; sim.setInput('p', { seq: t, forward: 1, yaw: Math.atan2(-dx, -dz), ...cmd }); sim.step(); } return false; };
+  for (const d of level.doors) if (d.crawl) { all[0]++; const [u, v] = d.axis === 'x' ? [1.2, 0] : [0, 1.2]; if (run({ x: d.pos[0] - u, y: 0.02, z: d.pos[2] - v }, [d.pos[0] + u, 0, d.pos[2] + v], { crouch: true }, 5)) holes++; else where[0] ||= `seed ${seed} ${d.a}-${d.b}`; }
+  for (const h of level.hills) { all[2]++; const [fx, fz] = h.foot, [tx, tz] = h.top, d = Math.hypot(tx - fx, tz - fz); run({ x: fx - ((tx - fx) / d) * 0.6, y: 0.02, z: fz - ((tz - fz) / d) * 0.6 }, [tx, 0, tz], {}, 9); if (Math.abs(p.pos.y - h.rise) < 0.3) tops++; else where[2] ||= `seed ${seed} got to ${p.pos.y.toFixed(1)} of ${h.rise}`; }
+  sim.removePlayer('p');
+  for (const { steps } of level.ups) { all[1]++; let r; for (const secondPress of [0.25, 0.2, 0.3, 0.15, 0.35]) { r = climbRoute(sim, steps, { secondPress }); if (r.ok) break; } if (r.ok) ways++; else where[1] ||= `seed ${seed} fell at ${r.step} of ${r.of}`; }
+  sim.dispose();
+}
+['crawls through every hole', 'climbs to the top of the key room', 'walks up every hill'].forEach((name, i) => results.push({ name: `physics: ${name}`, ok: [holes, ways, tops][i] === all[i], value: `${[holes, ways, tops][i]} of ${all[i]} ${where[i]}` }));
 const n = PHYSICS.length;
 results.push({ name: 'physics: stands at the spawn', ok: stood === n, value: `${stood} of ${n}` });
 results.push({ name: 'physics: walks forward', ok: walked === n, value: `${walked} of ${n}` });

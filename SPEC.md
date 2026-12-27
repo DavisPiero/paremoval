@@ -18,7 +18,7 @@ beating a monster and trapping it.
 6. **Every building is new.** Unlimited, generated, never learned by heart.
 
 ## A mission
-1. **Headquarters:** three stations, each with its own screen: contract board, shop, and your
+1. **Headquarters:** three stations, each with its own screen: contract board (with the special files cabinet beside it), shop, and your
    locker in a side room (suits, hats, and which guns you pack). The van waits behind the garage door.
 2. **Van ride:** you stand in the back while it bumps along. Skip it with E when everyone is ready.
 3. **The elevator** takes you down, and is the only way out. The first room is safe.
@@ -27,11 +27,13 @@ beating a monster and trapping it.
    **Friends too:** pick one up with E, throw them with Q. They can look round and shoot, and jump to wriggle free. Landing never hurts. Shut doors stop anything carried or thrown.
 5. **Monsters (optional, good money):** three **traps** each. Stun a monster with whatever you shoot or swing and press E: the trap
    bites, folds up round it into a sealed catalyst, and you carry it out. Or set one anywhere with **T**, with loot beside it
-   as bait: a monster that walks in is stunned and an alarm calls you, but that trap is spent, so bring another.
+   as bait. **A trap never stuns** (David): a monster that walks in is stuck but at full strength, and tears loose in the end. An alarm
+   calls you; stun it with a weapon in time and that same trap closes round it.
 6. **Extract:** get the quota into the elevator and pull the lever. It is loud and takes ten
    seconds. Anyone left behind costs money. The van home shows your payslip.
 
 ## Weapons
+- **They must feel like real rounds** (David): bang, kick, shake, empty casings, burns in the wall. Artifacts swing big and land hard; the hammer goes off like a foghorn.
 - **Five slots.** Company guns are bought, last for ever and fire bolts of beam from one shared battery: pistol, SMG, shotgun,
   deagle, assault rifle, sniper rifle, minigun. They stun; only a trap wins. Friends get shoved, never hurt.
 - **Artifacts** are found: one in a building at most, often none, and gone when you leave. "Ancient energy detected" tells you there is one.
@@ -75,8 +77,30 @@ beating a monster and trapping it.
 - Boxes of different sizes on a 2.4 m grid: corridors, small rooms, big rooms, tall halls
   with ledges, and one **shaft** 12 to 16 m high that you climb by jump and mantle.
 - Extra doors make loops, so a chase rarely dead-ends.
+- **A key room in every building** (David): one big room with architecture and props found nowhere else (`shared/levels/key-rooms.js`).
+- **Hatches** (David): some rooms can only be reached through a low hole. You crouch or slide in; monsters can't follow.
+- **Two places have a second floor** (David): the building site (climb the scaffolding) and the county fair (jump off the wheel).
 - Furniture is placed by rules, slightly oversized, with gaps to hide in and tops to climb.
 - Later: calm near the entrance; better loot and more danger deeper in.
+
+## What each place does (David: known by what you do there, not only by its walls)
+| Place | Key room | Its own rule |
+|---|---|---|
+| House | Seance parlour | The spirit board tells you roughly where the monster is, and tells it where you are |
+| Hospital | Operating theatre | IV drips: few, and the only thing that heals what a monster did to you |
+| Building site | Scaffolding | A second floor |
+| Tunnels | Lost station | The breaker lights every lamp for 11 s, and every monster comes running |
+| Arcade | Barnaby's Burrow, ball pit | Security rooms: look through the cameras. Your body stays in the chair |
+| Theatre | Auditorium | Take the transmitter off the air and the Rerun can't come out for 45 s |
+| Museum | Insect hall | Smash the glass for bones worth a lot. Everything within 30 m hears it |
+| Graveyard | Chapel | Ring the bell and everything goes there |
+| County fair | Ferris wheel | Out of reach up there; jump off at the top to the second floor |
+| Snow station | Indoor hill | Sleds, and Q throws snowballs at friends and monsters |
+| Spaceship | The core | Vents: quick, but something may be in there. You see its eyes and have a second to turn back |
+| Underworld | The Styx | Lava kills you and it. Charon gives free rides and carries what you fish out of the river |
+
+**Special files** (David): places inspired by another franchise are not on the contract board. The cabinet beside it pulls open a drawer with three
+files, and each says "Inspired by". So far: arcade (FNAF) and spaceship (Alien). Only the idea is theirs; monsters, names and art are our own.
 
 ## Look
 - **Pen and ink** (David): heavy cross-hatching that thickens as the light falls, and drawn outlines round everything. Never removed, only

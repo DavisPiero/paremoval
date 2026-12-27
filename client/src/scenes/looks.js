@@ -60,6 +60,7 @@ export const KINDS = {
   beam: { mat: 'wood', color: 0x5c4634, tint: 0, edge: 0.3, own }, frame: { mat: 'wood', color: 0x7c5a30, tint: 0, edge: 0.8, own }, canvas: { mat: 'fabric', color: 0x3c342a, tint: 0, edge: 0, own }, face: { mat: 'plaster', color: 0x9c8c78, tint: 0, edge: 0, own },
   hole: { mat: 'concrete', color: 0x0a0908, tint: 0, edge: 0, own }, chalk: { mat: 'plaster', color: 0xf4f0e4, tint: 0, edge: 0 }, paper: { mat: 'plaster', color: 0xd8d0b8, tint: 0, edge: 0.3, own }, book: { mat: 'leather', color: 0x7c4038, tint: 0, edge: 0.6, own }, shoe: { mat: 'leather', color: 0x2c2420, tint: 0, edge: 0.4, own },
   band: { mat: 'plaster', color: 0x4c7c6c, tint: 0, edge: 0 }, band2: { mat: 'metal', color: 0x9ca49c, tint: 0, edge: 0 }, stud: { mat: 'wood', color: 0xb89868, tint: 0, edge: 0.3, own }, plastic: { mat: 'metal', color: 0xb4c4c8, tint: 0, edge: 0, own },
+  bank: { mat: 'rock', color: 0x3c2824, tint: 0, edge: 0 }, // the sides of a hole in the floor
   vault: { mat: 'oldbrick', color: 0x6c5a50, tint: 0.1, edge: 0 }, rail2: { mat: 'rust', color: 0x8c7468, tint: 0, edge: 0.8 }, iron: { mat: 'metal', color: 0x2c3030, tint: 0, edge: 0.4 },
 };
 export const FALLBACK = { mat: 'plaster', color: 0xa09c94, tint: 0.3, edge: 0.3, own };
@@ -116,13 +117,13 @@ export const FINISHES = {
   fair: [ // painted hoardings, canvas, trodden sawdust
     { only: ['entrance', 'corridor', 'medium', 'shaft', 'lift'], wall: ['paintwood', 0x8c8468], floor: ['earth', 0x7c6850], ceiling: ['boards', 0x5c4c3c] },
     { only: ['entrance', 'corridor', 'medium', 'shaft', 'lift'], wall: ['paintwood', 0x4c6874], floor: ['earth', 0x746450], ceiling: ['boards', 0x5c4c3c] },
-    { only: ['small', 'hall'], wall: ['fabric', 0xa49474], floor: ['earth', 0x84683f], ceiling: ['fabric', 0x74302c] },
-    { only: ['small', 'hall'], wall: ['fabric', 0x9c8c70], floor: ['boards', 0x70604c], ceiling: ['fabric', 0x6c5c44] },
+    { only: ['small', 'hall', 'key'], wall: ['fabric', 0xa49474], floor: ['earth', 0x84683f], ceiling: ['fabric', 0x74302c] },
+    { only: ['small', 'hall', 'key'], wall: ['fabric', 0x9c8c70], floor: ['boards', 0x70604c], ceiling: ['fabric', 0x6c5c44] },
   ],
   snow: [ // ice outside, thin tin inside
-    { only: ['entrance', 'corridor', 'medium', 'hall', 'shaft', 'lift'], wall: ['ice', 0x6c94a8], floor: ['snow', 0x8c9aa8], ceiling: ['ice', 0x587888] },
+    { only: ['entrance', 'corridor', 'medium', 'hall', 'shaft', 'lift', 'key'], wall: ['ice', 0x6c94a8], floor: ['snow', 0x8c9aa8], ceiling: ['ice', 0x587888] },
     { only: ['entrance', 'corridor', 'medium', 'hall', 'shaft', 'lift'], wall: ['snow', 0x8494a4], floor: ['snow', 0x8896a4], ceiling: ['ice', 0x587888] },
-    { only: ['entrance', 'corridor', 'medium', 'hall', 'shaft', 'lift'], wall: ['rock', 0x64727c], floor: ['snow', 0x8c9aa8], ceiling: ['ice', 0x587888] },
+    { only: ['entrance', 'corridor', 'medium', 'hall', 'shaft', 'lift', 'key'], wall: ['rock', 0x64727c], floor: ['snow', 0x8c9aa8], ceiling: ['ice', 0x587888] },
     { only: ['small'], wall: ['corrugated', 0x8c5844], floor: ['boards', 0x84745f], ceiling: ['corrugated', 0x707478] },
     { only: ['small'], wall: ['panel', 0x8c7454], floor: ['lino', 0x74786c], ceiling: ['boards', 0x74644f] },
   ],

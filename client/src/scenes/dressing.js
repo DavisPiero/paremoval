@@ -176,7 +176,7 @@ export function dressRoom(level, room, walls) {
   });
   // Shoes, side by side, all pointing at one door.
   if (site === 'hospital' && room.id % 5 === 3) { const d = level.doors.find((o) => o.a === room.id || o.b === room.id); if (d) for (let k = 0; k < 6; k++) { const px = room.x + 1 + rnd() * (room.w - 2), pz = room.z + 1 + rnd() * (room.d - 2), a = Math.atan2(d.pos[0] - px, d.pos[2] - pz); for (const s of [-0.07, 0.07]) box('shoe', [px + Math.cos(a) * s, 0.035, pz - Math.sin(a) * s], [0.085, 0.07, 0.25], [0, a, 0]); } }
-  return { boxes: out, runs };
+  return { boxes: out.filter((b) => b.pos[1] > 0.3 || bare(level, b.pos[0], b.pos[2], Math.min(0.3, b.size[2] / 2))), runs };
 }
 
 // ---- Marks: cracks, damp, hands, tallies. One picture of sixteen, one mesh a room. They darken what is
@@ -214,6 +214,8 @@ const LIKELY = { // on walls, on floors; the more often it is listed the more th
   fair: [[DRIP, DRIP, HAND, SOOT, CLAW, NAME], [FEET, SCUFF, LEAVES, BLOOD, RING]], snow: [[CRACK, CRACK, STAR, CLAW, HAND], [FEET, FEET, BLOOD, SCUFF]], ship: [[DRIP, SOOT, CLAW, CLAW, HAND, TALLY], [SCUFF, BLOOD, RING, FEET]], underworld: [[SOOT, SOOT, CRACK, HAND, HAND, TALLY, NAME], [SOOT, BLOOD, SCUFF, CRACK]],
   graveyard: [[MOULD, MOULD, DRIP, CRACK, CLAW], [LEAVES, LEAVES, LEAVES, SOOT]], hq: [[DRIP, SOOT, CRACK], [RING, SCUFF, SOOT, FEET]],
 };
+// Is there floor here to lie on, or a hole or a hill?
+const bare = (level, x, z, s = 0) => ![...(level.pits || []), ...(level.hills || [])].some((p) => x > p.x0 - s && x < p.x1 + s && z > p.z0 - s && z < p.z1 + s);
 export function buildMarks(level, room, runs) {
   const kinds = LIKELY[level.site]; if (!kinds || room.type === 'lift') return null;
   const rnd = seededRandom(((level.seed ?? 0) * 6037 + room.id * 313 + 5) >>> 0), pos = [], uv = [], list = [], bad = 0.5 + rnd() * 1.1; let words = rnd() < 0.3 ? 1 : 0; // some rooms had it worse
@@ -224,7 +226,7 @@ export function buildMarks(level, room, runs) {
     const u = r.from + half + rnd() * Math.max(0, r.length - 2 * half), y = k === DRIP ? r.high - tall : k === NAME || k === UP ? 1.95 : k === HAND || k === TALLY ? 1.1 + rnd() * 0.7 : tall + rnd() * Math.max(0, r.high - 2 * tall), t = [DRIP, NAME, UP, TALLY].includes(k) ? 0 : (rnd() - 0.5) * (k === HAND ? 0.8 : 3);
     const c = [0, y, 0], a = [0, Math.sin(t) * half, 0], b = [0, Math.cos(t) * tall, 0], way = r.thin === 0 ? -r.side : r.side; c[r.thin] = r.face + r.side * 0.004; c[r.long] = u; a[r.long] = Math.cos(t) * half * way; b[r.long] = -Math.sin(t) * tall * way; quad(c, a, b, k);
   }
-  for (let n = Math.round(room.w * room.d * 0.1 * bad); n > 0; n--) { const k = kinds[1][Math.floor(rnd() * kinds[1].length)], s = k === FEET ? 0.3 : 0.35 + rnd() * 0.7, t = rnd() * 6.28, x = room.x + s + 0.1 + rnd() * Math.max(0, room.w - 2 * s - 0.2), z = room.z + s + 0.1 + rnd() * Math.max(0, room.d - 2 * s - 0.2), a = [Math.cos(t) * s, 0, Math.sin(t) * s], b = [Math.sin(t) * s, 0, -Math.cos(t) * s]; quad([x, 0.005, z], a, b, k); if (k === FEET) for (let i = 1; i < 5; i++) quad([x + b[0] * 2 * i, 0.005, z + b[2] * 2 * i], a, b, k); } // they walk off, and stop
+  for (let n = Math.round(room.w * room.d * 0.1 * bad); n > 0; n--) { const k = kinds[1][Math.floor(rnd() * kinds[1].length)], s = k === FEET ? 0.3 : 0.35 + rnd() * 0.7, t = rnd() * 6.28, x = room.x + s + 0.1 + rnd() * Math.max(0, room.w - 2 * s - 0.2), z = room.z + s + 0.1 + rnd() * Math.max(0, room.d - 2 * s - 0.2), a = [Math.cos(t) * s, 0, Math.sin(t) * s], b = [Math.sin(t) * s, 0, -Math.cos(t) * s]; if (!bare(level, x, z, k === FEET ? 3 : s)) continue; quad([x, 0.005, z], a, b, k); if (k === FEET) for (let i = 1; i < 5; i++) quad([x + b[0] * 2 * i, 0.005, z + b[2] * 2 * i], a, b, k); } // they walk off, and stop
   if (level.site === 'graveyard' && room.id % 7 === 4 && runs[0]) { const r = runs[0], c = [0, 1.25, 0], a = [0, 0, 0]; c[r.thin] = r.face + r.side * 0.07; c[r.long] = (r.from + r.to) / 2; a[r.long] = 0.5 * (r.thin === 0 ? -r.side : r.side); quad(c, a, [0, 0.5, 0], GRAVE); }
   if (!list.length) return null;
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(list);

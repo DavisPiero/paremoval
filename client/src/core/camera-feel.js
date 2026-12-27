@@ -25,6 +25,8 @@ export class CameraFeel {
     this.knees = new Kick(150, 17);  // bending on landing
     this.nod = new Kick(120, 13);    // pitch: + tips the head back
     this.roll = new Kick(110, 11);
+    this.quake = 0;        // 0..1 how hard the world shakes: blows, blasts, big guns
+    this.punch = new Kick(260, 22);  // view width: a shot knocks it wider for a moment
     this.stride = 0;       // radians; one footfall every PI
     this.walk = 0;         // 0 still .. 1 moving: how much of the footstep motion shows
     this.run = 0;          // 0 walk .. 1 sprint
@@ -42,6 +44,8 @@ export class CameraFeel {
     this.landings = state.landings;
     this.was = state;
   }
+  // Something went off. much: 0 to 1; it adds up, and is gone in half a second.
+  shake(much, wide = 0) { this.quake = Math.min(1, this.quake + much); this.punch.v += wide; }
   get dip() { return this.knees.x; }
 
   update(s, yaw, dt) {
@@ -75,7 +79,8 @@ export class CameraFeel {
       this.nod.v += s.vault ? -0.5 : 0.9;       // a pull looks up at the ledge, a vault looks over it
     }
     if (!climbing && was.mode === 'climb') this.nod.v -= 0.55;
-    for (const k of [this.knees, this.nod, this.roll]) k.step(dt);
+    for (const k of [this.knees, this.nod, this.roll, this.punch]) k.step(dt);
+    this.quake = Math.max(0, this.quake - dt * (1.1 + this.quake * 1.6));
     this.knees.x = clamp(this.knees.x, -0.5, 0.25);
 
     // The tilt fades slowly in the air, so slide, jump, slide is one curve.
@@ -127,8 +132,14 @@ export class CameraFeel {
       yaw + swing * 0.005 * w * (1 + this.run),
       this.lean + this.roll.x - this.slideSide * SLIDE_TILT * slide - swing * mix(STEP.roll, this.run) * w - side * (climb * 0.055 + vault * 0.12) + this.out * 1.25,
     );
-    if (Math.abs(camera.fov - this.fov) > 0.01) {
-      camera.fov = this.fov;
+    if (this.quake > 0.01) { // three slow waves that never line up, not noise: it reads as weight, and you can still aim
+      const k = this.quake ** 1.6;
+      camera.position.x += Math.sin(time * 53) * 0.035 * k; camera.position.y += Math.sin(time * 61 + 1) * 0.05 * k;
+      camera.rotation.x += Math.sin(time * 47 + 2) * 0.028 * k; camera.rotation.y += Math.sin(time * 39) * 0.02 * k; camera.rotation.z += Math.sin(time * 43 + 4) * 0.045 * k;
+    }
+    const wide = this.fov + clamp(this.punch.x, -6, 9);
+    if (Math.abs(camera.fov - wide) > 0.01) {
+      camera.fov = wide;
       camera.updateProjectionMatrix();
     }
   }

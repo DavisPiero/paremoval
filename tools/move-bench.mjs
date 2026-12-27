@@ -216,7 +216,8 @@ for (let seed = 1; seed <= BUILDINGS; seed++) {
   const bots = [0, 1, 2, 3].map((i) => {
     const room = level.rooms[Math.floor(random() * level.rooms.length)], id = `b${i}`;
     const at = i ? level.doors.find((d) => d.a === room.id || d.b === room.id).pos : level.spawn;
-    return { id, p: sim.addPlayer(id, at), next: masher(random) };
+    const p = sim.addPlayer(id, at); if (level.doors.some((d) => d.pos === at && d.crawl)) p.crouched = true; // in a hatch you are down already
+    return { id, p, next: masher(random) };
   });
   for (let t = 0; t < 40 * TICK_RATE; t++) {
     for (const { id, next } of bots) sim.setInput(id, next());
@@ -226,7 +227,7 @@ for (let seed = 1; seed <= BUILDINGS; seed++) {
     for (const { p } of bots) {
       if (![p.pos.x, p.pos.y, p.pos.z, p.vel.x, p.vel.y, p.vel.z].every(Number.isFinite)) broken++;
       if (Math.hypot(p.vel.x, p.vel.z) > PLAYER.maxSpeed + 0.05) tooFast++;
-      if (p.pos.y < -0.1 || !level.rooms.some((r) => p.pos.x > r.x && p.pos.x < r.x + r.w && p.pos.z > r.z && p.pos.z < r.z + r.d && p.pos.y < r.h)) escaped++;
+      if (p.pos.y < -0.1 || !level.rooms.some((r) => p.pos.x >= r.x && p.pos.x <= r.x + r.w && p.pos.z >= r.z && p.pos.z <= r.z + r.d && p.pos.y < r.h)) escaped++;
       if (p.mode !== 'climb' && !fits(sim, p.pos.x, p.pos.y, p.pos.z, p.crouched ? PLAYER.crouchHalfHeight : PLAYER.halfHeight)) { inside++; where ||= `building ${seed}: ${p.pos.x.toFixed(2)}, ${p.pos.y.toFixed(2)}, ${p.pos.z.toFixed(2)} ${p.mode}`; }
     }
   }

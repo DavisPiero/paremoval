@@ -20,6 +20,8 @@ const FILMS = {
   sprung: ['seed=7&site=hospital', `${ROOM} Object.assign(m, { x, z: r.z + 0.8 }); g.teleport(x, 0, z + 0.6); g.look(-g.state().yaw, -0.3 - g.state().pitch); setTimeout(() => {}, 0); window.walkIn = () => { const t = j.view.traps[0]; if (t) { m.x = t.x; m.z = t.z - 0.3; m.be('roam'); } }`, [], [8, 10, 12], [3, 'KeyT']],
   // Turning round, and one of them is right there. Then the lamps in this room, one after another.
   ...Object.fromEntries(Object.entries({ boo: 'fair', booyeti: 'snow', booship: 'ship', boolord: 'underworld', booman: 'hospital' }).map(([k, site]) => [k, [`seed=7&site=${site}`, `${ROOM} const [id] = [...j.sim.players.keys()]; const at = j.cells.map((c) => j.grid.at(c)).find(([a, b]) => !j.grid.inSafe(a, b) && [-3, -2, -1, 0, 1, 2].every((d) => [-0.5, 0, 0.5].every((q) => !j.grid.g[j.grid.cell(a + q, b + d)] && j.grid.open(a, b, a + q, b + d)))); g.teleport(at[0], 0, at[1]); g.look(-g.state().yaw, 0.05 - g.state().pitch); j.mood.toy.next = 1e9; Object.assign(m, { x: at[0], z: at[1] + 1.9, y: 0, target: id, called: true }); m.be('boo'); window.walkIn = () => g.look(Math.PI, 0)`, [], [30, 6, 15]]])),
+  // Weapons going off at something 3 m away, and the hammer coming down on the floor.
+  ...Object.fromEntries(['pistol', 'shotgun', 'deagle', 'sniper', 'staff', 'bone', 'horn'].map((w) => [w, ['seed=7&site=hospital', `${ROOM} j.view.crew.me.bag = ['${w}', null, null, null, null]; Object.assign(m, { x, z: z - 1.2 }); m.be('gloat'); m.time = -99; g.teleport(x, 0, z + ${w === 'horn' || w === 'bone' ? 0.6 : 2}); g.look(-g.state().yaw, -0.12 - g.state().pitch)`, [], w === 'horn' ? [40, 3, 15] : [44, w === 'bone' ? 2 : 1, 12], [w === 'horn' ? 40 : 44, 'Mouse']]])),
   lamps: ['seed=7&site=hospital', `${ROOM} Object.assign(m, { x: x + 60, z: z + 60 }); m.step = () => {}; const [id] = [...j.sim.players.keys()]; g.teleport(x, 0, z + 1); g.look(-g.state().yaw, -g.state().pitch); j.mood.toy.next = 1e9; j.mood.toy.do_lamps(id, j.sim.players.get(id))`, [], [2, 22, 15]],
 };
 const [name = 'mantle', graphics = 'high'] = process.argv.slice(2), [query, code, keys, [first, gap, count], press] = FILMS[name];
@@ -40,7 +42,7 @@ try {
   await page.evaluate((c) => new Function('g', 'j', c)(window.__game, window.__game.session.job), code);
   for (const k of keys) await page.keyboard.down(k);
   const frames = []; let at = 0;
-  const go = async (to) => { if (press && at < press[0] && to >= press[0]) { await page.evaluate((n) => window.tick(n), press[0] - at); at = press[0]; await page.keyboard.down(press[1]); } await page.evaluate((n) => window.tick(n), to - at); at = to; };
+  const go = async (to) => { if (press && at < press[0] && to >= press[0]) { await page.evaluate((n) => window.tick(n), press[0] - at); at = press[0]; if (press[1] === 'Mouse') await page.mouse.down(); else await page.keyboard.down(press[1]); } await page.evaluate((n) => window.tick(n), to - at); at = to; };
   for (let i = 0; i < count; i++) { if (i === 2) await page.evaluate(() => window.walkIn?.()); await go(first + i * gap); frames.push((await page.screenshot({ type: 'jpeg', quality: 92 })).toString('base64')); }
   const sheet = await browser.newPage({ viewport: { width: 1938, height: Math.ceil(count / 3) * 366 } });
   await sheet.setContent(`<body style="margin:0;background:#000;display:grid;grid-template-columns:repeat(3,640px);gap:6px">${frames.map((f) => `<img width=640 height=360 src="data:image/jpeg;base64,${f}">`).join('')}`);

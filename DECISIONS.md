@@ -112,3 +112,14 @@ One line each: date, decision, reason.
 - 2026-12-26: In a scare the view goes to the monster's real face, wherever its head is, instead of a guessed height; the Sister's veil is off for it.
 - 2026-12-26: When the lamps go out in your room your suit lamp dies for a second too, because most rooms are lit by nothing else.
 - 2026-12-26: The new designs are our own: the reference pictures were for the feeling only.
+- 2026-12-27: A trap holds a monster awake and never stuns it (David). It cannot reach you while it is stuck, but it tears loose after 22 s, so an alarm is a job to do and not a prize to collect.
+- 2026-12-27: Special files: the arcade and the spaceship left the contract board for the cabinet beside it, with "Inspired by" on each file (David).
+- 2026-12-27: Every place has one rule of its own and one key room (David). The places David gave no rule got one from me: board, breaker, transmitter, bell. Each helps you and costs noise or attention.
+- 2026-12-27: First aid does not close monster wounds in the hospital, only a drip does: otherwise nobody would look for one.
+- 2026-12-27: Hatches let players through and monsters not. They are never the only way out of a chase, but always a way out.
+- 2026-12-27: Monsters do not come upstairs. A second floor is a rest and a shortcut; the loot there has to be carried down again.
+- 2026-12-27: Going into a vent shows a drawn tunnel, not a real one: real ducts would have to run through every wall, and it is over in two seconds.
+- 2026-12-27: The security cameras move your eyes, not your ears: you hear what stands behind your chair.
+- 2026-12-27: Lava eats a monster and leaves a cinder worth 60% of it: quick and cheap, so a trap stays the better pay.
+- 2026-12-27: The river, lava and boat are drawn on their own flat meshes instead of through real water, so they cost nothing measurable.
+- 2026-12-27: Gun sounds are recordings of real shots with the low end pushed, instead of electric zaps (David wants real rounds). The bolts stay beam.

@@ -46,9 +46,9 @@ const V = () => new THREE.Vector3(), a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 
 const nudge = (bone, x, y, z) => bone.quaternion.multiply(q1.setFromEuler(e1.set(x, y, z)));
 
 // What it does in each state: [clip, how fast it takes over]. Walking and running come from its speed.
-const DOES = { notice: ['notice', 16], gloat: ['gloat', 18], windup: ['windup', 14], reel: ['reel', 20], dazed: ['dazed', 7], reach: ['reach', 9], lurk: ['lurk', 5], trapped: ['caged', 10], scare: ['scare', 60], boo: ['loom', 8], taunt: ['taunt', 9], emerge: ['emerge', 60] };
+const DOES = { notice: ['notice', 16], gloat: ['gloat', 18], windup: ['windup', 14], reel: ['reel', 20], dazed: ['dazed', 7], reach: ['reach', 9], lurk: ['lurk', 5], trapped: ['caged', 10], snared: ['caged', 12], scare: ['scare', 60], boo: ['loom', 8], taunt: ['taunt', 9], emerge: ['emerge', 60] };
 const INSTEAD = { reel: 'dazed', reach: 'lurk', taunt: 'loom', loom: 'idle', emerge: 'idle', creep: 'walk', charge: 'run', caged: 'dazed', lurk: 'idle' };
-const AFTER = ['hunt', 'charge', 'return', 'notice', 'windup', 'gloat'], LOOKS = ['stalk', 'creep', 'emerge', 'reach', 'lurk', 'boo', 'scare', 'taunt', 'reel', 'trapped'];
+const AFTER = ['hunt', 'charge', 'return', 'notice', 'windup', 'gloat', 'snared'], LOOKS = ['stalk', 'creep', 'emerge', 'reach', 'lurk', 'boo', 'scare', 'taunt', 'reel', 'trapped'];
 
 export function createMonster(kind, preset) {
   const material = hide(preset, kind), glint = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: !GLOW[kind] }), root = new THREE.Group(), body = new THREE.Group(), j = {}, eyes = [], at = {};
@@ -129,12 +129,12 @@ export function createMonster(kind, preset) {
     // eye: where you are looking from. doors: how it stands to the nearest one. Returns whether it has a body yet.
     update(m, dt, eye = null, doors = null) {
       dt = Math.min(dt, 0.05);
-      const { speed } = m, hunting = ['hunt', 'charge', 'return'].includes(m.state), after = AFTER.includes(m.state);
+      const { speed } = m, hunting = ['hunt', 'charge', 'return', 'snared'].includes(m.state), after = AFTER.includes(m.state);
       if (m.y < -10) { root.visible = false; yaw = null; wasState = m.state; stateFor = 0; for (const h of hang) h.was = null; return !!file; } root.visible = true;
       if (yaw === null) { yaw = m.yaw; for (const n in share) delete share[n]; }
       const near = eye ? Math.hypot(eye.x - m.x, eye.z - m.z) : 3;
       // Being looked at. The first moment it takes its pose, and after that nothing moves at all.
-      const freeze = m.frozen && !m.zapped && !['dazed', 'trapped', 'reel'].includes(m.state);
+      const freeze = m.frozen && !m.zapped && !['dazed', 'trapped', 'snared', 'reel'].includes(m.state);
       if (freeze && still_ && file) { root.position.set(m.x, m.y, m.z); return true; }
       still_ = freeze && !!file; if (freeze) yaw = m.yaw; else time += dt;
       const turn = turnTo(m.yaw - yaw), turned = turn * (1 - Math.exp(-(how.turn || 12) * dt)); yaw += turned;
@@ -142,9 +142,9 @@ export function createMonster(kind, preset) {
       if (!freeze) stateFor += dt; if (bareFor >= 0) bareFor += dt;
       zap = m.zapped ? 0.6 + 0.4 * Math.random() : ease(zap, 0, 14, dt);
       sway = ease(sway, clamp(turned / Math.max(dt, 0.004), -5, 5), 6, dt); brake = ease(brake, clamp((speed - wasSpeed) / Math.max(dt, 0.004), -14, 14), 7, dt); wasSpeed = speed;
-      const shake = (zap * 0.12 + (m.state === 'trapped' ? 0.03 : 0)) * (Math.random() - 0.5); root.position.set(m.x + shake, m.y, m.z + shake); root.rotation.set(0, yaw, 0);
+      const shake = (zap * 0.12 + (m.state === 'trapped' ? 0.03 : m.state === 'snared' ? 0.022 : 0)) * (Math.random() - 0.5); root.position.set(m.x + shake, m.y, m.z + shake); root.rotation.set(0, yaw, 0);
       material.emissiveIntensity = zap * 0.22 + (m.state === 'dazed' ? 0.03 : 0);
-      if (kind === 'dweller') glint.color.setHex(0xff1408); else if (kind === 'landlord') glint.color.setHex(hunting || m.state === 'scare' ? 0xff3a08 : 0xffa018); else glint.color.setHex(['hunt', 'notice', 'scare', 'reach', 'trapped', 'windup', 'charge'].includes(m.state) && kind !== 'mascot' ? 0xff5030 : 0xd8ffc0);
+      if (kind === 'dweller') glint.color.setHex(0xff1408); else if (kind === 'landlord') glint.color.setHex(hunting || m.state === 'scare' ? 0xff3a08 : 0xffa018); else glint.color.setHex(['hunt', 'notice', 'scare', 'reach', 'trapped', 'snared', 'windup', 'charge'].includes(m.state) && kind !== 'mascot' ? 0xff5030 : 0xd8ffc0);
       if (!file) return false;
       for (const e of eyes) e.visible = m.state !== 'dazed' && !(wrap && bareFor < RIP.grab && m.state !== 'scare');
       if (GLOW[kind] && eye) { const far = clamp(near * 0.2, 1, 2.6); for (const e of eyes) e.scale.setScalar(far); } // far off they are all you see of it
@@ -174,7 +174,7 @@ export function createMonster(kind, preset) {
         // Weight: into a turn, back in a stop, forward in a start.
         const mass = how.mass ?? 1, spineOf = j.torso || j.seg3 || j.chest; if (spineOf && !DOES[m.state]) nudge(spineOf, clamp(-brake * 0.012 * mass, -0.2, 0.22), sway * 0.035, clamp(sway * speed * 0.012 * mass, -0.22, 0.22));
         // Doors: lower, folded or sideways, before the frame and until it is through.
-        const door = how.door, inIt = doors && door && !['trapped', 'dazed', 'emerge'].includes(m.state) ? doors(m) : 0; duck = ease(duck, inIt, inIt > duck ? 8 : 4.5, dt);
+        const door = how.door, inIt = doors && door && !['trapped', 'snared', 'dazed', 'emerge'].includes(m.state) ? doors(m) : 0; duck = ease(duck, inIt, inIt > duck ? 8 : 4.5, dt);
         if (duck > 0.01) {
           if (door.turn && side === 0) side = Math.sin(phase * 6.283) >= 0 ? 1 : -1; // the shoulder that happens to be in front goes first
           const d = duck, deep = glide(0, 1, d) * (1 - 0.55 * R * (door.low ?? 1));
