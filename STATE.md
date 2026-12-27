@@ -1,10 +1,12 @@
 # PAREMOVAL: state
 
-_Updated 2026-12-27 (emotes; version 0.16.0, merged and pushed at David's request)._
+_Updated 2026-12-27 (the trailer; version 0.17.0, merged and pushed at David's request)._
 
 ## Where we are
 Live at https://davispiero.github.io/paremoval/ (published from main). **The live site has no multiplayer until the server is online.**
-New in 0.16.0: **emotes**. Hold B, point, let go: a dance to the theme song, a wave, a thumbs up. You see yourself from outside while you do it.
+New in 0.17.0: **a trailer** (49 s) and a **Gameplay** tab in the settings: view width, footstep sway, and Watch the trailer at the bottom.
+The full-quality film is `trailer/paremoval-trailer.mp4` on David's computer, not in git.
+In 0.16.0: **emotes**. Hold B, point, let go: a dance to the theme song, a wave, a thumbs up. You see yourself from outside while you do it.
 In 0.15.0: a horror director with moods, some forty things that may happen, monsters that look, wait, search and learn, one monster a building,
 monsters that guns hardly hurt, higher quotas, new voices for all fourteen monsters, a loud lever and a siren.
 In 0.14.0: all 14 monsters remodelled, rigged and animated in Blender, each with its own skeleton and walk; the Lodger is now **El Sibone**, whose whistle lies about distance.
@@ -13,7 +15,6 @@ the fair, special files in the cabinet, traps that hold but don't stun, guns tha
 Earlier: four far places and being toyed with (0.12.0), arcade, theatre, museum and ten monsters (0.11.0), guns and artifacts (0.10.0).
 
 ## Next
-0. **The trailer** (46 s, plan agreed with David), with a new Gameplay tab in the settings that plays it. Branch `trailer`.
 1. David listens and plays with headphones: **nobody has heard the new monster voices**, they were only measured.
 2. Put the server online (needs a free Render account from David), then a **first playtest** with someone new.
 3. Set aside from session 3: **bowling** (a thrown friend knocks a monster over), **bait noise** (thrown loot draws monsters), **cart ride**.
@@ -23,6 +24,7 @@ Earlier: four far places and being toyed with (0.12.0), arcade, theatre, museum 
 7. Van ride with something to do.
 
 ## Open with David
+- The trailer: does the music work (**nobody has heard it**, only measured)? Are the words right? Which shot would you swap?
 0. The new monsters: which face or walk is not right yet? Can you use El Sibone's whistle, or is it only confusing?
 1. Which of the four rules I made up stay: spirit board, breaker, transmitter, bell? And do the guns hit hard enough?
 2. This was the third pass at scarier. Is it, now? Which monster's voice does not suit it? Is the lever's siren too loud? Is it now too hard to get rid of a monster?
@@ -33,6 +35,7 @@ Earlier: four far places and being toyed with (0.12.0), arcade, theatre, museum 
 7. Do the two rules I made up work: looking at the Dweller brings it, and the Wendigo smells blood?
 
 ## Guesses (until David confirms)
+- 0.17.0: every word in the trailer, its joke at the end, the place names; view width (65 to 95) and footstep sway in the Gameplay tab. The film has its own lights and brightness, and staged monsters and crew.
 - 0.16.0: the steps of the dance; the camera swinging outside; you must stand still; anything you do or a hit ends it; the dance's song is heard to 24 m by friends, and monsters ignore it.
 - 0.14.0: El Sibone's seven notes every 6 to 11 s, turning from loud to faint at about 14 m, soft footsteps, the faces on his sack; his whistle tells the truth about direction.
   The Matron's mouth clamp and needle fingers, the Sister's neck that grows, the cap cross that is no longer bright red. A monster stuck in a trap uses its caged movement.
@@ -65,7 +68,7 @@ Earlier: four far places and being toyed with (0.12.0), arcade, theatre, museum 
 - Nobody new has played it. Gun balance is worked out on paper and by bots, not felt. Monster difficulty is tested by bots only.
 - Speed is measured on an M1 Max only, never on a weak computer.
 - Rebuilding a place still leaves about one small picture in memory. The new structure is drawn, not solid: rooms still have the same shapes underneath.
-- The whole game is a 43 MB download now, behind the loading screen.
+- The whole game is a 43 MB download now, behind the loading screen. The trailer (13 MB) only comes when somebody plays it.
 - A single late frame still happens now and then; other programs on the computer make the measurements jump.
 - Multiplayer is tested on one computer, not over the internet. Setting traps and using artifacts other than the staff online have no check of their own.
 

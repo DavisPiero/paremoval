@@ -145,7 +145,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     place = build(); prepare();
     cur = prev = session.sim.playerState(me);
     input.yaw = session.sim.level.spawnYaw || 0; input.pitch = 0;
-    feel = new CameraFeel(cur);
+    feel = new CameraFeel(cur); suit(settings.all); feel.fov = feel.wide;
     wasOut = false; wasHid = -1; glide = face = watch = null; selfie.reset(); health = cur.health; grabbed = -1; near = 0; got = null; closeMap(); before.clear(); foley.reset();
     onPlace(hud.placeName(session.view));
   }
@@ -153,11 +153,13 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   session.onStage = () => { moved = true; }; // may come in the middle of a step
   arrive();
 
+  // How wide the player likes to see, and how much footsteps may move the view.
+  function suit(s) { feel.wide = s.wide; feel.sway = s.sway / 100; }
   // The settings screen. Most things change at once; some need the place built again.
   settings.watch((s) => {
     const next = presetFor(s), was = structureOf(preset);
     sfx.volume = s.volume / 100; sfx.musicVolume = s.music / 100;
-    input.sensitivity = 0.0022 * (s.mouse / 100);
+    input.sensitivity = 0.0022 * (s.mouse / 100); suit(s);
     Object.assign(preset, next);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, preset.pixelRatio));
     renderer.shadowMap.enabled = preset.shadows;

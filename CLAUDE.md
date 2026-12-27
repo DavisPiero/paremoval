@@ -46,6 +46,7 @@ technical plan.
 - Pictures, saved to `review/`: `npm run tour` (every important moment; `npm run tour -- shop reach` for some; `place key- up-` for what each place has), `npm run shot -- 7 --site=tunnel --room=4` (a place, or `hq`),
   `node tools/model-shot.mjs worker|monster|goods|arms|items [close]` (the models; `monster wendigo act` = how one moves), `icons` (slot pictures: run after changing a weapon model), `node tools/arms-shot.mjs [staff]` (in your hands), `faces` (every face), `moves [crouch,slide]` (film strips of the animations),
   `node tools/film.mjs mantle|vault|cart|rip|trap|sprung|boo|booyeti|booship|boolord|booman|lamps` (film strips from the running game).
+- Trailer: `node tools/build-trailer-music.mjs`, then `node tools/trailer.mjs draft [shots]` (picture sheets), `film [shots]` (every frame, 12 minutes), `cut` (4 minutes: titles, sounds, music). Shots are in `trailer-shots.mjs`; words, sounds and flashes in `trailer-cut.mjs`. Makes `trailer/paremoval-trailer.mp4` (kept out of git) and the small `client/public/trailer.mp4`.
 - Monsters: `node tools/monster-game.mjs [clown ...]` pictures them in the running game, `node tools/monster-shot.mjs all black` their outlines.
 - Smoke test (headless Chromium, no window, about a minute): `npm run smoke`. It loads the game,
   walks, jumps, slides, loads every kind of place, plays a whole job, checks the console for errors and saves `review/smoke.png`.
@@ -75,7 +76,7 @@ technical plan.
   `crew.js` (friends), `monsters.js`, `omens.js` (footprints that were not there), `screens.js` (arcade games, televisions, the harmless band), `goods.js` (loot), `gear.js` (what belongs to one place: wheel, Charon, drips, vents, cameras, lava, sleds), `trap.js` + `trap-parts.js` (traps, set or at work), `front.js` (the scene behind the menu), `cart.js`, `hq.js` (board, shop, locker, van),
   `lift.js` (elevator), `ride.js` (van ride), `grab.js` (the hand in the locker), `panel.js` (anything with writing),
   `beam.js` (carrying), `parts.js` (model helper).
-- `client/src/ui/`: `menu.js`, `settings.js` (the settings screen), `hud.js` (all text over the game), `stations.js` (the three screens at headquarters), `map.js` (the drill's map), `duct.js` (inside a vent), `emotes.js` (the wheel under B), `icons.js`, `perf.js` (F3 panel), `style.css`.
+- `client/src/ui/`: `menu.js`, `settings.js` (the settings screen), `trailer.js` (the film, from the Gameplay tab), `hud.js` (all text over the game), `stations.js` (the three screens at headquarters), `map.js` (the drill's map), `duct.js` (inside a vent), `emotes.js` (the wheel under B), `icons.js`, `perf.js` (F3 panel), `style.css`.
 - `shared/sim/`: `sim.js` (world, players, step), `player-move.js` (walk, sprint, jump,
   crouch, slide, mantle), `emote.js` (when one starts and ends), `doors.js` (hinges), `physics.js` (loads Rapier), `math.js` (euler to quaternion, seeded random).
 - `shared/sim/weapons.js` (triggers, bolts, what artifacts do), `job.js` (stages, money, loot, health, hiding: owns the Sim), `interact.js` (what E does),
@@ -87,7 +88,7 @@ technical plan.
 - `shared/net/protocol.js`: every message; raise `PROTOCOL` when it changes.
 - `server/`: `index.js` (sockets, codes, clock), `room.js` (one crew's job). `render.yaml` hosts it.
 - `art/`: the monsters, made in Blender by script, one file each in `art/creatures/` (docs/MONSTERS.md). `client/src/scenes/monster-files.js` loads them.
-- `tools/`: `build-sounds.mjs`, `voices.mjs` (sounds we make ourselves), `build-theme.mjs`, `build-textures.mjs`, `pack-monsters.mjs` (used by `art/`), `monster-shot.mjs`, `monster-game.mjs`, `monster-cost.mjs` (these make what is in `client/public/`; sources go in CREDITS.md), `film.mjs`, `bots.mjs`, `net-bench.mjs`, `crew-shot.mjs`, `perf-bench.mjs`, `move-bench.mjs`, `level-bench.mjs`, `job-bench.mjs`, `sound-bench.mjs`, `model-shot.mjs`, `tour.mjs`, `smoke.mjs`, `shot.mjs`.
+- `tools/`: `build-sounds.mjs`, `voices.mjs` (sounds we make ourselves), `band.mjs` (the theme's instruments), `build-theme.mjs`, `build-trailer-music.mjs`, `trailer.mjs`, `build-textures.mjs`, `pack-monsters.mjs` (used by `art/`), `monster-shot.mjs`, `monster-game.mjs`, `monster-cost.mjs` (these make what is in `client/public/`; sources go in CREDITS.md), `film.mjs`, `bots.mjs`, `net-bench.mjs`, `crew-shot.mjs`, `perf-bench.mjs`, `move-bench.mjs`, `level-bench.mjs`, `job-bench.mjs`, `sound-bench.mjs`, `model-shot.mjs`, `tour.mjs`, `smoke.mjs`, `shot.mjs`.
 
 ## Out of scope (unless David asks)
 Open world, driving, rendered outdoor scenery from the truck, cosmetics beyond colour,

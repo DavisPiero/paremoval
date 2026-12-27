@@ -1,13 +1,14 @@
-// The settings screen: Graphics, Sound, Controls, Mods. Opened from the main menu and from
+// The settings screen: Graphics, Sound, Controls, Gameplay, Mods. Opened from the main menu and from
 // pause; whatever is behind it stays in view, so you see each change as you make it.
 import { presetFor } from '../core/graphics.js';
+import { playTrailer } from './trailer.js';
 import { CHOICES, FEATURES, LEVELS, MODS, SLIDERS, settings } from '../core/settings.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
 const KEYS = [['W A S D', 'Move'], ['Mouse', 'Look'], ['Shift', 'Sprint'], ['Space', 'Jump. Hold it to climb and vault'], ['C', 'Crouch. Slide, if you are sprinting'],
   ['E', 'Use, pick up, trap a stunned monster, push the cart, hide'], ['Q', 'Throw what you carry. Hold it to throw harder'], ['Left mouse', 'Fire, swing, wear it, open the drill\'s map'], ['Right mouse', 'Look through a scope'], ['1 to 5, wheel', 'What is in your hand'], ['T', 'Set a trap on the floor. Loot beside it is bait'], ['H', 'First aid kit'], ['B', 'Emotes. Hold it, point, let go'], ['M', 'Sound on or off'], ['Esc', 'Pause']];
-const TABS = { graphics: 'Graphics', sound: 'Sound', controls: 'Controls', mods: 'Mods' };
+const TABS = { graphics: 'Graphics', sound: 'Sound', controls: 'Controls', gameplay: 'Gameplay', mods: 'Mods' };
 
 export function createSettings() {
   const root = $('settings'), tabs = $('settings-tabs'), page = $('settings-page');
@@ -21,11 +22,11 @@ export function createSettings() {
     b.onclick = () => { change(!on); paint(name); };
     return b;
   };
-  const slider = (name, value, least, most, step, change) => {
-    const row = el('label', 'row slide'), input = el('input'), out = el('output', '', `${value}%`);
+  const slider = (name, value, least, most, step, change, unit = '%') => {
+    const row = el('label', 'row slide'), input = el('input'), out = el('output', '', `${value}${unit}`);
     Object.assign(input, { type: 'range', min: least, max: most, step, value });
     const fill = () => input.style.setProperty('--at', `${((input.value - least) / (most - least)) * 100}%`);
-    input.oninput = () => { out.textContent = `${input.value}%`; fill(); change(Number(input.value)); };
+    input.oninput = () => { out.textContent = `${input.value}${unit}`; fill(); change(Number(input.value)); };
     fill(); row.append(el('b', '', name), input, out);
     return row;
   };
@@ -59,6 +60,11 @@ export function createSettings() {
       const list = el('dl', 'keys');
       for (const [key, what] of KEYS) list.append(el('dt', '', key), el('dd', '', what));
       return [slider('Mouse speed', settings.all.mouse, 20, 300, 5, (mouse) => settings.set({ mouse })), list];
+    },
+    gameplay() {
+      const watch = el('button', 'watch', 'Watch the trailer'); watch.type = 'button'; watch.onclick = () => playTrailer(() => watch.focus({ preventScroll: true }));
+      return [slider('View width', settings.all.wide, 65, 95, 1, (wide) => settings.set({ wide }), '°'), slider('Footstep sway', settings.all.sway, 0, 100, 5, (sway) => settings.set({ sway })),
+        el('p', 'note', 'Queasy? Widen the view and turn the sway down.'), watch, ...($('pause').hidden ? [] : [el('p', 'note', 'The game does not stop while you watch.')])];
     },
     mods: () => [el('p', 'note', 'Mods change how the whole game looks.'),
       ...Object.entries(MODS).map(([id, [name, what]]) => toggle(name, what, !!settings.all.mods[id], ['Install', 'Installed'], (on) => settings.set({ mods: { ...settings.all.mods, [id]: on } })))],
