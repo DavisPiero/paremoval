@@ -1,4 +1,4 @@
-// Makes every sound in the game out of real recordings, all of them CC0 (free for any use) from
+// Makes the game's sounds out of real recordings (only El Sibone's whistle is made here), all of them CC0 (free for any use) from
 // bigsoundbank.com, by Joseph Sardin. Downloads, cuts, layers, levels, and packs one file per
 // sound into client/public/sounds/, with a list of what is where in client/src/core/sounds.js.
 //   node tools/build-sounds.mjs [name name ...]     only those; the rest stay as they are
@@ -14,10 +14,17 @@ const only = process.argv.slice(2);
 //   len: s kept. loop: joined end to start without a seam. rate: 0.5 is an octave down, and slower.
 //   low, high: filters (Hz). hall: s of echo. gain. at: s after the start of the first layer.
 //   back: played backwards. drive: crushed. wow: an old tape's wobble (0.02 is a tired machine).
+//   whistle: [[[Hz, s], ...], ...] made, not recorded: lips whistling these notes, one tune a take.
 //   bend: [[s, speed], ...] how the speed runs, for a siren winding up. cut: stops dead, no fade.
 // A sound: one layer or a list of them, laid over each other. Take k uses each layer's k-th cut.
 const hits = (from, len, more) => ({ from, len, hits: 3, ...more }), one = (from, len, more) => ({ from, len, ...more }), loop = (from, len, more) => ({ from, len, loop: true, ...more });
 const HALL = 1.6;
+// Not quite in tune, and the last note sinks.
+const TUNES = [
+  [[831, 0.42], [928, 0.34], [1040, 0.34], [1108, 0.5], [1244, 0.34], [1391, 0.36], [1540, 1.1]],
+  [[831, 0.5], [928, 0.4], [1040, 0.4], [1108, 1.2]],
+  [[831, 0.36], [928, 0.3], [1040, 0.3], [1108, 0.4], [1244, 0.3], [1391, 0.7], [1318, 1.2]],
+];
 const deep = (gain, rate) => hits([2452, 2453, 2454, 2455, 2456], 0.45, { hits: 1, rate: rate * 0.7, low: 190, drive: 3, gain }); // the part of a bang you feel in your chest
 const SOUNDS = {
   // Boots, by floor.
@@ -73,6 +80,8 @@ const SOUNDS = {
   hurt: [hits([2459, 2460, 2461], 0.5, { hits: 1 }), hits([2465, 2466, 2467], 0.4, { hits: 1, rate: 0.7 })], heal: one([43], 0.8),
   // The things you should be afraid of: a call when it sees you, and what it mutters.
   lodgerCall: [one([2106, 2107, 2108], 2.4, { rate: 0.72, hall: HALL }), one([1664], 2.2, { rate: 0.55, gain: 0.7, hall: HALL })], lodgerTalk: one([2109, 2110, 2111, 2112], 2.6, { rate: 0.75, hall: 1 }),
+  // El Sibone: seven notes, up the scale. The first is at your ear, the second a street away.
+  whistle: { from: [], whistle: TUNES, hall: 0.25 }, whistleFar: { from: [], whistle: TUNES, low: 1500, hall: 3 },
   matronCall: [one([1662, 1663], 2.6, { rate: 0.74, hall: HALL }), one([459], 2, { rate: 0.42, gain: 0.6, hall: HALL })], matronTalk: one([2092, 2095, 2098, 1345], 2.6, { rate: 0.68, hall: 1.2 }), rip: [one([671], 1.1), hits([13], 1, { hits: 1, rate: 0.7 })],
   grubCall: [one([1658, 1659], 2, { rate: 0.6, hall: 1.2, drive: 2 }), one([1885, 1886], 2, { rate: 0.55, hall: 1.2 })], grubTalk: one([1887, 1888, 1659, 2496], 2, { rate: 0.6, hall: 0.8 }),
   dwellerCall: [one([1639], 2.6, { rate: 0.72, drive: 4, wow: 0.04, low: 3800, hall: 2.2 }), one([1664], 2.4, { rate: 0.42, gain: 0.7, drive: 2, hall: 2.2 }), one([2490], 0.9, { rate: 0.45, gain: 0.5 })], dwellerTalk: one([1639, 1887, 1888], 2.4, { rate: 0.42, low: 1600, hall: 2 }), crawl: [hits([181], 0.3, { hits: 6, rate: 0.7 }), hits([13], 0.4, { hits: 4, rate: 0.6, gain: 0.35 })],
@@ -182,8 +191,23 @@ function hall(x, seconds) { // a dark room: noise that dies away, smeared over t
   for (let i = 0; i < out.length; i++) out[i] = out[i] * 0.75 + wet[i] * 0.9;
   return out;
 }
+function whistled(notes, low = 9000) {
+  const T = notes.reduce((n, [, s]) => n + s, 0) + 0.1, x = new Float32Array(Math.round(T * RATE));
+  let k = 0, from = 0, f = notes[0][0] * 0.94, phase = 0, breath = 0, dark = 0, seed = 7;
+  for (let i = 0; i < x.length; i++) {
+    const t = i / RATE; while (k < notes.length - 1 && t > from + notes[k][1]) from += notes[k++][1];
+    const u = t - from, left = notes[k][1] - u, last = k === notes.length - 1;
+    f += (notes[k][0] * (last ? 1 - 0.05 * Math.max(0, u - 0.4) : 1) - f) * 0.0011; // the lips slide to the next note
+    phase += (Math.PI * 2 * f * (1 + 0.006 * Math.min(1, u * 3) * Math.sin(t * 33))) / RATE;
+    seed = (seed * 16807) % 2147483647; breath += (seed / 1073741824 - 1 - breath) * 0.25;
+    const loud = Math.min(1, u / 0.05 + (k ? 0.45 : 0)) * Math.min(1, Math.max(0, left) / (last ? 0.5 : 0.04) + (last ? 0 : 0.45));
+    const v = loud * (Math.sin(phase) + 0.06 * Math.sin(phase * 2) + breath * 0.16);
+    dark += (v - dark) * Math.min(1, (Math.PI * 2 * low) / RATE); x[i] = dark;
+  }
+  return x;
+}
 async function cuts(layer) {
-  const all = [];
+  const all = (layer.whistle || []).map((n) => fade(normal(whistled(n, layer.low)), 0.01, 0.1));
   for (const id of layer.from) {
     const x = decode(await recording(id), layer), n = Math.round(layer.len * RATE);
     if (layer.loop) { // the steadiest stretch, its end blended into its beginning

@@ -44,7 +44,8 @@ beating a monster and trapping it.
 ## Monsters
 - They never know where you are. They see, hear and search. A director only hints at a rough area,
   and calls them off after a long chase, so fear comes in waves.
-- A locker is safe from all of them but the **Lodger**, who reaches in. Burst out to knock it over.
+- A locker is safe from all of them but **El Sibone**, who reaches in. Burst out to knock him over. His whistle lies: loud and close
+  means far away, faint and far off means he is next to you.
 - Each has one clear rule, told on the way there.
 - With two in a building they **take turns** (David): one hunts, the other keeps its distance and gets ahead of you, then they swap.
 - One that you have not seen may creep up behind you. Then the whole place goes silent. That silence is the warning.

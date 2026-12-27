@@ -84,7 +84,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
       level, scene, update, dispose, ground, paint, view, dark, light,
       hands: createHands(scene, camera, preset),
       crew: session.code ? createCrew(scene, preset) : null,
-      monsters: createMonsters(scene, preset, expected()), goods: createGoods(scene, preset), traps: createTraps(scene), shots: createShots(scene, preset), cart: createCart(scene, preset),
+      monsters: createMonsters(scene, preset, expected(), level.doors), goods: createGoods(scene, preset), traps: createTraps(scene), shots: createShots(scene, preset), cart: createCart(scene, preset),
       grab: level.lockers.length ? createGrab(scene, camera) : null,
       hq: level.id === 'hq' ? createHq(level, scene, preset) : null,
       screens: createScreens(level, scene, preset), gear: createGear(level, scene, preset), cams: level.site === 'arcade' ? camerasOf(level) : [],

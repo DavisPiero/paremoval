@@ -162,7 +162,7 @@ function canSee(m, p, sim, hunting) {
   return clearLine(sim, { x: m.x, y: m.y + m.is.tall * 0.85, z: m.z }, eyeOf(p));
 }
 
-// Places to look, nearest trouble first: where it lost you, then round about. The Lodger
+// Places to look, nearest trouble first: where it lost you, then round about. El Sibone
 // also tries the lockers there, whether or not anyone is in them.
 function startSearch(m, job, x, z) {
   m.be('search'); m.field = null; m.rest = 0; m.locker = -1;
@@ -454,7 +454,7 @@ export function stepMonster(m, job) {
   } else if (m.state === 'hunt') {
     if (!prey || prey.out > 0 || prey.dig || inSafe(grid, prey.pos)) { m.sees = false; startSearch(m, job, ...(m.last || [m.x, m.z])); m.target = null; } else if (prey.hide >= 0) {
       const l = sim.level.lockers[prey.hide];
-      // Saw you climb in: it comes to the door. Only the Lodger can do anything about it.
+      // Saw you climb in: it comes to the door. Only El Sibone can do anything about it.
       if (m.sawAt >= (prey.hidAt ?? 0) - 25) {
         goal = [l.front[0], l.front[2]]; speed = is.run; m.locker = prey.hide;
         if (Math.hypot(goal[0] - m.x, goal[1] - m.z) < 0.75 || m.lost > 9) { m.be(is.reaches && m.lost < 9 ? 'reach' : 'lurk'); m.took = false; m.wait = 3.5 + m.rng() * 3; return; }
