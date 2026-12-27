@@ -2,6 +2,7 @@
 // what you have at the bottom, the prompt, company messages, and the cards for the van, the
 // elevator and being knocked out. Reads the job's view; never changes anything.
 import { Vector3 } from 'three';
+import { words, wordsIn } from '../core/words.js';
 import { JOB, THROW } from '../../../shared/constants/game.js';
 import { WITS } from '../../../shared/constants/horror.js';
 import { GOODS, MONSTERS } from '../../../shared/constants/goods.js';
@@ -14,9 +15,10 @@ const cash = (n) => `$${n.toLocaleString('en-US')}`;
 
 export function createHud() {
   const last = {};
+  wordsIn($('hud'));
   // The five slots, by key.
   $('arms').replaceChildren(...Array.from({ length: SLOTS }, (_, i) => { const d = document.createElement('div'); d.id = `arm-${i}`; d.innerHTML = `<img id="arm-img-${i}" alt="" hidden><i id="arm-bar-${i}"></i><kbd>${i + 1}</kbd>`; return d; }));
-  const put = (id, text) => { if (last[id] !== text) { last[id] = text; $(id).textContent = text; } };
+  const put = (id, text) => { if (last[id] !== text) { last[id] = text; $(id).textContent = words(text); } };
   const flag = (id, name, on) => { const k = `${id}.${name}`; if (last[k] !== on) { last[k] = on; $(id).classList.toggle(name, on); } };
   const show = (id, on) => { const k = `${id}?`; if (last[k] !== on) { last[k] = on; $(id).hidden = !on; } };
   let note = null, noteLeft = 0, health = null, hurt = 0, clock = 0, money = null, gain = 0, inHand = '', nameLeft = 0, landed = null, tick = 0;
@@ -103,7 +105,7 @@ export function createHud() {
       show('scope', scope); show('masked', cur.masked > 0 && !out);
       if (landed === null || hits < landed) landed = hits; if (hits > landed) { landed = hits; tick = 0.12; } tick -= dt; flag('crosshair', 'hit', tick > 0);
       put('slot-cans', String(cans)); put('slot-kits', String(view.kits));
-      flag('slot-can', 'none', !cans); flag('slot-kit', 'none', !view.kits); flag('slot-kit', 'want', view.kits > 0 && cur.health < healthMost * 0.6);
+      flag('slot-can', 'none', !cans); flag('slot-kit', 'none', !view.kits); flag('slot-kit', 'want', view.kits > 0 && cur.health < healthMost * 0.6); flag('slot-kit', 'whole', cur.health > healthMost - 1);
       put('hud-load', cur.carrying ? mate || 'Your friend' : mine ? `${mine.name || GOODS[mine.kind].name}${mine.value ? `  ${cash(mine.value)}` : ''}` : '');
 
       put('prompt-key', target && target.label && target.able ? target.key || 'E' : ''); put('prompt-text', target && !out && !van ? target.label : '');

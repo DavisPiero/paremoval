@@ -1,6 +1,8 @@
 // The Drill's map: the building from above, scratched on black. The mouse moves a cursor over
 // it (it never lets go of the mouse), a click picks where you come up. While you are under the
 // floor it stays open and shows you on your way.
+import { device } from '../core/device.js';
+import { words } from '../core/words.js';
 import { surfaceAt } from '../../../shared/sim/weapons.js';
 
 const INK = '#0b080f', BONE = '#e9e3d6', SPELL = '#b06cff', DIM = 'rgba(233, 227, 214, 0.42)';
@@ -42,7 +44,7 @@ export function createMap(canvas) {
       for (const o of others) dot(o.x, o.z, 5, BONE);
       if (dig) { g.strokeStyle = SPELL; g.lineWidth = 3 * k; g.setLineDash([7 * k, 6 * k]); g.beginPath(); g.moveTo(...at(dig.x, dig.z)); g.lineTo(...at(dig.tx, dig.tz)); g.stroke(); g.setLineDash([]); const [a, b] = at(dig.tx, dig.tz); g.beginPath(); g.arc(a, b, (9 + Math.sin(time * 9) * 3) * k, 0, 7); g.stroke(); }
       const [yx, yz] = at(you.x, you.z); g.save(); g.translate(yx, yz); if (!dig) g.rotate(-you.yaw); g.fillStyle = SPELL; g.beginPath(); if (dig) g.arc(0, 0, 7 * k, 0, 7); else { g.moveTo(0, -12 * k); g.lineTo(8 * k, 9 * k); g.lineTo(0, 5 * k); g.lineTo(-8 * k, 9 * k); } g.fill(); g.restore();
-      let line = dig ? 'Digging' : busy > 0 ? `The bit is hot: ${Math.ceil(busy)} s` : 'Click where you want to come up';
+      let line = dig ? 'Digging' : busy > 0 ? `The bit is hot: ${Math.ceil(busy)} s` : words('Click where you want to come up');
       if (cursor && !dig) {
         const cx = w / 2 + cursor.x * k, cy = h / 2 + cursor.y * k, x = (cx - fit.x) / fit.k, z = (cy - fit.y) / fit.k, key = `${Math.round(x * 4)}.${Math.round(z * 4)}`;
         if (key !== asked) { asked = key; const s = surfaceAt(sim, x, z); spot = s && { x: s[0], z: s[1] }; }
@@ -51,7 +53,7 @@ export function createMap(canvas) {
         g.strokeStyle = BONE; g.lineWidth = 2 * k; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.beginPath(); g.moveTo(cx + a * 5 * k, cy + b * 5 * k); g.lineTo(cx + a * 17 * k, cy + b * 17 * k); g.stroke(); }
         if (!spot) line = 'No floor there';
       } else spot = null;
-      g.fillStyle = BONE; g.font = `${26 * k}px 'Jersey 10', VT323, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(line, w / 2, 26 * k); if (!dig) { g.fillStyle = DIM; g.font = `${20 * k}px VT323, monospace`; g.fillText('Right mouse puts the map away', w / 2, h - 20 * k); }
+      g.fillStyle = BONE; g.font = `${26 * k}px 'Jersey 10', VT323, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(line, w / 2, 26 * k); if (!dig && !device.mobile) { g.fillStyle = DIM; g.font = `${20 * k}px VT323, monospace`; g.fillText('Right mouse puts the map away', w / 2, h - 20 * k); }
     },
   };
 }

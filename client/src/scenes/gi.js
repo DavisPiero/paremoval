@@ -8,7 +8,7 @@ const dark = () => { const t = new THREE.Data3DTexture(new Uint16Array(4), 1, 1,
 const none = () => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; };
 // One set for whatever place is on screen. Every material holds these same objects.
 export const GI = {
-  tStrokes: { value: none() }, uHatch: { value: new THREE.Vector2(1, 1) }, // strength, and 1 = fine (more strokes, right size at any distance)
+  tStrokes: { value: none() }, uHatch: { value: new THREE.Vector3(1, 1, 0) }, // strength, 1 = fine (more strokes, right size at any distance), how many times doubled (small screens)
   tProbes: { value: dark() }, tRoomId: { value: none() }, tRoomInfo: { value: none() },
   uPlan: { value: new THREE.Vector4(0, 0, 1, 1) }, uProbeAt: { value: new THREE.Vector4(0, 0, 0, 1) }, uProbeN: { value: new THREE.Vector3(1, 1, 1) }, uGi: { value: 0 },
 };
@@ -37,7 +37,7 @@ export const GI_GLSL = /* glsl */`
 // crosses it, a third fills the deepest shade. Far away the strokes are drawn bigger, so they never
 // blur to grey. In the black, close by, a few pale scratches. at: where on the sheet, one being about 1.2 m.
 const HATCH = (at) => /* glsl */`{
-    vec2 hAt = ${at}, hDx = dFdx( hAt ), hDy = dFdy( hAt ); float hFar = length( vViewPosition ), hBig = max( -1.0, log2( hFar / 3.2 ) ), hStep = exp2( floor( hBig ) );
+    vec2 hAt = ${at}, hDx = dFdx( hAt ), hDy = dFdy( hAt ); float hFar = length( vViewPosition ), hBig = max( -1.0, log2( hFar / 3.2 ) ) + uHatch.z, hStep = exp2( floor( hBig ) );
     vec2 pencil = textureGrad( tStrokes, hAt / hStep, hDx / hStep, hDy / hStep ).rg, third = vec2( 1.0 );
     if ( uHatch.y > 0.5 ) {
       pencil = mix( pencil, textureGrad( tStrokes, hAt / hStep * 0.5, hDx / hStep * 0.5, hDy / hStep * 0.5 ).rg, smoothstep( 0.55, 1.0, fract( hBig ) ) );
@@ -81,7 +81,7 @@ export function lit(material, key = 'lit', more = null, { world = !material.map,
           w = instanceMatrix * w;
         #endif
         vGiPos = ( modelMatrix * w ).xyz; ${rest ? 'vRest = position; vRestN = normal;' : ''} }`);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vGiPos; ${rest ? 'varying vec3 vRest; varying vec3 vRestN;' : ''} uniform sampler2D tStrokes; uniform vec2 uHatch;\n${GI_GLSL}`)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vGiPos; ${rest ? 'varying vec3 vRest; varying vec3 vRestN;' : ''} uniform sampler2D tStrokes; uniform vec3 uHatch;\n${GI_GLSL}`)
       .replace('#include <opaque_fragment>', `${rest ? HATCH(ON_REST) : world ? `vec3 hN = inverseTransformDirection( nonPerturbedNormal, viewMatrix );\n${HATCH(ON_WORLD)}` : HATCH('vMapUv * 0.45')}\n#include <opaque_fragment>`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${GI_LIGHT}`);
     more?.(shader, renderer);

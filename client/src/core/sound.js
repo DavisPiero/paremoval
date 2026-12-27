@@ -2,8 +2,10 @@
 // Every sound goes through here, so ?mute (or M) silences all of it: muted, the sound engine is
 // never even started and nothing is downloaded.
 // Things in the world are placed left, right, near and far; walls muffle them; rooms echo.
+import { device } from './device.js';
 import { createLobby } from './lobby.js';
 import { SOUNDS } from './sounds.js';
+import { unlocked } from './unlock.js';
 
 const FAR = 26; // m: nothing is heard beyond this
 const THEME = 66.7826; // s: see tools/build-theme.mjs
@@ -22,12 +24,26 @@ function createSound(muted) {
 
   // The files come at once; they are unpacked as soon as the browser allows a sound engine.
   const files = {}, names = [...FIRST, ...Object.keys(SOUNDS).filter((n) => !FIRST.includes(n))]; let unpacked = 0;
-  if (!muted) (async () => { const list = [...names], next = async () => { for (let n = list.shift(); n; n = list.shift()) await (files[n] ||= fetch(url(n)).then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.arrayBuffer(); })).catch(() => {}); }; await Promise.all([next(), next(), next(), next(), next()]); })();
+  // Unpacked, all of them are 240 MB: a phone closes the page over that. There only the short ones are ready
+  // beforehand; a long one is fetched when it is first asked for, and the longest unused makes room.
+  const length = (n) => Math.max(...SOUNDS[n].at.map(([from, len]) => from + len)), lazy = device.mobile, KEEP = 240; // s of sound kept unpacked
+  const wanted = lazy ? names.filter((n) => FIRST.includes(n) || length(n) < 3) : names, coming = {}, used = {}; let kept = 0, held = [];
+  function need(n) {
+    used[n] = performance.now(); if (!lazy || !ctx) return null;
+    return (coming[n] ||= fetch(url(n)).then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.arrayBuffer(); }).then((f) => ctx.decodeAudioData(f)).then((b) => {
+      for (kept += length(n); kept > KEEP;) { const old = Object.keys(buffers).filter((k) => !wanted.includes(k) && !held.includes(k)).sort((a, z) => used[a] - used[z])[0]; if (!old) break; kept -= length(old); delete buffers[old]; delete coming[old]; }
+      buffers[n] = b;
+    }).catch(() => { setTimeout(() => { delete coming[n]; }, 5000); })); // no connection: asked again in a while
+  }
+  // Into the browser's own store, so a first scream is never late. Not over a phone bill.
+  let stocked = false;
+  async function stock() { if (stocked || !lazy || navigator.connection?.saveData || navigator.connection?.type === 'cellular') return; stocked = true; for (const n of names) if (!wanted.includes(n)) { try { await (await fetch(url(n), { priority: 'low' })).arrayBuffer(); } catch { /* when it is needed, then */ } await new Promise((k) => setTimeout(k, 150)); } }
+  if (!muted) (async () => { const list = [...wanted], next = async () => { for (let n = list.shift(); n; n = list.shift()) await (files[n] ||= fetch(url(n)).then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.arrayBuffer(); })).catch(() => {}); }; await Promise.all([next(), next(), next(), next(), next()]); })();
 
   // Browsers only allow sound after a click or a key.
   function start() {
     if (ctx || muted) return;
-    ctx = new AudioContext();
+    ctx = unlocked() || new AudioContext();
     const squash = ctx.createDynamicsCompressor();
     squash.threshold.value = -12; squash.ratio.value = 5; squash.attack.value = 0.004; squash.release.value = 0.2;
     master = ctx.createGain();
@@ -49,9 +65,14 @@ function createSound(muted) {
     tune();
   }
   for (const e of ['pointerdown', 'keydown']) addEventListener(e, start, { once: true });
+  if (unlocked()) queueMicrotask(start); // the tap on the first screen was enough
+  // A phone call, a lock screen or another app stops the engine; the next look or touch starts it again.
+  const wake = () => { if (ctx && ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => {}); };
+  for (const e of ['pointerup', 'touchend', 'keydown', 'pageshow']) addEventListener(e, wake, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); else if (lazy) ctx?.suspend().catch(() => {}); });
 
   async function fetchAll() {
-    const list = [...names], next = async () => {
+    const list = [...wanted], next = async () => {
       for (let n = list.shift(); n; n = list.shift()) {
         try { buffers[n] = await ctx.decodeAudioData(await (files[n] ||= fetch(url(n)).then((r) => r.arrayBuffer()))); } catch (e) { console.warn(`sound ${n} did not load`, e.message); }
         delete files[n]; unpacked++;
@@ -124,8 +145,10 @@ function createSound(muted) {
   return {
     get off() { return off; },
     // How many are ready to play, 0..1. Without an engine (muted) there is nothing to wait for.
-    loaded: () => (ctx ? unpacked / names.length : 1),
-    async ready(most) { for (const end = performance.now() + most; ctx && unpacked < names.length && performance.now() < end;) await new Promise((k) => setTimeout(k, 50)); },
+    loaded: () => (ctx ? unpacked / wanted.length : 1),
+    async ready(most) { for (const end = performance.now() + most; ctx && unpacked < wanted.length && performance.now() < end;) await new Promise((k) => setTimeout(k, 50)); stock(); },
+    // Long ones this place cannot do without: fetched now, and kept until the next place.
+    hold(list) { held = list; if (ctx) for (const n of list) if (!buffers[n]) need(n); },
     // 0 to 1, from the settings screen.
     set volume(v) { volume = v; if (ctx) loud(); },
     // How big and hard the place is, 0 to 1.
@@ -154,7 +177,9 @@ function createSound(muted) {
     // over: heard over everything, even a hush.
     // One sound. take: which of its takes (otherwise any). at: where. wall: 0 clear .. 1 behind walls. reach: how far it carries (m).
     play(name, { at = null, gain = 1, rate = 1, wall = 0, reach = FAR, over = false, take } = {}) {
-      if (!ctx || off || ctx.state !== 'running' || (voices > 32 && !over) || !buffers[name]) return;
+      if (!ctx || off || ctx.state !== 'running' || (voices > 32 && !over)) return;
+      if (!buffers[name]) { const asked = performance.now(); need(name)?.then(() => { if (buffers[name] && performance.now() - asked < 700) this.play(name, { at, gain, rate, wall, reach, over, take }); }); return; }
+      used[name] = performance.now();
       const p = place(at, reach);
       if (gain * p.gain < 0.004) return;
       const c = chain(name, false, over, take);
@@ -166,7 +191,9 @@ function createSound(muted) {
     },
     // A sound that goes on for as long as you keep asking for it.
     loop(name, gain, { at = null, rate = 1, reach = FAR, key = name, over = false } = {}) {
-      if (!ctx || off || gain <= 0 || !buffers[name]) return;
+      if (!ctx || off || gain <= 0) return;
+      if (!buffers[name]) { need(name); return; }
+      used[name] = performance.now();
       let l = loops.get(key);
       if (!l) { l = Object.assign(chain(name, true, over), { key, level: 0, want: 0, side: 0, idle: 0, rate }); l.gain.gain.value = 0; l.src.playbackRate.value = rate; l.src.start(0, l.from + Math.random() * l.len); loops.set(key, l); }
       const p = place(at, reach);

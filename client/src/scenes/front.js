@@ -39,7 +39,7 @@ export function createFront(canvas) {
     canvas.dataset.size = `${w}.${h}`;
     post.setSize(w, h); camera.aspect = w / h;
     // He stands in the right-hand part of the picture; the buttons have the left.
-    camera.setViewOffset(w, h, w > 760 ? -w * 0.09 : 0, 0, w, h);
+    camera.setViewOffset(w, h, w > 760 && !document.body.classList.contains('mobile') ? -w * 0.09 : 0, 0, w, h);
   }
   function frame(now) {
     if (!running) return;
