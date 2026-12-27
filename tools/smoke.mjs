@@ -201,7 +201,9 @@ try {
   ok(await is(() => window.__game.view().crew.me.bag.includes('smg')), 'the SMG came along');
   await job.keyboard.press('Digit2'); await job.waitForTimeout(500); await job.mouse.down();
   ok(await is(() => window.__game.state().arm === 'smg' && window.__game.state().battery < 147), 'and 2 takes it in hand, and it fires');
-  await job.mouse.up();
+  await job.mouse.up(); await job.mouse.down({ button: 'right' });
+  ok(await is(() => window.__game.state().aimed && document.getElementById('crosshair').classList.contains('aim')), 'the right mouse button aims');
+  await job.mouse.up({ button: 'right' }); ok(await is(() => !window.__game.state().aimed), 'and letting go lowers it');
   const plan = await job.evaluate(() => {
     const g = window.__game, j = g.session.job, l = g.level.lockers[0], [it, two] = j.view.items.filter((i) => i.value);
     j.monsters.length = 1;

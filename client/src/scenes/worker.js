@@ -263,7 +263,7 @@ export function createWorker({ name, outfit }, preset) {
       to('crouch', low ? 1 : 0, low ? 8.5 : 13); to('slide', s.mode === 'slide' ? 1 : 0, 12); to('climb', s.mode === 'climb' ? 1 : 0, 16);
       to('vault', s.mode === 'climb' && s.vault ? 1 : 0, 16); to('air', !s.grounded && onFoot ? 1 : 0, 11); to('fall', !s.grounded && onFoot && (s.vy < -3 || s.carried) ? 1 : 0, 6);
       to('walk', s.grounded && onFoot ? Math.min(1, speed / 3) : 0, 11); to('run', s.grounded && onFoot && !low ? Math.max(0, Math.min(1, (speed - 4.4) / 1.8)) : 0, 8);
-      to('down', s.down ? 1 : 0, 7); to('hold', s.zapping ? 1 : beam ? 0.85 : 0, 14); to('carry', beam ? 1 : 0, 8); to('push', s.pushing ? 1 : 0, 10); to('scare', scare, 6);
+      to('down', s.down ? 1 : 0, 7); to('hold', s.zapping || s.aimed ? 1 : beam ? 0.85 : 0, 14); to('carry', beam ? 1 : 0, 8); to('push', s.pushing ? 1 : 0, 10); to('scare', scare, 6);
       const { slide, climb, vault, air, fall, walk, run, down, hold, carry, push } = go;
       const doing = EMOTES[(s.emote || 0) - 1]?.id || null;
       if (doing && doing !== act) { act = doing; since = 0; }

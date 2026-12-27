@@ -33,6 +33,7 @@ import { buildLevelScene } from './scenes/test-scene.js';
 import { createTraps } from './scenes/trap.js';
 import { createWorker } from './scenes/worker.js';
 import { createEmotes } from './ui/emotes.js';
+import { createGaps } from './ui/gaps.js';
 import { createDuct } from './ui/duct.js';
 import { createHud } from './ui/hud.js';
 import { createMap } from './ui/map.js';
@@ -42,9 +43,12 @@ import { EMOTES } from '../../shared/constants/emotes.js';
 import { JOB, MATE } from '../../shared/constants/game.js';
 import { MONSTERS } from '../../shared/constants/goods.js';
 import { BREAKER } from '../../shared/constants/places.js';
-import { GUNS } from '../../shared/constants/weapons.js';
+import { AIM, GUNS } from '../../shared/constants/weapons.js';
 import { SITES, hostOf, livesIn } from '../../shared/levels/sites.js';
+import { rayLeaves } from '../../shared/sim/doors.js';
+import { facing } from '../../shared/sim/hideout.js';
 import { findTarget } from '../../shared/sim/interact.js';
+import { eyeOf, gazeOf } from '../../shared/sim/math.js';
 
 const FADE = config.test ? 0.05 : 0.32; // s to black, and from black, when the place changes
 const GLIDE = { in: 0.6, out: 0.36 };   // s to get into a locker, and out
@@ -68,6 +72,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     onClose() { input.still = !!fading; input.forget(); if (!config.test) canvas.requestPointerLock()?.catch?.(() => onUnlocked()); },
   });
   const selfie = createSelfie(), wheel = createEmotes(document.getElementById('emotes')), DANCE = 1 + EMOTES.findIndex((e) => e.id === 'dance');
+  const gaps = createGaps(document.getElementById('slats'));
   let dancing = 0; // s since somebody began
   const map = createMap(document.getElementById('map')), under = document.getElementById('under'), duct = createDuct(document.getElementById('duct')), camsUi = { all: document.getElementById('cams'), name: document.getElementById('cams-name'), what: document.getElementById('cams-what') }, closeMap = () => { input.cursor = null; input.clicked = false; map.close(); };
   addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && (input.active || stations.kind)) say(sfx.toggle() ? 'Sound off' : 'Sound on'); });
@@ -122,7 +127,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   let fading = 0;            // s left of the black screen
   let health = 0;
   let got = null;            // which pick-up of an artifact we have already put in your hand
-  let zoom = 0;              // 0..1 through the scope
+  let zoom = 1;              // how much nearer things look down a weapon
   let soil = 0;              // 0..1 under the floor
   let near = 0;              // 0..1 how far the camera is over at a station
   let watch = null;          // at the security desk: { i: which camera, yaw, pitch: where your own head points, key }
@@ -144,7 +149,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     place = build(); prepare();
     cur = prev = session.sim.playerState(me);
     input.yaw = session.sim.level.spawnYaw || 0; input.pitch = 0;
-    feel = new CameraFeel(cur);
+    feel = new CameraFeel(cur); input.limit = null; zoom = 1;
     wasOut = false; wasHid = -1; glide = face = watch = null; selfie.reset(); health = cur.health; grabbed = -1; near = 0; got = null; closeMap(); before.clear(); foley.reset();
     onPlace(hud.placeName(session.view));
   }
@@ -207,7 +212,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
       const way = cmd.right; if (way && !watch.key) { const n = place.cams.length; watch.i = (watch.i + way + n) % n; input.yaw = watch.yaw; input.pitch = watch.pitch; sfx.play('tick', { gain: 0.6 }); } watch.key = !!way;
       if (cmd.use || cmd.jump || cmd.forward || cmd.crouch || cur.out > 0 || cur.health < health - 1) { input.yaw = watch.yaw; input.pitch = watch.pitch; watch = null; }
     }
-    if (watch) Object.assign(cmd, { forward: 0, right: 0, jump: false, hold: false, use: false, throw: false, fire: false, crouch: false, sprint: false, set: false, yaw: watch.yaw, pitch: watch.pitch }); else if (cmd.use && target?.id.startsWith('cams:')) cmd.use = false;
+    if (watch) Object.assign(cmd, { forward: 0, right: 0, jump: false, hold: false, use: false, throw: false, fire: false, aim: false, crouch: false, sprint: false, set: false, yaw: watch.yaw, pitch: watch.pitch }); else if (cmd.use && target?.id.startsWith('cams:')) cmd.use = false;
     if (selfie.on) Object.assign(cmd, { yaw: selfie.yaw, pitch: selfie.pitch }); else if (watch || stations.kind) cmd.emote = 0;
     session.step(cmd);
     if (moved) return;
@@ -222,7 +227,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     if (cur.hide !== wasHid) {
       const l = session.sim.level.lockers[cur.hide], { position: p, rotation: a } = camera;
       if (!(cur.out > 0)) glide = { x: p.x, y: p.y, z: p.z, yaw: a.y, pitch: a.x, time: 0, long: l ? GLIDE.in : GLIDE.out, into: !!l };
-      if (l) { input.yaw = Math.atan2(-l.face[0], -l.face[1]); input.pitch = 0; }
+      input.limit = l || null; if (l) { input.yaw = facing(l); input.pitch = 0; }
       prev = cur;
       wasHid = cur.hide;
     }
@@ -250,9 +255,9 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     if (cur.dig && !cur.dig.vent) p.y -= smooth(clamp01(cur.dig.time / 0.4)) * 1.75;
     soil = cur.dig ? clamp01((cur.dig.time - 0.2) / 0.22) : Math.max(0, soil - dt * 5); if (cur.dig) under.vent = !!cur.dig.vent; under.style.opacity = soil; under.hidden = !soil; duct.update(dt, cur.dig, under.vent ? soil : 0);
     a.x += place.hands.heave * 0.1; a.x += place.hands.jolt; a.z += place.hands.jolt * 0.25 * Math.sin(time * 40);
-    const scope = GUNS[cur.arm]?.zoom, on = scope && input.aiming && !input.cursor && !hidden && cur.mode !== 'climb' && !(cur.out > 0);
-    zoom += ((on ? 1 : 0) - zoom) * (1 - Math.exp(-(on ? 16 : 24) * dt)); if (zoom < 0.01) zoom = 0;
-    input.zoom = 1 + zoom * ((scope || 1) - 1); if (zoom) { camera.fov /= input.zoom; camera.updateProjectionMatrix(); }
+    const look = cur.aimed ? GUNS[cur.arm]?.zoom || AIM.zoom : 1;
+    zoom += (look - zoom) * (1 - Math.exp(-(look > zoom ? 15 : 22) * dt)); if (Math.abs(zoom - look) < 0.003) zoom = look;
+    input.zoom = zoom; if (zoom !== 1) { camera.fov = Math.atan(Math.tan(camera.fov * Math.PI / 360) / zoom) * 360 / Math.PI; camera.updateProjectionMatrix(); }
 
     const { ride, lift } = place;
     if (ride) { ride.update(dt); p.x += ride.kick.x; p.y += ride.kick.y; a.z += ride.kick.roll; a.x += ride.kick.pitch; }
@@ -344,7 +349,8 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
       const now = JSON.stringify(mine);
       if (now !== outfit) { outfit = now; onOutfit(mine); }
     }
-    hands.hide(!!watch || selfie.k > 0 || hidden || out || near > 0.05 || !!glide || zoom > 0.6 || soil > 0.7);
+    const scoped = zoom > 1 + 0.6 * ((GUNS[cur.arm]?.zoom || 99) - 1);
+    hands.hide(!!watch || selfie.k > 0 || hidden || out || near > 0.05 || !!glide || scoped || soil > 0.7);
     if (hands.on !== (!hidden && (!out || !!face) && near < 0.5 && !watch)) hands.toggle(); // a station has its own lamp
     // How far to what you look at: walls, or somebody pale standing in the beam.
     let ahead = sim.lookDistance(me, 10);
@@ -355,7 +361,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     for (const m of list) someone(m.x, m.z);
     for (const o of others) someone(o.state.x, o.state.z);
     if (selfie.k) ahead = Math.max(0.4, selfie.far * 0.7);
-    hands.update(dt, camera, feel, { ahead, s: cur, wall, held, cart: ownCart, lob: place.traps.lob(me), paint: place.paint, arm: view.crew[me]?.bag?.[input.slot] || null, full: cur.battery / (JOB.battery * (1 + 0.5 * view.up.battery)), work: cur.dig ? (cur.dig.vent ? 0 : 1) : input.cursor ? 0.25 : 0 });
+    hands.update(dt, camera, feel, { ahead, s: Object.assign(cur, { shoved: !!view.cart?.roll }), wall, held, cart: ownCart, lob: place.traps.lob(me), paint: place.paint, arm: view.crew[me]?.bag?.[input.slot] || null, full: cur.battery / (JOB.battery * (1 + 0.5 * view.up.battery)), work: cur.dig ? (cur.dig.vent ? 0 : 1) : input.cursor ? 0.25 : 0 });
     for (const o of others) { o.state.masked = o.state.masked && !o.state.hidden; if (o.state.dig || o.state.masked) o.state.hidden = true; }
     // One song for everybody who dances, out of the nearest of them, and all in step with it.
     const stars = [{ state: cur }, ...others].filter((o) => o.state.emote === DANCE).sort((a, b) => near_(a) - near_(b)); dancing = stars.length ? dancing + dt : 0;
@@ -380,7 +386,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
         if (own && (kind === 'game' || kind === 'set')) place.screens?.wake(...e[6]);
         continue;
       }
-      if (what === 'shot') { if (own) { hands.fired(kind); feel.shake(...(BANG[kind] || [0.1, 0])); } else quake(e[4].x, e[4].z, (BANG[kind]?.[0] || 0) * 0.6, 7); place.shots.fire(kind, e[3], e[4], e[5], own ? (hands.hidden ? null : hands.muzzle) : man?.tip, own, sim); } else if (what === 'swing') { if (own) hands.fired(kind); else man?.swing(); } else if (what !== 'mask') { place.shots.event(e, list); felt(e, hands); }
+      if (what === 'shot') { if (own) { hands.fired(kind); feel.shake(...(BANG[kind] || [0.1, 0])); } else quake(e[4].x, e[4].z, (BANG[kind]?.[0] || 0) * 0.6, 7); place.shots.fire(kind, e[3], e[4], e[5], own ? (hands.hidden ? null : hands.muzzle) : man?.tip, own, sim, e[6]); } else if (what === 'swing') { if (own) hands.fired(kind); else man?.swing(); } else if (what !== 'mask') { place.shots.event(e, list); felt(e, hands); }
     }
     place.shots.update(dt, list, hands.bounce);
     place.gear?.update(dt, { sim, view, me, cur, others, alpha, yaw: input.yaw, seen, news });
@@ -398,7 +404,9 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     target = findTarget(sim, view, list, me, others.map((o) => ({ id: o.id, name: o.name, x: o.state.x, y: o.state.y, z: o.state.z, free: !['hidden', 'down', 'pushing', 'carried', 'carrying'].some((k) => o.state[k]) && o.state.mode !== 'climb' })));
     if (watch) target = null;
     self.update(dt, cur, { holding: !!held, scared: list.some((m) => !['trapped', 'boo', 'creep'].includes(m.state) && Math.hypot(m.x - cur.x, m.z - cur.z) < 9), gain: hud.money }, faces);
-    hud.update(dt, { view, me, cur, target, mate: cur.carrying ? others.filter((o) => o.state.carried).sort((a, b) => near_(a) - near_(b))[0]?.name : '', crew: session.crew, level: sim.level, off: !!stations.kind, reach: grabbed >= 0, slats: hidden && !glide, camera, slot: input.slot, scope: zoom > 0.6, hits: place.shots.hits, map: !!input.cursor || !!cur.dig || !!watch });
+    hud.update(dt, { view, me, cur, target, mate: cur.carrying ? others.filter((o) => o.state.carried).sort((a, b) => near_(a) - near_(b))[0]?.name : '', crew: session.crew, level: sim.level, off: !!stations.kind, reach: grabbed >= 0, door: !target && rayLeaves(sim.leaves, eyeOf(sim.players.get(me)), gazeOf(sim.players.get(me)), 1.7) < 1.7, camera, slot: input.slot, scope: scoped, hits: place.shots.hits, map: !!input.cursor || !!cur.dig || !!watch });
+
+    const l = hidden && !glide && sim.level.lockers[cur.hide]; gaps.update(dt, l ? l.gap || 'slats' : null, l ? Math.atan2(Math.sin(input.yaw - facing(l)), Math.cos(input.yaw - facing(l))) : 0, input.pitch, grabbed >= 0);
 
     // In a locker your eyes get used to the dark, so you can watch what is out there.
     renderer.toneMappingExposure += ((watch ? 22 : (grabbed >= 0 ? 3 : hidden && !glide ? 32 : 1)) - renderer.toneMappingExposure) * (1 - Math.exp(-(hidden && grabbed < 0 ? 2.5 : 8) * dt));

@@ -44,7 +44,7 @@ technical plan.
   Run it after touching `shared/constants/game.js`, `shared/sim/` or `shared/levels/`.
   `node tools/level-bench.mjs --map 7` prints a map of building 7.
 - Pictures, saved to `review/`: `npm run tour` (every important moment; `npm run tour -- shop reach` for some; `place key- up-` for what each place has), `npm run shot -- 7 --site=tunnel --room=4` (a place, or `hq`),
-  `node tools/model-shot.mjs worker|monster|goods|arms|items [close]` (the models; `monster wendigo act` = how one moves), `icons` (slot pictures: run after changing a weapon model), `node tools/arms-shot.mjs [staff]` (in your hands), `faces` (every face), `moves [crouch,slide]` (film strips of the animations),
+  `node tools/model-shot.mjs worker|monster|goods|arms|items [close]` (the models; `monster wendigo act` = how one moves), `icons` (slot pictures: run after changing a weapon model), `node tools/arms-shot.mjs [staff] [--aim]` (in your hands, or down the sights), `node tools/handling-shot.mjs [marks] [ring] [gaps] [grab] [cart]` (crosshair, throw ring, view out of every hiding place, cart shove), `faces` (every face), `moves [crouch,slide]` (film strips of the animations),
   `node tools/film.mjs mantle|vault|cart|rip|trap|sprung|boo|booyeti|booship|boolord|booman|lamps` (film strips from the running game).
 - Monsters: `node tools/monster-game.mjs [clown ...]` pictures them in the running game, `node tools/monster-shot.mjs all black` their outlines.
 - Smoke test (headless Chromium, no window, about a minute): `npm run smoke`. It loads the game,
@@ -75,13 +75,13 @@ technical plan.
   `crew.js` (friends), `monsters.js`, `omens.js` (footprints that were not there), `screens.js` (arcade games, televisions, the harmless band), `goods.js` (loot), `gear.js` (what belongs to one place: wheel, Charon, drips, vents, cameras, lava, sleds), `trap.js` + `trap-parts.js` (traps, set or at work), `front.js` (the scene behind the menu), `cart.js`, `hq.js` (board, shop, locker, van),
   `lift.js` (elevator), `ride.js` (van ride), `grab.js` (the hand in the locker), `panel.js` (anything with writing),
   `beam.js` (carrying), `parts.js` (model helper).
-- `client/src/ui/`: `menu.js`, `settings.js` (the settings screen), `hud.js` (all text over the game), `stations.js` (the three screens at headquarters), `map.js` (the drill's map), `duct.js` (inside a vent), `emotes.js` (the wheel under B), `icons.js`, `perf.js` (F3 panel), `style.css`.
+- `client/src/ui/`: `menu.js`, `settings.js` (the settings screen), `hud.js` (all text over the game), `reticle.js` + `.css` (the crosshair and the throw ring), `gaps.js` (what you look out through in each hiding place), `stations.js` (the three screens at headquarters), `map.js` (the drill's map), `duct.js` (inside a vent), `emotes.js` (the wheel under B), `icons.js`, `perf.js` (F3 panel), `style.css`.
 - `shared/sim/`: `sim.js` (world, players, step), `player-move.js` (walk, sprint, jump,
-  crouch, slide, mantle), `emote.js` (when one starts and ends), `doors.js` (hinges), `physics.js` (loads Rapier), `math.js` (euler to quaternion, seeded random).
+  crouch, slide, mantle), `emote.js` (when one starts and ends), `doors.js` (hinges), `hideout.js` (how far you can look from a hiding place), `physics.js` (loads Rapier), `math.js` (euler to quaternion, seeded random).
 - `shared/sim/weapons.js` (triggers, bolts, what artifacts do), `job.js` (stages, money, loot, health, hiding: owns the Sim), `interact.js` (what E does),
   `monsters.js` (how they find their way and hunt), `director.js` (when they
-  hold back, hint and rest), `places.js` (what each place does that no other does), `rides.js` (wheel and boat), `mood.js` (how tense each player is: calm, uneasy, tension, danger, relief), `scares.js` (the list of everything that may happen), `toy.js` (when, and to whom), `carry.js` (things in the beam), `cart.js`.
-- `shared/constants/game.js`: every movement and job number. `emotes.js`: the list. `horror.js`: every number about fear, how clever and how tough they are. `places.js`: numbers of each place's own rule. `weapons.js`: guns and artifacts. `goods.js`: loot, shop, monsters, outfits. `shared/schemas/input.js`: input command.
+  hold back, hint and rest), `places.js` (what each place does that no other does), `rides.js` (wheel and boat), `mood.js` (how tense each player is: calm, uneasy, tension, danger, relief), `scares.js` (the list of everything that may happen), `toy.js` (when, and to whom), `carry.js` (things in the beam), `cart.js` (pushed, and shoved off with Q).
+- `shared/constants/game.js`: every movement and job number. `emotes.js`: the list. `horror.js`: every number about fear, how clever and how tough they are. `places.js`: numbers of each place's own rule. `weapons.js`: guns and artifacts, aiming. `lockers.js`: the view gaps (a locker's `gap` in the level pieces names one). `goods.js`: loot, shop, monsters, outfits. `shared/schemas/input.js`: input command.
 - `shared/levels/`: `generate.js` (rooms, doors), `furniture.js` (what goes where), `sites.js` (kinds of
   place), `key-rooms.js` (the one special room of each), `site-pieces.js`, `far-pieces.js` and `gear-pieces.js` (their furniture), `hq.js`, `van.js`, `test-yard.js`.
 - `shared/net/protocol.js`: every message; raise `PROTOCOL` when it changes.

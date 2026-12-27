@@ -1,0 +1,38 @@
+/* The mark in the middle. Its shape says what E would do; all of it is four strokes that move. */
+#crosshair { position: fixed; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; --ink: #cdd6bd; --r: 0px; --turn: 0deg; --long: 1; }
+#crosshair svg { position: absolute; left: -60px; top: -60px; width: 120px; height: 120px; overflow: visible; fill: none; }
+#crosshair .dot { position: absolute; left: -2.5px; top: -2.5px; width: 5px; height: 5px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px rgba(8, 12, 9, 0.7); opacity: 0.8; transition: transform 0.16s ease-out, opacity 0.16s, background-color 0.16s; }
+#crosshair .jaws { transform: rotate(var(--turn)); transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.15); transform-origin: 60px 60px; }
+#crosshair .jaw { opacity: 0; transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.25), opacity 0.14s; transform-origin: 60px 60px; stroke-linecap: round; stroke-linejoin: round; }
+#crosshair .jaw path { transform-origin: 60px 60px; }
+#crosshair .back { stroke: rgba(8, 12, 9, 0.75); stroke-width: 5.5; } #crosshair .line { stroke: var(--ink); stroke-width: 2.4; transition: stroke 0.16s; }
+#crosshair .jaw:nth-child(1) { transform: rotate(0deg) translateY(calc(var(--r) * -1)) scaleX(var(--long)); } #crosshair .jaw:nth-child(2) { transform: rotate(90deg) translateY(calc(var(--r) * -1)) scaleX(var(--long)); }
+#crosshair .jaw:nth-child(3) { transform: rotate(180deg) translateY(calc(var(--r) * -1)) scaleX(var(--long)); } #crosshair .jaw:nth-child(4) { transform: rotate(270deg) translateY(calc(var(--r) * -1)) scaleX(var(--long)); }
+/* take: the claw of the beam opens round what you look at. hold: it has closed. */
+#crosshair[data-is="take"] { --ink: #f0cf5a; --r: 15px; --turn: 45deg; } #crosshair[data-is="take"] .jaw { opacity: 1; } #crosshair[data-is="take"] .dot { transform: scale(0.7); }
+#crosshair[data-is="old"] { --ink: #bb8cf0; --r: 17px; --turn: 135deg; } #crosshair[data-is="old"] .jaw { opacity: 1; }
+#crosshair[data-is="hold"] { --ink: #e0a848; --r: 7px; --turn: 0deg; --long: 0.62; } #crosshair[data-is="hold"] .jaw { opacity: 0.85; } #crosshair[data-is="hold"] .dot { transform: scale(0.01); }
+/* use: something to press, climb into, push. Two brackets, left and right. door: they stand further apart, no dot. */
+#crosshair[data-is="use"], #crosshair[data-is="cart"] { --r: 14px; } #crosshair:is([data-is="use"], [data-is="cart"], [data-is="door"]) .jaw:nth-child(even) { opacity: 0.9; }
+#crosshair[data-is="cart"] { --ink: #f0cf5a; --r: 21px; --long: 1.25; } #crosshair[data-is="door"] { --r: 9px; --long: 0.6; } #crosshair[data-is="door"] .jaw:nth-child(even) { opacity: 0.6; }
+#crosshair[data-is="no"] { --ink: #9aa494; --r: 6px; --turn: 45deg; --long: 0.5; } #crosshair[data-is="no"] .jaw { opacity: 0.7; } #crosshair[data-is="no"] .dot { opacity: 0; }
+/* trap: a stunned monster. It snaps at you until you do it. */
+#crosshair[data-is="trap"] { --ink: #ff7a3c; --r: 23px; --long: 1.2; } #crosshair[data-is="trap"] .jaw { opacity: 1; } #crosshair[data-is="trap"] svg.shape { animation: snap 0.42s ease-in-out infinite; }
+@keyframes snap { 50% { transform: scale(0.74); } }
+/* aim: next to nothing, the sights do the work. */
+#crosshair.aim .dot { transform: scale(0.62); background: #ff9a4a; opacity: 0.95; } #crosshair.aim .jaw { opacity: 0 !important; }
+#crosshair.hit::after { content: ''; position: absolute; width: 26px; height: 26px; margin: -13px; background: linear-gradient(45deg, transparent 47%, var(--orange) 47% 53%, transparent 53%), linear-gradient(-45deg, transparent 47%, var(--orange) 47% 53%, transparent 53%); }
+
+/* Winding up a throw: a ring that closes, clockwise from the top. Whole means full power. */
+#throw { position: absolute; left: 0; top: 0; animation: ringin 0.14s ease-out; } #throw svg { transform: rotate(-90deg); }
+#throw circle { stroke-width: 9; stroke: rgba(8, 12, 9, 0.55); } #throw #throw-ring { stroke-width: 5; stroke: #f0cf5a; } #throw .track { stroke-width: 1.5; stroke: rgba(205, 214, 189, 0.4); }
+#throw.full svg { animation: ringfull 0.34s cubic-bezier(0.2, 0.8, 0.3, 1); } #throw.full #throw-ring { stroke: var(--orange); stroke-width: 6; }
+@keyframes ringin { from { opacity: 0; transform: scale(1.3); } }
+@keyframes ringfull { 0% { transform: rotate(-90deg) scale(1.22); } 55% { transform: rotate(-90deg) scale(0.95); } 100% { transform: rotate(-90deg) scale(1); } }
+
+/* What it is and what it is worth, tidy underneath. */
+#prompt { top: calc(50% + 48px); font-size: 32px; } #prompt.ware { font-size: 29px; }
+#prompt-worth { font-weight: 400; margin-left: 0.4em; color: #f0cf5a; } #prompt-weight { display: inline-flex; gap: 3px; margin-left: 0.5em; vertical-align: 0.08em; } #prompt-weight i { width: 9px; height: 9px; background: #aab59d; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.8); }
+
+/* The door you look out of (gaps.js). */
+#slats { position: fixed; inset: 0; overflow: hidden; pointer-events: none; animation: pop 0.15s ease-out; } #slats svg { position: absolute; left: 50%; top: 50%; width: 400vh; height: 200vh; margin: -100vh 0 0 -200vh; overflow: visible; will-change: transform; }

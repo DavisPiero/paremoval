@@ -2,18 +2,19 @@
 // what you have at the bottom, the prompt, company messages, and the cards for the van, the
 // elevator and being knocked out. Reads the job's view; never changes anything.
 import { Vector3 } from 'three';
-import { JOB, THROW } from '../../../shared/constants/game.js';
+import { JOB } from '../../../shared/constants/game.js';
 import { WITS } from '../../../shared/constants/horror.js';
 import { GOODS, MONSTERS } from '../../../shared/constants/goods.js';
 import { ARMS, RELICS, SLOTS } from '../../../shared/constants/weapons.js';
 import { SITES, livesIn } from '../../../shared/levels/sites.js';
 import { haul } from '../../../shared/sim/interact.js';
+import { createReticle } from './reticle.js';
 
 const $ = (id) => document.getElementById(id);
 const cash = (n) => `$${n.toLocaleString('en-US')}`;
 
 export function createHud() {
-  const last = {};
+  const last = {}, reticle = createReticle();
   // The five slots, by key.
   $('arms').replaceChildren(...Array.from({ length: SLOTS }, (_, i) => { const d = document.createElement('div'); d.id = `arm-${i}`; d.innerHTML = `<img id="arm-img-${i}" alt="" hidden><i id="arm-bar-${i}"></i><kbd>${i + 1}</kbd>`; return d; }));
   const put = (id, text) => { if (last[id] !== text) { last[id] = text; $(id).textContent = text; } };
@@ -65,7 +66,7 @@ export function createHud() {
     loading(place, tip = '') { $('loading').hidden = place === null; if (place !== null) { $('loading-place').textContent = place; $('loading-tip').textContent = tip; } },
     loaded(share, what) { $('loading-fill').style.transform = `scaleX(${share})`; $('loading-what').textContent = what; },
     // off: a station is open. reach: something is coming in through the locker door.
-    update(dt, { view, me, cur, target, mate = '', crew, level, off = false, reach = false, slats = false, camera = null, slot = 0, scope = false, hits = 0, map = false }) {
+    update(dt, { view, me, cur, target, mate = '', crew, level, off = false, reach = false, door = false, camera = null, slot = 0, scope = false, hits = 0, map = false }) {
       clock += dt;
       const s = view.site, hq = view.stage.kind === 'hq', van = view.stage.kind === 'van', out = cur.out > 0;
       show('hud', !off);
@@ -106,11 +107,11 @@ export function createHud() {
       flag('slot-can', 'none', !cans); flag('slot-kit', 'none', !view.kits); flag('slot-kit', 'want', view.kits > 0 && cur.health < healthMost * 0.6);
       put('hud-load', cur.carrying ? mate || 'Your friend' : mine ? `${mine.name || GOODS[mine.kind].name}${mine.value ? `  ${cash(mine.value)}` : ''}` : '');
 
-      put('prompt-key', target && target.label && target.able ? target.key || 'E' : ''); put('prompt-text', target && !out && !van ? target.label : '');
+      put('prompt-key', target && target.label && target.able ? target.key || 'E' : ''); put('prompt-text', target && !out && !van ? target.name || target.label : '');
+      put('prompt-worth', target?.value ? cash(target.value) : ''); { const n = target?.value ? target.weight : 0; if (last.weight !== n) { last.weight = n; $('prompt-weight').innerHTML = '<i></i>'.repeat(n); } } flag('prompt', 'ware', !!target?.name);
       show('prompt', !!target?.label && !out && !van && !reach); flag('prompt', 'no', !!target && !target.able); flag('prompt', 'low', cur.pushing || cur.hide >= 0); flag('prompt', 'hot', !!target?.id.startsWith('trap'));
-      const wind = cur.wind / THROW.full, loaded = mine || cur.carrying || relic || level.site === 'snow';
-      show('throw', !!loaded && wind > 0.08); if (loaded && wind > 0.08) $('throw-bar').style.width = `${Math.round(wind * 100)}%`; flag('throw', 'full', wind >= 1);
-      show('load-key', !!(mine || cur.carrying));
+      reticle.update({ target, cur, held: mine, door, throwable: mine || cur.carrying || cur.pushing || (cur.hide < 0 && !cur.dig && !cur.carried && (relic || level.site === 'snow')) });
+      show('load-key', !!(mine || cur.carrying || cur.pushing));
       show('reach', reach);
 
       const c = card(view, level);
@@ -122,7 +123,7 @@ export function createHud() {
       noteLeft -= dt;
       show('note', noteLeft > 0 && !c);
       mark(view, camera, off || out || van || !s);
-      show('slats', slats); show('ko', out);
+      show('ko', out);
       if (out) put('ko-time', s && s.strikes >= JOB.strikes ? 'The contract is lost' : 'Dragging you back to the elevator');
       show('crosshair', !out && cur.hide < 0 && !off && !scope && !map);
     },
