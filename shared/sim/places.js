@@ -73,7 +73,7 @@ export class Places {
   // E. Returns true if it was one of ours.
   use(id, p, what, arg, t) {
     const { job } = this, { view, sim } = job, { level } = sim, g = level.gear?.[Number(arg)], s = g && this.gear(g.id), tell = (...e) => job.arsenal.tell(...e);
-    if (what === 'backout') { const d = p.dig; p.dig = { ...d, x: d.tx, z: d.tz, tx: d.x, tz: d.z, time: d.long - d.time, warn: false, foe: 0 }; tell('gear', 'ventback', p.pos.x, 0.5, p.pos.z); return true; }
+    if (what === 'backout') { const d = p.dig; p.dig = { ...d, x: d.tx, z: d.tz, tx: d.x, tz: d.z, time: d.long - d.time, warn: false, foe: 0, face: d.home, home: d.face }; tell('gear', 'ventback', p.pos.x, 0.5, p.pos.z); return true; }
     if (what === 'boatload') { const item = view.items.find((i) => i.by === id), used = view.items.map((i) => i.aboard); let k = 0; while (used.includes(k)) k++; if (k >= FERRY.keeps) { job.say('The boat is full.'); return true; } job.letGo(id); item.aboard = k; job.touch(); return true; }
     if (!g || g.kind !== what) return false;
     if (what === 'drip') s.by = s.by === id ? 0 : id;
@@ -105,7 +105,7 @@ export class Places {
 
   crawl(id, p, g) {
     const { job } = this, to = ventTo(job.sim.level, g.id), far = Math.hypot(to.front[0] - p.pos.x, to.front[2] - p.pos.z), long = Math.max(VENT.least, far / VENT.speed) + 0.6;
-    p.dig = { x: p.pos.x, z: p.pos.z, tx: to.front[0], tz: to.front[2], time: 0, long, vent: true, warn: false, foe: 0, face: [...to.face] };
+    p.dig = { x: p.pos.x, z: p.pos.z, tx: to.front[0], tz: to.front[2], time: 0, long, vent: true, warn: false, foe: 0, face: [...to.face], home: [...g.face] };
     const m = job.monsters.find((o) => o.kind === 'stowaway' && ['roam', 'search', 'hunt', 'prowl', 'creep'].includes(o.state));
     if (m && !(job.mood?.calm > 0) && job.rng() < VENT.chance) p.dig.foe = Math.min(long * 0.75, Math.max(0.5 + VENT.warn, long * 0.6));
     job.arsenal.tell('gear', 'vent', ...g.pos);

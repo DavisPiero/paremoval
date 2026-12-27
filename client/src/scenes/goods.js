@@ -219,6 +219,11 @@ const MODELS = {
     ...skull().map((g) => g.scale(1.9, 1.9, 2.05)), ...[-1, 1].flatMap((s) => [rod(0x3c2c24, [[s * 0.11, 0.42, -0.02], [s * 0.24, 0.52, 0.02], [s * 0.36, 0.6, -0.02], [s * 0.4, 0.74, -0.1]], 0.042, 22, 9), spike(0x3c2c24, 0.042, 0.16, s * 0.405, 0.81, -0.14, [-0.45, 0, s * -0.02], 9), ...Array.from({ length: 6 }, (_, i) => ring(0x5a4638, 0.043, 0.008, s * (0.15 + i * 0.044), 0.455 + i * 0.03, 0.008 - Math.abs(i - 2.5) * 0.004, [0, PI / 2, s * 0.65])), ball(0xe05818, s * 0.068, 0.232, -0.185, 0.014), spike(BONE, 0.016, 0.075, s * 0.058, 0.08, -0.19, [PI, 0, 0], 7)]), cut(DARK, [[-0.004, 0], [0.004, 0], [0.012, 0.05], [-0.002, 0.09], [0.008, 0.13], [-0.01, 0.09]], 0.006, [0.01, 0.34, -0.16], { rot: [0.55, 0, 0], worn: 0 })],
   key: () => [ // it fits every door you have ever locked
     ring(0x5a4c40, 0.046, 0.0095, 0, 0.016, 0.1, flatOn), ...[-1, 1].map((s) => spike(0x5a4c40, 0.012, 0.05, s * 0.034, 0.018, 0.155, [PI / 2, 0, s * -0.35], 8)), ball(0x8a7c64, 0, 0.02, 0.1, 0.024, 0.014, 0.028), ...[-1, 1].map((s) => ball(DARK, s * 0.009, 0.032, 0.093, 0.006, 0.004, 0.007)), can(0x5a4c40, 0.0095, 0.0095, 0.2, 0, 0.016, -0.045, flatOn, 12), ...[0.045, 0.02, -0.13].map((z) => ring(BRASS, 0.0105, 0.004, 0, 0.016, z)), slab(0x5a4c40, 0.056, 0.012, 0.016, 0.03, 0.016, -0.128, undefined, 0.003), slab(0x5a4c40, 0.042, 0.012, 0.014, 0.024, 0.016, -0.102, undefined, 0.003), slab(0x5a4c40, 0.05, 0.012, 0.01, 0.028, 0.016, -0.08, undefined, 0.003), slab(0x5a4c40, 0.01, 0.012, 0.03, 0.054, 0.016, -0.114, undefined, 0.003), rod(DARK, [[-0.04, 0.016, 0.12], [-0.09, 0.008, 0.1], [-0.12, 0.007, 0.03], [-0.1, 0.007, -0.04]], 0.0035, 16, 5), cut(BONE, [[-0.02, 0], [0.02, 0], [0.02, 0.05], [0, 0.065], [-0.02, 0.05]], 0.004, [-0.1, 0.007, -0.045], { rot: [-PI / 2, 0, 0.3], worn: 0 })],
+  beetle: () => [ // bigger than the ones in the book
+    ball(BONE, 0, 0.11, 0.05, 0.13, 0.07, 0.17), ...[-1, 1].flatMap((s) => [...[0, 1, 2, 3].map((i) => rod(BONE, [[0, 0.185, 0.15 - i * 0.075], [s * 0.1, 0.17, 0.155 - i * 0.075], [s * 0.145, 0.09, 0.16 - i * 0.075]], 0.011, 10, 6)), rod(BONE, [[s * 0.04, 0.09, -0.21], [s * 0.15, 0.13, -0.3], [s * 0.12, 0.17, -0.42], [s * 0.03, 0.16, -0.46]], 0.02, 14, 7), ...[-0.08, 0.05, 0.17].map((z, i) => rod(BONE, [[s * 0.1, 0.09, z], [s * 0.22, 0.16, z + (i - 1) * 0.05], [s * 0.3, 0.01, z + (i - 1) * 0.13]], 0.011, 10, 6)), ball(DARK, s * 0.045, 0.12, -0.225, 0.02)]),
+    ball(BONE, 0, 0.1, -0.16, 0.1, 0.06, 0.07), slab(DARK, 0.01, 0.012, 0.3, 0, 0.18, 0.06, undefined, 0.002)],
+  cinder: () => [ // it is still cross
+    rock(0x2a2220, 0.2, [0, 0.17, 0], [1, 0.8, 1], 0.3), ...round4(5, (a, i) => [ball(0xc84c14, Math.cos(a) * 0.15, 0.13 + (i % 2) * 0.08, Math.sin(a) * 0.15, 0.045, 0.03, 0.045)]), ...[-1, 1].flatMap((s) => [rod(0x4c3a30, [[s * 0.08, 0.28, -0.03], [s * 0.19, 0.36, -0.02], [s * 0.23, 0.48, -0.06]], 0.03, 14, 8), spike(0x4c3a30, 0.03, 0.12, s * 0.238, 0.53, -0.085, [-0.35, 0, s * -0.1], 8), ball(0xe8a040, s * 0.06, 0.2, -0.165, 0.022, 0.014, 0.012)])],
   catalyst: () => closed(0x3a5048),
   caught: () => closed(),
 };
@@ -260,12 +265,12 @@ export function createGoods(scene, preset) {
       for (const i of items) {
         let o = shown.get(i.id);
         if (!o) { o = { kind: i.kind, mesh: goodsMesh(i.kind, preset), at: null, spin: (i.id * 2.4) % 6.28, tip: 0, roll: 0 }; shown.set(i.id, o); scene.add(o.mesh); }
-        const { mesh } = o, inCart = i.slot >= 0 && cart, weight = GOODS[i.kind].weight;
+        const { mesh } = o, inCart = i.slot >= 0 && cart, inBoat = i.aboard !== undefined, weight = GOODS[i.kind].weight;
         if (inCart) v.set(...slotAt(cart, i.slot)); else v.set(i.x, i.y, i.z);
         if (!o.at || o.at.distanceTo(v) > 4) o.at = v.clone();
         const dx = v.x - o.at.x, dz = v.z - o.at.z;
         o.settle = inCart ? Math.min(1, (o.settle || 0) + dt * 5) : 0; // drops into its place, then rides along stiffly
-        o.at.lerp(v, inCart && o.settle >= 1 ? 1 : 1 - Math.exp(-(i.by ? 30 : 18) * dt));
+        o.at.lerp(v, inBoat || (inCart && o.settle >= 1) ? 1 : 1 - Math.exp(-(i.by ? 30 : 18) * dt));
         // Swings and tips with its own speed while it hangs.
         const k = Math.min(1, dt * 8), far = i.by ? 0.9 : 0;
         o.tip += (Math.max(-far, Math.min(far, dz * 7)) - o.tip) * k; o.roll += (Math.max(-far, Math.min(far, -dx * 7)) - o.roll) * k;

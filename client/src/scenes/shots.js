@@ -14,7 +14,7 @@ const MOST = 160, DOTS = 640, PUFFS = 64, SHELLS = 40, MARKS = 70;
 const LOOK = { pistol: [0.034, 2.6, 14], smg: [0.024, 2, 8], shotgun: [0.026, 1.7, 8], deagle: [0.054, 3.6, 30], rifle: [0.028, 3.6, 11], sniper: [0.05, 13, 44], minigun: [0.024, 2.6, 6] };
 // What comes out of the side: [size, smoke at the muzzle]. And how big a burn it leaves.
 const SPENT = { pistol: [1, 1], smg: [0.8, 1], shotgun: [1.9, 4], deagle: [1.4, 3], rifle: [1.1, 1], sniper: [1.9, 5], minigun: [0.9, 1] }, BURN = { pistol: 0.05, smg: 0.035, shotgun: 0.045, deagle: 0.1, rifle: 0.045, sniper: 0.15, minigun: 0.035 };
-const rnd = (k = 1) => (Math.random() - 0.5) * 2 * k, Z = new THREE.Vector3(0, 0, 1);
+const PANE = new THREE.Color(0.2, 0.25, 0.28), rnd = (k = 1) => (Math.random() - 0.5) * 2 * k, Z = new THREE.Vector3(0, 0, 1);
 
 const trapShell = () => mergeGeometries(closed().map((g) => { g.setIndex(null); return g; })).translate(0, -0.22, 0);
 
@@ -100,6 +100,8 @@ export function createShots(scene, preset) {
         if (flying.length < MOST) flying.push(b);
       }
     },
+    // Glass on the floor; something going into the lava.
+    spray(x, y, z, what) { const p = new THREE.Vector3(x, y, z); if (what === 'glass') { sparks(p, 46, PANE, { fast: 3, up: 1.6, long: 0.9, drop: 9 }); } else { sparks(p, 80, HOT, { fast: 3.4, up: 5, long: 1.1, drop: 8 }); puff(p, 12, 1.2, 1.2, 1.6); } },
     // The other things the rules report. See Arsenal.news.
     event([what, ...e], monsters) {
       const near = (x, y, z) => v.set(x, y, z).clone();

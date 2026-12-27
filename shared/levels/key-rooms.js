@@ -150,6 +150,7 @@ export const KEY_ROOMS = {
     const w = Math.min(3.6, k.S / 2 - 2.2), rise = k.L > 18 ? 4.6 : 3.2, u0 = -k.L / 2 + 2.2, end = k.slope('snow', u0, rise, -w, w, 0.7), back = k.L / 2 - 2.15;
     if (end + 1.2 > back) return false;
     k.b('snow', end, back, 0, rise, -w, w); k.solid(u0, back, -w, w); k.hill(u0, end, back, -w, w, rise);
+    for (const f of [0.18, 0.5, 0.82]) both((t) => { const u = u0 + (end - u0) * f, y = rise * f; k.b('pole', u - 0.03, u + 0.03, y - 0.1, y + 1.5, ...span(t * w, t * (w - 0.06))); k.b('fabric', u + 0.03, u + 0.4, y + 1.2, y + 1.48, ...span(t * (w - 0.02), t * (w - 0.04))); }); // flags up both sides
     k.climb((end + back) / 2, rise, w - 1, rise); k.gear('sled', [(end + back) / 2, rise, -w + 1], [-1, 0]);
     both((t) => k.b('ice', back - 0.5, back, rise, rise + 1.1, ...span(t * w, t * (w - 0.6)))); k.b('pole', back - 0.35, back - 0.27, rise, rise + 3, -0.04, 0.04); k.b('fabric', back - 1.1, back - 0.35, rise + 2.4, rise + 2.9, -0.02, 0.02);
     return true;

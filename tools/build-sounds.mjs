@@ -109,6 +109,12 @@ const SOUNDS = {
   airFair: [loop([659], 8, { rate: 0.7, low: 1200 }), loop([64], 8, { rate: 0.6, low: 700, gain: 0.4, wow: 0.02 })], airSnow: [loop([659], 8, { rate: 1.1, high: 150 }), loop([146], 8, { rate: 0.6, low: 700, gain: 0.5 })], airShip: [loop([64], 8, { rate: 0.5, low: 600 }), loop([1471], 8, { rate: 0.5, low: 1200, gain: 0.7 })], airUnderworld: [loop([593], 8, { rate: 0.3, low: 260 }), loop([146], 8, { rate: 0.35, low: 800, gain: 0.7 })],
   jingle: one([195, 416], 3.6, { rate: 0.5, wow: 0.05, low: 2400, hall: 2 }), oldTape: one([2154, 2160], 3.4, { rate: 0.6, wow: 0.05, high: 300, low: 2400, hall: 1.8, cut: true }), bell: one([135], 4, { rate: 0.5, low: 1500, hall: 2.4 }),
   drip: hits([1384, 1385, 1383], 0.8, { hits: 2, hall: 1.8 }), groan: one([616, 1051, 683], 2.8, { rate: 0.55, hall: 2 }), owl: one([1400, 936], 2.6, { hall: 1.4 }), crow: one([2764, 2765], 1.6, { hall: 1.2 }),
+  // What each place has of its own: glass, lava, the river, the wheel, the bell.
+  glass: [one([771, 387, 148], 2, { rate: 0.92, drive: 2, hall: 1.4 }), deep(0.8, 0.9)], splat: [hits([854, 855], 0.35, { hits: 3, rate: 1.15 }), hits([181], 0.25, { hits: 3, rate: 1.2, gain: 0.5 })],
+  burn: [one([987, 988], 2.6, { rate: 0.6, drive: 3, hall: 1.2 }), one([1519, 1520], 1.6, { rate: 0.5, drive: 2 }), deep(1.2, 0.5)], lava: loop([491], 5, { rate: 0.5, low: 1100 }),
+  river: [loop([864], 5, { rate: 0.8 }), loop([2754], 5, { rate: 0.6, low: 900, gain: 0.5 })], hands: hits([1529, 1530, 1531], 0.8, { hits: 1, rate: 0.7, hall: 0.8 }), oar: hits([1514], 1.1, { hits: 3, rate: 0.9 }),
+  wheelTurn: [loop([2674], 7, { rate: 0.62, wow: 0.03, low: 2600 }), loop([1711], 7, { rate: 0.5, gain: 0.5 })], bigBell: one([830, 135], 6, { rate: 0.7, hall: 2.6 }), breaker: [hits([1984], 0.4, { hits: 2, rate: 0.6, drive: 2 }), one([134], 1.2, { rate: 0.7, drive: 2, hall: 1.4 }), deep(1, 0.6)],
+  charon: one([2790, 2791], 2.4, { rate: 0.85, hall: 1.2 }), duct: hits([1108, 773], 0.4, { hits: 3, rate: 1.1, hall: 0.5 }),
   // Screens and money.
   drawer: [one([2355, 2356], 0.9, { rate: 1.35, gain: 0.8 }), hits([792, 793], 0.5, { hits: 2, at: 0.45, gain: 0.7 })],
   tick: hits([1742], 0.12, { hits: 2 }), paper: one([669, 362], 0.7), buy: [one([1417], 0.9, { gain: 0.6 }), one([193], 0.9)], no: one([593], 0.3), zip: one([3325, 3327, 270], 0.7),

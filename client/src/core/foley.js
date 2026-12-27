@@ -16,15 +16,17 @@ const TRAP = { throw: ['jump', 0.4, 1.3], land: ['trapSet', 0.75, 1], snap: ['tr
 const SHOT = { pistol: ['gunPistol', 0.85, 44], smg: ['gunSmg', 0.62, 44], rifle: ['gunRifle', 0.72, 52], minigun: ['gunMinigun', 0.56, 54], shotgun: ['gunShotgun', 1.25, 62], deagle: ['gunDeagle', 1.2, 62], sniper: ['gunSniper', 1.35, 90], staff: ['staffShot', 0.95, 40], nail: ['nailShot', 0.95, 34], launcher: ['launch', 1.1, 50] };
 const DUCK = { shotgun: 0.7, deagle: 0.65, sniper: 0.85, launcher: 0.6, pistol: 0.25, rifle: 0.2 }; // how much a bang drowns out everything else for a moment
 const HEARD = { hit: ['boltHit', 0.8, 30], thump: ['boneHit', 1.1, 32], boom: ['staffBoom', 1.5, 70], nail: ['nailIn', 1.1, 40], slam: ['slam', 1, 45] };
+// Place things: sound, gain, how far (m), rate.
+const GEAR = { wheel: ['stow', 0.7, 16], vent: ['locker', 0.8, 14, 1.2], ventback: ['clang', 0.5, 14], skitter: ['stowawayTalk', 1.4, 20, 1.3], breaker: ['breaker', 1.4, 60], desk: ['lampOut', 1.2, 30, 0.6], bell: ['bigBell', 1.8, 120], glass: ['glass', 1.4, 45], board: ['scrape', 0.4, 12, 1.5], ferrybell: ['ding', 1, 50, 0.55], charon: ['charon', 1, 18, 1.1], ball: ['jump', 0.5, 14, 1.3], splat: ['splat', 0.9, 26], burn: ['burn', 1.5, 55], hands: ['hands', 0.9, 18] };
 const any = (list) => list[Math.floor(Math.random() * list.length)], vary = (r = 0.08) => 1 + (Math.random() - 0.5) * 2 * r;
 
 export function createFoley(sfx) {
   const beasts = new Map(), friends = new Map(), falls = new Map();
-  let last = null, stride = 0, near = 0, beat = 0, ambient = 9, held = null, items = null, puff = 0, awake = null, ear = 0, lift = '', alarm = 0, squeak = 3, inHand = null, flat = false, chimed = false, swings = new Map(), quiet = 0, shock = 0, tuned = false, silence = 0, shadow = 0, echo = [], strolling = false, clock = 0, duck = 0;
+  let elbow = 0, last = null, stride = 0, near = 0, beat = 0, ambient = 9, held = null, items = null, puff = 0, awake = null, ear = 0, lift = '', alarm = 0, squeak = 3, inHand = null, flat = false, chimed = false, swings = new Map(), quiet = 0, shock = 0, tuned = false, silence = 0, shadow = 0, echo = [], strolling = false, clock = 0, duck = 0;
   return {
     reset() { beasts.clear(); friends.clear(); falls.clear(); last = null; held = null; items = null; awake = null; lift = ''; alarm = null; chimed = false; inHand = null; swings.clear(); quiet = shock = silence = shadow = 0; echo = []; tuned = false; },
     // One frame. Everything is as drawn, so sound and picture agree.
-    update(dt, { sim, view, me, cur, feel, camera, yaw, monsters, inside, others, cartSpeed, cartAt, liftScene, ride, calm, traps, items: thrown = [], news = [], shots, arm, ground = () => '' }) {
+    update(dt, { sim, view, me, cur, feel, camera, yaw, monsters, inside, others, cartSpeed, cartAt, liftScene, ride, gear, calm, traps, items: thrown = [], news = [], shots, arm, ground = () => '' }) {
       sfx.listen(camera, yaw);
       const hidden = cur.hide >= 0, speed = Math.hypot(cur.vx, cur.vz), kind = view.stage.kind, soft = (x, z) => (kind === 'site' && view.stage.site === 'graveyard' ? 'stepGrass' : STEP[ground(x, z)]);
       sfx.echo = ECHO[kind === 'site' ? view.stage.site : kind] || 0.1;
@@ -74,7 +76,12 @@ export function createFoley(sfx) {
       if (cur.flat && !flat && arm !== 'mask') sfx.play('gunEmpty', { gain: 0.45 });
       flat = cur.flat;
       if (cur.spin > 0.02) sfx.loop('spin', 0.05 + cur.spin * 0.13, { rate: 0.5 + cur.spin * 0.7 });
-      if (cur.dig) sfx.loop('drill', 0.4, { rate: 0.8 });
+      if (cur.dig && !cur.dig.vent) sfx.loop('drill', 0.4, { rate: 0.8 });
+      if (cur.dig?.vent && (elbow -= dt) < 0) { elbow = 0.34 + Math.random() * 0.1; sfx.play('duct', { gain: 0.4, rate: vary(0.12) }); }
+      // What the place itself is doing (scenes/gear.js, shared/sim/places.js).
+      for (const [what, name, ...e] of news) if (what === 'gear' && GEAR[name]) { const [sound, gain, reach, rate = 1] = GEAR[name]; sfx.play(sound, { at: [e[0], e[1] + 0.3, e[2]], gain, reach, rate: vary(0.06) * rate, over: reach > 60 }); }
+      for (const o of gear?.heard || []) { const at = o.near ? o.near(cur) : o.at; sfx.loop(o.name, o.gain * (cur.ride ? 1.2 : 1), { at, reach: o.reach, key: `${o.name}${at.map(Math.round)}`.slice(0, o.near ? o.name.length : 40) }); }
+      if (cur.ride?.going && (elbow -= dt) < 0) { elbow = 1.5; sfx.play('oar', { gain: 0.6, rate: vary() }); }
       for (const [what, ...e] of news) {
         const own = e[0] === me, who = own ? null : others.find((o) => o.id === e[0])?.state, at = who ? [who.x, who.y + 1.2, who.z] : null;
         if (what === 'shot') { const s = SHOT[e[1]], eye = e[3]; if (s) sfx.play(s[0], { at: own ? null : [eye.x, eye.y, eye.z], gain: own ? s[1] : s[1] * 1.4, rate: vary(0.05), reach: s[2], over: own }); if (own && DUCK[e[1]]) duck = Math.max(duck, DUCK[e[1]]); }
@@ -129,7 +136,7 @@ export function createFoley(sfx) {
         const s = o.state, f = friends.get(o.id) || { d: 0 }, v = Math.hypot(s.vx, s.vz);
         f.d += v * dt;
         if (f.d > 0.85 + v * 0.1 && s.grounded) { f.d = 0; if (!s.crouched) sfx.play(soft(s.x, s.z) || (v > 5 ? 'stepHard' : 'step'), { at: [s.x, s.y, s.z], gain: 0.5, rate: vary(0.12), reach: 16 }); }
-        if (s.dig) sfx.loop('drill', 0.5, { at: [s.x, s.y + 0.5, s.z], key: `drill${o.id}`, reach: 22 });
+        if (s.dig && !s.dig.vent) sfx.loop('drill', 0.5, { at: [s.x, s.y + 0.5, s.z], key: `drill${o.id}`, reach: 22 });
         friends.set(o.id, f);
       }
 
