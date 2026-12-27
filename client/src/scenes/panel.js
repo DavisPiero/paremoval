@@ -1,5 +1,6 @@
 // Flat things with writing or pictures on them, painted once and again only when they change.
 import * as THREE from 'three';
+import { words } from '../core/words.js';
 
 export const FONT = 'VT323, ui-monospace, monospace', BOLD = '"Barlow Condensed", Impact, sans-serif';
 export const cash = (n) => `$${n.toLocaleString('en-US')}`;
@@ -29,4 +30,4 @@ export function panel(w, h, px, draw, { lit = true } = {}) {
   if (draw.length < 4) self.set(1); // nothing on it ever changes
   return self;
 }
-export const write = (g, text, x, y, size, color, { font = FONT, most = 1e4, align = 'center' } = {}) => { g.fillStyle = color; g.textAlign = align; g.font = `${size}px ${font}`; g.fillText(text, x, y, most); };
+export const write = (g, text, x, y, size, color, { font = FONT, most = 1e4, align = 'center' } = {}) => { g.fillStyle = color; g.textAlign = align; g.font = `${size}px ${font}`; g.fillText(words(text), x, y, most); };

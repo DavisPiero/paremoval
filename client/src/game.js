@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { createAdaptive } from './core/adaptive.js';
 import { CameraFeel } from './core/camera-feel.js';
 import { config } from './core/config.js';
-import { createRenderer, presetFor, structureOf } from './core/graphics.js';
+import { createRenderer, presetFor, ratioOf, structureOf } from './core/graphics.js';
 import { startLoop } from './core/loop.js';
 import { makeReady } from './core/ready.js';
 import { createPost } from './core/post.js';
@@ -55,7 +55,7 @@ const turn = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to
 // What each weapon does to your head: how hard it shakes, and how far it knocks the view wide.
 const BANG = { pistol: [0.12, 22], smg: [0.07, 8], rifle: [0.1, 12], minigun: [0.075, 6], shotgun: [0.5, 95], deagle: [0.36, 70], sniper: [0.62, 120], staff: [0.3, 40], nail: [0.22, 25], launcher: [0.45, 70] };
 
-export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUnlocked }) {
+export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUnlocked, touch = null }) {
   const { me } = session;
   const { renderer, preset } = createRenderer(canvas, settings.all); renderer.debug.checkShaderErrors = config.debug || config.test; // asking after errors makes the page wait for the graphics chip
   const camera = new THREE.PerspectiveCamera(75, 1, 0.05, 200);
@@ -74,12 +74,12 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && (input.active || stations.kind)) say(sfx.toggle() ? 'Sound off' : 'Sound on'); });
 
   function resize() {
-    renderer.setSize(innerWidth, innerHeight, false);
+    renderer.setPixelRatio(ratioOf(preset)); renderer.setSize(innerWidth, innerHeight, false);
     post.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
   }
-  addEventListener('resize', resize);
+  addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 350)); // some phones tell their new size late
   resize();
 
   // Who might be in there. (Online the first news of them comes a moment later.)
@@ -160,10 +160,9 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     sfx.volume = s.volume / 100; sfx.musicVolume = s.music / 100;
     input.sensitivity = 0.0022 * (s.mouse / 100);
     Object.assign(preset, next);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, preset.pixelRatio));
     renderer.shadowMap.enabled = preset.shadows;
     post.configure(preset, s.mods);
-    GI.uHatch.value.set(preset.hatch, preset.fine ? 1 : 0); place.view?.(preset.view);
+    GI.uHatch.value.set(preset.hatch, preset.fine ? 1 : 0, preset.strokes || 0); place.view?.(preset.view);
     resize();
     if (structureOf(preset) !== was && !moved) { clear(place); place = build(); prepare(); }
   });
@@ -404,6 +403,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     if (watch) target = null;
     self.update(dt, cur, { holding: !!held, scared: list.some((m) => !['trapped', 'boo', 'creep'].includes(m.state) && Math.hypot(m.x - cur.x, m.z - cur.z) < 9), gain: hud.money }, faces);
     hud.update(dt, { view, me, cur, target, mate: cur.carrying ? others.filter((o) => o.state.carried).sort((a, b) => near_(a) - near_(b))[0]?.name : '', crew: session.crew, level: sim.level, off: !!stations.kind, reach: grabbed >= 0, slats: hidden && !glide, camera, slot: input.slot, scope: zoom > 0.6, hits: place.shots.hits, map: !!input.cursor || !!cur.dig || !!watch });
+    touch?.update(dt, { cur, target, view, me, held: !!(held || cur.carrying), watch: !!watch, snow: sim.level.site === 'snow' });
 
     // In a locker your eyes get used to the dark, so you can watch what is out there.
     renderer.toneMappingExposure += ((watch ? 22 : (grabbed >= 0 ? 3 : hidden && !glide ? 32 : 1)) - renderer.toneMappingExposure) * (1 - Math.exp(-(hidden && grabbed < 0 ? 2.5 : 8) * dt));

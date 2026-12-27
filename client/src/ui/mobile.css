@@ -1,0 +1,91 @@
+/* The first screen (everybody sees it), then everything that is different on a phone or tablet:
+   body.mobile. --u is one thumb: buttons are measured in it, so they are as big on every screen.
+   --l --r --t --b keep things clear of the notch, the round corners and the home bar. */
+#ask { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: clamp(14px, 4vh, 38px); padding: 16px; box-sizing: border-box; text-align: center; user-select: none; -webkit-user-select: none;
+  background: repeating-linear-gradient(118deg, transparent 0 13px, rgba(125, 255, 106, 0.022) 13px 15px), radial-gradient(ellipse at 50% 42%, #0a2415, #03120a 52%, #010503); }
+#ask h2 { font-size: clamp(2.6rem, min(8vw, 13vh), 5.4rem); } #ask p { font-size: clamp(19px, 3.4vh, 25px); color: #8fb893; }
+#ask div { display: flex; gap: clamp(12px, 3vw, 34px); width: min(760px, 100%); }
+#ask button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: clamp(12px, 3.4vh, 30px) 10px clamp(8px, 2vh, 18px); background: #071c10; box-shadow: inset 0 0 0 3px #2b6b3f; color: #a9c9a0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#ask svg { height: clamp(74px, 24vh, 190px); fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; } #ask .ink { stroke-width: 1.3; opacity: 0.55; }
+#ask b { font: 400 clamp(29px, 6.4vh, 46px)/1 var(--bold); color: var(--white); } #ask small { font-size: clamp(18px, 3.3vh, 24px); line-height: 1.05; } #ask em { font-style: normal; font-size: clamp(17px, 3vh, 22px); height: 1.2em; color: var(--yellow); }
+#ask button.on, #ask button:hover { background: #12351f; box-shadow: inset 0 0 0 4px var(--yellow); color: var(--yellow); } #ask button:focus-visible { outline-offset: 6px; }
+#ask.done button { pointer-events: none; opacity: 0.35; } #ask.done button.on { opacity: 1; } #ask.done p { color: var(--yellow); animation: blink 1s steps(1) infinite; }
+@media (orientation: portrait) { #ask div { flex-direction: column; } #ask svg { height: 15vh; } }
+
+#lost { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 18px; padding: 24px; box-sizing: border-box; text-align: center; background: #03120a; font-size: 25px; color: #a9c9a0; } #lost h2 { font-size: clamp(44px, 12vh, 84px); } #lost p { max-width: 24em; } #lost button { padding: 10px 28px 13px; background: var(--yellow); color: #1a1500; font: 400 34px/1 var(--bold); }
+#turn, #touch[hidden] { display: none; }
+
+/* ---- The page: nothing scrolls, zooms, selects or lights up under a finger. ---- */
+body.mobile { --u: clamp(44px, 15.4vh, 88px); --u: clamp(44px, 15.4dvh, 88px); --l: max(14px, env(safe-area-inset-left)); --r: max(14px, env(safe-area-inset-right)); --t: max(10px, env(safe-area-inset-top)); --b: max(10px, env(safe-area-inset-bottom));
+  position: fixed; inset: 0; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+.mobile :is(input) { -webkit-user-select: text; user-select: text; }
+.mobile #view { position: fixed; inset: 0; width: 100%; height: 100%; }
+.mobile #duct { width: 100%; height: 100%; }
+.mobile :is(.page, .grid, .rail) { touch-action: pan-y; overscroll-behavior: contain; } .mobile button { touch-action: manipulation; }
+@media (orientation: portrait) { .mobile #turn { display: flex; position: fixed; inset: 0; z-index: 8; flex-direction: column; justify-content: center; align-items: center; gap: 20px; padding: 30px; box-sizing: border-box; text-align: center; background: #03120a; font-size: 25px; color: #a9c9a0; } #turn h2 { font-size: 60px; } #turn p { max-width: 16em; } #turn svg { width: 180px; fill: none; stroke: var(--yellow); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } #turn .dash { stroke: #4fae48; stroke-dasharray: 5 6; } }
+
+/* ---- Thumbs. ---- */
+#touch { position: fixed; inset: 0; z-index: 2; touch-action: none; direction: ltr; font: 400 26px/1 var(--bold); }
+.lefty #touch { direction: rtl; }
+.tb { position: absolute; display: flex; align-items: center; justify-content: center; width: var(--s); height: var(--s); border-radius: 50%; box-sizing: border-box; background: rgba(6, 12, 9, 0.5); box-shadow: inset 0 0 0 2px rgba(242, 255, 230, 0.42); color: var(--white); --s: var(--u); }
+.tb::after { content: ''; position: absolute; inset: calc(var(--u) * -0.1); border-radius: inherit; } /* a little more to hit than you see */
+.tb span { direction: ltr; } .tb svg { width: 58%; height: 58%; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px #000); }
+.tb.down { background: rgba(242, 255, 230, 0.34); box-shadow: inset 0 0 0 3px var(--white); } .tb.on { color: var(--yellow); box-shadow: inset 0 0 0 3px var(--yellow); }
+.tb.jump { --s: calc(var(--u) * 1.3); inset-inline-end: calc(var(--r) + var(--u) * 0.1); bottom: calc(var(--b) + var(--u) * 0.15); }
+.tb.crouch { --s: calc(var(--u) * 1.02); inset-inline-end: calc(var(--r) + var(--u) * 1.6); bottom: var(--b); }
+.tb.fire { --s: calc(var(--u) * 1.2); inset-inline-end: calc(var(--r) + var(--u) * 0.15); bottom: calc(var(--b) + var(--u) * 1.68); box-shadow: inset 0 0 0 3px rgba(255, 157, 46, 0.75); } .tb.fire.down { background: rgba(255, 157, 46, 0.5); }
+.tb.aim { inset-inline-end: calc(var(--r) + var(--u) * 1.62); bottom: calc(var(--b) + var(--u) * 1.32); }
+.tb.throw { --s: calc(var(--u) * 1.2); inset-inline-end: calc(var(--r) + var(--u) * 0.15); bottom: calc(var(--b) + var(--u) * 1.68); color: var(--yellow); } .tb.throw::before { content: ''; position: absolute; inset: -5px; border-radius: 50%; background: conic-gradient(var(--orange) var(--w, 0deg), transparent 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); mask: radial-gradient(closest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); }
+.tb.fire:not([hidden]) ~ .tb.throw { --s: var(--u); bottom: calc(var(--b) + var(--u) * 3.05); }
+.tb.pill { width: auto; min-width: calc(var(--u) * 1.6); height: auto; min-height: calc(var(--u) * 0.86); padding: 4px 16px 6px 10px; gap: 8px; border-radius: calc(var(--u) * 0.45); background: rgba(12, 60, 30, 0.82); box-shadow: inset 0 0 0 3px var(--green); font-size: clamp(21px, calc(var(--u) * 0.42), 34px); text-shadow: 0 2px 0 #000; } .tb.pill svg { flex: none; width: calc(var(--u) * 0.5); height: calc(var(--u) * 0.5); } .tb.pill.down { background: var(--green); color: #04140b; text-shadow: none; }
+.tb.use { inset-inline-end: calc(var(--r) + var(--u) * 2.86); bottom: calc(var(--b) + var(--u) * 1.4); max-width: 44vw; } .tb.use.hot { background: var(--yellow); color: #1a1500; text-shadow: none; box-shadow: 0 0 0 4px var(--orange); animation: blink 0.4s steps(1) infinite; font-size: calc(var(--u) * 0.56); }
+.tb.pause { --s: calc(var(--u) * 0.8); inset-inline-end: var(--r); top: var(--t); } .tb.emote { --s: calc(var(--u) * 0.8); inset-inline-end: calc(var(--r) + var(--u) * 0.98); top: var(--t); }
+.tb.prev, .tb.next { --s: calc(var(--u) * 1.2); bottom: calc(var(--b) + var(--u) * 1.6); } .tb.prev { left: var(--l); } .tb.next { right: var(--r); }
+.tb.leave { left: 50%; transform: translateX(-50%); top: var(--t); } .tb.away { inset-inline-start: var(--l); bottom: var(--b); } .tb.dig { inset-inline-end: var(--r); bottom: var(--b); }
+.stick { position: absolute; left: calc(var(--l) + var(--u) * 1.5); top: calc(100% - var(--b) - var(--u) * 1.45); width: calc(var(--u) * 2.1); height: calc(var(--u) * 2.1); transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; direction: ltr; opacity: 0.4; box-shadow: inset 0 0 0 2px rgba(242, 255, 230, 0.5); background: rgba(6, 12, 9, 0.25); }
+.lefty .stick { left: calc(100% - var(--r) - var(--u) * 1.5); } #touch .stick.held { left: 0; top: 0; opacity: 0.85; } .stick b { position: absolute; left: 50%; top: 50%; width: 42%; height: 42%; margin: -21%; border-radius: 50%; background: rgba(242, 255, 230, 0.55); } .stick i { position: absolute; left: 50%; top: 7%; width: 12px; height: 12px; margin-left: -6px; border: solid rgba(242, 255, 230, 0.8); border-width: 3px 0 0 3px; transform: rotate(45deg); }
+.stick.run { box-shadow: inset 0 0 0 3px var(--yellow); } .stick.run b { background: var(--yellow); }
+.mobile:has(.tb.leave:not([hidden])) .stick, .mobile:has(.tb.dig:not([hidden])) .stick, .mobile:has(#emotes:not([hidden])) .stick { visibility: hidden; }
+
+/* ---- Written over the game: fewer things, bigger, out from under the thumbs. ---- */
+.mobile #hud { font-size: clamp(21px, 6vh, 34px); } .mobile kbd, .mobile #load-key, .mobile #card-key, .mobile #cams-keys, .mobile #throw, .mobile #hud-power small, .mobile #hud-life small:not(.wound) { display: none; }
+.mobile #hud-body { top: var(--t); left: var(--l); gap: 12px; } .mobile #hud-self { padding: 3px; } .mobile #hud-face { width: calc(var(--u) * 1.35); }
+.mobile #hud-life { font-size: calc(var(--u) * 0.8); } .mobile #hud-power { font-size: calc(var(--u) * 0.54); margin-top: 0; }
+.mobile #hud-cash { top: var(--t); right: calc(var(--r) + var(--u) * 2.05); } .mobile #hud-money { font-size: calc(var(--u) * 0.72); } .mobile #hud #hud-quota { font-size: calc(var(--u) * 0.44); }
+.mobile #hud-goal { font-size: clamp(19px, calc(var(--u) * 0.38), 32px); margin-top: 1px; } .mobile #hud-strikes { font-size: clamp(18px, calc(var(--u) * 0.34), 28px); } .mobile #hud-crew { margin-top: 5px; font-size: clamp(17px, calc(var(--u) * 0.32), 26px); line-height: 1.05; }
+.lefty.mobile #hud-cash { right: var(--r); } .lefty.mobile #hud-body { left: calc(var(--l) + var(--u) * 2.05); }
+.mobile #prompt { top: 60%; font-size: clamp(20px, calc(var(--u) * 0.42), 32px); } .mobile #prompt:not(.no) { display: none; } .mobile #prompt.low { bottom: auto; top: 60%; }
+.mobile #reach { top: 22%; font-size: calc(var(--u) * 0.8); } .mobile #note { top: 24%; max-width: 62vw; font-size: clamp(24px, calc(var(--u) * 0.52), 42px); }
+.mobile #hud-carry { bottom: calc(var(--b) + var(--u) * 2.4); left: auto; right: calc(var(--r) + var(--u) * 3); transform: none; font-size: clamp(20px, calc(var(--u) * 0.4), 32px); } .lefty.mobile #hud-carry { right: auto; left: calc(var(--l) + var(--u) * 3); }
+.mobile #arm-tag { bottom: calc(var(--b) + var(--u) * 1.15); font-size: clamp(18px, calc(var(--u) * 0.34), 25px); max-width: 44vw; white-space: normal; } .mobile #arm-tag b { font-size: clamp(22px, calc(var(--u) * 0.46), 36px); } .mobile:has(.tb.use:not([hidden])) #arm-tag { display: none; }
+.mobile #alarm { font-size: clamp(20px, calc(var(--u) * 0.4), 30px); } .mobile #ancient { top: var(--t); font-size: 0; gap: 0; padding: 4px 9px; } /* the message has said it: the eye is enough */
+.mobile #slots { bottom: var(--b); gap: 8px; left: calc(var(--l) + var(--u) * 2.65); right: calc(var(--r) + var(--u) * 2.75); transform: none; justify-content: center; } .lefty.mobile #slots { left: calc(var(--l) + var(--u) * 2.75); right: calc(var(--r) + var(--u) * 2.65); } .mobile :is(#arms, #extras) { min-width: 0; flex: 0 1 auto; } .mobile #arms, .mobile #extras { gap: 6px; } .mobile #slots div div, .mobile #slots #arms div { width: calc(var(--u) * 0.95); height: calc(var(--u) * 0.8); flex: 0 1 auto; min-width: 0; } .mobile #slots #arms div.none:not(.on) { display: none; } .mobile #slots #arms .on { transform: none; }
+.mobile #arms img { inset: 4px; width: calc(100% - 8px); height: calc(100% - 10px); } .mobile #slots svg { inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); } .mobile #slots b { top: 1px; right: 5px; font-size: calc(var(--u) * 0.42); } .mobile #slots #slot-can.none, .mobile #slots #slot-kit:is(.none, .whole) { display: none; }
+.mobile #card { left: calc(var(--l) + 4vw); right: calc(var(--r) + 4vw); bottom: calc(var(--b) + var(--u) * 0.5); max-width: 60vw; } .mobile #card h2 { font-size: calc(var(--u) * 0.9); } .mobile #card-text { margin-top: 4px; font-size: clamp(20px, calc(var(--u) * 0.42), 34px); line-height: 1.02; }
+.mobile:has(#card:not([hidden])) .tb.use { bottom: calc(var(--b) + var(--u) * 0.3); inset-inline-end: calc(var(--r) + var(--u) * 0.2); }
+.mobile #ko { font-size: clamp(22px, calc(var(--u) * 0.46), 32px); } .mobile #ko h2 { font-size: calc(var(--u) * 1.4); }
+.mobile #cams { box-shadow: inset 0 0 0 8px #050608, inset 0 0 90px 24px rgba(0, 0, 0, 0.6); font-size: 24px; } .mobile #cams h2 { left: calc(var(--l) + 14px); bottom: calc(var(--b) + 12px); font-size: calc(var(--u) * 0.7); } .mobile #cams-what { right: calc(var(--r) + 14px); bottom: calc(var(--b) + 12px); font-size: calc(var(--u) * 0.65); }
+.mobile #emotes { width: min(74vh, 460px); z-index: 3; } .mobile:has(#emotes:not([hidden])) :is(#hud-goal, #slots) { visibility: hidden; }
+.mobile #crosshair { width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; opacity: 0.95; }
+.mobile #loading { left: calc(var(--l) + 3vw); right: calc(var(--r) + 3vw); bottom: calc(var(--b) + 5vh); } .mobile #loading h2 { font-size: clamp(38px, 13vh, 80px); } .mobile #loading-tip { margin: 10px 0 14px; font-size: clamp(20px, 5.4vh, 26px); }
+.mobile #toast { bottom: auto; top: calc(var(--t) + var(--u) * 1.5); font-size: 21px; max-width: 70vw; box-sizing: border-box; }
+
+/* ---- Menu, pause, settings. ---- */
+.mobile .rail { left: calc(var(--l) + 5vw); width: min(430px, 60vw); overflow-y: auto; padding: var(--t) 0 var(--b); box-sizing: border-box; scrollbar-width: none; justify-content: safe center; padding-left: 28px; margin-left: -28px; }
+.mobile h1 { font-size: clamp(3.4rem, 24vh, 9rem); } .mobile .rail h2 { font-size: clamp(3rem, 17vh, 6rem); } .mobile .sub { margin: 8px 0 8px; font-size: clamp(19px, 5vh, 26px); }
+.mobile nav { gap: 0; } .mobile nav > button { min-height: 44px; font-size: clamp(30px, 8.6vh, 46px); } .mobile #menu-say { margin-top: 4px; min-height: 0; font-size: 20px; }
+.mobile #code { height: 44px; box-sizing: border-box; } .mobile #join { min-height: 44px; } .mobile #badge { display: block; right: calc(var(--r) + 2vw); bottom: calc(var(--b) + 2vh); width: min(270px, 34vw); padding: 8px 12px 12px; box-sizing: border-box; } .mobile #colors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; } .mobile #colors button { height: 34px; }
+.mobile #file { display: block; right: calc(var(--r) + 3vw); width: min(320px, 33vw); padding: 12px; max-height: calc(100% - var(--t) - var(--b)); overflow: hidden; } .mobile #file dl { margin-top: 8px; gap: 1px 12px; font-size: clamp(19px, 5vh, 25px); } .mobile #crew-panel { margin-top: 6px; padding-top: 6px; font-size: 19px; line-height: 1; } .mobile #crew-code { font-size: 44px; } .mobile #file:has(#crew-panel:not([hidden])) #pause-face { display: none; }
+.mobile[data-typing="code"] #menu .rail { justify-content: flex-start; } .mobile[data-typing="code"] :is(#menu h1, #menu .sub, #menu nav > button, #badge), .mobile[data-typing="name"] #menu .rail { display: none; } .mobile[data-typing="name"] #badge { bottom: auto; top: var(--t); right: auto; left: calc(var(--l) + 5vw); width: 60vw; } .mobile[data-typing="name"] #colors { display: none; }
+.mobile #settings { background: rgba(2, 9, 5, 0.95); } .mobile .sheet { left: calc(var(--l) + 8px); right: calc(var(--r) + 8px); width: auto; max-width: 760px; padding: var(--t) 0 0; } .mobile .sheet h2 { font-size: 40px; } .mobile #settings-tabs { margin-top: 4px; } .mobile #settings-tabs button { min-height: 44px; padding: 6px 18px 8px; font-size: 28px; } .mobile #settings-back { min-height: 42px; padding: 4px 22px 7px; font-size: 28px; }
+.mobile .page { padding: 12px 8px calc(var(--b) + 14px) 0; } .mobile .page .row { min-height: 50px; } .mobile .options button { min-height: 42px; } .mobile .level { padding: 10px 4px 8px; } .mobile input[type="range"] { height: 40px; } .mobile input[type="range"]::-webkit-slider-thumb { width: 24px; height: 34px; } .mobile .keys { grid-template-columns: auto 1fr; margin-top: 14px; }
+
+/* ---- The stations at headquarters. ---- */
+.mobile #station { font-size: clamp(18px, 4.7vh, 24px); line-height: 1.08; } .mobile #station-body { padding: var(--t) var(--r) var(--b) var(--l); } .mobile #station button { min-height: 44px; } .mobile #station button > i { display: none; }
+.mobile .plate { padding: 8px 14px 9px; } .mobile .plate h3 { font-size: clamp(25px, 7vh, 34px); } .mobile .plate p { margin-top: 2px; } .mobile .bar { height: 10px; margin: 3px 0 5px; } .mobile .stat { margin-top: 4px; } .mobile #station .buy { min-height: 42px; margin-top: 6px; padding: 4px; font-size: 25px; }
+.mobile #station :is(.back, .cabinet, .tab) { font: 400 clamp(20px, 5.4vh, 26px)/1 var(--bold); text-align: center; } .mobile .tabs { gap: 8px; } .mobile #station .tab { padding: 6px 16px 8px; }
+.mobile .shop .ware, .mobile .shop .back { align-self: flex-end; width: min(44vw, 520px); } .mobile .shop .tabs { left: var(--l); top: var(--t); } .mobile .wallet { margin-right: 4px; font-size: 24px; } .mobile .wallet b { font-size: 38px; }
+.mobile .shop .arrows { left: var(--l); right: calc(var(--r) + min(44vw, 520px)); padding: 0 12px; top: 56%; } .mobile #station .arrow { width: 62px; height: 62px; font-size: 30px; }
+.mobile .side { right: var(--r); top: var(--t); bottom: var(--b); transform: none; width: min(500px, 50vw); gap: 7px; justify-content: center; } .mobile .side h2 { font-size: clamp(26px, 8vh, 48px); } .mobile .grid { min-height: 0; overflow-y: auto; gap: 6px; } .mobile .tile svg { height: clamp(34px, 11vh, 92px); } .mobile .tile img { height: clamp(40px, 12vh, 84px); } .mobile #station .tile { padding: 5px 2px 4px; font-size: 19px; }
+.mobile #menu:has(#join-form:not([hidden])) .sub { display: none; } .mobile #menu:has(#join-form:not([hidden])) h1 { font-size: 16vh; margin-bottom: 6px; }
+.mobile #slots .want { animation: none; background: rgba(120, 20, 12, 0.8); } /* a button that blinks away is hard to hit */

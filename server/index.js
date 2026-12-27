@@ -8,6 +8,7 @@ import { Server } from 'socket.io';
 import { loadPhysics } from '../shared/sim/physics.js';
 import { TICK_RATE } from '../shared/constants/game.js';
 import { CODE_LENGTH, CODE_LETTERS, PROTOCOL, cleanCode } from '../shared/net/protocol.js';
+import { isRude } from '../shared/schemas/manners.js';
 import { SITE_IDS } from '../shared/levels/sites.js';
 import { Room } from './room.js';
 
@@ -31,7 +32,7 @@ export async function startServer({ port = 8790, origins = ['https://davispiero.
 
   const newCode = () => {
     let code;
-    do code = Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join(''); while (rooms.has(code));
+    do code = Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join(''); while (rooms.has(code) || isRude(code));
     return code;
   };
 
