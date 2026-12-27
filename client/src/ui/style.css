@@ -93,6 +93,7 @@ kbd { display: inline-block; min-width: 1em; padding: 0 0.3em; border-radius: 0;
 #hud-cash { position: absolute; top: 20px; right: 30px; text-align: right; }
 #hud-money { display: inline-block; font-size: 72px; color: var(--white); transition: transform 0.25s, color 0.25s; transform-origin: 100% 50%; } #hud-money.met { color: #58f06a; } #hud-money.up { transform: scale(1.14); color: var(--yellow); }
 #hud #hud-quota { font-size: 42px; opacity: 1; color: #b9c9b4; }
+#hud-errand { margin-top: 6px; font-size: 25px; line-height: 1.15; white-space: pre-line; color: #e8d060; }
 #hud-goal { margin-top: 4px; font-size: 32px; color: var(--orange); } #hud-strikes { margin-top: 6px; font-size: 28px; color: #ff5a48; } #hud-crew { margin-top: 12px; font-size: 26px; line-height: 1.2; white-space: pre-line; opacity: 0.85; color: var(--white); }
 #prompt, #reach { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); white-space: nowrap; font-size: 36px; color: var(--white); } #prompt kbd:empty { display: none; } #prompt kbd, #reach kbd { margin-right: 0.4em; font-style: normal; }
 #prompt.no { color: #a9b8a4; } #prompt.low { top: auto; bottom: 150px; font-size: 28px; opacity: 0.85; } #prompt.hot { font-size: 44px; color: var(--yellow); }
@@ -168,3 +169,7 @@ body:has(#pause:not([hidden])) :is(#hud, #crosshair, #ko), body:has(#settings:no
 #emotes path { fill: rgba(3, 18, 10, 0.82); stroke: #2b6b3f; stroke-width: 3; } #emotes rect { fill: #cfe3c6; } #emotes text { font: 400 24px var(--bold); fill: #cfe3c6; }
 #emotes .on path { fill: var(--yellow); stroke: var(--yellow); } #emotes .on rect, #emotes .on text { fill: #1a1500; } #emotes circle { fill: var(--white); }
 body.posing #crosshair, body:has(#emotes:not([hidden])) #crosshair { visibility: hidden; }
+/* Talking to somebody at headquarters. */
+#station .talk { pointer-events: auto; width: min(760px, 94vw); padding: 16px 22px 18px; cursor: pointer; text-align: left; } .talk .words { min-height: 3.9em; margin: 10px 0 12px; font-size: 28px; line-height: 1.25; color: #e4f6e4; } .talk .unsaid { opacity: 0; }
+.answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 7px; } .talk.waiting .answers { opacity: 0; pointer-events: none; } #station .answer { width: 100%; min-height: 46px; padding: 8px 16px; text-align: left; } #station .answer i { float: none; margin-right: 14px; font-style: normal; color: var(--yellow); } #station .answer i.key { float: right; margin: 0; } #station .answer.good { border-left-color: var(--yellow); color: var(--white); }
+@media (max-height: 620px) { .talk .words { font-size: 21px; min-height: 2.6em; margin: 6px 0; } #station .answer { min-height: 40px; padding: 5px 12px; } }

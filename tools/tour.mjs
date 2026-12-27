@@ -10,6 +10,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { generateLevel } from '../shared/levels/generate.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), flags = { site: 'house', seed: '7', size: '1280x720', graphics: 'high' }, words = [];
 for (const a of process.argv.slice(2)) { const m = a.match(/^--(\w+)=(.*)$/); if (m) flags[m[1]] = m[2]; else words.push(a); }
@@ -28,12 +29,20 @@ const site = (extra = '') => `seed=${flags.seed}&site=${flags.site}${extra}`;
 const at = (name, seed = 3) => `seed=${seed}&site=${name}&relic=none`;
 // Stands `far` in front of the first thing of that kind (shared/sim/places.js), `side` to the side, and looks at it.
 const by = (kind, far, side = 0, high = 1.1, n = 0) => `j.monsters.length = 0; const o = g.level.gear.filter((e) => e.kind === "${kind}")[${n}], f = o.face; aim([o.pos[0] + f[0] * ${far} + f[1] * ${side}, 0, o.pos[2] + f[1] * ${far} - f[0] * ${side}], [o.pos[0], ${high}, o.pos[2]]);`;
+// The first building of that kind with a locked room, and standing in front of its door (far < 0: inside).
+const locked = (name) => { let seed = Number(flags.seed); while (!generateLevel(seed, name).secret) seed++; return at(name, seed); };
+const pass = (far, side = 0) => `j.monsters.length = 0; j.view.passes = 2; const s = g.level.secret, f = s.face, d = s.door; aim([d[0] - f[0] * ${far} + f[1] * ${side}, 0, d[2] - f[1] * ${far} + f[0] * ${side}], ${far < 0 ? '[d[0] + f[0] * 4, 1.25, d[2] + f[1] * 4]' : 's.reader'});`;
 const near = 'const l = g.level.lift, cx = (l.x0 + l.x1) / 2, z = l.z0;';
 // name, address, what to do in the page (g = the game, j = the job), seconds to wait, key to press after, seconds
 // after that (a list makes several pictures), key to hold from 1 s after to the second picture.
 const SHOTS = [
   ['hq', '', '', 1], ['hq-van', '', 'g.teleport(3.9, 0, 0.6); g.look(Math.PI, 0)', 1], ['hq-lockers', '', 'aim([9.6, 0, 1.2], [13, 1.2, -0.4])', 1], ['hq-counter', '', 'aim([-1.6, 0, 1.6], [-6, 1.2, -0.2])', 1],
   ['hq-lounge', '', 'aim([-1.4, 0, 2.6], [-5.6, 0.9, 5.4])', 1],
+  // The two at headquarters, talking, and sitting down.
+  ['staff-far', '', 'aim([1.6, 0, 0.6], [6.4, 1.1, -2.6])', 1], ['staff-hatch', '', 'aim([5.3, 0, -3.1], [6, 1.1, -5])', 1.5], ['staff-norm', '', 'aim([4.6, 0, 1.4], [6.95, 1.3, 2.15])', 1.5],
+  ['talk-hatch', '', 'j.view.day = 3; j.view.last = { paid: true, goods: 470, bonus: 50, left: 0, bill: 0, quota: 430, site: "house" }; j.view.errands.hatch.met = true; g.stations.open("hatch", g.place.hq)', 1.4, 'KeyE', [0.3, 1.4], 'KeyE'], ['talk-norm', '', 'g.stations.open("norm", g.place.hq)', 2],
+  ['sit', '', 'aim([-4.6, 0, 3.9], [-4.6, 0.48, 5.12])', 0.6, 'KeyE', 1.4], ['sit-selfie', '', 'aim([-5.9, 0, 4.2], [-7.16, 0.48, 4.2])', 0.6, 'KeyE', 0.8],
+  ['secret-door', locked(flags.site), pass(2.3, 0.9), 1], ['secret-open', locked(flags.site), pass(1.3, -0.5), 0.8, 'KeyE', [0.5, 1.6]], ['secret-in', locked(flags.site), `${pass(-0.45)} g.session.job.errands.open(true);`, 1.6],
   ['station-board', '', 'g.stations.open("board", g.place.hq)', 1], ['station-files', '', 'g.stations.open("board", g.place.hq); setTimeout(() => document.querySelector("#station .cabinet").click(), 700)', 2.4], ['station-shop', '', 'j.money = j.view.money = 900; g.stations.open("shop", g.place.hq)', 1], ['station-locker', '', 'g.stations.open("locker", g.place.hq)', 1],
   ['station-hats', '', 'g.stations.open("locker", g.place.hq); setTimeout(() => { document.querySelectorAll(".tab")[1].click(); setTimeout(() => document.querySelectorAll(".tile")[5].click(), 100); }, 600)', 2],
   ['van', 'level=van&slow', '', 2], ['van-back', 'level=van&slow', 'g.look(Math.PI, 0)', 2],
@@ -78,7 +87,7 @@ const SHOTS = [
 const cacheDir = mkdtempSync(join(tmpdir(), 'paremoval-tour-'));
 let server, browser; const bad = [];
 try {
-  server = await createServer({ configFile: join(root, 'vite.config.js'), root: join(root, 'client'), cacheDir, logLevel: 'error', server: { port: 8797, hmr: false, watch: null } });
+  server = await createServer({ configFile: join(root, 'vite.config.js'), root: join(root, 'client'), cacheDir, logLevel: 'error', server: { port: Number(process.env.PORT) || 8797, hmr: false, watch: null } });
   await server.listen();
   browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
   mkdirSync(join(root, 'review'), { recursive: true });

@@ -16,7 +16,7 @@ const SHOT = { pistol: ['gunPistol', 0.85, 44], smg: ['gunSmg', 0.62, 44], rifle
 const DUCK = { shotgun: 0.7, deagle: 0.65, sniper: 0.85, launcher: 0.6, pistol: 0.25, rifle: 0.2 }; // how much a bang drowns out everything else for a moment
 const HEARD = { hit: ['boltHit', 0.8, 30], thump: ['boneHit', 1.1, 32], boom: ['staffBoom', 1.5, 70], nail: ['nailIn', 1.1, 40], slam: ['slam', 1, 45] };
 // Place things: sound, gain, how far (m), rate.
-const GEAR = { wheel: ['stow', 0.7, 16], vent: ['locker', 0.8, 14, 1.2], ventback: ['clang', 0.5, 14], skitter: ['stowawayTalk', 1.4, 20, 1.3], breaker: ['breaker', 1.4, 60], desk: ['lampOut', 1.2, 30, 0.6], bell: ['bigBell', 1.8, 120], glass: ['glass', 1.4, 45], board: ['scrape', 0.4, 12, 1.5], ferrybell: ['ding', 1, 50, 0.55], charon: ['charon', 1, 18, 1.1], ball: ['jump', 0.5, 14, 1.3], splat: ['splat', 0.9, 26], burn: ['burn', 1.5, 55], hands: ['hands', 0.9, 18] };
+const GEAR = { secret: ['gate', 1.2, 26, 1.15], wheel: ['stow', 0.7, 16], vent: ['locker', 0.8, 14, 1.2], ventback: ['clang', 0.5, 14], skitter: ['stowawayTalk', 1.4, 20, 1.3], breaker: ['breaker', 1.4, 60], desk: ['lampOut', 1.2, 30, 0.6], bell: ['bigBell', 1.8, 120], glass: ['glass', 1.4, 45], board: ['scrape', 0.4, 12, 1.5], ferrybell: ['ding', 1, 50, 0.55], charon: ['charon', 1, 18, 1.1], ball: ['jump', 0.5, 14, 1.3], splat: ['splat', 0.9, 26], burn: ['burn', 1.5, 55], hands: ['hands', 0.9, 18] };
 const any = (list) => list[Math.floor(Math.random() * list.length)], vary = (r = 0.08) => 1 + (Math.random() - 0.5) * 2 * r;
 
 export function createFoley(sfx) {

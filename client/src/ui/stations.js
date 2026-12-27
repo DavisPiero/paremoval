@@ -6,13 +6,15 @@ import { HATS, MONSTERS, SHOP, SUITS, ownedOf, priceOf } from '../../../shared/c
 import { GUNS, SLOTS } from '../../../shared/constants/weapons.js';
 import { SITES, livesIn } from '../../../shared/levels/sites.js';
 import { FILES, PAPERS } from '../../../shared/sim/job.js';
+import { STAFF } from '../../../shared/constants/errands.js';
 import { HAT_ICONS } from './icons.js';
+import { createTalk } from './talk.js';
 
 const $ = (id) => document.getElementById(id), css = (n) => `#${n.toString(16).padStart(6, '0')}`;
 const cash = (n) => `$${n.toLocaleString('en-US')}`;
 const el = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; };
 // Where the camera goes: position, yaw, pitch, view width.
-const VIEWS = { board: [[0.45, 1.5, -1.85], 0, 0.02, 60], files: [[3.565, 2.0, -3.72], 0, -0.57, 50], shop: [[-4.25, 1.72, -0.2], Math.PI / 2, -0.42, 56], locker: [[10.25, 1.16, 0.05], -Math.PI / 2 - 0.27, -0.02, 54] };
+const VIEWS = { board: [[0.45, 1.5, -1.85], 0, 0.02, 60], files: [[3.565, 2.0, -3.72], 0, -0.57, 50], shop: [[-4.25, 1.72, -0.2], Math.PI / 2, -0.42, 56], locker: [[10.25, 1.16, 0.05], -Math.PI / 2 - 0.27, -0.02, 54], hatch: [[5.7, 1.32, -3.2], -0.16, -0.24, 48], norm: [[4.95, 1.62, 2.35], -Math.PI / 2 - 0.1, -0.05, 48] };
 const CABINET = 99; // what the mouse is over when it is over the filing cabinet
 const SHELVES = { guns: ['Weapons', Object.keys(GUNS).filter((k) => GUNS[k].price)], gear: ['Upgrades', Object.keys(SHOP)] };
 // What a gun is like, in three bars. Each from 0 to 1.
@@ -22,7 +24,8 @@ export function createStations({ order, sfx, onClose }) {
   const root = $('station'), body = $('station-body'), mouse = new THREE.Vector2(9, 9), ray = new THREE.Raycaster();
   let kind = null, files = false, item = 0, shelf = 'guns', tab = 'suit', hover = -1, view = null, me = null, painted = '', hq = null;
 
-  const close = () => { if (!kind) return; kind = null; root.hidden = true; hq?.show(null); sfx.play('tick', { gain: 0.5 }); onClose(); };
+  const close = () => { if (!kind) return; kind = null; talk.close(); root.hidden = true; hq?.show(null); sfx.play('tick', { gain: 0.5 }); onClose(); };
+  const talk = createTalk({ order, sfx, close: () => close() });
   const wares = () => SHELVES[shelf][1];
   const buy = () => { const id = wares()[item], gun = GUNS[id], owned = gun ? 0 : ownedOf(view, id); if (gun ? view.guns.includes(id) || view.money < gun.price : owned >= SHOP[id].most || view.money < priceOf(id, owned)) { sfx.play('no', { gain: 0.5 }); return; } order({ do: 'buy', what: id }); sfx.play('buy', { gain: 0.6 }); };
   const page = (by) => { item = (item + by + wares().length) % wares().length; hq?.show('shop', wares()[item]); sfx.play('tick', { gain: 0.6 }); };
@@ -41,13 +44,16 @@ export function createStations({ order, sfx, onClose }) {
   addEventListener('keydown', (e) => {
     if (!kind) return;
     const n = Number(e.key) - 1;
+    if (STAFF[kind] && talk.press(e)) return;
     if (e.code === 'KeyE' || e.code === 'Escape') { e.preventDefault(); if (files) drawer(false); else close(); } else if (kind === 'board' && e.code === 'KeyF') drawer(!files); else if (kind === 'board' && n >= 0 && n < (files ? FILES : PAPERS)) take(n + (files ? PAPERS : 0));
     else if (kind === 'shop' && (e.code === 'ArrowLeft' || e.code === 'KeyA')) page(-1); else if (kind === 'shop' && (e.code === 'ArrowRight' || e.code === 'KeyD')) page(1);
     else if (kind === 'shop' && e.code === 'Enter' && document.activeElement?.tagName !== 'BUTTON') buy();
   });
 
   const back = () => { const b = el('button', 'plate back', 'Back to headquarters <i>E</i>'); b.onclick = close; return b; };
+  const words = () => body.replaceChildren(el('div', 'spacer'), talk.draw());
   const PAGES = {
+    hatch: words, norm: words,
     board() {
       const n = hover >= 0 && hover !== CABINET ? hover : view.chosen, c = view.contracts[n], info = el('div', 'plate info');
       if (c) {
@@ -99,10 +105,10 @@ export function createStations({ order, sfx, onClose }) {
     get kind() { return kind; }, close,
     get view() { return kind && VIEWS[files ? 'files' : kind]; },
     open(what, scene) {
-      kind = what; files = false; hq = scene; hover = -1; painted = ''; mouse.set(9, 9);
+      kind = what; if (STAFF[what]) talk.open(what, view, scene); files = false; hq = scene; hover = -1; painted = ''; mouse.set(9, 9);
       root.hidden = false; root.className = what;
       hq.show(what, wares()[item]);
-      sfx.play(what === 'locker' ? 'creak' : what === 'board' ? 'paper' : 'ding', { gain: 0.4, rate: what === 'shop' ? 1.4 : 1.2 });
+      if (!STAFF[what]) sfx.play(what === 'locker' ? 'creak' : what === 'board' ? 'paper' : 'ding', { gain: 0.4, rate: what === 'shop' ? 1.4 : 1.2 });
     },
     // Every frame while open. Buttons are rebuilt only when something they show has changed.
     update(view_, me_, camera) {
@@ -115,8 +121,8 @@ export function createStations({ order, sfx, onClose }) {
         root.style.cursor = hover >= 0 ? 'pointer' : 'default';
         hq.show('board', undefined, hover, files);
       } else root.style.cursor = 'default';
-      const now = JSON.stringify([kind, files, hover, item, shelf, tab, view.guns, view.crew[me]?.load, view.money, view.up, view.kits, view.chosen, view.crew[me]?.outfit]);
-      if (now === painted) return;
+      const now = JSON.stringify([kind, files, hover, item, shelf, tab, view.guns, view.crew[me]?.load, view.money, view.up, view.kits, STAFF[kind] && talk.key, view.chosen, view.crew[me]?.outfit]);
+      if (now === painted) { if (STAFF[kind]) talk.tick(view); return; }
       painted = now;
       const had = document.activeElement?.className;
       PAGES[kind]();

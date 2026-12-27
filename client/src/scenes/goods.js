@@ -6,6 +6,7 @@ import { slotAt } from '../../../shared/sim/cart.js';
 import { RELICS } from '../../../shared/constants/weapons.js';
 import { armMaterials, makeArm } from './arms.js';
 import { cut, profile, slab, smooth } from './parts.js';
+import { ERRAND_MODELS } from './errand-goods.js';
 import { lit } from './gi.js';
 import { getTextures } from './textures.js';
 import { closed } from './trap-parts.js';
@@ -226,6 +227,7 @@ const MODELS = {
     rock(0x2a2220, 0.2, [0, 0.17, 0], [1, 0.8, 1], 0.3), ...round4(5, (a, i) => [ball(0xc84c14, Math.cos(a) * 0.15, 0.13 + (i % 2) * 0.08, Math.sin(a) * 0.15, 0.045, 0.03, 0.045)]), ...[-1, 1].flatMap((s) => [rod(0x4c3a30, [[s * 0.08, 0.28, -0.03], [s * 0.19, 0.36, -0.02], [s * 0.23, 0.48, -0.06]], 0.03, 14, 8), spike(0x4c3a30, 0.03, 0.12, s * 0.238, 0.53, -0.085, [-0.35, 0, s * -0.1], 8), ball(0xe8a040, s * 0.06, 0.2, -0.165, 0.022, 0.014, 0.012)])],
   catalyst: () => closed(0x3a5048),
   caught: () => closed(),
+  ...ERRAND_MODELS,
 };
 export const GOODS_IDS = Object.keys(MODELS);
 
@@ -238,6 +240,7 @@ export function goodsMesh(kind, preset) {
   const geometry = (cache[kind] ||= mergeGeometries(MODELS[kind]().map((g) => { g.setIndex(null); return g; })));
   material ||= lit(new THREE.MeshStandardMaterial({ vertexColors: true, map: getTextures(preset).metal, roughness: 0.42, metalness: 0.12, emissive: 0xffffff, emissiveIntensity: 0.03 }));
   if (kind === 'caught') glowing.caught ||= lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.3, emissive: 0xff5a20, emissiveIntensity: 0.07 }));
+  if (ERRAND_MODELS[kind]) glowing[kind] = glowing.errand ||= lit(new THREE.MeshStandardMaterial({ vertexColors: true, map: getTextures(preset).metal, roughness: 0.5, metalness: 0.1, emissive: 0xffd890, emissiveIntensity: 0.07 }));
   const m = new THREE.Mesh(geometry, glowing[kind] || material);
   m.castShadow = m.receiveShadow = true;
   return m;

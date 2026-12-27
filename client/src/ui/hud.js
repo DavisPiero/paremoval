@@ -8,6 +8,7 @@ import { GOODS, MONSTERS } from '../../../shared/constants/goods.js';
 import { ARMS, RELICS, SLOTS } from '../../../shared/constants/weapons.js';
 import { SITES, livesIn } from '../../../shared/levels/sites.js';
 import { haul } from '../../../shared/sim/interact.js';
+import { errandLines } from './errand.js';
 
 const $ = (id) => document.getElementById(id);
 const cash = (n) => `$${n.toLocaleString('en-US')}`;
@@ -87,6 +88,7 @@ export function createHud() {
       flag('hud-money', 'met', met); flag('hud-money', 'up', gain > 0.3);
       put('hud-goal', hq ? (view.chosen < 0 ? 'Pick a job on the contract board' : 'Get in the van') : s ? (home ? 'Pull the lever' : met ? 'Get it to the elevator' : `${view.items.filter((i) => i.slot >= 0).length} in the cart`) : '');
       put('hud-strikes', s?.strikes ? `Knock-outs ${s.strikes} of ${JOB.strikes}` : '');
+      put('hud-errand', van ? '' : errandLines(view).join('\n'));
       put('hud-crew', crew.length > 1 ? crew.map((c) => (c.here ? c.name : `${c.name} (lost)`)).join('\n') : '');
 
       const cans = view.crew[me]?.traps ?? 0, mine = view.items.find((i) => i.by === me);
