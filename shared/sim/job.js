@@ -522,7 +522,7 @@ export class Job {
       this.view.crew[id].wound = (this.view.crew[id].wound || 0) + damage;
     }
     p.ride = null;
-    p.health -= damage; p.hitBy = m.id; p.hitTick = this.sim.tick;
+    p.health -= damage; p.hitBy = m.id; p.hitTick = this.sim.tick; p.emote = 0;
     const dx = p.pos.x - m.x, dz = p.pos.z - m.z, d = Math.hypot(dx, dz) || 1;
     if (p.carriedBy) this.letGo(p.carriedBy);
     this.letGo(id);
@@ -536,7 +536,7 @@ export class Job {
     const p = this.sim.players.get(id);
     if (!p || p.out > 0) return;
     if (mark && SITES[this.view.stage.site]?.wounds && this.view.crew[id]) this.view.crew[id].wound = (this.view.crew[id].wound || 0) + damage;
-    p.health -= damage; p.hitTick = this.sim.tick; if (mark) p.hitBy = mark.id;
+    p.health -= damage; p.hitTick = this.sim.tick; p.emote = 0; if (mark) p.hitBy = mark.id;
     if (p.health > 0) return this.touch();
     if (p.carriedBy) this.letGo(p.carriedBy);
     this.letGo(id); this.floor(id, p, name);

@@ -72,6 +72,7 @@ beating a monster and trapping it.
 - **Slide jump:** hold C through the jump and you stay tucked and land back in the slide.
 - **Doors** swing both ways when you walk into them; sprinting throws them open.
 - Monsters hear sprinting, sliding and landing. Crouching is quiet.
+- **Emotes** (David): hold B for the wheel. Dance to the theme song, wave, thumbs up. You see yourself from outside; anything else you do ends it.
 
 ## Buildings
 - Boxes of different sizes on a 2.4 m grid: corridors, small rooms, big rooms, tall halls

@@ -125,4 +125,5 @@ One line each: date, decision, reason.
 - 2026-12-27: Gun sounds are recordings of real shots with the low end pushed, instead of electric zaps (David wants real rounds). The bolts stay beam.
 - 2026-12-27: Monsters are made in Blender by script (`art/`), not by hand and not in the browser: they can be rebuilt, changed and checked at any time.
 - 2026-12-27: Barnaby, the Landlord, the Dweller, the Exhibit and the Stowaway keep their old designs, rebuilt (David: he prefers those). His pictures win over any reference found online.
+- 2026-12-27: Emotes sit on a wheel under B (David). The camera goes outside while you do one, because you have no body in first person and nobody dances for a wall.
 - 2026-12-27: The Lodger is El Sibone. His whistle is loud when he is far and faint when he is near, but its direction is honest, so it can be learned.

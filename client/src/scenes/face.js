@@ -127,7 +127,7 @@ export function createSelf() {
       if (cur.carried) flung = true; else if (cur.grounded) flung = false;
       idle = Math.hypot(cur.vx, cur.vz) > 0.3 || holding || scared || cur.zapping || cur.crouched ? 0 : idle + dt;
       dizzy = Math.max(0, dizzy - dt); squeeze = Math.max(0, squeeze - dt); pleased = Math.max(0, pleased - dt);
-      face.update(dt, { down: cur.out > 0, hurt: cur.hurt, dizzy: dizzy > 0, sucking: squeeze > 0, zapping: cur.zapping, scared, sliding: cur.mode === 'slide' || cur.carried || flung, climbing: cur.mode === 'climb', pushing: cur.pushing, holding, weak: cur.weak, pleased: pleased > 0, crouched: cur.crouched, idle });
+      face.update(dt, { down: cur.out > 0, hurt: cur.hurt, dizzy: dizzy > 0, sucking: squeeze > 0, zapping: cur.zapping, scared, sliding: cur.mode === 'slide' || cur.carried || flung, climbing: cur.mode === 'climb', pushing: cur.pushing, holding, weak: cur.weak, pleased: pleased > 0 || cur.emote > 0, crouched: cur.crouched, idle });
       for (const c of canvases) {
         if (!c.clientWidth) continue; // not on screen
         if (c.width !== face.canvas.width) { c.width = face.canvas.width; c.height = face.canvas.height; }

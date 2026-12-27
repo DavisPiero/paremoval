@@ -2,6 +2,8 @@
 
 Done and merged: all 14 monsters rebuilt in Blender, El Sibone (0.14.0), on top of the places (0.13.0). How: docs/MONSTERS.md.
 
+- A new emote needs: a line in `shared/constants/emotes.js`, a pose and face in `client/src/scenes/emotes.js`, a picture in `client/src/ui/emotes.js`, and `PROTOCOL` raised. See them: `node tools/emote-shot.mjs [site]`, or `node tools/model-shot.mjs moves dance1,dance2,dance3,dance4,wave,thumbs`.
+- Several sessions share this repository. Work in your own `git worktree`, not in this folder: branches got mixed once.
 - A new place needs: SITES with `key`, `gear` and `trick` (`shared/levels/sites.js`), a key room (`shared/levels/key-rooms.js`), looks and dressing. A new rule: `shared/sim/places.js`, its numbers in `shared/constants/places.js`, how it looks in `client/src/scenes/gear.js`, how it sounds in the GEAR table in `foley.js`.
 - `level.gear` lists everything usable, `pits`, `hills`, `river`, `noGo` (monsters stay out) and `ups` (steps to the second floor). Floor dressing must stay off pits and hills: `bare()` in `dressing.js`.
 - The client hears `['gear', what, x, y, z]`. Somebody on the wheel or in the boat has `p.ride`; in a vent `p.dig.vent`.
