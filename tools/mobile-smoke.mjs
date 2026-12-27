@@ -1,0 +1,122 @@
+// The same game under two thumbs: opens it in headless Chromium that pretends to be a phone (no window,
+// muted) and plays with real touch events, several fingers at once. The question, the menu, walking +
+// looking + jumping, sliding, the shop, a job, throwing, firing, pause, sideways, and a lost picture.
+//   npm run smoke:mobile               -> review/mobile-*.png
+//   node tools/mobile-smoke.mjs https://davispiero.github.io/paremoval/   (checks the live site)
+// It is not a phone: heat, memory, Safari and how it feels in the hand it cannot tell.
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+
+const fails = [], errors = [], live = process.argv[2]; let server = null;
+const ok = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) fails.push(msg); };
+if (!live) { server = await createServer({ server: { port: 8811, strictPort: false }, logLevel: 'error' }); await server.listen(); }
+const url = live || server.resolvedUrls.local[0]; mkdirSync('review', { recursive: true });
+const browser = await chromium.launch({ args: [process.platform === 'darwin' ? '--use-angle=metal' : '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] });
+const PHONE = [844, 390], SMALL = [640, 360], TABLET = [1180, 820];
+
+// A page on something with a touch screen. hands: fingers by name, each down, moved and up on its own.
+async function phone([width, height], query, dpr = 2) {
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr, hasTouch: true, isMobile: true }), page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(`${url}?mute&${query}`);
+  const cdp = await context.newCDPSession(page), now = new Map(); let n = 0;
+  const send = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...now.values()] });
+  const middle = async (css) => { const one = page.locator(css).first(); await one.waitFor({ timeout: 8000 }).catch(() => {}); const b = await one.boundingBox(); if (!b) throw new Error(`${css} is not on the screen`); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const hands = {
+    async down(name, at) { const [x, y] = typeof at === 'string' ? await middle(at) : at; now.set(name, { id: n++, x, y }); await send('touchStart'); },
+    async move(name, x, y, steps = 8) { const f = now.get(name), { x: a, y: b } = f; for (let i = 1; i <= steps; i++) { f.x = a + ((x - a) * i) / steps; f.y = b + ((y - b) * i) / steps; await send('touchMove'); await page.waitForTimeout(12); } },
+    async up(name) { now.delete(name); await send(now.size ? 'touchMove' : 'touchEnd'); },
+    async cancel() { now.clear(); await send('touchCancel'); },
+    async tap(at, ms = 60) { await hands.down('tap', at); await page.waitForTimeout(ms); await hands.up('tap'); },
+  };
+  const is = (fn, arg, ms = 8000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
+  return { page, hands, is, state: () => page.evaluate(() => window.__game.state()), up: () => is(() => window.__game && !window.__game.busy && !document.getElementById('touch')?.hidden, null, 90000), shot: (name) => page.screenshot({ path: `review/mobile-${name}.png` }) };
+}
+
+try {
+  // The question comes first, before the game is downloaded; and it is asked again, with the last answer marked.
+  let p = await phone(PHONE, ''); const { page } = p, asked = []; page.on('request', (r) => asked.push(r.url()));
+  await page.waitForSelector('#ask:not([hidden]) [data-play=mobile]');
+  ok(await page.evaluate(() => !performance.getEntriesByType('resource').some((r) => /game\.js|textures|monsters|three/.test(r.name))), 'asks what you play on before it downloads the game');
+  ok(await page.locator('[data-play=mobile].on').count() === 1, 'and guesses a phone when it is one'); await p.shot('ask');
+  await p.hands.tap('[data-play=mobile]');
+  ok(await p.is(() => !document.getElementById('ask') && !document.getElementById('menu').hidden && document.body.classList.contains('mobile'), null, 60000), 'a tap goes on to the menu');
+  await page.reload(); await page.waitForSelector('#ask:not([hidden]) .on'); ok(await page.locator('.on[data-play=mobile] em').textContent() === 'Last time', 'asks again on the next visit, with the last answer marked');
+  await p.hands.tap('[data-play=mobile]'); await p.is(() => !document.getElementById('ask'), null, 60000); await page.waitForTimeout(3500); await p.shot('menu');
+  if (await page.locator('#join-open').isDisabled()) console.log('--   no server in this build: the crew code is not tried'); else { await p.hands.tap('#join-open'); await p.is(() => document.activeElement.id === 'code'); await page.keyboard.type('ab3d'); const typed = await page.locator('#code').boundingBox(); await p.shot('code');
+  ok(await page.locator('#code').inputValue() !== '' && typed.y < 60, 'the crew code is typed at the top, clear of the keyboard'); await page.evaluate(() => document.activeElement.blur()); }
+  await p.hands.tap('#menu-settings'); await p.hands.tap('[data-tab=controls]'); ok(await page.locator('.keys').textContent().then((t) => /thumb/.test(t) && !/Mouse|Esc/.test(t)), 'the settings explain thumbs, not keys'); await p.shot('settings');
+  await p.hands.tap('#play-on'); ok(await p.is(() => document.body && !document.body.classList.contains('mobile') && document.getElementById('settings')?.hidden && !document.getElementById('menu').hidden && !document.getElementById('ask'), null, 60000) && await page.evaluate(() => localStorage.getItem('paremoval.play') === 'computer'), 'and can turn it back into the computer version, without asking again');
+  await page.context().close();
+
+  // Thumbs, in the test yard.
+  p = await phone(PHONE, 'test&play=mobile&level=yard'); ok(await p.up(), 'the yard loads with the buttons on it'); await p.page.waitForTimeout(500);
+  const a = await p.state();
+  await p.hands.down('left', [150, 270]); await p.hands.move('left', 150, 235); await p.page.waitForTimeout(500);
+  const slow = await p.page.evaluate(() => { const s = window.__game.state(); return Math.hypot(s.vx, s.vz); });
+  await p.hands.move('left', 150, 170); await p.page.waitForTimeout(500);
+  const fast = await p.page.evaluate(() => { const s = window.__game.state(); return Math.hypot(s.vx, s.vz); });
+  ok(slow > 0.8 && fast > slow * 1.5 && fast > 5.2, `half a push walks (${slow.toFixed(1)} m/s), the rim sprints (${fast.toFixed(1)} m/s)`);
+  await p.page.evaluate((s) => window.__game.teleport(s.x, s.y, s.z), a); await p.hands.down('right', [560, 120]); await p.hands.move('right', 480, 130); const turned = await p.state();
+  await p.hands.down('jump', '.tb.jump'); await p.page.waitForTimeout(220); const both = await p.state();
+  ok(Math.abs(turned.yaw - a.yaw) > 0.2 && both.y > 0.3 && Math.hypot(both.vx, both.vz) > 4, `three fingers at once: running, looking (${(turned.yaw - a.yaw).toFixed(2)} rad) and in the air (${both.y.toFixed(2)} m, ${Math.hypot(both.vx, both.vz).toFixed(1)} m/s)`);
+  await p.hands.up('jump'); await p.hands.up('right'); await p.page.waitForTimeout(900);
+  await p.page.evaluate((s) => window.__game.teleport(s.x, s.y, s.z), a); await p.page.waitForTimeout(600);
+  await p.hands.tap('.tb.crouch'); ok(await p.is(() => window.__game.state().mode === 'slide', null, 2000), 'a tap on crouch at a run slides');
+  await p.hands.up('left'); await p.page.waitForTimeout(1600); const stood = await p.state(); ok(!stood.crouched && Math.hypot(stood.vx, stood.vz) < 0.2, 'letting go stops, and he is on his feet again');
+  await p.hands.tap('.tb.crouch'); await p.page.waitForTimeout(500); const low = (await p.state()).crouched; await p.hands.tap('.tb.crouch'); await p.page.waitForTimeout(500); ok(low && !(await p.state()).crouched, 'standing still, a tap crouches and a tap stands up');
+  await p.hands.down('left', [150, 270]); await p.hands.move('left', 150, 180); await p.hands.cancel(); await p.page.waitForTimeout(700); const lost = await p.state(); ok(Math.hypot(lost.vx, lost.vz) < 0.2, 'fingers the phone takes away let go of the stick');
+  await p.page.evaluate(() => { const g = window.__game; g.teleport(-2, 0, 11.2); g.look(Math.PI - g.state().yaw, 0); }); await p.page.waitForTimeout(300);
+  await p.hands.down('left', [150, 270]); await p.hands.move('left', 150, 200, 4); await p.hands.down('jump', '.tb.jump'); const high = await p.is(() => window.__game.state().y > 1.45 && window.__game.state().grounded, null, 3000); await p.hands.up('jump'); await p.hands.up('left'); ok(high, 'pushing on and holding jump climbs the 1.6 m ledge');
+  const yaw = (await p.state()).yaw; await p.hands.down('fire', '.tb.fire'); const bat = (await p.state()).battery; await p.page.waitForTimeout(300); await p.hands.move('fire', 640, 150); await p.hands.up('fire'); const shot = await p.state();
+  ok(shot.battery < bat && Math.abs(shot.yaw - yaw) > 0.15, 'the fire button shoots, and dragging it aims');
+  await p.hands.tap('.tb.pause'); ok(await p.is(() => !document.getElementById('pause').hidden && document.getElementById('touch').hidden), 'the pause button pauses');
+  await p.shot('pause'); await p.hands.tap('#continue'); ok(await p.is(() => document.getElementById('pause').hidden && !document.getElementById('touch').hidden), 'and Continue goes on');
+  await p.page.goBack(); ok(await p.is(() => !document.getElementById('pause').hidden), 'the back button pauses instead of leaving'); await p.hands.tap('#continue'); await p.page.waitForTimeout(200);
+  await p.hands.tap('.tb.emote'); await p.page.waitForTimeout(150); await p.shot('wheel'); await p.hands.tap([422, 100]); ok(await p.is(() => window.__game.state().emote === 1), 'the face opens the wheel, a tap on it dances');
+  await p.page.setViewportSize({ width: 390, height: 844 }); ok(await p.page.locator('#turn').isVisible(), 'upright, it asks to be turned'); await p.shot('turn'); await p.page.setViewportSize({ width: 844, height: 390 });
+  const fine = errors.length; await p.page.evaluate(() => document.getElementById('view').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()); ok(await p.is(() => document.getElementById('lost')), 'when the phone takes the graphics away it says so'); await p.shot('lost'); errors.length = fine; // the frame that was being drawn complains, rightly
+  await p.page.context().close();
+
+  // Headquarters and a job.
+  p = await phone(SMALL, 'test&play=mobile'); ok(await p.up(), 'headquarters on a small phone');
+  // Stands at `from`, looks at `at`, waits until the green button offers that, and taps it.
+  const press = async (from, at, want, tap = true) => {
+    await p.page.waitForTimeout(250);
+    await p.page.evaluate(([f, a]) => { const g = window.__game; g.teleport(...f); const s = g.state(); g.look(Math.atan2(-(a[0] - f[0]), -(a[2] - f[2])) - s.yaw, Math.atan2(a[1] - f[1] - 1.45, Math.hypot(a[0] - f[0], a[2] - f[2])) - s.pitch); }, [from, at]);
+    const seen = await p.is((w) => window.__game.target?.id.startsWith(w) && !document.querySelector('.tb.use').hidden, want); if (tap) await p.hands.tap('.tb.use'); return seen;
+  };
+  await press([0, 0, -4], [0, 1.75, -5.8], 'open:board'); await p.page.waitForTimeout(1200); await p.hands.tap([320, 105]);
+  ok(await p.is(() => /Take this job/.test(document.querySelector('#station .buy')?.textContent)), 'touching a paper reads it'); await p.shot('board'); const chosen = await p.page.evaluate(() => window.__game.view().chosen);
+  await p.hands.tap('#station .buy'); ok(chosen < 0 && await p.is(() => window.__game.view().chosen >= 0), 'and the button takes the job'); await p.hands.tap('.back');
+  await p.is(() => !window.__game.station); await p.page.evaluate(() => { const j = window.__game.session.job; j.money = j.view.money = 2000; j.touch(); });
+  await press([-4.2, 0, -0.2], [-5.6, 1.2, -0.2], 'open:shop'); await p.page.waitForTimeout(900); await p.shot('shop'); await p.hands.tap('#station .buy');
+  ok(await p.is(() => window.__game.view().guns.includes('smg') && window.__game.view().money === 1550), 'the shop sells an SMG to a thumb'); await p.hands.tap('.back'); await p.is(() => !window.__game.station);
+  await press([11.8, 0, 0], [13.28, 1.3, 0], 'open:locker'); await p.page.waitForTimeout(600); await p.hands.tap('#station .tile:nth-child(4)'); ok(await p.is(() => window.__game.view().crew.me.outfit.color === 3), 'the locker changes your suit'); await p.shot('locker');
+  await p.hands.tap('#station .tab:nth-child(3)'); await p.page.waitForTimeout(300); if (!await p.page.evaluate(() => window.__game.view().crew.me.load.includes('smg'))) await p.hands.tap('#station .tile:nth-child(2)'); await p.page.waitForTimeout(200); await p.hands.tap('.back'); await p.is(() => !window.__game.station);
+  await press([3.9, 0, 4.7], [3.9, 1.4, 6.33], 'go'); ok(await p.is(() => window.__game.view().stage.kind === 'site' && !window.__game.busy, null, 60000), 'the van drives to the job'); await p.is(() => window.__game.view().site.lift.phase === 'open');
+  const plan = await p.page.evaluate(() => { const g = window.__game, j = g.session.job, l = g.level.lockers[0], it = j.view.items.find((i) => i.value); j.monsters.length = 1; Object.assign(it, { x: l.front[0], y: 0, z: l.front[2] }); j.touch(); const k = 0.35; return { stand: [l.front[0] + l.face[0] * k, 0, l.front[2] + l.face[1] * k], item: [l.front[0], 0.15, l.front[2]], locker: [l.pos[0] + l.face[0] * 0.3, 1.3, l.pos[2] + l.face[1] * 0.3] }; });
+  await press(plan.stand, plan.item, 'item', false); await p.shot('use'); ok(await p.page.evaluate(() => !/\bE\b/.test(document.querySelector('.tb.use').textContent) && getComputedStyle(document.getElementById('prompt')).display === 'none'), 'the button says what it picks up, and nothing says E');
+  await p.hands.tap('.tb.use'); ok(await p.is(() => /\$/.test(document.getElementById('hud-load').textContent)), 'it picks it up');
+  await p.hands.down('left', [130, 250]); await p.hands.move('left', 150, 250, 3); await p.hands.down('throw', '.tb.throw'); await p.page.waitForTimeout(500); await p.shot('throw'); await p.hands.up('throw'); await p.hands.up('left');
+  ok(await p.is(() => document.getElementById('hud-load').textContent === ''), 'holding throw winds up while you walk, letting go throws');
+  await press(plan.stand, plan.locker, 'hide'); ok(await p.is(() => window.__game.state().hide === 0), 'it hides in a locker'); await p.page.waitForTimeout(700); await p.shot('hide'); await p.hands.tap('.tb.use'); ok(await p.is(() => window.__game.state().hide < 0), 'and climbs out');
+  await p.page.waitForTimeout(700); await p.hands.tap('#arm-1'); ok(await p.is(() => window.__game.state().arm === 'smg'), 'a tap on a slot takes it in hand');
+  const traps = await p.page.evaluate(() => window.__game.view().crew.me.traps); await p.hands.tap('#slot-can'); ok(await p.is((n) => window.__game.view().crew.me.traps === n - 1, traps), 'a tap on the trap sets one'); await p.shot('job');
+  await p.page.evaluate(() => { const g = window.__game, j = g.session.job; j.view.kits = 1; g.session.sim.players.get('me').health = 40; j.touch(); }); ok(await p.is(() => getComputedStyle(document.getElementById('slot-kit')).display !== 'none'), 'the first aid kit shows up when you are hurt'); await p.hands.tap('#slot-kit'); ok(await p.is(() => window.__game.state().health > 45), 'and a tap uses it');
+  // The drill's map: touch it, move the cross, come up there.
+  await p.page.evaluate(() => { const g = window.__game, j = g.session.job; j.view.crew.me.bag[2] = 'borer'; j.touch(); }); await p.page.waitForTimeout(300); await p.hands.tap('#arm-2'); await p.page.waitForTimeout(600); await p.hands.tap('.tb.fire');
+  const spot = await p.is(() => !document.getElementById('map').hidden && window.__game.input.cursor); await p.hands.tap([330, 200]); await p.page.waitForTimeout(200); await p.shot('map');
+  ok(spot && await p.page.evaluate(() => Math.abs(window.__game.input.cursor.x - 10) < 2), 'the drill opens its map and the cross follows a finger'); await p.hands.tap('.tb.away'); ok(await p.is(() => document.getElementById('map').hidden && !window.__game.input.aiming), 'and it is put away again');
+  await p.page.context().close();
+
+  // A tablet, and the watchman's cameras.
+  p = await phone(TABLET, 'test&play=mobile&seed=3&site=arcade'); ok(await p.up(), 'a tablet, in the arcade');
+  const desk = await p.page.evaluate(() => { const g = window.__game, o = g.level.gear?.find((x) => x.kind === 'cams'); return o ? { pos: o.pos, face: o.face } : null; });
+  if (desk) { const [fx, fz] = desk.face || [0, 1]; await press([desk.pos[0] + fx * 1.1, 0, desk.pos[2] + fz * 1.1], [desk.pos[0], desk.pos[1] || 1, desk.pos[2]], 'cams'); const on = await p.is(() => window.__game.watch); await p.hands.tap('.tb.next'); ok(on && await p.is(() => window.__game.watch?.i === 1), 'the cameras go from one to the next'); await p.page.waitForTimeout(400); await p.shot('cams'); await p.hands.tap('.tb.leave'); ok(await p.is(() => !window.__game.watch), 'and Leave leaves'); }
+  await p.shot('tablet'); await p.page.context().close();
+  ok(errors.length === 0, `no errors in the console${errors.length ? `: ${errors.slice(0, 5).join(' | ')}` : ''}`);
+} catch (e) { ok(false, `test crashed: ${e.message}`); } finally { await browser.close(); await server?.close(); }
+console.log(fails.length ? `\n${fails.length} failed` : '\nmobile check passed (pictures: review/mobile-*.png)');
+process.exit(fails.length ? 1 : 0);

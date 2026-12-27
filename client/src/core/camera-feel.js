@@ -1,9 +1,10 @@
 // Turns the simulation's state into how the camera moves: footsteps, breathing, take-off
 // and landing, slide tilt and rattle, the pull of a mantle, the swing of a vault, and a
 // widening view at speed. Only looks; never changes the game.
+import { device } from './device.js';
 import { PLAYER } from '../../../shared/constants/game.js';
 
-const BASE_FOV = 75;
+const BASE_FOV = device.mobile ? 68 : 75; // a phone is wide and small: a little closer, or everything is tiny
 const SLIDE_TILT = 0.17;   // radians (10 degrees)
 // How far each footstep moves the head, at a walk and at a sprint.
 const STEP = { up: [0.04, 0.095], side: [0.024, 0.062], roll: [0.006, 0.021], nod: [0.004, 0.015] };

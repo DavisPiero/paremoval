@@ -18,6 +18,7 @@ const fragmentShader = /* glsl */`
   uniform float uSeed;
   uniform float uExposure;
   uniform float uBulge;
+  uniform float uLift;    // over 1: the darks come up, the whites stay where they are
   uniform float uDread;   // 0 calm .. 1 something has you
   uniform float uGrain;   // these two are the mods in the settings screen, 0 or 1
   uniform float uMono;
@@ -91,6 +92,7 @@ const fragmentShader = /* glsl */`
     col = mix(col, vec3(1.0, 0.98, 0.92) * 0.4 * pow(k, 0.95), uMono); // grey whites that keep their detail, never glaring
     col *= 1.0 - smoothstep(0.16 - uDread * 0.08, 0.66, r2) * (0.6 + uDread * 0.3); // vignette
     col = col * 0.99 + vec3(0.0011, 0.0008, 0.0016);     // a breath above black
+    if (uLift != 1.0) col = pow(max(col, 0.0), vec3(1.0 / uLift));
     col = toSRGB(clamp(col, 0.0, 1.0));
 
     // Grain, in the small picture's own pixels, strongest in the darks and mids.
@@ -158,7 +160,7 @@ export function createPost(renderer, preset, mods = { grain: true }) {
     uSeed: { value: 0 }, tShade: { value: shade.texture }, tGlow: { value: glowA.texture }, uExtra: { value: new THREE.Vector2() },
     uExposure: { value: 1 },
     uBulge: { value: 0.085 }, uLens: { value: 1 }, uSmooth: { value: 1 }, uInk: { value: 1 }, tDepth: { value: target.depthTexture },
-    uDread: { value: 0 },
+    uDread: { value: 0 }, uLift: { value: 1 },
     uGrain: { value: 0 }, uMono: { value: 0 },
   };
   const material = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false });
@@ -215,7 +217,7 @@ export function createPost(renderer, preset, mods = { grain: true }) {
       sync();
       uniforms.uDread.value = Math.min(1, dread);
       uniforms.uSeed.value = Math.floor(time * 24) % 97; // grain changes at film speed
-      uniforms.uExposure.value = renderer.toneMappingExposure;
+      uniforms.uExposure.value = renderer.toneMappingExposure; uniforms.uLift.value = preset.light ?? 1;
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
       const corners = preset.corners !== false && !plain, glow = preset.glow !== false && !plain;

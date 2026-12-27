@@ -16,6 +16,7 @@
     "shot": "node tools/shot.mjs",
     "models": "node tools/model-shot.mjs worker close",
     "smoke": "node tools/smoke.mjs",
+    "smoke:mobile": "node tools/mobile-smoke.mjs",
     "tour": "node tools/tour.mjs"
   },
   "dependencies": {

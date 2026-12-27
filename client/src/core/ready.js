@@ -2,7 +2,7 @@
 // here, every surface has met the graphics chip, and the light has been worked out. Whatever is
 // left out of this shows up later as a freeze in the middle of a chase.
 import * as THREE from 'three';
-import { loadMonsters } from '../scenes/monsters.js';
+import { device } from './device.js';
 import { fetchAhead, texturesLoaded, texturesReady } from '../scenes/textures.js';
 
 const pause = (ms = 0) => new Promise((k) => setTimeout(k, ms)), atMost = (p, ms) => Promise.race([p, pause(ms)]);
@@ -11,7 +11,7 @@ const pause = (ms = 0) => new Promise((k) => setTimeout(k, ms)), atMost = (p, ms
 export async function makeReady({ renderer, post, camera, place, sound }, tell) {
   try {
     // Files. The slowest one decides; the bar shows them all together.
-    let monsters = false; const files = Promise.all([texturesReady(25000), loadMonsters().catch(() => {}).then(() => { monsters = true; }), sound.ready(25000)]);
+    let monsters = false; const files = Promise.all([texturesReady(25000), place.monsters.files.then(() => { monsters = true; }), sound.ready(25000)]);
     let here = false; files.then(() => { here = true; });
     while (!here) { tell(0.62 * (texturesLoaded() * 0.45 + sound.loaded() * 0.35 + (monsters ? 0.2 : 0)), 'Unpacking the van'); await pause(60); }
     await pause(); // the monsters are put together on the way
@@ -33,5 +33,5 @@ export async function makeReady({ renderer, post, camera, place, sound }, tell) 
     const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // wait until it has really done all that
   } catch (e) { console.warn('Not everything was ready:', e); }
   tell(1, 'Mind your step'); await pause(30);
-  fetchAhead(); // the pictures of the other places, while nobody is waiting
+  if (!device.mobile) fetchAhead(); // the pictures of the other places, while nobody is waiting
 }
