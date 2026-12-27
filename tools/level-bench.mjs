@@ -333,7 +333,7 @@ for (const seed of PHYSICS) {
   const grid = blockedGrid(level, 0.45, STAND);
   // People push doors away from the hinge, so the route keeps off the hinge side.
   for (const l of level.doors.flatMap((d) => d.leaves)) for (let k = 0; k <= 0.6; k += G / 2) grid.g[grid.cell(l.hinge[0] + l.along[0] * k, l.hinge[1] + l.along[1] * k)] = 1;
-  let ok = true;
+  let ok = true; sim.unlock(); // the locked room too: that it is shut until then is job-bench's business
   for (const d of level.doors.filter((o) => !o.crawl)) {
     const target = grid.cell(d.pos[0], d.pos[2]), dist = new Int32Array(grid.g.length).fill(-1), queue = [target];
     dist[target] = 0;

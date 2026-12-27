@@ -194,7 +194,7 @@ try {
   if (!await packed()) { await job.locator('#station .tile', { hasText: 'SMG' }).click(); await job.waitForTimeout(300); }
   await job.locator('#station .back').click();
   ok(await closed(), 'the back button closes it');
-  await press([4.9, 0, 2.15], [6.95, 1.25, 2.15], 'open:norm');
+  await press([4.9, 0, 2.15], [6.95, 1.25, 2.15], 'open:norm'); await is(() => window.__game.station);
   for (let i = 0; i < 40 && await job.evaluate(() => !!window.__game.station); i++) { await job.keyboard.press('KeyE'); await job.waitForTimeout(80); }
   ok(await is(() => window.__game.view().errands.norm.state === 'taken' && !window.__game.station && document.getElementById('hud-errand').textContent), 'E alone gets you through a talk with Norm, and an errand');
   await press([-4.6, 0, 3.95], [-4.6, 0.48, 5.12], 'sit');
