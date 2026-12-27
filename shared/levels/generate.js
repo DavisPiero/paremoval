@@ -9,6 +9,7 @@ import { seededRandom } from '../sim/math.js';
 import { DOOR } from '../constants/game.js';
 import { PIECES, THEMES } from './furniture.js';
 import { KEY_ROOMS, UPSTAIRS } from './key-rooms.js';
+import { addSecret } from './secret.js';
 import { SITES } from './sites.js';
 
 const CELL = 2.4;           // grid size (m)
@@ -67,7 +68,7 @@ function attempt(seed, site, rng) {
   if (out.hides.length < MIN.hides || out.climbs.length < MIN.climbs || out.lockers.length < MIN.lockers) return null;
   if (new Set(out.hides.map((h) => h.room)).size < MIN.hideRooms) return null;
   placeLamps(rooms, out, rng);
-  const lift = addLift(rooms, doors, out);
+  const lift = addLift(rooms, doors, out), secret = addSecret(seed, rooms, doors, out, lift); // the room behind the locked door, if there is one
 
   return {
     id: `${site}-${seed}`, seed, site, lift, lockers: out.lockers,
@@ -75,7 +76,7 @@ function attempt(seed, site, rng) {
     boxes: out.boxes,
     rooms: rooms.map(({ id, type, theme, x, z, w, d, h, sky, den, up }) => ({ id, type, theme, x, z, w, d, h, sky, ...(den && { den }), ...(up && { up }) })),
     doors, hides: out.hides, climbs: out.climbs, routes: out.routes, lamps: out.lamps, screens: out.screens, figures: out.figures,
-    gear: out.gear, pits: out.pits, noGo: out.noGo, ups: out.ups, hills: out.hills, river: out.river,
+    gear: out.gear, pits: out.pits, noGo: out.noGo, ups: out.ups, hills: out.hills, river: out.river, secret,
   };
 }
 
