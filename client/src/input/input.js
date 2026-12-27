@@ -16,6 +16,7 @@ const BINDS = {
   throw: ['KeyQ'],
   heal: ['KeyH'],
   set: ['KeyT'],
+  emote: ['KeyB'],
 };
 
 export class Input {
@@ -31,6 +32,7 @@ export class Input {
     this.bag = [];         // what is in them, so the wheel can skip the empty ones
     this.cursor = null;    // { x, y } while the drill's map is open: the mouse moves this instead of your head
     this.clicked = false;
+    this.wheel = null;     // { x, y, pick } while B is held: the mouse points at an emote (ui/emotes.js sets pick)
     this.zoom = 1;         // a scope slows the mouse down
     this.still = false;    // true while the screen is covered: keys do nothing
     this.yaw = 0;
@@ -42,23 +44,26 @@ export class Input {
       if (!e.repeat) for (const once of ONCE) if (BINDS[once].includes(e.code)) this.queued[once] = true;
       const n = /^Digit([1-9])$/.exec(e.code); if (n && n[1] <= SLOTS) this.slot = n[1] - 1;
       this.down.add(e.code);
+      if (!e.repeat && BINDS.emote.includes(e.code) && !this.cursor) this.wheel = { x: 0, y: 0, pick: 0 };
       if (Object.values(BINDS).flat().includes(e.code)) e.preventDefault();
     });
-    addEventListener('keyup', (e) => this.down.delete(e.code));
-    addEventListener('blur', () => { this.down.clear(); this.firing = this.aiming = false; });
+    addEventListener('keyup', (e) => { this.down.delete(e.code); if (this.wheel && BINDS.emote.includes(e.code)) this.choose(); });
+    addEventListener('blur', () => { this.down.clear(); this.firing = this.aiming = false; this.wheel = null; });
     addEventListener('wheel', (e) => { if (this.active && Date.now() - (this.rolled || 0) > 70 && e.deltaY) { this.rolled = Date.now(); this.roll(Math.sign(e.deltaY)); } }, { passive: true });
     addEventListener('contextmenu', (e) => { if (this.active) e.preventDefault(); });
     // The click that takes the mouse is not a shot: it lands before the mouse is ours.
-    addEventListener('mousedown', (e) => { if (!this.active) return; if (e.button === 2) this.aiming = true; if (e.button === 0) { if (this.cursor) this.clicked = true; else this.firing = true; } });
+    addEventListener('mousedown', (e) => { if (!this.active) return; if (e.button === 2) this.aiming = true; if (e.button === 0) { if (this.wheel) this.choose(); else if (this.cursor) this.clicked = true; else this.firing = true; } });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.firing = false; if (e.button === 2) this.aiming = false; });
     addEventListener('mousemove', (e) => {
       if (!this.locked) return;
+      if (this.wheel) { this.wheel.x += e.movementX; this.wheel.y += e.movementY; return; }
       if (this.cursor) { this.cursor.x += e.movementX; this.cursor.y += e.movementY; return; }
       this.look(-e.movementX * this.sensitivity, -e.movementY * this.sensitivity);
     });
   }
 
   forget() { this.queued = {}; }
+  choose() { if (this.active && this.wheel.pick) this.queued.emote = this.wheel.pick; this.wheel = null; }
   get locked() { return document.pointerLockElement === this.canvas; }
   get active() { return (this.locked || !this.requireLock) && !this.still; }
 
@@ -90,6 +95,7 @@ export class Input {
       set: !!this.queued.set,
       fire: this.active && this.firing && !this.cursor,
       slot: this.slot,
+      emote: this.queued.emote || 0,
     };
     this.forget();
     return cmd;

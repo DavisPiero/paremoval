@@ -1,10 +1,12 @@
 # PAREMOVAL: state
 
-_Updated 2026-12-27 (scarier; version 0.15.0, merged and pushed at David's request)._
+_Updated 2026-12-27 (smoother; version 0.16.1, merged and pushed at David's request)._
 
 ## Where we are
 Live at https://davispiero.github.io/paremoval/ (published from main). **The live site has no multiplayer until the server is online.**
-New in 0.15.0: a horror director with moods, some forty things that may happen, monsters that look, wait, search and learn, one monster a building,
+New in 0.16.1: **smoother**. Medium and High draw a frame some 15 to 35% faster with the same look; rooms behind two-storey doorways no longer go black.
+In 0.16.0: **emotes**. Hold B, point, let go: a dance to the theme song, a wave, a thumbs up. You see yourself from outside while you do it.
+In 0.15.0: a horror director with moods, some forty things that may happen, monsters that look, wait, search and learn, one monster a building,
 monsters that guns hardly hurt, higher quotas, new voices for all fourteen monsters, a loud lever and a siren.
 In 0.14.0: all 14 monsters remodelled, rigged and animated in Blender, each with its own skeleton and walk; the Lodger is now **El Sibone**, whose whistle lies about distance.
 Before that, 0.13.0: a key room and a rule of its own for all twelve places (table in SPEC.md), rooms behind low hatches, second floors at the building site and
@@ -12,6 +14,7 @@ the fair, special files in the cabinet, traps that hold but don't stun, guns tha
 Earlier: four far places and being toyed with (0.12.0), arcade, theatre, museum and ten monsters (0.11.0), guns and artifacts (0.10.0).
 
 ## Next
+0. **The trailer** (46 s, plan agreed with David), with a new Gameplay tab in the settings that plays it. Branch `trailer`.
 1. David listens and plays with headphones: **nobody has heard the new monster voices**, they were only measured.
 2. Put the server online (needs a free Render account from David), then a **first playtest** with someone new.
 3. Set aside from session 3: **bowling** (a thrown friend knocks a monster over), **bait noise** (thrown loot draws monsters), **cart ride**.
@@ -21,6 +24,7 @@ Earlier: four far places and being toyed with (0.12.0), arcade, theatre, museum 
 7. Van ride with something to do.
 
 ## Open with David
+- Where does it stutter for you: a place, a moment, or everywhere? The benches could not tell the game's freezes from a busy computer.
 0. The new monsters: which face or walk is not right yet? Can you use El Sibone's whistle, or is it only confusing?
 1. Which of the four rules I made up stay: spirit board, breaker, transmitter, bell? And do the guns hit hard enough?
 2. This was the third pass at scarier. Is it, now? Which monster's voice does not suit it? Is the lever's siren too loud? Is it now too hard to get rid of a monster?
@@ -31,6 +35,8 @@ Earlier: four far places and being toyed with (0.12.0), arcade, theatre, museum 
 7. Do the two rules I made up work: looking at the Dweller brings it, and the Wendigo smells blood?
 
 ## Guesses (until David confirms)
+- 0.16.1: "Keep it fast" goes down two steps at once under about 32 frames a second.
+- 0.16.0: the steps of the dance; the camera swinging outside; you must stand still; anything you do or a hit ends it; the dance's song is heard to 24 m by friends, and monsters ignore it.
 - 0.14.0: El Sibone's seven notes every 6 to 11 s, turning from loud to faint at about 14 m, soft footsteps, the faces on his sack; his whistle tells the truth about direction.
   The Matron's mouth clamp and needle fingers, the Sister's neck that grows, the cap cross that is no longer bright red. A monster stuck in a trap uses its caged movement.
 - 0.13.0 (numbers in `shared/constants/places.js`): a drip holds 110 health; beetle bones are $130 to $230; something is in the vent 28% of the time and does 26;

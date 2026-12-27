@@ -1,11 +1,13 @@
 # Hand-off (2026-12-27, scarier)
 
 Done and merged: scares, moods and voices (0.15.0), all 14 monsters rebuilt in Blender (0.14.0, how: docs/MONSTERS.md), the places (0.13.0).
-Branch `emotes` in the main folder belongs to another session: it must merge main first.
+Speed (0.16.1): `core/cheaper.js` rewrites three.js's light and shadow shader and reports an error if a new three.js words it differently. A transparent, two-sided material needs `forceSinglePass: true`, or it is worked out twice every frame.
 
 - A new scare: one line in `SCARES` (`shared/sim/scares.js`), its sound in `unease.js`. `sound-bench.mjs` fails if nobody would hear it, `horror-bench.mjs` checks the rhythm.
 - A new monster also needs `<kind>Hunt`. Rebuild sounds by name only (`node tools/build-sounds.mjs 'clown*'`): some old recordings are no longer in the cache and may not be downloaded by a program.
 
+- A new emote needs: a line in `shared/constants/emotes.js`, a pose and face in `client/src/scenes/emotes.js`, a picture in `client/src/ui/emotes.js`, and `PROTOCOL` raised. See them: `node tools/emote-shot.mjs [site]`, or `node tools/model-shot.mjs moves dance1,dance2,dance3,dance4,wave,thumbs`.
+- Several sessions share this repository. Work in your own `git worktree`, not in this folder: branches got mixed once.
 - A new place needs: SITES with `key`, `gear` and `trick` (`shared/levels/sites.js`), a key room (`shared/levels/key-rooms.js`), looks and dressing. A new rule: `shared/sim/places.js`, its numbers in `shared/constants/places.js`, how it looks in `client/src/scenes/gear.js`, how it sounds in the GEAR table in `foley.js`.
 - `level.gear` lists everything usable, `pits`, `hills`, `river`, `noGo` (monsters stay out) and `ups` (steps to the second floor). Floor dressing must stay off pits and hills: `bare()` in `dressing.js`.
 - The client hears `['gear', what, x, y, z]`. Somebody on the wheel or in the boat has `p.ride`; in a vent `p.dig.vent`.

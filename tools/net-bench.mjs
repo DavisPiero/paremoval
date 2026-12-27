@@ -103,6 +103,15 @@ check('everyone sees the same cart', crew.every((c) => Math.hypot(c.view.cart.x 
   jobs.view.cart.x -= 40; jobs.touch(); keys[0] = {}; await wait(200);
 }
 
+// Emotes: friends see them, and moving ends them for everybody.
+{
+  const [a, b] = crew, sees = () => b.others().find((o) => o.id === a.you).state.emote, before = a.corrections.count;
+  keys[0] = { emote: 1 }; await wait(120); keys[0] = {}; await wait(500);
+  check('friends see you dance', sees() === 1 && a.sim.players.get('me').emote === 1, `${sees()}`);
+  keys[0] = { forward: 1 }; await wait(200); keys[0] = {}; await wait(500);
+  check('walking ends the dance for everybody', sees() === 0 && a.sim.players.get('me').emote === 0 && a.corrections.count === before, `${sees()}, ${a.corrections.count - before} corrections`);
+}
+
 // Weapons: what you fire is what the server fires, and everybody hears of it.
 {
   const [a, b] = crew, A = hp, jobs = room.job;

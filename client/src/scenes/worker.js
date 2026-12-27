@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PLAYER } from '../../../shared/constants/game.js';
 import { SUITS } from '../../../shared/constants/goods.js';
+import { EMOTES } from '../../../shared/constants/emotes.js';
+import { FACES, emotePose } from './emotes.js';
 import { createFace } from './face.js';
 import { rounded, smooth } from './parts.js';
 import { getTextures } from './textures.js';
@@ -16,6 +18,7 @@ const SUIT = 0xffffff; // takes the player's colour
 const RUBBER = 0x17181b, GLOVE = 0x22252a, STEEL = 0x98a2a6, DULL = 0x565f66, GOLD = 0xc9a227, ORANGE = 0xd0772c, PATCH = 0xe8e2c8;
 const HIP = 0.36, SHOULDER = 0.98, NECK = 1.13, HEAD = 1.375; // m
 const SKULL = [0.325, 0.285, 0.3]; // the head's half sizes
+const BEAT = 60 / 115; // s: the theme's
 const ease = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
 
 // ---- Shapes ----
@@ -90,7 +93,10 @@ function limbs() {
   const fore = (s) => mergeGeometries([ball(SUIT, [0, 0, 0], 0.084), can(SUIT, 0.082, 0.074, 0.16, [0, -0.085, 0]), ...mitt(s)]);
   const thigh = mergeGeometries([ball(SUIT, [0, 0.02, 0], [0.145, 0.11, 0.14]), can(SUIT, 0.13, 0.112, 0.17, [0, -0.07, 0]), ring(SUIT, 0.113, 0.02, [0, -0.13, 0])]);
   const boot = mergeGeometries([can(RUBBER, 0.118, 0.11, 0.05, [0, -0.17, 0]), can(GLOVE, 0.108, 0.115, 0.08, [0, -0.225, 0]), ball(GLOVE, [0, -0.275, -0.055], [0.122, 0.07, 0.185]), ball(RUBBER, [0, -0.338, -0.052], [0.128, 0.022, 0.195]), can(RUBBER, 0.11, 0.11, 0.03, [0, -0.343, 0.01])]);
-  return { armR: upper(), armL: upper(), foreR: fore(1), foreL: fore(-1), thigh, boot };
+  // The right hand once more, shut, with its thumb out.
+  const fist = mergeGeometries([ball(SUIT, [0, 0, 0], 0.084), can(SUIT, 0.082, 0.074, 0.16, [0, -0.085, 0]), can(RUBBER, 0.078, 0.07, 0.05, [0, -0.175, 0]), ball(GLOVE, [0, -0.265, 0], [0.084, 0.085, 0.09]),
+    ...[-0.045, 0, 0.045].map((z) => smooth(new THREE.CapsuleGeometry(0.03, 0.05, 6, 14), GLOVE, [-0.04, -0.325, z], [0, 0, 1.45])), smooth(new THREE.CapsuleGeometry(0.036, 0.11, 6, 14), GLOVE, [0.01, -0.262, -0.125], [Math.PI / 2 - 0.15, 0, 0])]);
+  return { armR: upper(), armL: upper(), foreR: fore(1), foreL: fore(-1), fist, thigh, boot };
 }
 
 // ---- Materials ----
@@ -225,14 +231,15 @@ export function createWorker({ name, outfit }, preset) {
   let flung = false, pleased = 0, dizzy = 0, idle = 0, wasLow = false, straining = 0, flop = 0, fx = 0, fz = -1, headHigh = HEAD;
   dress(outfit || { color: 0, hat: 0 });
 
-  let swung = 9;
+  let swung = 9, act = null, acting = 0, since = 0;
   return {
     root, material, dress, face,
+    reset() { heading = null; }, // it was not looked after for a while: take the next state as it comes
     get eyeHeight() { return headHigh; }, // m above its feet: where the helmet is now
     tip: new THREE.Vector3(), // where the muzzle of what it holds is, in the world
     swing() { swung = 0; }, // a club comes down
-    // s: what the server says. extra: { beam: holding something, scare: something is close, bare: empty-handed, mood: force a face }
-    update(s, dt, { beam = false, scare = 0, bare = false, mood = null } = {}) {
+    // s: what the server says. extra: { beam: holding something, scare: something is close, bare: empty-handed, mood: force a face, beat: where the song is, for dancing }
+    update(s, dt, { beam = false, scare = 0, bare = false, mood = null, beat = null } = {}) {
       dt = Math.min(dt, 0.04); time += dt;
       if (heading === null) { heading = s.yaw; landings = s.landings; last = s; }
       root.visible = !s.hidden;
@@ -257,7 +264,13 @@ export function createWorker({ name, outfit }, preset) {
       to('vault', s.mode === 'climb' && s.vault ? 1 : 0, 16); to('air', !s.grounded && onFoot ? 1 : 0, 11); to('fall', !s.grounded && onFoot && (s.vy < -3 || s.carried) ? 1 : 0, 6);
       to('walk', s.grounded && onFoot ? Math.min(1, speed / 3) : 0, 11); to('run', s.grounded && onFoot && !low ? Math.max(0, Math.min(1, (speed - 4.4) / 1.8)) : 0, 8);
       to('down', s.down ? 1 : 0, 7); to('hold', s.zapping ? 1 : beam ? 0.85 : 0, 14); to('carry', beam ? 1 : 0, 8); to('push', s.pushing ? 1 : 0, 10); to('scare', scare, 6);
-      const { crouch, slide, climb, vault, air, fall, walk, run, down, hold, carry, push } = go;
+      const { slide, climb, vault, air, fall, walk, run, down, hold, carry, push } = go;
+      const doing = EMOTES[(s.emote || 0) - 1]?.id || null;
+      if (doing && doing !== act) { act = doing; since = 0; }
+      since += dt; acting = ease(acting, doing ? 1 : 0, doing ? 14 : 11, dt); if (!doing && acting < 0.01) { acting = 0; act = null; }
+      const e = act && emotePose(act, since, beat ?? since / BEAT), mixed = (from, to) => from + (to - from) * acting;
+      const crouch = e ? Math.max(go.crouch, e.suck * acting) : go.crouch;
+      if (doing) mood ||= FACES[doing];
       if (speed > 0.4) { fx = ease(fx, across / speed, 12, dt); fz = ease(fz, ahead / speed, 12, dt); } // which way the feet go
       // Quick little steps, quicker when tucked in. Turning on the spot shuffles.
       const shuffle = speed < 0.4 && s.grounded ? Math.min(1, Math.abs(turn) * 1.6) : 0;
@@ -295,6 +308,12 @@ export function createWorker({ name, outfit }, preset) {
         slide * 0.12 * Math.sin(time * 7),
         step * (0.11 + 0.04 * run) * pace * (1 - crouch * 0.4) - (across / PLAYER.maxSpeed) * 0.26 + jig.side.x * 0.4 + slide * 0.12 + vault * 0.35 + lying * 0.12);
 
+      if (e) { // the emote's own version of all that, blended in
+        const way = Math.atan2(Math.sin(e.yaw), Math.cos(e.yaw));
+        body.position.set(mixed(body.position.x, e.x), mixed(body.position.y, e.y), mixed(body.position.z, 0));
+        body.rotation.set(mixed(body.rotation.x, jig.fwd.x * 0.5 - e.lean), acting > 0.98 ? e.yaw : mixed(body.rotation.y, way), mixed(body.rotation.z, e.roll));
+      }
+
       // The slurp. A hard landing pushes it in a little too.
       suck.value = Math.min(1, crouch + Math.max(0, -squash - 0.06) * 1.1 + climb * 0.12);
       const drop = 0.955 * suck.value;
@@ -305,6 +324,7 @@ export function createWorker({ name, outfit }, preset) {
       head.scale.set(puff, 1 / Math.sqrt(puff), puff);
       const glance = idle > 3 && idle < 25 ? Math.sin(time * 0.55) * Math.max(0, Math.sin(time * 0.21)) * 0.6 : 0, doze = idle > 25 ? 0.32 + breath * 0.05 : 0;
       head.rotation.set(s.pitch * (0.55 - crouch * 0.25) * (1 - down) + jig.nod.x * 0.5 - slide * 0.75 - doze + lean * 0.6 - lying * 0.55, Math.max(-0.9, Math.min(0.9, turn)) + glance + dizzy * 0.2 * Math.sin(time * 9), Math.sin(time * 1.3) * 0.04 - jig.side.x * 0.5 - step * 0.07 * pace + dizzy * 0.14 * Math.cos(time * 9) + lying * 0.3, 'YXZ');
+      if (e) { head.rotation.x += e.nod * acting; head.rotation.z += e.tilt * acting; }
       antenna.rotation.set(jig.bob.x, 0, jig.sway.x + Math.sin(time * 5) * 0.05);
       if (blades) { spin = (spin + dt * (4 + speed * 5 + air * 25)) % (Math.PI * 200); blades.rotation.y = spin; }
 
@@ -320,7 +340,9 @@ export function createWorker({ name, outfit }, preset) {
       armL.rotation.set(step * 1.0 * walk * fz * free - run * 0.5 * free + pull * reach + vault * 0.35 + push * 1.15 + slide * 0.7 + carry * 1.05 * free + crouch * (0.95 - step * 0.25 * walk) + lying * 0.2 - wind * 0.8, 0,
         -0.42 - Math.abs(jig.flap.x) * (0.9 + fall * 0.5) * free - slide * 1.3 + push * 0.3 - crouch * 0.25 - vault * 0.35 - lying * 1.3 + pull * 0.35 + carry * 0.3 * free, 'YXZ');
       foreL.rotation.set((0.3 + walk * 0.6 + run * 0.4) * free + push * 0.1 + carry * 0.35 * free + crouch * 0.4, 0, 0.18);
-      gun.visible = !bare && push < 0.5 && climb < 0.5; take(bare ? null : s.arm || null);
+      if (e) for (const [part, to] of [[armR, e.armR], [armL, e.armL], [foreR, e.foreR], [foreL, e.foreL]]) part.rotation.set(mixed(part.rotation.x, to[0]), mixed(part.rotation.y, to[1]), mixed(part.rotation.z, to[2]), part.rotation.order);
+      foreR.geometry = act === 'thumbs' && acting > 0.3 ? shared.fist : shared.foreR;
+      gun.visible = !bare && push < 0.5 && climb < 0.5 && !(act && acting > 0.2); take(bare ? null : s.arm || null);
       if ((swung += dt) < 0.45) { const k = Math.sin(Math.min(1, swung / 0.45) * Math.PI); armR.rotation.x += 2.2 * k * (swung < 0.12 ? 1 : 0.75) - swung * 2; armR.rotation.z -= 0.5 * k; }
       arm?.update(dt, s.spin || (s.zapping && s.arm === 'minigun' ? 1 : 0), s.zapping ? 2.4 : 1.15);
 
@@ -330,6 +352,7 @@ export function createWorker({ name, outfit }, preset) {
         const kick = climb * Math.sin(s.climb * 15 + side) * 0.8 * (1 - vault);
         g.position.set(side * (0.165 - crouch * 0.01), HIP + up * (0.07 + 0.05 * run) * (1 - crouch * 0.4) + air * 0.1 - lying * 0.02, -crouch * 0.03);
         g.rotation.set(phase * amp * fz + slide * (side > 0 ? 0.4 : 0.1) + air * (side > 0 ? 0.8 : -0.35) * (1 - fall * 0.5) + kick + vault * 0.9 + lying * (side > 0 ? 0.35 : 0.1) + wind * side * 0.3, -side * 0.12, phase * amp * 0.7 * -fx * side * side + side * (0.05 + slide * 0.25 + lying * 0.3) + vault * 0.5);
+        if (e) { const lift = side > 0 ? e.stepR : e.stepL; g.position.y += lift * 0.09 * acting; g.rotation.x += lift * 0.55 * acting; g.rotation.z += side * e.wide * acting; }
         thigh.scale.setScalar(Math.max(0.01, 1 - suck.value * 1.05));
       }
       headHigh = (HEAD - drop) * (1 - slide * 0.5) * (1 - down * 0.7);

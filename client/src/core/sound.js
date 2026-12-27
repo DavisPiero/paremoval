@@ -68,7 +68,7 @@ function createSound(muted) {
       wall.type = 'lowpass'; wall.frequency.value = 18000; gain.gain.value = 0;
       src.connect(wall).connect(gain).connect(master);
       src.start(0, 0.05);
-      Object.assign(song, { wall, gain });
+      Object.assign(song, { wall, gain, buffer });
       music(song.want, song.muffle);
     } catch (e) { console.warn('the theme did not load', e.message); }
   }
@@ -76,8 +76,22 @@ function createSound(muted) {
   function music(level, muffle = 0) {
     song.want = level; song.muffle = muffle;
     if (!song.gain) return;
-    song.gain.gain.setTargetAtTime(level * song.music, ctx.currentTime, 0.5);
+    song.gain.gain.setTargetAtTime(jive.src ? 0 : level * song.music, ctx.currentTime, jive.src ? 0.1 : 0.5);
     song.wall.frequency.setTargetAtTime(18000 * (1 - muffle) + 700 * muffle, ctx.currentTime, 0.4);
+  }
+
+  // Somebody is dancing: the song from where its name is sung, 8 bars round and round, out of where they stand.
+  const BAR = THEME / 32, jive = { src: null, gain: null, pan: null, began: 0, asked: 0 };
+  function dance(at) {
+    if (!ctx || !song.buffer || ctx.state !== 'running') return null;
+    const p = place(at, 24), now = ctx.currentTime;
+    if (!jive.src) {
+      Object.assign(jive, { src: ctx.createBufferSource(), gain: ctx.createGain(), pan: ctx.createStereoPanner(), began: now });
+      const from = 0.05 + BAR * 8; Object.assign(jive.src, { buffer: song.buffer, loop: true, loopStart: from, loopEnd: from + BAR * 8 });
+      jive.gain.gain.value = 0; jive.src.connect(jive.gain).connect(jive.pan).connect(world); jive.src.start(0, from);
+    }
+    jive.asked = 2; jive.gain.gain.setTargetAtTime(0.6 * p.gain * song.music, now, 0.04); jive.pan.pan.setTargetAtTime(p.pan, now, 0.05);
+    return now - jive.began - (ctx.outputLatency || 0);
   }
 
   // Volume and side for something at [x, y, z]. null = in your head.
@@ -108,12 +122,15 @@ function createSound(muted) {
     set volume(v) { volume = v; if (master && !off) master.gain.setTargetAtTime(v, ctx.currentTime, 0.03); },
     // How big and hard the place is, 0 to 1.
     set echo(v) { wet = v; },
+    // Ask every frame while anybody dances. Says how many seconds into its dance the song is, or null if it can't be heard.
+    dance,
     music, set musicVolume(v) { song.music = v; music(song.want, song.muffle); },
     toggle() { off = !off; localStorage.setItem('paremoval.quiet', off ? '1' : '0'); if (master) master.gain.setTargetAtTime(off ? 0 : volume, ctx.currentTime, 0.03); return off; },
     // Once a frame, with the camera.
     listen(camera, yaw) {
       Object.assign(ear, { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw });
       if (!ctx) return;
+      if (jive.src && --jive.asked < 0) { const { src, gain, pan } = jive; gain.gain.setTargetAtTime(0, ctx.currentTime, 0.08); src.stop(ctx.currentTime + 0.5); src.onended = () => pan.disconnect(); jive.src = null; }
       world.gain.setTargetAtTime(1 - still, ctx.currentTime, still ? 0.12 : 0.5); still = 0;
       for (const l of loops.values()) {
         l.level += (l.want - l.level) * 0.18;

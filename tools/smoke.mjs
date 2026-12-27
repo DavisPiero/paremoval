@@ -64,6 +64,19 @@ try {
   await page.waitForTimeout(300);
   ok(!(await page.evaluate(() => window.__game.state().crouched)), 'letting go stands up');
 
+  // Emotes: B opens the wheel, letting go does it, the camera goes outside, walking ends it and gives your view back.
+  await page.waitForTimeout(500);
+  const facing = await page.evaluate(() => window.__game.state().yaw);
+  await page.keyboard.down('KeyB'); await page.evaluate(() => { window.__game.input.wheel.y = -60; }); await page.waitForTimeout(100);
+  const wheel = await page.evaluate(() => !document.getElementById('emotes').hidden); await page.keyboard.up('KeyB');
+  await page.waitForTimeout(900);
+  ok(wheel && await page.evaluate(() => window.__game.state().emote === 1 && window.__game.selfie.far > 1 && window.__game.place.double.man.root.visible), 'B opens the wheel, and you see yourself dance');
+  await page.evaluate(() => window.__game.look(1, 0)); await page.waitForTimeout(100);
+  await page.keyboard.down('KeyW'); await page.waitForFunction(() => !window.__game.state().emote, null, { timeout: 3000 }).catch(() => {}); await page.keyboard.up('KeyW');
+  await page.waitForFunction(() => !window.__game.state().emote && !window.__game.selfie.k, null, { timeout: 3000 }).catch(() => {}); // however slow the pictures come
+  const ended = await page.evaluate(() => { const g = window.__game, s = g.state(); return { emote: s.emote, out: g.selfie.k, seen: g.place.double.man.root.visible, yaw: s.yaw }; });
+  ok(!ended.emote && !ended.out && !ended.seen && Math.abs(ended.yaw - facing) < 0.01, `walking ends it, and you look where you looked before (${JSON.stringify(ended)}, before ${facing.toFixed(2)})`);
+
   await page.keyboard.down('KeyC');
   await page.keyboard.up('KeyC');
 
