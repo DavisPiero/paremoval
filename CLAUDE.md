@@ -64,24 +64,24 @@ technical plan.
 - `client/src/main.js`: menu, then a session, then `game.js`, which draws it, runs the loop and
   rebuilds the scene when the crew drives somewhere.
 - `client/src/core/`: `config.js` (URL switches, env), `graphics.js` (quality levels, renderer), `settings.js` (what the player chose, kept in the browser; mods),
-  `loop.js` (fixed step), `ready.js` (the loading screen: whatever appears for the first time in play must be warmed there), `shadowed.js`, `camera-feel.js` (footsteps, landing, slide, mantle, view width),
+  `loop.js` (fixed step), `ready.js` (the loading screen: whatever appears for the first time in play must be warmed there), `shadowed.js`, `selfie.js` (the camera outside you during an emote), `camera-feel.js` (footsteps, landing, slide, mantle, view width),
   `post.js` (corner shading, glow, grain, colour, danger at the edges), `adaptive.js` (drops effects, then sharpness, on slow computers),
   `sounds.js` (the list of sounds), `unease.js` (what a building sounds like when nobody is there, by mood), `sound.js` (plays them, placed and muffled, and the theme song), `foley.js` (which sound when).
 - `client/src/net/`: `solo-session.js`, `net-session.js` (prediction, corrections, friends' positions).
 - `client/src/input/input.js`: keys and mouse to input commands, pointer lock.
 - `client/src/scenes/`: `building-scene.js` (draws generated buildings), `fittings.js` (its details), `textures.js`, `gi.js` + `gi-worker.js` (bounced light and the pencil hatching: every material goes through `lit()`),
   `looks.js` (colours, light and fog per place), `hands.js` (your hands, suit lamp, what you hold), `arms.js` (models of all guns and artifacts), `shots.js` (bolts, fire, sparks, holes),
-  `test-scene.js` (the yard), `doors.js`, `dressing.js` (what makes each place itself: panelling, vaults, studs, railings, litter, stains; drawn only, never solid), `visibility.js` (which rooms are in view), `worker.js` (the character and how it moves), `face.js` (the display on its helmet),
+  `test-scene.js` (the yard), `doors.js`, `dressing.js` (what makes each place itself: panelling, vaults, studs, railings, litter, stains; drawn only, never solid), `visibility.js` (which rooms are in view), `worker.js` (the character and how it moves), `emotes.js` (the poses of dance, wave, thumbs up), `face.js` (the display on its helmet),
   `crew.js` (friends), `monsters.js`, `omens.js` (footprints that were not there), `screens.js` (arcade games, televisions, the harmless band), `goods.js` (loot), `gear.js` (what belongs to one place: wheel, Charon, drips, vents, cameras, lava, sleds), `trap.js` + `trap-parts.js` (traps, set or at work), `front.js` (the scene behind the menu), `cart.js`, `hq.js` (board, shop, locker, van),
   `lift.js` (elevator), `ride.js` (van ride), `grab.js` (the hand in the locker), `panel.js` (anything with writing),
   `beam.js` (carrying), `parts.js` (model helper).
-- `client/src/ui/`: `menu.js`, `settings.js` (the settings screen), `hud.js` (all text over the game), `stations.js` (the three screens at headquarters), `map.js` (the drill's map), `duct.js` (inside a vent), `icons.js`, `perf.js` (F3 panel), `style.css`.
+- `client/src/ui/`: `menu.js`, `settings.js` (the settings screen), `hud.js` (all text over the game), `stations.js` (the three screens at headquarters), `map.js` (the drill's map), `duct.js` (inside a vent), `emotes.js` (the wheel under B), `icons.js`, `perf.js` (F3 panel), `style.css`.
 - `shared/sim/`: `sim.js` (world, players, step), `player-move.js` (walk, sprint, jump,
-  crouch, slide, mantle), `doors.js` (hinges), `physics.js` (loads Rapier), `math.js` (euler to quaternion, seeded random).
+  crouch, slide, mantle), `emote.js` (when one starts and ends), `doors.js` (hinges), `physics.js` (loads Rapier), `math.js` (euler to quaternion, seeded random).
 - `shared/sim/weapons.js` (triggers, bolts, what artifacts do), `job.js` (stages, money, loot, health, hiding: owns the Sim), `interact.js` (what E does),
   `monsters.js` (how they find their way and hunt), `director.js` (when they
   hold back, hint and rest), `places.js` (what each place does that no other does), `rides.js` (wheel and boat), `mood.js` (how tense each player is: calm, uneasy, tension, danger, relief), `scares.js` (the list of everything that may happen), `toy.js` (when, and to whom), `carry.js` (things in the beam), `cart.js`.
-- `shared/constants/game.js`: every movement and job number. `horror.js`: every number about fear, how clever and how tough they are. `places.js`: numbers of each place's own rule. `weapons.js`: guns and artifacts. `goods.js`: loot, shop, monsters, outfits. `shared/schemas/input.js`: input command.
+- `shared/constants/game.js`: every movement and job number. `emotes.js`: the list. `horror.js`: every number about fear, how clever and how tough they are. `places.js`: numbers of each place's own rule. `weapons.js`: guns and artifacts. `goods.js`: loot, shop, monsters, outfits. `shared/schemas/input.js`: input command.
 - `shared/levels/`: `generate.js` (rooms, doors), `furniture.js` (what goes where), `sites.js` (kinds of
   place), `key-rooms.js` (the one special room of each), `site-pieces.js`, `far-pieces.js` and `gear-pieces.js` (their furniture), `hq.js`, `van.js`, `test-yard.js`.
 - `shared/net/protocol.js`: every message; raise `PROTOCOL` when it changes.

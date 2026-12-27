@@ -33,8 +33,8 @@ export function createCrew(scene, preset) {
   const mateOf = (s, others, you) => [...others.map((o) => o.state), you].filter((o) => o?.carried).sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0];
   return {
     men,
-    // others: [{ id, name, outfit, state }]. items: loot, monsters: where they are. reach(state, max): metres until their beam hits something.
-    update(dt, others, camera, reach, items, monsters, you) {
+    // others: [{ id, name, outfit, state }]. items: loot, monsters: where they are. beat: where the song is, if somebody dances. reach(state, max): metres until their beam hits something.
+    update(dt, others, camera, reach, items, monsters, you, beat) {
       time += dt;
       for (const [id, man] of men) if (!others.some((o) => o.id === id)) { man.dispose(); men.delete(id); }
       for (const o of others) {
@@ -42,7 +42,7 @@ export function createCrew(scene, preset) {
         const man = men.get(o.id), s = o.state;
         if (o.outfit) man.dress(o.outfit);
         man.update(s, dt, {
-          beam: s.carrying || items.some((i) => i.by === o.id),
+          beat, beam: s.carrying || items.some((i) => i.by === o.id),
           scare: monsters.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 9) ? 1 : 0,
         });
       }

@@ -6,6 +6,7 @@ import { PLAYER, THROW, TICK_DT } from '../constants/game.js';
 import { stepPush } from './cart.js';
 import { SLED } from '../constants/places.js';
 import { pushLeaves } from './doors.js';
+import { stepEmote } from './emote.js';
 import { stepRide } from './rides.js';
 
 const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 };
@@ -42,6 +43,7 @@ export function createPlayer(spawn, yaw = 0) {
     dig: null,             // under the floor with the drill: { x, z, tx, tz, time, long }
     ride: null,            // on the wheel or the ferry (rides.js)
     sled: 0,               // which sled you carry, plus one
+    emote: 0, emoteTime: 0, // dancing, waving (emote.js), and for how long
     hitTick: -NEVER * 60,  // when something last hurt you, for the face on your helmet
     yaw, pitch: 0,
     landedSpeed: 0,        // downward speed at the last landing (for camera dip, animation)
@@ -246,6 +248,7 @@ export function stepPlayer(sim, p, input) {
   p.sinceSlide = p.mode === 'slide' ? 0 : Math.min(NEVER, p.sinceSlide + dt);
   p.sinceLanded = Math.min(NEVER, p.sinceLanded + dt);
 
+  stepEmote(p, input);
   if (input.throw) { p.wind = Math.min(THROW.full, p.wind + dt); p.toss = 0; } else { p.toss = p.wind; p.wind = 0; }
 
   // Hanging in a friend's beam: they move you (job.js). You can look and shoot.

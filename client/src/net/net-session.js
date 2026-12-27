@@ -228,7 +228,7 @@ class NetSession {
 
   brief() {
     const p = this.sim.players.get(ME);
-    return { x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z, mode: p.mode, hide: p.hide, pace: p.pace, out: p.out, push: p.push ? p.push.yaw + p.push.load : null, mate: p.carries || p.carriedBy, battery: p.battery, masked: p.masked > 0, dig: tag(p) };
+    return { x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z, mode: p.mode, hide: p.hide, pace: p.pace, out: p.out, push: p.push ? p.push.yaw + p.push.load : null, mate: p.carries || p.carriedBy, battery: p.battery, masked: p.masked > 0, dig: tag(p), emote: p.emote };
   }
 
   snapshot({ n, t, me, p, d, m, i, c, w = [] }) {
@@ -267,7 +267,7 @@ class NetSession {
     while (this.pending.length && this.pending[0].cmd.seq <= me.lastSeq) was = this.pending.shift();
     if (!was || was.cmd.seq !== me.lastSeq) { if (this.pending.length) return; }
     const off = was ? Math.hypot(was.after.x - me.pos.x, was.after.y - me.pos.y, was.after.z - me.pos.z) : 1;
-    const wrong = off > 0.002 || was.after.mode !== me.mode || was.after.hide !== me.hide || was.after.mate !== (me.carries || me.carriedBy) || was.after.pace !== me.pace || Math.abs(was.after.battery - me.battery) > 0.6 || was.after.masked !== me.masked > 0 || was.after.dig !== tag(me) || (was.after.out > 0) !== (me.out > 0) || (was.after.push === null) !== !me.push || (me.push && Math.abs(was.after.push - me.push.yaw - me.push.load) > 0.002) || Math.hypot(was.after.vx - me.vel.x, was.after.vy - me.vel.y, was.after.vz - me.vel.z) > 0.02;
+    const wrong = off > 0.002 || was.after.mode !== me.mode || was.after.hide !== me.hide || was.after.mate !== (me.carries || me.carriedBy) || was.after.pace !== me.pace || Math.abs(was.after.battery - me.battery) > 0.6 || was.after.masked !== me.masked > 0 || was.after.dig !== tag(me) || was.after.emote !== me.emote || (was.after.out > 0) !== (me.out > 0) || (was.after.push === null) !== !me.push || (me.push && Math.abs(was.after.push - me.push.yaw - me.push.load) > 0.002) || Math.hypot(was.after.vx - me.vel.x, was.after.vy - me.vel.y, was.after.vz - me.vel.z) > 0.02;
     const now_ = this.sim.players.get(ME);
     now_.health = me.health; now_.out = me.out;
     if (!wrong && !this.auth.some((a, i) => Math.abs(a[0] - was.doors[i]) > 0.01)) return;
