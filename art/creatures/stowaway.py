@@ -144,7 +144,7 @@ def move(R):
         p = Pose(R); a = sin(TAU * u * 2); b_ = cos(TAU * u * 3); n = sin(TAU * u * 6); p.move('hips', .05 * a, -.22, .02).turn('hips', .06 + .08 * b_, .2 * a, .06 * a).turn('torso', .12).turn('chest', .1, .2 * b_).turn('neck', 0, .3 * a).turn('head', .05 + .15 * b_, .4 * b_, .3 * a); mouth(p, .75 + .1 * b_, max(0, n) ** 6 * .8); feet(p, {'R': (.04, 0, .02, 0), 'L': (.04, 0, -.10, 0)}); hand(p, 'R', .24, 1.18 + .12 * n, -.36, 2.4, -.3); hand(p, 'L', .24, 1.10 - .12 * n, -.36, 2.4, -.3); whip(p, .05, .28, u * 2, .5); return p
     R.clip('caged', 1.4, caged, True)
     def scare(t, u):
-        p = Pose(R); a = ease(t / .11); o = ease((t - .16) / .05); q = sin(t * 66) * .02 * a; p.move('hips', 0, -.08 * a); tall(p, .7 * a); p.turn('neck', -.04 * a).turn('head', -.02 * a, q * 2, .22 * a + q); mouth(p, 1.0 * a, o); feet(p, {'R': (.05, 0, .06, 0), 'L': (.05, 0, -.08, 0)})
+        p = Pose(R); a = ease(t / .11); o = ease((t - .16) / .05); q = sin(t * 66) * .02 * a; p.move('hips', 0, -.08 * a); tall(p, .7 * a); p.turn('neck', -.04 * a).turn('head', -.55 * a, q * 2, .22 * a + q); mouth(p, 1.0 * a, o); feet(p, {'R': (.05, 0, .06, 0), 'L': (.05, 0, -.08, 0)})
         for S in 'RL': hand(p, S, .40 + .10 * a, .45 + .95 * a, -.35 - .10 * a, .5 + 1.4 * a, .2 * a, 0, .3 * a)
         whip(p, .02, .06, t * 3, .6 * a); return p
     R.clip('scare', .6, scare)

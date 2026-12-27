@@ -107,7 +107,7 @@ def move(R):
         p = Pose(R); a = sin(TAU * u * 2); b_ = cos(TAU * u * 3); n = sin(TAU * u * 6); stand(p, .82 + .06 * b_); p.move('hips', .05 * a, 0, .02).turn('chest', 0, .2 * a, .06 * b_).turn('neck', 0, .25 * b_).turn('head', .1 + .12 * b_, .4 * a, .4 * b_).turn('jaw', -.70 - .1 * a); feet(p, {'R': (0, .04 * max(0, a), .02, 0), 'L': (0, .04 * max(0, -a), -.08, 0)}, .4, .3); hand(p, 'R', .24, 1.36 + .08 * n, -.40, 2.5, -.4); hand(p, 'L', .24, 1.28 - .08 * n, -.40, 2.5, -.4); return p
     R.clip('caged', 1.4, caged, True)
     def scare(t, u):
-        a = ease(t / .12); q = sin(t * 64) * .02 * a; p = Pose(R); stand(p, .92 * a); p.turn('chest', 0, q).turn('neck', -.10 * a).turn('head', .14 * a, q * 2, .28 * a + q).turn('jaw', -.95 * a); feet(p, {'R': (0, 0, .06, 0), 'L': (0, 0, -.06, 0)}, .4, .3)
+        a = ease(t / .12); q = sin(t * 64) * .02 * a; p = Pose(R); stand(p, .92 * a); p.turn('chest', 0, q).turn('neck', -.30 * a).turn('head', .02 * a, q * 2, .28 * a + q).turn('jaw', -.95 * a); feet(p, {'R': (0, 0, .06, 0), 'L': (0, 0, -.06, 0)}, .4, .3)
         for S in 'RL': g = np.array((.42, .15, -.24)) * (1 - a) + np.array((.42, 1.52, -.42)) * a; hand(p, S, *g, 1.02 * (1 - a) + 2.1 * a, .15 * a, .3 * a)
         return p
     R.clip('scare', .6, scare)

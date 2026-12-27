@@ -167,7 +167,7 @@ def move(R):
     R.clip('caged', 1.6, caged, True)
     # Suddenly there: the whole head comes at you, tilted, jaw past where a jaw should stop.
     def scare(t, u):
-        p = Pose(R); a = ease(t / .14); q = sin(t * 55) * .02 * a; p.move('hips', 0, -.18 * a, -.05 * a).turn('hips', -.12 * a).turn('torso', -.20 * a).turn('chest', -.12 * a).turn('neck', .05 * a + q).turn('head', .16 + .18 * a, q * 2, .32 * a + q).turn('jaw', -.70 * a); feet(p, {'R': (.05, 0, -.05, 0), 'L': (.05, 0, .10, 0)}); arm(p, 'R', .24 * a, .40 + .85 * a, .10 + .50 * a, 1.5 * a, .3 * a); arm(p, 'L', .24 * a, .40 + .80 * a, .10 + .55 * a, 1.5 * a, .3 * a); p.turn('gripR', -.35 * a).turn('gripL', -.35 * a); return p
+        p = Pose(R); a = ease(t / .14); q = sin(t * 55) * .02 * a; p.move('hips', 0, -.18 * a, -.05 * a).turn('hips', -.12 * a).turn('torso', -.20 * a).turn('chest', -.12 * a).turn('neck', .05 * a + q).turn('head', .16 + .50 * a, q * 2, .32 * a + q).turn('jaw', -.70 * a); feet(p, {'R': (.05, 0, -.05, 0), 'L': (.05, 0, .10, 0)}); arm(p, 'R', .24 * a, .40 + .85 * a, .10 + .50 * a, 1.5 * a, .3 * a); arm(p, 'L', .24 * a, .40 + .80 * a, .10 + .55 * a, 1.5 * a, .3 * a); p.turn('gripR', -.35 * a).turn('gripL', -.35 * a); return p
     R.clip('scare', .6, scare)
     # Watching from far off: on its hind legs like a person, dead still, the head slowly going over.
     def loom(t, u):
