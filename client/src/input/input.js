@@ -94,6 +94,7 @@ export class Input {
       heal: !!this.queued.heal,
       set: !!this.queued.set,
       fire: this.active && this.firing && !this.cursor,
+      aim: this.active && this.aiming && !this.cursor,
       slot: this.slot,
       emote: this.queued.emote || 0,
     };
