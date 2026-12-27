@@ -17,6 +17,7 @@ import { VAN } from '../levels/van.js';
 import { newBody, sizeOf, stepHeld, stepLoose, throwSpeed } from './carry.js';
 import { grabCart, overCart, slotAt } from './cart.js';
 import { Director } from './director.js';
+import { Errands, isAboard } from './errands.js';
 import { clearLine, eyeOf, findTarget, gazeOf, haul, heldBy, inLift } from './interact.js';
 import { seededRandom } from './math.js';
 import { Monster, WalkGrid, stepMonster } from './monsters.js';
@@ -55,7 +56,7 @@ export class Job {
     };
     for (const id of Object.keys(SHOP)) if (!SHOP[id].kit) this.view.up[id] = Math.min(SHOP[id].most, n(saved?.up?.[id] ?? (id === 'beam' ? saved?.up?.pockets : 0), 9)); // the beam used to be deeper pockets
     this.load = this.cleanLoad(saved?.load); // what a newcomer carries
-    this.arsenal = new Arsenal(this);
+    this.arsenal = new Arsenal(this); this.errands = new Errands(this, saved); this.kitsMost = JOB.kitsMost;
     this.monsters = [];
     this.bodies = new Map(); // things in the air: item id -> body
     this.changed = 1;        // goes up whenever the view changes
@@ -86,7 +87,7 @@ export class Job {
       const quota = Math.round((QUOTA[danger - 1] * (0.85 + this.rng() * 0.3)) / 10) * 10;
       return { site, quota, seed: 1 + Math.floor(this.rng() * 99999), danger, bonus: Math.round((100 * DANGER[danger - 1] ** 2) / 10) * 10 };
     });
-    this.view.chosen = -1;
+    this.view.chosen = -1; this.errands.newDay();
   }
 
   open(stage) {
@@ -162,6 +163,7 @@ export class Job {
       const [x, z] = this.grid.at(this.cells[Math.floor(this.cells.length * (0.62 + 0.36 * rng()))]);
       this.monsters.push(new Monster(i + 1, kind, x, z, rng));
     });
+    this.errands.stock(this.spots, worth * fit);
   }
   // Now and then something very old is in the building, a long way in. Its own dice, so that the
   // rest of the building doesn't change with it.
@@ -258,6 +260,7 @@ export class Job {
     const { view, sim } = this;
     if (o?.do === 'drill') return this.dig(id, o);
     if (view.stage.kind !== 'hq' || !view.crew[id] || !o || typeof o !== 'object') return;
+    if (o.do === 'errand') return this.errands.order(o);
     if (o.do === 'contract' && Number.isInteger(o.n) && view.contracts[o.n]) { view.chosen = view.chosen === o.n ? -1 : o.n; this.touch(); } else if (o.do === 'dress') { view.crew[id].outfit = cleanOutfit(o.outfit); this.touch(); } else if (o.do === 'buy' && Object.hasOwn(GUNS, o.what)) {
       const { price } = GUNS[o.what];
       if (view.guns.includes(o.what) || view.money < price) return;
@@ -287,6 +290,8 @@ export class Job {
     const [what, arg] = t.id.split(':');
     if (['open', 'wriggle', 'cams', 'hop'].includes(what) || this.places.use(id, p, what, arg, t)) return; // screens do that; Space does that
     if (what === 'trap') return this.trap(id, p, Number(arg));
+    if (what === 'secret') return this.errands.open(arg === 'in');
+    if (what === 'sit') { this.letGo(id); p.ride = { kind: 'seat', at: Number(arg), free: false }; p.emote = 0; return this.touch(); }
     if (what === 'lift') { view.traps = view.traps.filter((o) => o.id !== Number(arg)); view.crew[id].traps++; return this.touch(); }
     if (what === 'ready') { view.ride.ready.push(id); return this.touch(); }
     if (what === 'unhide') {
@@ -554,6 +559,7 @@ export class Job {
     const { view } = this, s = view.site, bonus = view.contracts[view.chosen]?.bonus || 0;
     let sum = 0, left = 0;
     if (paid) {
+      this.errands.home((i) => isAboard(view, this.sim.level, i));
       // Things still in somebody's beam count if they are inside.
       sum = haul(view, this.sim.level).aboard + view.items.reduce((n, i) => n + (i.by && inLift(this.sim.level.lift, i.x, i.z) ? i.value : 0), 0);
       for (const p of this.sim.players.values()) if (!inLift(this.sim.level.lift, p.pos.x, p.pos.z)) left++;
@@ -607,13 +613,13 @@ export class Job {
       for (const m of this.monsters) if (m.state === 'roam' || m.state === 'search') { m.be('roam'); m.goal = [x, z]; m.field = null; m.rest = 0; m.curious = true; }
     }
     if (lift.left > 0) return;
-    if (lift.phase === 'down') { this.lift('open'); if (this.view.ancient === 'hidden') this.say('Ancient energy detected.'); }
+    if (lift.phase === 'down') { this.lift('open'); const door = this.view.site.secret && this.view.passes > 0; if (this.view.ancient === 'hidden') this.say(`Ancient energy detected.${door ? ' And a door for your hall pass.' : ''}`); else if (door) this.say('There is a door in here that takes a hall pass.'); }
     else if (lift.phase === 'up') this.finish(true);
     else if (haul(this.view, this.sim.level).aboard < quota) { this.lift('open'); this.say('The doors stay open: the quota is not aboard.'); } else this.lift('up', RIDE.up);
   }
 
   // What to keep for next time.
-  get save() { const { money, up, day, kits, guns } = this.view; return { money, up, day, kits, guns, load: this.load }; }
+  get save() { const { money, up, day, kits, guns } = this.view; return { money, up, day, kits, guns, load: this.load, ...this.errands.save }; }
   dispose() { this.sim.dispose(); }
 }
 

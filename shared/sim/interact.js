@@ -1,6 +1,7 @@
 // What pressing E would do right now. The game rules use it to act, and the screen uses it
 // for the prompt, so the words always match what happens.
 import { CART, JOB, MATE } from '../constants/game.js';
+import { STAFF } from '../constants/errands.js';
 import { GOODS } from '../constants/goods.js';
 import { SITES } from '../levels/sites.js';
 import { slotAt } from './cart.js';
@@ -38,7 +39,7 @@ export function haul(view, level) {
   return { aboard, all };
 }
 
-const STATIONS = { board: 'Look at the contracts', shop: 'Shop', locker: 'Open your locker' };
+const STATIONS = { board: 'Look at the contracts', shop: 'Shop', locker: 'Open your locker', ...Object.fromEntries(Object.entries(STAFF).map(([id, s]) => [id, `Talk to ${s.name}`])) };
 
 // view: the job as everyone sees it. monsters: the live list. mates: the others,
 // [{ id, name, x, y, z, free }]. Returns { id, key, label, able } or null.
@@ -81,12 +82,17 @@ export function findTarget(sim, view, monsters, id, mates = []) {
   }, 2));
 
   if (site) offerGear(sim, view, id, p, held, offer);
+  if (site?.secret === 'shut') { // the locked room: its card reader, or the door itself. From inside it simply opens
+    const { reader, inner, door, face } = level.secret, out = [door[0] - face[0] * 0.12, 1.2, door[2] - face[1] * 0.12], within = (p.pos.x - door[0]) * face[0] + (p.pos.z - door[2]) * face[1] > 0;
+    for (const at of within ? [inner] : [reader, out]) offer(at, 0.3, () => (within ? { id: 'secret:in', label: 'Open the door', able: true } : { id: 'secret:out', label: view.passes ? `Use a hall pass (${view.passes} left)` : 'Locked. It takes a hall pass: ask Miss Hatch', able: view.passes > 0 }));
+  }
 
   if (level.lift && site) offer(level.lift.lever, 0.3, () => {
     const { aboard } = haul(view, level), ok = aboard >= site.quota;
     if (site.lift.phase !== 'open') return { id: 'leave', label: 'Going up. Get in!', able: false };
     return { id: 'leave', able: ok, label: ok ? `Go up with ${money(aboard)}` : `Quota not aboard yet: ${money(aboard)} of ${money(site.quota)}` };
   });
+  if (!held) (level.chairs || []).forEach((c, k) => { const taken = mates.some((m) => Math.hypot(m.x - c.pos[0], m.z - c.pos[2]) < 0.35); offer([c.pos[0], c.seat, c.pos[2]], 0.5, () => ({ id: `sit:${k}`, label: taken ? 'Somebody is sitting there' : 'Sit down', able: !taken }), 2.1); });
   for (const spot of level.spots || []) offer(spot.pos, 0.5, () => {
     const [what, arg] = spot.id.split(':');
     if (what === 'open') return { id: spot.id, label: STATIONS[arg], able: true };

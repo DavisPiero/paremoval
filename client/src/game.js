@@ -213,7 +213,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     if (moved) return;
     cur = session.sim.playerState(me);
     if (!!cur.emote !== selfie.on) { if (cur.emote) selfie.start(session.sim, cur, input); else selfie.stop(input); }
-    if ((cur.pushing && !prev.pushing || cur.ride?.kind !== prev.ride?.kind && (cur.ride || prev.ride?.kind === 'boat')) && !session.code) { // step up to the handle instead of appearing at it
+    if ((cur.pushing && !prev.pushing || cur.ride?.kind !== prev.ride?.kind && (cur.ride || ['boat', 'seat'].includes(prev.ride?.kind))) && !session.code) { // step up to the handle instead of appearing at it
       for (const k of ['x', 'y', 'z']) session.shift[k] += prev[k] - cur[k];
       prev = cur;
     }
