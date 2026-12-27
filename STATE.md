@@ -1,13 +1,13 @@
 # PAREMOVAL: state
 
-_Updated 2026-12-27 (every place does something of its own; version 0.13.0, merged at David's request)._
+_Updated 2026-12-27 (every monster rebuilt; version 0.14.0, merged and pushed at David's request)._
 
 ## Where we are
 Live at https://davispiero.github.io/paremoval/ (published from main). **The live site has no multiplayer until the server is online.**
-New in 0.13.0: a key room and a rule of its own for all twelve places (table in SPEC.md), rooms behind low hatches, second floors at the building site and
+New in 0.14.0: all 14 monsters remodelled, rigged and animated in Blender, each with its own skeleton and walk; the Lodger is now **El Sibone**, whose whistle lies about distance.
+Before that, 0.13.0: a key room and a rule of its own for all twelve places (table in SPEC.md), rooms behind low hatches, second floors at the building site and
 the fair, special files in the cabinet, traps that hold but don't stun, guns that sound and kick like guns, artifacts that swing big.
-Before that: four far places and being toyed with (0.12.0), arcade, theatre, museum and ten monsters (0.11.0), guns and artifacts (0.10.0).
-**A second session is reworking the monsters** in `Paremoval-monsters` (branch `monster-overhaul`, not merged). It must take in main before it merges.
+Earlier: four far places and being toyed with (0.12.0), arcade, theatre, museum and ten monsters (0.11.0), guns and artifacts (0.10.0).
 
 ## Next
 1. David listens and plays: **nobody has heard the new sounds yet**, they were only measured.
@@ -19,6 +19,7 @@ Before that: four far places and being toyed with (0.12.0), arcade, theatre, mus
 7. Van ride with something to do.
 
 ## Open with David
+0. The new monsters: which face or walk is not right yet? Can you use El Sibone's whistle, or is it only confusing?
 1. Which of the four rules I made up stay: spirit board, breaker, transmitter, bell? And do the guns hit hard enough?
 2. Is it scary now that they toy with you? Too many tricks, or too few? Which sounds should go, and is the siren too loud or not loud enough?
 3. Is the ink right at 100%, or should the normal be lighter? (Settings, Graphics, Ink strength.)
@@ -28,6 +29,8 @@ Before that: four far places and being toyed with (0.12.0), arcade, theatre, mus
 7. Do the two rules I made up work: looking at the Dweller brings it, and the Wendigo smells blood?
 
 ## Guesses (until David confirms)
+- 0.14.0: El Sibone's seven notes every 6 to 11 s, turning from loud to faint at about 14 m, soft footsteps, the faces on his sack; his whistle tells the truth about direction.
+  The Matron's mouth clamp and needle fingers, the Sister's neck that grows, the cap cross that is no longer bright red. A monster stuck in a trap uses its caged movement.
 - 0.13.0 (numbers in `shared/constants/places.js`): a drip holds 110 health; beetle bones are $130 to $230; something is in the vent 28% of the time and does 26;
   a snowball slows a monster 1.6 s; the wheel goes round in 26 s; a cinder pays 60%; the breaker rests 75 s; Charon's lines. Swimming in the Styx hurts.
   Monsters stay off the second floor and out of hatches. What each key room looks like, and the tip for each place.
@@ -55,7 +58,7 @@ Before that: four far places and being toyed with (0.12.0), arcade, theatre, mus
 - Nobody new has played it. Gun balance is worked out on paper and by bots, not felt. Monster difficulty is tested by bots only.
 - Speed is measured on an M1 Max only, never on a weak computer.
 - Rebuilding a place still leaves about one small picture in memory. The new structure is drawn, not solid: rooms still have the same shapes underneath.
-- The whole game is a 36 MB download now, behind the loading screen.
+- The whole game is a 40 MB download now, behind the loading screen.
 - A single late frame still happens now and then; other programs on the computer make the measurements jump.
 - Multiplayer is tested on one computer, not over the internet. Setting traps and using artifacts other than the staff online have no check of their own.
 
