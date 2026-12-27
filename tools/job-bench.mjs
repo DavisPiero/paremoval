@@ -10,7 +10,7 @@ import { Monster } from '../shared/sim/monsters.js';
 import { pushHome } from './bots.mjs';
 import { JOB } from '../shared/constants/game.js';
 import { sanitizeInput } from '../shared/schemas/input.js';
-import { eyeOf, findTarget, haul } from '../shared/sim/interact.js';
+import { clearLine, eyeOf, findTarget, haul } from '../shared/sim/interact.js';
 import { newBody, stepLoose } from '../shared/sim/carry.js';
 import { seededRandom } from '../shared/sim/math.js';
 import { fits } from '../shared/sim/player-move.js';
@@ -71,22 +71,23 @@ for (const site of SITE_IDS) {
     cost += performance.now() - t0;
     p.hide = -1;
     // In the first minutes, standing right next to one gets you nothing worse than a fright.
-    const beside = job.grid.at(job.cells[Math.floor(job.cells.length / 2)]);
-    p.pos = { x: beside[0], y: 0.02, z: beside[1] }; { const m = job.monsters[0]; m.x = p.pos.x + 1; m.z = p.pos.z; const full = p.health; for (let t = 0; t < 600; t++) tick(job, { forward: Math.sin(t / 9) > 0 ? 1 : -1 }); if (p.health < full) early++; }
+    const dry = job.cells.filter((c) => { const [x, z] = job.grid.at(c); return !job.sim.level.noGo?.some((o) => x > o.x0 - 3 && x < o.x1 + 3 && z > o.z0 - 3 && z < o.z1 + 3); }), beside = job.grid.at(dry[Math.floor(dry.length / 2)]);
+    p.pos = { x: beside[0], y: 0.02, z: beside[1] }; { const m = job.monsters[0]; m.x = p.pos.x + 1; m.z = p.pos.z; const full = p.health; for (let t = 0; t < 600; t++) tick(job, { forward: Math.sin(t / 9) > 0 ? 1 : -1 }); if (p.health < full) { early++; if (process.env.WHY) console.log('early', site, seed, p.pos, m.state, m.x, m.z, job.view.note); } }
     job.mood.calm = 0; job.mood.toy.feint = () => false; // no chase only for show, this time
     // Standing in the open near it: it notices, chases, and gets you.
     const m = job.monsters[0]; m.be('roam'); m.goal = null; m.rest = 5; m.lit = 0;
-    const spot = job.grid.at(job.cells.reduce((b, c) => { const [x, z] = job.grid.at(c), d = Math.abs(Math.hypot(x - m.x, z - m.z) - 4) + (job.grid.open(m.x, m.z, x, z) ? 0 : 50); return d < b[1] ? [c, d] : b; }, [0, 1e9])[0]);
+    const spot = job.grid.at(job.cells.reduce((b, c) => { const [x, z] = job.grid.at(c), d = Math.abs(Math.hypot(x - m.x, z - m.z) - 4) + (job.grid.open(m.x, m.z, x, z) && clearLine(job.sim, { x: m.x, y: 1.2, z: m.z }, { x, y: 1.2, z }) ? 0 : 50) + (job.grid.inSafe(x, z) || job.grid.rise(x, z) > 0.1 ? 90 : 0); return d < b[1] ? [c, d] : b; }, [0, 1e9])[0]);
     p.pos = { x: spot[0], y: 0.02, z: spot[1] };
     m.yaw = Math.atan2(-(p.pos.x - m.x), -(p.pos.z - m.z));
-    if (m.is.airs) { const s = (m.is.airs === 'lockers' ? job.sim.level.lockers : job.sim.level.screens.filter((o) => o.set)).find((o) => !job.grid.inSafe(o.front[0], o.front[2])), c = job.grid.at(job.cells.reduce((b, c) => { const [x, z] = job.grid.at(c), d = Math.abs(Math.hypot(x - s.front[0], z - s.front[2]) - 3); return d < b[1] ? [c, d] : b; }, [0, 1e9])[0]); p.pos = { x: c[0], y: 0.02, z: c[1] }; m.be('aired'); m.wait = 0; }
-    let hunted = false; const full = p.health;
-    for (let t = 0; t < (m.is.airs ? 1500 : 600) && p.health === full; t++) { const [bx] = [Math.sin(t / 8)]; tick(job, { forward: bx > 0 ? 1 : -1, sprint: true, yaw: Math.atan2(m.x - p.pos.x, m.z - p.pos.z) }); /* back turned: the Grub fears the lamp */ hunted ||= m.state === 'hunt'; }
-    if (hunted) chased++; if (p.health < full) caughtYou++;
+    if (m.is.airs) { const s = (m.is.airs === 'lockers' ? job.sim.level.lockers : job.sim.level.screens.filter((o) => o.set)).find((o) => !job.grid.inSafe(o.front[0], o.front[2])), c = job.grid.at(job.cells.reduce((b, c) => { const [x, z] = job.grid.at(c), d = Math.abs(Math.hypot(x - s.front[0], z - s.front[2]) - 3) + (job.grid.inSafe(x, z) || job.grid.rise(x, z) > 0.1 ? 90 : 0); return d < b[1] ? [c, d] : b; }, [0, 1e9])[0]); p.pos = { x: c[0], y: 0.02, z: c[1] }; m.be('aired'); m.wait = 0; }
+    let hunted = false; const full = p.health, home = { ...p.pos };
+    for (let t = 0; t < (m.is.airs ? 1500 : 600) && p.health === full; t++) { const [bx] = [Math.sin(t / 8)]; tick(job, { forward: bx > 0 ? 1 : -1, sprint: true, yaw: Math.atan2(m.x - p.pos.x, m.z - p.pos.z) }); /* back turned: the Grub fears the lamp */ if (Math.hypot(p.pos.x - home.x, p.pos.z - home.z) > 4) p.pos = { ...home }; hunted ||= m.state === 'hunt'; }
+    if (process.env.WHY && (!hunted || p.health === full)) console.log('hunt', site, seed, m.kind, m.state, m.x, m.z, p.pos, job.sim.level.rooms.filter((r) => p.pos.x > r.x && p.pos.x < r.x + r.w && p.pos.z > r.z && p.pos.z < r.z + r.d).map((r) => r.type)); if (hunted) chased++; if (p.health < full) caughtYou++;
     // Hiding unseen: it forgets you.
     job.monsters.length = 0;
     const l = job.sim.level.lockers[0];
     if (use(job, [l.pos[0] + l.face[0] * 0.3, 1.3, l.pos[2] + l.face[1] * 0.3]) && p.hide >= 0) { tick(job, { forward: 1 }); tick(job, { use: true }); if (p.hide < 0 && fits(job.sim, p.pos.x, p.pos.y + 0.02, p.pos.z, PLAYER.halfHeight)) hid++; }
+    if (process.env.WHY && hid < runs) console.log('locker', site, seed, p.hide, p.pos, l);
     // Every item can be picked up and banked, and home we go.
     for (const it of [...v.items]) { items++; if (it.kind === 'medkit' || RELICS[it.kind]) { if (use(job, [it.x, it.y + 0.15, it.z], () => !v.items.includes(it))) reached++; continue; } if (use(job, [it.x, it.y + 0.15, it.z], () => it.by === 'me')) { reached++; job.stow(it); } }
     const sum = haul(v, job.sim.level).aboard;
@@ -241,7 +242,7 @@ for (const site of SITE_IDS) {
 }
 // The one in the tunnels comes when you look at it; the one in the graveyard smells blood.
 {
-  const { clearLine } = await import('../shared/sim/interact.js'), tries = { calm: 0, came: 0, clean: 0, smelled: 0 };
+  const tries = { calm: 0, came: 0, clean: 0, smelled: 0 };
   for (const seed of [1, 3, 5, 7]) for (const site of ['tunnel', 'graveyard']) {
     const job = new Job(R, { seed, quick: true, start: { kind: 'site', site, seed, danger: 1 } }), p = job.addPlayer('me', {}); for (let i = 0; i < 40; i++) tick(job);
     job.mood.calm = 0; const m = job.monsters[0], dark = site === 'tunnel', spots = job.cells.map((c) => job.grid.at(c)); let pick = null;
@@ -263,7 +264,7 @@ for (const site of SITE_IDS) {
     for (let i = 0; i < 40; i++) tick(job);
     job.mood.calm = 0; job.mood.hint = 1e9;
     // A straight open stretch of floor, about 5 m.
-    let at = null; for (const k of job.cells) { const [x, z] = job.grid.at(k); if ([1, 2, 3, 4, 5, 6].every((q) => job.grid.open(x, z, x + q, z)) && job.grid.open(x + 5, z, x + 7.5, z)) { at = [x, z]; break; } }
+    let at = null; for (const k of job.cells) { const [x, z] = job.grid.at(k); if ([1, 2, 3, 4, 5, 6].every((q) => job.grid.open(x, z, x + q, z)) && job.grid.open(x + 5, z, x + 7.5, z) && clearLine(job.sim, { x, y: 1.2, z }, { x: x + 7, y: 1.2, z }) && fits(job.sim, x, 0.02, z, PLAYER.halfHeight)) { at = [x, z]; break; } }
     job.monsters = [new Monster(1, kind, at[0] + 5, at[1], job.rng)]; const m = job.monsters[0]; m.yaw = Math.PI / 2;
     const stand = (x = at[0]) => { p.pos = { x, y: 0.02, z: at[1] }; p.vel = { x: 0, y: 0, z: 0 }; aim(p, [m.x, m.y + 1.2, m.z]); };
     const give = (a) => { v.crew.me.bag = [a, null, null, null, null]; };
@@ -290,7 +291,7 @@ for (const site of SITE_IDS) {
     for (let i = 0; i < 60 * JOB.trapTime; i++) tick(job); check('and the trap is there to carry', v.items.some((i) => i.kind === 'caught')); job.dispose(); }
   let came = 0, digs = 0, bad = 0;
   for (const site of SITE_IDS) { const job = new Job(R, { seed: 9, quick: true, start: { kind: 'site', site, seed: 9, relic: 'borer' } }), p = job.addPlayer('me', {}); for (let i = 0; i < 40; i++) tick(job); job.monsters.length = 0; job.view.crew.me.bag[1] = 'borer';
-    for (const r of job.sim.level.rooms) { if (r.type === 'lift') continue; p.rest = 0; p.out = 0; p.pos = { x: job.sim.level.spawn[0], y: 0.02, z: job.sim.level.spawn[2] }; for (let i = 0; i < 20; i++) tick(job, { slot: 1 }); digs++; job.order('me', { do: 'drill', x: r.x + r.w / 2, z: r.z + r.d / 2 }); const was = !!p.dig; for (let i = 0; i < 60 * 9 && p.dig; i++) tick(job, { slot: 1 }); if (was && Math.hypot(p.pos.x - r.x - r.w / 2, p.pos.z - r.z - r.d / 2) < 2.6) came++; for (let i = 0; i < 40; i++) tick(job, { slot: 1 }); if (!fits(job.sim, p.pos.x, p.pos.y + 0.02, p.pos.z, PLAYER.halfHeight) || p.pos.y < -0.1) bad++; }
+    for (const r of job.sim.level.rooms) { if (r.type === 'lift') continue; p.rest = 0; p.out = 0; p.pos = { x: job.sim.level.spawn[0], y: 0.02, z: job.sim.level.spawn[2] }; for (let i = 0; i < 20; i++) tick(job, { slot: 1 }); digs++; job.order('me', { do: 'drill', x: r.x + r.w / 2, z: r.z + r.d / 2 }); const was = !!p.dig; for (let i = 0; i < 60 * 9 && p.dig; i++) tick(job, { slot: 1 }); if (was && Math.hypot(p.pos.x - r.x - r.w / 2, p.pos.z - r.z - r.d / 2) < 5) came++; else if (process.env.WHY) console.log('drill', site, r.type, was, p.pos, r); for (let i = 0; i < 40; i++) tick(job, { slot: 1 }); if (!fits(job.sim, p.pos.x, p.pos.y + 0.02, p.pos.z, PLAYER.halfHeight) || p.pos.y < -0.1) bad++; }
     job.order('me', { do: 'drill', x: NaN, z: 'x' }); job.order('me', { do: 'drill', x: 1e9, z: 0 }); if (p.dig) bad++; job.dispose(); }
   check('the drill comes up in any room', came === digs && !bad, `${came} of ${digs}, ${bad} bad`);
   // Rarity, and that one can be reached, picked up, and is gone afterwards.

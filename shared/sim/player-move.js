@@ -4,7 +4,9 @@
 // is plain data: no physics objects inside, and copying one copies everything.
 import { PLAYER, THROW, TICK_DT } from '../constants/game.js';
 import { stepPush } from './cart.js';
+import { SLED } from '../constants/places.js';
 import { pushLeaves } from './doors.js';
+import { stepRide } from './rides.js';
 
 const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 };
 const NEVER = 99;
@@ -38,6 +40,8 @@ export function createPlayer(spawn, yaw = 0) {
     dragging: 1,           // share of your speed the minigun leaves you
     masked: 0,             // s the mask stays on
     dig: null,             // under the floor with the drill: { x, z, tx, tz, time, long }
+    ride: null,            // on the wheel or the ferry (rides.js)
+    sled: 0,               // which sled you carry, plus one
     hitTick: -NEVER * 60,  // when something last hurt you, for the face on your helmet
     yaw, pitch: 0,
     landedSpeed: 0,        // downward speed at the last landing (for camera dip, animation)
@@ -192,10 +196,10 @@ function slipRound(sim, p) {
 const D = Math.SQRT1_2, SLIP = [[1, 0], [-1, 0], [0, 1], [0, -1], [D, D], [D, -D], [-D, D], [-D, -D]];
 
 function startSlide(p, speed) {
-  let boost = p.sinceSlide > PLAYER.slideBoostWait ? PLAYER.slideBoost : 0;
+  let boost = p.sinceSlide > PLAYER.slideBoostWait ? (p.sled ? SLED.push : PLAYER.slideBoost) : 0;
   // Dropping into a slide turns the fall into speed.
   if (p.sinceLanded < 0.1) boost += Math.min(PLAYER.slideLandMax, Math.max(0, p.landedSpeed - PLAYER.jumpSpeed) * PLAYER.slideLandGain);
-  const k = Math.max(speed, Math.min(PLAYER.maxSpeed, speed + boost)) / speed;
+  const k = Math.max(speed, Math.min(p.sled ? SLED.most : PLAYER.maxSpeed, speed + boost)) / speed;
   p.mode = 'slide';
   p.slideTime = 0;
   p.vel.x *= k;
@@ -211,12 +215,12 @@ function stepSlide(sim, p, wishX, wishZ) {
   }
   const speed = Math.hypot(p.vel.x, p.vel.z);
   if (speed < 1e-3) return;
-  const dx = p.vel.x / speed, dz = p.vel.z / speed;
+  const dx = p.vel.x / speed, dz = p.vel.z / speed, steer = p.sled ? SLED.steer : PLAYER.slideSteer;
   // Steering bends the slide but never pushes it along.
   const forward = wishX * dx + wishZ * dz;
-  const nx = p.vel.x + (wishX - forward * dx) * PLAYER.slideSteer * dt;
-  const nz = p.vel.z + (wishZ - forward * dz) * PLAYER.slideSteer * dt;
-  const after = Math.min(PLAYER.maxSpeed, Math.max(0, speed - PLAYER.slideFriction * dt));
+  const nx = p.vel.x + (wishX - forward * dx) * steer * dt;
+  const nz = p.vel.z + (wishZ - forward * dz) * steer * dt;
+  const after = Math.min(p.sled ? SLED.most : PLAYER.maxSpeed, Math.max(0, speed - (p.sled ? SLED.friction : PLAYER.slideFriction) * dt));
   const len = Math.hypot(nx, nz) || 1;
   p.vel.x = (nx / len) * after;
   p.vel.z = (nz / len) * after;
@@ -228,7 +232,9 @@ function stepDig(p) {
   p.vel.x = p.vel.y = p.vel.z = 0; p.mode = 'walk'; p.climb = null; p.crouched = false; p.grounded = true;
   p.pos.x = d.x + (d.tx - d.x) * k; p.pos.z = d.z + (d.tz - d.z) * k; p.pos.y = 0;
   if (k < 1) return;
-  p.dig = null; p.vel.y = 5.2; p.grounded = false; p.sinceGrounded = p.sinceJumpPress = NEVER;
+  p.dig = null;
+  if (d.vent) { p.yaw = Math.atan2(-d.face[0], -d.face[1]); return; } // out on hands and knees
+  p.vel.y = 5.2; p.grounded = false; p.sinceGrounded = p.sinceJumpPress = NEVER;
 }
 
 export function stepPlayer(sim, p, input) {
@@ -245,6 +251,7 @@ export function stepPlayer(sim, p, input) {
   // Hanging in a friend's beam: they move you (job.js). You can look and shoot.
   if (p.carriedBy) { p.vel.x = p.vel.y = p.vel.z = 0; p.mode = 'walk'; p.climb = null; p.crouched = false; p.grounded = false; p.sinceGrounded = p.sinceJumpPress = NEVER; return; }
   if (p.dig) { stepDig(p); return; }
+  if (p.ride) { stepRide(sim, p, input); return; }
   // In a locker or on the floor you can only look.
   if (p.hide >= 0 || p.out > 0) { p.vel.x = p.vel.y = p.vel.z = 0; p.mode = 'walk'; p.climb = null; p.grounded = true; return; }
   if (p.push) { stepPush(sim, p, input); return; }
@@ -264,7 +271,7 @@ export function stepPlayer(sim, p, input) {
   const tapped = p.mode === 'slide' && p.slideTime < PLAYER.slideMinTime;
   if (input.crouch) {
     p.crouched = true;
-    if (p.mode === 'walk' && p.grounded && hSpeed >= PLAYER.slideMinStart) {
+    if (p.mode === 'walk' && p.grounded && hSpeed >= (p.sled ? SLED.start : PLAYER.slideMinStart)) {
       startSlide(p, hSpeed);
       hSpeed = Math.hypot(p.vel.x, p.vel.z);
     }

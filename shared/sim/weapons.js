@@ -103,7 +103,7 @@ export class Arsenal {
       const far = sim.ray(eye, g, arm.reach); if (far < arm.reach - 0.01) hit = [eye.x + g.x * far, eye.y + g.y * far, eye.z + g.z * far];
     }
     if (!hit) return;
-    this.tell('thump', kind, ...hit);
+    this.tell('thump', kind, ...hit); job.places.struck(...hit);
     if (arm.wave) this.wave(id, arm, ...hit);
   }
   // The blast of the hammer rolls out over the floor.
@@ -119,7 +119,7 @@ export class Arsenal {
 
   // Friends are never hurt, only moved.
   fling(f, x, y, z) {
-    if (f.hide >= 0 || f.out > 0 || f.carriedBy || f.dig || f.push) return;
+    if (f.hide >= 0 || f.out > 0 || f.carriedBy || f.dig || f.push || f.ride) return;
     f.vel.x += x; f.vel.z += z; f.vel.y = Math.max(f.vel.y, y); f.mode = 'walk'; f.climb = null; f.grounded = false; f.sinceGrounded = 99;
   }
   hurt(m, much, id, sx = 0, sz = 0) {
@@ -180,7 +180,7 @@ export class Arsenal {
       b.gone += to;
       const stopped = who || mate || wall || to < far - 1e-6 || b.gone >= arm.far - 1e-6;
       if (!stopped) continue;
-      b.done = true;
+      b.done = true; if (!who && !mate) job.places.struck(x, y, z);
       if (GUNS[b.kind]) {
         if (who) { this.hurt(who, arm.hurt, b.by, dir.x * arm.shove, dir.z * arm.shove); this.tell('hit', b.kind, x, y, z); }
         if (mate) { this.fling(mate, dir.x * arm.shove, arm.shove > 0.5 ? 1.2 : 0, dir.z * arm.shove); this.tell('hit', b.kind, x, y, z); }
@@ -212,9 +212,9 @@ export function watched(m, sim) {
 export function surfaceAt(sim, x, z) {
   const { rooms } = sim.level;
   if (!rooms || !Number.isFinite(x + z)) return null;
-  for (let r = 0; r <= 2.4; r += 0.3) for (let a = 0, n = r ? 12 : 1; a < n; a++) {
+  for (let r = 0; r <= 4.8; r += 0.3) for (let a = 0, n = r ? 12 : 1; a < n; a++) {
     const px = x + Math.cos((a / n) * 6.283) * r, pz = z + Math.sin((a / n) * 6.283) * r, room = rooms.find((o) => px > o.x + 0.4 && px < o.x + o.w - 0.4 && pz > o.z + 0.4 && pz < o.z + o.d - 0.4);
-    if (room && (room.type !== 'lift' || !sim.gate?.shut) && fits(sim, px, 0.02, pz, PLAYER.halfHeight)) return [px, pz];
+    if (room && !sim.level.noGo?.some((r) => px > r.x0 - 0.4 && px < r.x1 + 0.4 && pz > r.z0 - 0.4 && pz < r.z1 + 0.4) && (room.type !== 'lift' || !sim.gate?.shut) && fits(sim, px, 0.02, pz, PLAYER.halfHeight)) return [px, pz];
   }
   return null;
 }

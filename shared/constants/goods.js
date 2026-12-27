@@ -18,7 +18,7 @@ export const LOOT = {
   underworld: [['contract', 'Signed soul', 1, 70, 140], ['goblet', 'Bone goblet', 1, 60, 120], ['tome', 'Book that breathes', 2, 90, 160], ['demonskull', 'Horned skull', 3, 160, 260], ['key', 'Key to downstairs', 1, 50, 110], ...COMMON],
 };
 export const GOODS = Object.fromEntries([
-  ...Object.values(LOOT).flat(), ['medkit', 'First aid kit', 1, 0, 0], ['caught', 'Full trap', 3, 0, 0], ...Object.entries(RELICS).map(([id, r]) => [id, r.name, 1, 0, 0]),
+  ...Object.values(LOOT).flat(), ['medkit', 'First aid kit', 1, 0, 0], ['caught', 'Full trap', 3, 0, 0], ['beetle', 'Giant beetle bones', 1, 0, 0], ['cinder', 'Horned cinder', 2, 0, 0], ...Object.entries(RELICS).map(([id, r]) => [id, r.name, 1, 0, 0]),
 ].map(([id, name, weight]) => [id, { id, name, weight }]));
 
 // stat: what the bar in the shop shows, at none, one, two... bought.

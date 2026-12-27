@@ -4,7 +4,7 @@ import { SUITS } from '../constants/goods.js';
 import { ARM_IDS } from '../constants/weapons.js';
 import { sanitizeInput } from '../schemas/input.js';
 
-export const PROTOCOL = 9;
+export const PROTOCOL = 10;
 export const MAX_PLAYERS = 4;
 export const SNAP_EVERY = 3;       // simulation steps between updates (3 = 20 a second)
 export const SEND_EVERY = 2;       // steps of input per message to the server
@@ -30,9 +30,9 @@ export function unpackInput(a) {
 const MODES = ['walk', 'slide', 'climb'];
 const r3 = (v) => Math.round(v * 1000) / 1000;
 export function packPlayer(id, s) {
-  const bits = MODES.indexOf(s.mode) | (s.crouched ? 4 : 0) | (s.grounded ? 8 : 0) | (s.hurt ? 16 : 0) | (s.zapping ? 32 : 0) | (s.hide >= 0 ? 64 : 0) | (s.out > 0 ? 128 : 0) | (s.vault ? 256 : 0) | (s.pushing ? 512 : 0) | (s.weak ? 1024 : 0) | (s.carried ? 2048 : 0) | (s.carrying ? 4096 : 0) | (s.masked > 0 ? 8192 : 0) | (s.dig ? 16384 : 0) | ((ARM_IDS.indexOf(s.arm) + 1) << 15);
+  const bits = MODES.indexOf(s.mode) | (s.crouched ? 4 : 0) | (s.grounded ? 8 : 0) | (s.hurt ? 16 : 0) | (s.zapping ? 32 : 0) | (s.hide >= 0 ? 64 : 0) | (s.out > 0 ? 128 : 0) | (s.vault ? 256 : 0) | (s.pushing ? 512 : 0) | (s.weak ? 1024 : 0) | (s.carried ? 2048 : 0) | (s.carrying ? 4096 : 0) | (s.masked > 0 ? 8192 : 0) | (s.dig ? 16384 : 0) | ((ARM_IDS.indexOf(s.arm) + 1) << 15) | (s.sled ? 1 << 20 : 0) | (s.ride ? 1 << 21 : 0);
   return [id, r3(s.x), r3(s.y), r3(s.z), r3(s.vx), r3(s.vy), r3(s.vz), r3(s.yaw), r3(s.pitch), bits, r3(s.climb), s.landings, r3(s.landedSpeed)];
 }
 export function unpackPlayer([id, x, y, z, vx, vy, vz, yaw, pitch, bits, climb, landings, landedSpeed]) {
-  return { id, x, y, z, vx, vy, vz, yaw, pitch, mode: MODES[bits & 3] || 'walk', crouched: !!(bits & 4), grounded: !!(bits & 8), hurt: !!(bits & 16), zapping: !!(bits & 32), hidden: !!(bits & 64), down: !!(bits & 128), vault: !!(bits & 256), pushing: !!(bits & 512), weak: !!(bits & 1024), carried: !!(bits & 2048), carrying: !!(bits & 4096), masked: !!(bits & 8192), dig: !!(bits & 16384), arm: ARM_IDS[((bits >> 15) & 31) - 1] || null, climb, landings, landedSpeed };
+  return { id, x, y, z, vx, vy, vz, yaw, pitch, mode: MODES[bits & 3] || 'walk', crouched: !!(bits & 4), grounded: !!(bits & 8), hurt: !!(bits & 16), zapping: !!(bits & 32), hidden: !!(bits & 64), down: !!(bits & 128), vault: !!(bits & 256), pushing: !!(bits & 512), weak: !!(bits & 1024), carried: !!(bits & 2048), carrying: !!(bits & 4096), masked: !!(bits & 8192), dig: !!(bits & 16384), arm: ARM_IDS[((bits >> 15) & 31) - 1] || null, climb, sled: !!(bits & (1 << 20)), riding: !!(bits & (1 << 21)), landings, landedSpeed };
 }

@@ -38,14 +38,44 @@ export class WalkGrid {
         for (let i = Math.max(0, Math.ceil((x0 - this.x0) / G - 0.5)); i <= Math.min(this.w - 1, Math.floor((x1 - this.x0) / G - 0.5)); i++) g[j * this.w + i] = v;
     };
     for (const r of rooms) paint(r.x, r.x + r.w, r.z, r.z + r.d, 0);
+    this.hills = level.hills || [];
+    for (const h of this.hills) { // up the slope, never over the sides
+      const long = Math.abs(h.top[0] - h.foot[0]) > Math.abs(h.top[1] - h.foot[1]), w = 0.36, up = long ? h.top[0] > h.foot[0] : h.top[1] > h.foot[1];
+      if (long) { paint(h.x0, h.x1, h.z0 - w, h.z0 + w, 1); paint(h.x0, h.x1, h.z1 - w, h.z1 + w, 1); paint(up ? h.x1 - w : h.x0 - w, up ? h.x1 + w : h.x0 + w, h.z0, h.z1, 1); }
+      else { paint(h.x0 - w, h.x0 + w, h.z0, h.z1, 1); paint(h.x1 - w, h.x1 + w, h.z0, h.z1, 1); paint(h.x0, h.x1, up ? h.z1 - w : h.z0 - w, up ? h.z1 + w : h.z0 + w, 1); }
+    }
+    for (const r of level.noGo || []) paint(r.x0 - 0.36, r.x1 + 0.36, r.z0 - 0.36, r.z1 + 0.36, 1);
     for (const b of level.boxes) {
       const lo = b.pos[1] - b.size[1] / 2, hi = b.pos[1] + b.size[1] / 2;
-      if (hi < 0.35 || lo > 1.7) continue;
+      if (hi < 0.35 || lo > 1.7 || this.hills.some((h) => b.pos[0] > h.x0 && b.pos[0] < h.x1 && b.pos[2] > h.z0 && b.pos[2] < h.z1)) continue;
       paint(b.pos[0] - b.size[0] / 2 - 0.36, b.pos[0] + b.size[0] / 2 + 0.36, b.pos[2] - b.size[2] / 2 - 0.36, b.pos[2] + b.size[2] / 2 + 0.36, 1);
     }
     // The entrance and the elevator. Nothing follows you in.
     this.safe = rooms.filter((r) => r.type === 'entrance' || r.type === 'lift');
     for (const e of this.safe) paint(e.x, e.x + e.w, e.z, e.z + e.d, 1);
+    this.keepLargest();
+    // Rooms you can only crawl into: it waits outside the nearest hole.
+    this.dens = rooms.filter((r) => r.den).map((r) => ({ r, out: level.doors.filter((d) => d.a === r.id || d.b === r.id).map((d) => { const s = d.axis === 'x' ? Math.sign(d.pos[0] - r.x - r.w / 2) : Math.sign(d.pos[2] - r.z - r.d / 2); return d.axis === 'x' ? [d.pos[0] + s * 0.9, d.pos[2]] : [d.pos[0], d.pos[2] + s * 0.9]; }) }));
+  }
+  // Only floor they can really get to counts, so nobody plans a way into a pocket or a den.
+  keepLargest() {
+    const mark = new Int32Array(this.g.length); let best = 0, most = 0, n = 0;
+    for (let c = 0; c < this.g.length; c++) {
+      if (this.g[c] || mark[c]) continue;
+      const stack = [c]; mark[c] = ++n; let size = 0;
+      while (stack.length) { const k = stack.pop(), i = k % this.w; size++; for (const [o, ok] of [[k - 1, i > 0], [k + 1, i < this.w - 1], [k - this.w, true], [k + this.w, true]]) if (ok && o >= 0 && o < this.g.length && !this.g[o] && !mark[o]) { mark[o] = n; stack.push(o); } }
+      if (size > most) { most = size; best = n; }
+    }
+    for (let c = 0; c < this.g.length; c++) if (!this.g[c] && mark[c] !== best) this.g[c] = 1;
+  }
+  outside(goal) {
+    const d = this.dens.find(({ r }) => goal[0] > r.x && goal[0] < r.x + r.w && goal[1] > r.z && goal[1] < r.z + r.d); if (!d) return goal;
+    return d.out.reduce((a, b) => (Math.hypot(a[0] - goal[0], a[1] - goal[1]) < Math.hypot(b[0] - goal[0], b[1] - goal[1]) ? a : b));
+  }
+  // How high the ground is: only hills are not flat.
+  rise(x, z) {
+    for (const h of this.hills) if (x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1) { const dx = h.top[0] - h.foot[0], dz = h.top[1] - h.foot[1]; return Math.max(0, Math.min(1, ((x - h.foot[0]) * dx + (z - h.foot[1]) * dz) / (dx * dx + dz * dz))) * h.rise; }
+    return 0;
   }
   inSafe(x, z) { return this.safe.some((e) => x > e.x && x < e.x + e.w && z > e.z && z < e.z + e.d); }
   cell(x, z) { return Math.min(this.d - 1, Math.max(0, Math.floor((z - this.z0) / G))) * this.w + Math.min(this.w - 1, Math.max(0, Math.floor((x - this.x0) / G))); }
@@ -104,7 +134,7 @@ export function noiseOf(p) {
   let n = p.noise || 0;
   if (p.sinceLanded < 0.1 && p.landedSpeed > 5) n = Math.max(n, 5 + p.landedSpeed * 0.5);
   if (p.push && speed > 1) n = Math.max(n, 7); // a wheel squeaks
-  if (p.mode === 'slide') n = Math.max(n, 11); else if (!p.crouched && p.grounded && speed > 1) n = Math.max(n, speed > 5 ? 11 : 4.5);
+  if (p.mode === 'slide') n = Math.max(n, p.sled ? 14 : 11); else if (!p.crouched && p.grounded && speed > 1) n = Math.max(n, speed > 5 ? 11 : 4.5);
   return n;
 }
 
@@ -491,6 +521,7 @@ export function stepMonster(m, job) {
   if (!goal || m.speed < 0.02) return;
 
   // Where to put the next foot.
+  goal = grid.outside(goal);
   let tx = goal[0], tz = goal[1];
   if (thinking || !m.field) m.field = grid.field(grid.near(goal[0], goal[1]), m.field || undefined);
   let c = grid.near(m.x, m.z);

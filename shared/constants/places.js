@@ -1,0 +1,13 @@
+// Numbers for what is special about each place. The rules are in shared/sim/places.js.
+export const DRIP = { holds: 110, rate: 14, reach: 2 };          // health in a bag; per second; m the tube is long
+export const BUGS = { loud: 30, worth: [130, 230] };             // m the breaking glass is heard; dollars, before danger
+export const VENT = { speed: 9, least: 1.4, chance: 0.28, warn: 1.1, hit: 26 }; // m/s; s; that something is in there; s to turn back
+export const SLED = { friction: 0.7, most: 15, start: 3, push: 3.2, steer: 5, loud: 14 };
+export const SNOWBALL = { speed: 17, fall: 13, slows: 1.6, shove: 1.1, every: 0.45 };
+export const LAVA = { left: 0.6 };                               // share of a monster's price that can be fished out
+export const FERRY = { speed: 7, push: 3.2, long: 4.2, deck: -0.34, seats: [[0.1, 0], [0.85, 0.28], [0.85, -0.28], [-0.55, 0]], hold: 1.35, keeps: 8, waits: 2.6, floats: 7, drift: 0.55 };
+export const WATER = { hurts: 5, every: 0.7 };                   // hands
+export const BREAKER = { on: 11, rests: 75 };                    // s every lamp blazes and they all run; s it needs after
+export const DESK = { off: 45, rests: 90 };                      // s the broadcast stays down
+export const BOARD = { rests: 40, off: 12 };                     // m: how wrong what it tells the other side is
+export const BELL = { rests: 25 };

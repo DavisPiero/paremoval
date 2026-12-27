@@ -6,6 +6,7 @@ import { SITES } from '../levels/sites.js';
 import { slotAt } from './cart.js';
 import { rayLeaves } from './doors.js';
 import { eyeOf, gazeOf } from './math.js';
+import { offerGear, offerRide } from './places.js';
 
 export { eyeOf, gazeOf };
 
@@ -50,6 +51,7 @@ export function findTarget(sim, view, monsters, id, mates = []) {
   // A stunned monster close by comes before anything else: there isn't long.
   const down = monsters.find((m) => m.state === 'dazed' && Math.hypot(m.x - p.pos.x, m.z - p.pos.z) < JOB.trapReach);
   if (down && view.crew[id]?.traps) return { id: `trap:${down.id}`, label: 'Trap it!', able: true };
+  { const on = offerRide(sim, p, heldBy(view, id)); if (p.dig || on?.id === 'boatload') return on; }
   if (p.push) return { id: 'leavecart', label: 'Let go of the cart', able: true };
   const eye = eyeOf(p), dir = gazeOf(p), held = heldBy(view, id) || p.carries;
   let best = null, bestScore = 0.8;
@@ -78,6 +80,8 @@ export function findTarget(sim, view, monsters, id, mates = []) {
     return { id: `hide:${k}`, label: taken ? 'Somebody is in there' : 'Hide inside', able: !taken };
   }, 2));
 
+  if (site) offerGear(sim, view, id, p, held, offer);
+
   if (level.lift && site) offer(level.lift.lever, 0.3, () => {
     const { aboard } = haul(view, level), ok = aboard >= site.quota;
     if (site.lift.phase !== 'open') return { id: 'leave', label: 'Going up. Get in!', able: false };
@@ -88,5 +92,6 @@ export function findTarget(sim, view, monsters, id, mates = []) {
     if (what === 'open') return { id: spot.id, label: STATIONS[arg], able: true };
     return { id: 'go', label: view.chosen < 0 ? 'Pick a contract on the board first' : `Drive to: ${SITES[view.contracts[view.chosen].site].name}`, able: view.chosen >= 0 };
   }, 2.7);
+  if (p.ride) return best && (best.id.startsWith('item:') || best.id.startsWith('drip')) ? best : offerRide(sim, p, null) || best;
   return best || (held ? { id: 'letgo', label: '', able: true } : down ? { id: 'notraps', label: 'No traps left. Pick one up', able: false } : null);
 }
