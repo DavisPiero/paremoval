@@ -55,7 +55,7 @@ Before that: four far places and being toyed with (0.12.0), arcade, theatre, mus
 - Nobody new has played it. Gun balance is worked out on paper and by bots, not felt. Monster difficulty is tested by bots only.
 - Speed is measured on an M1 Max only, never on a weak computer.
 - Rebuilding a place still leaves about one small picture in memory. The new structure is drawn, not solid: rooms still have the same shapes underneath.
-- The whole game is a 33 MB download now, behind the loading screen.
+- The whole game is a 36 MB download now, behind the loading screen.
 - A single late frame still happens now and then; other programs on the computer make the measurements jump.
 - Multiplayer is tested on one computer, not over the internet. Setting traps and using artifacts other than the staff online have no check of their own.
 

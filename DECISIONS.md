@@ -112,7 +112,7 @@ One line each: date, decision, reason.
 - 2026-12-26: In a scare the view goes to the monster's real face, wherever its head is, instead of a guessed height; the Sister's veil is off for it.
 - 2026-12-26: When the lamps go out in your room your suit lamp dies for a second too, because most rooms are lit by nothing else.
 - 2026-12-26: The new designs are our own: the reference pictures were for the feeling only.
-- 2026-12-27: A trap holds a monster awake and never stuns it (David). Stuck means it still hits what is near, so an alarm is a job to do and not a prize to collect.
+- 2026-12-27: A trap holds a monster awake and never stuns it (David). It cannot reach you while it is stuck, but it tears loose after 22 s, so an alarm is a job to do and not a prize to collect.
 - 2026-12-27: Special files: the arcade and the spaceship left the contract board for the cabinet beside it, with "Inspired by" on each file (David).
 - 2026-12-27: Every place has one rule of its own and one key room (David). The places David gave no rule got one from me: board, breaker, transmitter, bell. Each helps you and costs noise or attention.
 - 2026-12-27: First aid does not close monster wounds in the hospital, only a drip does: otherwise nobody would look for one.
