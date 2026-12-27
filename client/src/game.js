@@ -42,6 +42,8 @@ import { PerfPanel } from './ui/perf.js';
 import { createSecret } from './scenes/secret.js';
 import { createStations } from './ui/stations.js';
 import { EMOTES } from '../../shared/constants/emotes.js';
+import { career } from './core/career.js';
+import { SONGS, beatOf } from './core/songs.js';
 import { JOB, MATE } from '../../shared/constants/game.js';
 import { MONSTERS } from '../../shared/constants/goods.js';
 import { BREAKER } from '../../shared/constants/places.js';
@@ -75,9 +77,10 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     order: (o) => session.order(o), sfx, unlocks,
     onClose() { input.still = !!fading; input.forget(); if (!config.test) canvas.requestPointerLock()?.catch?.(() => onUnlocked()); },
   });
-  const selfie = createSelfie(), wheel = createEmotes(document.getElementById('emotes')), DANCE = 1 + EMOTES.findIndex((e) => e.id === 'dance');
+  const selfie = createSelfie(), wheel = createEmotes(document.getElementById('emotes')), songOf = (n) => { const id = EMOTES[n - 1]?.id; return SONGS[id] ? id : null; };
+  let dancing = 0, playing = null; // s since somebody began, and to which song
+  const film = config.test ? { cam: null, cast: null, lamp: true, hands: true, exposure: 1 } : null; // tools/trailer.mjs puts its own camera and actors in here
   const gaps = createGaps(document.getElementById('slats'));
-  let dancing = 0; // s since somebody began
   const map = createMap(document.getElementById('map')), under = document.getElementById('under'), duct = createDuct(document.getElementById('duct')), camsUi = { all: document.getElementById('cams'), name: document.getElementById('cams-name'), what: document.getElementById('cams-what') }, closeMap = () => { input.cursor = null; input.clicked = false; map.close(); };
   addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && (input.active || stations.kind)) say(sfx.toggle() ? 'Sound off' : 'Sound on'); });
 
@@ -154,19 +157,29 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     place = build(); prepare(); sfx.hold(place.level.site === 'underworld' ? ['charon'] : []); // he never waits for his voice
     cur = prev = session.sim.playerState(me);
     input.yaw = session.sim.level.spawnYaw || 0; input.pitch = 0;
-    feel = new CameraFeel(cur); input.limit = null; zoom = 1;
+    feel = new CameraFeel(cur); suit(settings.all); feel.fov = feel.wide; input.limit = null; zoom = 1;
     wasOut = false; wasHid = -1; glide = face = watch = null; selfie.reset(); health = cur.health; grabbed = -1; near = 0; got = null; closeMap(); before.clear(); foley.reset();
     onPlace(hud.placeName(session.view));
+  }
+  // Loot, monsters and traps in rooms out of view aren't drawn, nor do they go into your lamp's shadow.
+  // wide: how far they may stick out through a doorway (m).
+  function unseen(rooms) {
+    if (!rooms || !place.level.rooms) return;
+    const shows = ({ x, z }, wide) => { let inside = false; for (const r of place.level.rooms) if (x > r.x - wide && x < r.x + r.w + wide && z > r.z - wide && z < r.z + r.d + wide) { if (rooms.has(r.id)) return true; inside = true; } return !inside; };
+    for (const o of place.goods.shown.values()) o.mesh.visible = shows(o.mesh.position, 0.7);
+    for (const m of place.monsters.now.values()) if (m.root.visible) m.root.visible = shows(m.root.position, 2.2);
   }
   let fresh = true; // nothing of this place has been drawn yet
   session.onStage = () => { moved = true; }; // may come in the middle of a step
   arrive();
 
+  // How wide the player likes to see, and how much footsteps may move the view.
+  function suit(s) { feel.wide = s.wide; feel.sway = s.sway / 100; }
   // The settings screen. Most things change at once; some need the place built again.
   settings.watch((s) => {
     const next = presetFor(s), was = structureOf(preset);
     sfx.volume = s.volume / 100; sfx.musicVolume = s.music / 100;
-    input.sensitivity = 0.0022 * (s.mouse / 100);
+    input.sensitivity = 0.0022 * (s.mouse / 100); suit(s);
     Object.assign(preset, next);
     renderer.shadowMap.enabled = preset.shadows;
     post.configure(preset, s.mods);
@@ -299,6 +312,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
       p.set(eye.x, eye.y, eye.z); a.set(eye.pitch + swing(input.pitch - watch.pitch, 0.35), eye.yaw + swing(input.yaw - watch.yaw, 0.7), 0); camera.fov = 82; camera.updateProjectionMatrix();
       camsUi.name.textContent = `Camera ${watch.i + 1}  ${eye.name}`; camsUi.what.textContent = list.some(inside) || session.others().some((o) => inside(o.state)) ? 'Motion' : '';
     }
+    film?.cam?.(camera, dt);
     camera.updateMatrixWorld();
   }
 
@@ -330,7 +344,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     const fade = Math.exp(-11 * dt);
     shift.x *= fade; shift.y *= fade; shift.z *= fade;
     // Position is blended between the last two steps; looking is never delayed.
-    const speed = Math.hypot(cur.vx, cur.vz), hidden = cur.hide >= 0, out = cur.out > 0, { hands, crew } = place;
+    const speed = Math.hypot(cur.vx, cur.vz), hidden = cur.hide >= 0, out = cur.out > 0, { hands } = place;
     const all = session.monsters.map((m) => between(m, `m${m.id}`, alpha)); list = all.filter((m) => m.y > -10); // not the one who is still inside a television
     const news = session.news();
     const items = view.items.map((i) => (i.slot < 0 ? between(i, i.id, alpha) : i)), cart = view.cart && between(view.cart, 'cart', alpha);
@@ -344,11 +358,13 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
       input.yaw, input.pitch,
     );
     moveCamera(dt, alpha);
-    wheel.update(input.active ? input.wheel : (input.wheel = null)); document.body.classList.toggle('posing', selfie.k > 0);
+    wheel.update(input.active ? input.wheel : (input.wheel = null), career.all.wheel); if (input.wheel?.pick) sfx.cue(songOf(input.wheel.pick)); sfx.stock(career.all.wheel);
+    const won = career.watch(view.last); if (won.length) say(`New emote${won.length > 1 ? 's' : ''}: ${won.map((e) => e.name).join(', ')}. ${won.every((e) => career.all.wheel.includes(e.id)) ? (document.body.classList.contains('mobile') ? 'It is on your wheel.' : 'Hold B.') : 'Put it on your wheel at the locker.'}`); document.body.classList.toggle('posing', selfie.k > 0);
     stations.update(view, me, camera);
     unlocks.look(view.crew[me] ? view : null); if (earned && !fading && !loading) { say(earned); sfx.play('ding', { gain: 0.5 }); earned = ''; }
 
-    const others = session.others(), mine = view.crew[me]?.outfit, ownCart = cart?.by === me ? cart : null, near_ = (o) => Math.hypot(o.state.x - cur.x, o.state.z - cur.z);
+    if (film?.cast) place.crew ||= createCrew(place.scene, { ...preset, shadows: false }); // (more lamps with shadows than the chip has room for)
+    const others = film?.cast || session.others(), mine = view.crew[me]?.outfit, ownCart = cart?.by === me ? cart : null, near_ = (o) => Math.hypot(o.state.x - cur.x, o.state.z - cur.z);
     const mate = cur.carrying && others.filter((o) => o.state.carried).sort((a, b) => near_(a) - near_(b))[0]?.state;
     const held = items.find((i) => i.by === me) || (mate && { x: mate.x, y: mate.y + MATE.middle, z: mate.z });
     if (mine) {
@@ -357,8 +373,8 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
       if (now !== outfit) { outfit = now; onOutfit(mine); }
     }
     const scoped = zoom > 1 + 0.6 * ((GUNS[cur.arm]?.zoom || 99) - 1);
-    hands.hide(!!watch || selfie.k > 0 || hidden || out || near > 0.05 || !!glide || scoped || soil > 0.7);
-    if (hands.on !== (!hidden && (!out || !!face) && near < 0.5 && !watch)) hands.toggle(); // a station has its own lamp
+    hands.hide((film && !film.hands) || !!watch || selfie.k > 0 || hidden || out || near > 0.05 || !!glide || scoped || soil > 0.7);
+    if (hands.on !== (film?.lamp !== false && !hidden && (!out || !!face) && near < 0.5 && !watch)) hands.toggle(); // a station has its own lamp
     // How far to what you look at: walls, or somebody pale standing in the beam.
     let ahead = sim.lookDistance(me, 10);
     const wall = ahead, fx = -Math.sin(input.yaw), fz = -Math.cos(input.yaw), someone = (x, z) => {
@@ -370,11 +386,13 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     if (selfie.k) ahead = Math.max(0.4, selfie.far * 0.7);
     hands.update(dt, camera, feel, { ahead, s: Object.assign(cur, { shoved: !!view.cart?.roll }), wall, held, cart: ownCart, lob: place.traps.lob(me), paint: place.paint, arm: view.crew[me]?.bag?.[input.slot] || null, full: cur.battery / (JOB.battery * (1 + 0.5 * view.up.battery)), work: cur.dig ? (cur.dig.vent ? 0 : 1) : input.cursor ? 0.25 : 0 });
     for (const o of others) { o.state.masked = o.state.masked && !o.state.hidden; if (o.state.dig || o.state.masked) o.state.hidden = true; }
-    // One song for everybody who dances, out of the nearest of them, and all in step with it.
-    const stars = [{ state: cur }, ...others].filter((o) => o.state.emote === DANCE).sort((a, b) => near_(a) - near_(b)); dancing = stars.length ? dancing + dt : 0;
-    const beat = stars.length ? (sfx.dance([stars[0].state.x, stars[0].state.y + 1, stars[0].state.z]) ?? dancing) / (60 / 115) : null;
+    // One song at a time: that of the nearest dancer, and everybody with the same dance is in step with it.
+    // What is playing gets three metres' start, or two people side by side would fight over it. Your locker comes first.
+    const shown = place.hq?.emote, stars = (shown ? [{ state: { emote: shown }, d: 0 }] : [{ state: cur }, ...others].map((o) => ({ state: o.state, d: near_(o) - (songOf(o.state.emote) === playing ? 3 : 0) }))).filter((o) => songOf(o.state.emote)).sort((a, b) => a.d - b.d);
+    const star = stars[0]?.state, tune = star ? songOf(star.emote) : null; dancing = tune && tune === playing ? dancing + dt : 0; playing = tune;
+    const beat = tune && { id: tune, at: (sfx.dance(shown ? null : [star.x, star.y + 1, star.z], tune) ?? dancing) / beatOf(tune) };
     place.double.update(dt, { ...cur, x: prev.x + (cur.x - prev.x) * alpha, y: prev.y + (cur.y - prev.y) * alpha, z: prev.z + (cur.z - prev.z) * alpha, arm: view.crew[me]?.bag?.[input.slot] || null }, beat);
-    crew?.update(dt, others, camera, (s, max) => sim.reach(s, max), items, list, { x: cur.x, y: cur.y, z: cur.z, carried: cur.carried }, beat);
+    place.crew?.update(dt, others, camera, (s, max) => sim.reach(s, max), items, list, { x: cur.x, y: cur.y, z: cur.z, carried: cur.carried }, beat);
     place.traps.update(dt, view.traps, (id) => { // out of your left hand, or theirs
       const man = place.crew?.men.get(id);
       return man ? spot.copy(man.root.position).setY(man.root.position.y + 0.8) : spot.set(-0.24, -0.2, -0.6).applyQuaternion(camera.quaternion).add(camera.position);
@@ -402,8 +420,8 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     place.goods.update(dt, items, cart);
     place.cart.update(dt, cart);
     place.grab?.update(grabbed);
-    place.hq?.update(dt, view, me, camera);
-    seen = place.update(dt, camera, list); place.screens?.update(dt, seen || new Set(), all); place.omens?.update(dt);
+    place.hq?.update(dt, view, me, camera, beat);
+    seen = place.update(dt, camera, list); unseen(seen); place.screens?.update(dt, seen || new Set(), all); place.omens?.update(dt);
 
     const fear = foley.update(dt, { sim, view, me, cur: still, feel, camera: ears, yaw: ears.rotation.y, gear: place.gear, monsters: list, inside: all.find((m) => m.state === 'tune'), others, cartSpeed: Math.abs(place.cart.speed || 0), cartAt: cart, liftScene: place.lift, ride: place.ride, arm: view.crew[me]?.bag?.[input.slot], calm: view.site && !view.site.awake, traps: place.traps, items, ground: place.ground, news, shots: place.shots });
     if (foley.unease.shake > 0.02) feel.shake(foley.unease.shake * dt * 2.2);
@@ -418,7 +436,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     const l = hidden && !glide && sim.level.lockers[cur.hide]; gaps.update(dt, l ? l.gap || 'slats' : null, l ? Math.atan2(Math.sin(input.yaw - facing(l)), Math.cos(input.yaw - facing(l))) : 0, input.pitch, grabbed >= 0);
 
     // In a locker your eyes get used to the dark, so you can watch what is out there.
-    renderer.toneMappingExposure += ((watch ? 22 : (grabbed >= 0 ? 3 : hidden && !glide ? 32 : 1)) - renderer.toneMappingExposure) * (1 - Math.exp(-(hidden && grabbed < 0 ? 2.5 : 8) * dt));
+    renderer.toneMappingExposure += ((watch ? 22 : (grabbed >= 0 ? 3 : hidden && !glide ? 32 : film?.exposure || 1)) - renderer.toneMappingExposure) * (1 - Math.exp(-(hidden && grabbed < 0 ? 2.5 : 8) * dt));
     renderer.info.reset();
     const undo = fresh && place.shots.warm(camera); if (fresh) hands.warm(); // the first picture of a place is still behind black
     post.render(place.scene, camera, time, Math.max(scare, hud.hurt, out ? 0.8 : 0));
@@ -436,7 +454,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
 
   if (config.test) {
     window.__game = {
-      get level() { return session.sim.level; }, get scene() { return place.scene; }, get crew() { return place.crew; }, get feel() { return feel; }, get target() { return target; }, get watch() { return watch; }, selfie, get busy() { return moved || loading || fading > 0; }, get station() { return stations.kind; }, get place() { return place; }, sfx, input, map, stations,
+      get level() { return session.sim.level; }, get scene() { return place.scene; }, get crew() { return place.crew; }, get feel() { return feel; }, get target() { return target; }, get watch() { return watch; }, selfie, film, get busy() { return moved || loading || fading > 0; }, get station() { return stations.kind; }, get place() { return place; }, sfx, input, map, stations,
       session, camera, settings, self, state: () => session.sim.playerState(me), look: (y, p) => input.look(y, p), fps: () => perf.fps,
       doors: () => session.sim.leaves.map((l) => l.angle), draws: () => renderer.info.render.calls, memory: () => ({ ...renderer.info.memory }), rooms: () => seen?.size, view: () => session.view, monsters: () => session.monsters,
       // Draws this view n times and waits for the graphics chip to finish. Milliseconds per frame.

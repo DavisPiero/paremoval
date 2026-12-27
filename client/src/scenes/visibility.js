@@ -8,7 +8,8 @@ export function createVisibility(level) {
   const rooms = level.rooms || [], all = new Set(rooms.map((r) => r.id));
   const doors = (level.doors || []).map((d) => {
     // see: a wide arch over water. You walk through a part of it (pos), and look through all of it.
-    const half = (d.see ? d.see[1] : d.width) / 2 + 0.05, t = 0.13, low = d.see ? -0.5 : d.up || 0, h = d.see ? d.see[2] : low + d.height + 0.1, corners = [], px = d.see && d.axis === 'z' ? d.see[0] : d.pos[0], pz = d.see && d.axis === 'x' ? d.see[0] : d.pos[2];
+    // up: a second doorway straight above this one.
+    const half = (d.see ? d.see[1] : d.width) / 2 + 0.05, t = 0.13, low = d.see ? -0.5 : 0, h = d.see ? d.see[2] : (d.up || 0) + d.height + 0.1, corners = [], px = d.see && d.axis === 'z' ? d.see[0] : d.pos[0], pz = d.see && d.axis === 'x' ? d.see[0] : d.pos[2];
     for (const u of [-half, half]) for (const v of [-t, t]) for (const y of [low, h]) {
       corners.push(new THREE.Vector4(px + (d.axis === 'z' ? u : v), y, pz + (d.axis === 'z' ? v : u), 1));
     }

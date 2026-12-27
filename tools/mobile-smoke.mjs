@@ -94,7 +94,7 @@ try {
   await p.is(() => !window.__game.station); await p.page.evaluate(() => { const j = window.__game.session.job; j.money = j.view.money = 2000; j.touch(); });
   await press([-4.2, 0, -0.2], [-5.6, 1.2, -0.2], 'open:shop'); await p.page.waitForTimeout(900); await p.shot('shop'); await p.hands.tap('#station .buy');
   ok(await p.is(() => window.__game.view().guns.includes('smg') && window.__game.view().money === 1550), 'the shop sells an SMG to a thumb'); await p.hands.tap('.back'); await p.is(() => !window.__game.station);
-  await press([11.8, 0, 0], [13.28, 1.3, 0], 'open:locker'); await p.page.waitForTimeout(600); await p.hands.tap('#station .tile:nth-child(4)'); ok(await p.is(() => window.__game.view().crew.me.outfit.color === 3), 'the locker changes your suit'); await p.shot('locker');
+  await press([11.8, 0, 0], [13.28, 1.3, 0], 'open:locker'); await p.page.waitForTimeout(600); await p.hands.tap('#station .tile:nth-child(4)'); ok(await p.is(() => window.__game.view().crew.me.outfit.color === 3), 'the locker changes your suit'); await p.shot('locker'); await p.page.locator('.tab', { hasText: 'Emotes' }).tap(); await p.page.waitForTimeout(900); await p.shot('emotes'); ok(!/Hold B/.test(await p.page.locator('#station').textContent()), 'the emotes page names no keys');
   // Hats: the list goes under a finger, a locked one says how, and an earned one goes on.
   await p.hands.tap('#station .tab:nth-child(2)'); await p.is(() => document.querySelector('.hats'));
   for (const [size, name] of [[PHONE, 'hats'], [SMALL, 'hats-small']]) {

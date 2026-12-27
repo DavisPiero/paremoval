@@ -2,6 +2,7 @@
 // the graphics chip reads, and lit() teaches any material to use it: walls, loot, monsters and
 // friends all take the colour of the light and the walls around them.
 import * as THREE from 'three';
+import '../core/cheaper.js';
 
 const half = THREE.DataUtils.toHalfFloat;
 const dark = () => { const t = new THREE.Data3DTexture(new Uint16Array(4), 1, 1, 1); t.type = THREE.HalfFloatType; t.needsUpdate = true; return t; };

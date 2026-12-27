@@ -75,7 +75,8 @@ beating a monster and trapping it.
 - **Slide jump:** hold C through the jump and you stay tucked and land back in the slide.
 - **Doors** swing both ways when you walk into them; sprinting throws them open.
 - Monsters hear sprinting, sliding and landing. Crouching is quiet.
-- **Emotes** (David): hold B for the wheel. Dance to the theme song, wave, thumbs up. You see yourself from outside; anything else you do ends it.
+- **Emotes** (David): hold B for the wheel. You see yourself from outside; anything else you do ends it. Six fit on the wheel; you choose them at your locker,
+  where you also see each one done. Five dances, each to a song of its own (the theme, disco, electro, hot jazz, mambo), and four gestures. Four are earned: finish a job, trap 2 monsters, finish 5 jobs, earn $10,000.
 
 ## Buildings
 - Boxes of different sizes on a 2.4 m grid: corridors, small rooms, big rooms, tall halls
@@ -146,7 +147,7 @@ files, and each says "Inspired by". So far: arcade (FNAF) and spaceship (Alien).
 ## Not building
 - An open world, driving, or outdoor scenery seen from the van.
 - Anything that needs paid hosting or paid services.
-- Mobile, touch or gamepad (desktop browser first).
+- Gamepad. (Phones and tablets are in since 0.19.0: touch controls, the same game.)
 - Accounts or a database until progression needs them.
 - Recording or storing voice, ever.
 - Difficulty that is only bigger health bars.

@@ -12,7 +12,7 @@ function foot() { // a bare foot: a sole, a heel and five toes, flat
 }
 export function createOmens(scene, site) {
   if (!['hospital', 'snow', 'house', 'graveyard'].includes(site)) return null;
-  const material = lit(new THREE.MeshStandardMaterial({ color: site === 'snow' ? 0x59656f : 0x14100e, roughness: site === 'snow' ? 1 : 0.16, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  const material = lit(new THREE.MeshStandardMaterial({ color: site === 'snow' ? 0x59656f : 0x14100e, roughness: site === 'snow' ? 1 : 0.16, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
   const mesh = new THREE.InstancedMesh(foot(), material, MOST); mesh.frustumCulled = false; mesh.visible = false; mesh.receiveShadow = true; scene.add(mesh);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3(); let left = 0;
   return {

@@ -230,6 +230,6 @@ export function buildMarks(level, room, runs) {
   if (level.site === 'graveyard' && room.id % 7 === 4 && runs[0]) { const r = runs[0], c = [0, 1.25, 0], a = [0, 0, 0]; c[r.thin] = r.face + r.side * 0.07; c[r.long] = (r.from + r.to) / 2; a[r.long] = 0.5 * (r.thin === 0 ? -r.side : r.side); quad(c, a, [0, 0.5, 0], GRAVE); }
   if (!list.length) return null;
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(list);
-  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: marks(), side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: marks(), side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
   mesh.name = `marks-${room.id}`; mesh.matrixAutoUpdate = false; return mesh;
 }

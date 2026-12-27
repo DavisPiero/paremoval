@@ -248,7 +248,7 @@ From [Wikimedia Commons](https://commons.wikimedia.org), licences checked on 202
 
 Sounds marked `made` in `sounds.js` are our own (`tools/voices.mjs`): throats, clicks, bones, bells, the siren.
 
-The theme song is our own (`tools/build-theme.mjs`).
+The theme song is our own (`tools/build-theme.mjs`), and so are the songs of the emotes (`tools/build-songs.mjs`).
 
 Charon's voice: every word he says is ours (`shared/constants/charon.js`), spoken by [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL-3.0-or-later, used only as a tool: its licence does not cover what it says) and turned into a small robot by `tools/speak.mjs`.
 

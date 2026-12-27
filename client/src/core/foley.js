@@ -106,12 +106,13 @@ export function createFoley(sfx) {
       }
       // Doors: a creak as one swings, a knock as it falls shut.
       for (const l of sim.leaves || []) {
-        const w = swings.get(l), v = w === undefined ? 0 : (l.angle - w.angle) / Math.max(dt, 0.001), at = [l.hx, 1.2, l.hz], quiet = w?.quiet > 0 ? w.quiet - dt : 0;
-        let next = quiet;
+        const w = swings.get(l), v = w === undefined ? 0 : (l.angle - w.angle) / Math.max(dt, 0.001), quiet = w?.quiet > 0 ? w.quiet - dt : 0;
+        if (w && w.angle === l.angle && !quiet) { w.quiet = 0; continue; } // most doors, most of the time
+        const at = [l.hx, 1.2, l.hz]; let next = quiet;
         if (w && w.angle === 0 && l.angle !== 0) { sfx.play(Math.abs(v) > 3 ? 'doorSlam' : 'door', { at, gain: 0.5, rate: vary(), reach: 18 }); next = 0.8; }
         else if (w && w.angle !== 0 && l.angle === 0) { sfx.play('door', { at, gain: 0.45, rate: 0.9, reach: 18 }); next = 0.8; }
         else if (!quiet && Math.abs(v) > 0.4 && Math.abs(v) < 2.5) { sfx.play('creak', { at, gain: 0.3, rate: vary(0.15), reach: 14 }); next = 2.5; }
-        swings.set(l, { angle: l.angle, quiet: next });
+        if (w) { w.angle = l.angle; w.quiet = next; } else swings.set(l, { angle: l.angle, quiet: next });
       }
 
       // ---- Friends ----

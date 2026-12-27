@@ -134,3 +134,21 @@ One line each: date, decision, reason.
 - 2026-12-27: One face behind you per building at most, often none. The old one could come every 70 s.
 - 2026-12-27: Pacing is measured by a bot (`horror-bench.mjs`). It can say that nothing repeats and nothing is predictable, not that it is frightening.
 - 2026-12-27: Monster voices are real animals under throats we make ourselves. Bigsoundbank asks programs not to fetch its files any more, so nothing new comes from there.
+- 2026-12-27: The trailer is filmed in the running game, frame by frame, so it is smooth on any computer and can be made again when the game changes. Monsters and crew are staged; nothing in it is missing from the game.
+- 2026-12-27: Gameplay is a tab of its own (David), with the trailer at the bottom. The small film is fetched only when played.
+- 2026-12-27: Lamp shadows are read twice per dot instead of five times, and lights that can't reach a dot are skipped on everything, not only walls: the largest saving on Medium and High (`core/cheaper.js`).
+- 2026-12-27: Loot and monsters in rooms out of view aren't drawn, nor put into your lamp's shadow. Same rule as the rooms themselves (`visibility.js`).
+- 2026-12-27: The textures stay as they are. Leaving out each part of the wall look in turn (stains, bumps, worn edges, hatching) saved nothing that could be measured, so plainer walls would have been a loss for no gain.
+- 2026-12-27: The 3D picture is kept in a format of half the size (11 bits a colour). Old and new pictures look the same; if bands ever show in the dark, this is the first thing to put back (`post.js`).
+- 2026-12-27: Emotes are earned by playing, not bought (David asked for unlockable ones; how was my choice): money already has the shop, and a dance that says "I trapped two" is worth showing.
+- 2026-12-27: Emotes earned and the wheel are kept by each player's own browser, not by the server: without accounts there is nowhere else, and cheating at a dance hurts nobody.
+- 2026-12-27: Every dance is written against its song, eight beats at a time (`dances.js`): the hook, the quiet part and the big finish each have their own move. One song plays at a time, the nearest dancer's.
+- 2026-12-28: The game asks computer or phone before it downloads anything. It guesses, but always asks: a tablet with a keyboard cannot be told apart.
+- 2026-12-28: Touch becomes the same input command as keys and mouse, so the rules know nothing about phones.
+- 2026-12-28: Crosshair, throw power and hiding places each say what they are by shape: a claw, a ring that closes, ten different gaps.
+- 2026-12-28: A shoved cart staggers a monster and makes noise, but does no damage: running, not killing.
+- 2026-12-28: Hats have no colour of their own (David). Some are earned: seven by place, three by quests. Yours for good, kept in the browser.
+- 2026-12-28: Hall passes come from Miss Hatch's quests; Norm pays money and first aid. A locked room is never needed for the quota or the way out.
+- 2026-12-28: The Styx is lava and runs all round the underworld; a gap inside is kept free for its locked room.
+- 2026-12-28: Charon is spoken by eSpeak NG and our own robot treatment: Apple's voices may not be passed on.
+- 2026-12-28: Rude names are removed with a scolding, and the server checks too. "Dick" alone is allowed, it is a real name.

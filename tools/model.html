@@ -35,6 +35,7 @@ if (what === 'worker') {
   document.title = 'ready'; await new Promise(() => {});
 } else if (what === 'moves') {
   // A film strip: each row one move, eight frames of it.
+  const [{ EMOTES }, { DANCES }, { beatOf }] = await Promise.all([import('../shared/constants/emotes.js'), import('../client/src/scenes/dances.js'), import('../client/src/core/songs.js')]);
   const { createWorker } = await import('../client/src/scenes/worker.js');
   let now = 0;
   const T = (t, a) => ({ ...still, ...a }), MOVES = {
@@ -44,7 +45,8 @@ if (what === 'worker') {
     slide: [0.6, (t) => (t > 0 ? { mode: 'slide', crouched: true, vz: -8 } : { vz: -6.6 })], climb: [0.6, (t) => ({ mode: t > 0 && t < 0.55 ? 'climb' : 'walk', rise: 1.6, climb: Math.max(0, Math.min(1, t / 0.55)), y: Math.max(0, Math.min(1, t / 0.45)) * 0.9 })],
     vault: [0.4, (t) => ({ mode: t > 0 && t < 0.36 ? 'climb' : 'walk', vault: true, climb: Math.max(0, Math.min(1, t / 0.36)), vz: -6, y: Math.sin(Math.max(0, Math.min(1, t / 0.36)) * Math.PI) * 0.7 })],
     carry: [0.5, () => ({ vz: -3.6 }), { beam: true }], push: [0.5, () => ({ vz: -3.9, pushing: true })], zap: [0.3, () => ({ zapping: true })], out: [0.8, (t) => ({ down: t > 0, hurt: t > 0 && t < 0.1 })],
-    ...Object.fromEntries([0, 1, 2, 3].map((n) => [`dance${n + 1}`, [3.35, (t) => ({ emote: t > 0 ? 1 : 0, yaw: 0.25 }), { get beat() { return n * 8 + Math.max(0, now) / (60 / 115); } }]])), wave: [1.4, (t) => ({ emote: t > 0 ? 2 : 0, yaw: 0.25 })], thumbs: [1.4, (t) => ({ emote: t > 0 ? 3 : 0, yaw: 0.25 })],
+    // Emotes by name (shared/constants/emotes.js). With a number: that move of the dance, as in nightshift3.
+    ...Object.fromEntries(EMOTES.flatMap(({ id, long }, k) => { const doing = (t) => ({ emote: t > 0 ? k + 1 : 0, yaw: 0.25 }), b = beatOf(id); return long ? [[id, [long, doing]]] : (DANCES[id]?.[0] || [0, 1, 2, 3]).map((_, n) => [`${id}${n + 1}`, [b * 7.6, doing, { get beat() { return { id, at: (DANCES[id] ? DANCES[id][1].indexOf(n) : n) * 8 + Math.max(0, now) / b }; } }]]); })),
   };
   const want = (q.get('only') || Object.keys(MOVES).join()).split(','), rows = want.length, cols = 8, tw = 180, th = 190, zoom = q.has('only') ? 5.6 : 7;
   r.setSize(cols * tw, rows * th); r.autoClear = false; r.setScissorTest(true); c.aspect = tw / th; c.fov = 24; c.updateProjectionMatrix(); s.background = null; r.setClearColor(0x20241f);

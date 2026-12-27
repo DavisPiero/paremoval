@@ -9,6 +9,7 @@ import { PLAYER } from '../../../shared/constants/game.js';
 import { SUITS } from '../../../shared/constants/goods.js';
 import { HQ } from '../../../shared/levels/hq.js';
 import { EMOTES } from '../../../shared/constants/emotes.js';
+import { beatOf } from '../core/songs.js';
 import { FACES, emotePose } from './emotes.js';
 import { createFace } from './face.js';
 import { createHat } from './hats.js';
@@ -20,7 +21,6 @@ const SUIT = 0xffffff; // takes the player's colour
 const RUBBER = 0x17181b, GLOVE = 0x22252a, STEEL = 0x98a2a6, DULL = 0x565f66, GOLD = 0xc9a227;
 const HIP = 0.36, SHOULDER = 0.98, NECK = 1.13, HEAD = 1.375; // m
 const SKULL = [0.325, 0.285, 0.3]; // the head's half sizes
-const BEAT = 60 / 115; // s: the theme's
 const ease = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
 
 // ---- Shapes ----
@@ -213,7 +213,7 @@ export function createWorker({ name, outfit }, preset) {
     get eyeHeight() { return headHigh; }, // m above its feet: where the helmet is now
     tip: new THREE.Vector3(), // where the muzzle of what it holds is, in the world
     swing() { swung = 0; }, // a club comes down
-    // s: what the server says. extra: { beam: holding something, scare: something is close, bare: empty-handed, mood: force a face, beat: where the song is, for dancing }
+    // s: what the server says. extra: { beam: holding something, scare: something is close, bare: empty-handed, mood: force a face, beat: { id, at }: the song that is playing, and which beat it is at, for dancing }
     update(s, dt, { beam = false, scare = 0, bare = false, mood = null, beat = null } = {}) {
       dt = Math.min(dt, 0.04); time += dt;
       if (heading === null) { heading = s.yaw; landings = s.landings; last = s; }
@@ -244,7 +244,7 @@ export function createWorker({ name, outfit }, preset) {
       const doing = EMOTES[(s.emote || 0) - 1]?.id || null;
       if (doing && doing !== act) { act = doing; since = 0; }
       since += dt; acting = ease(acting, doing ? 1 : 0, doing ? 14 : 11, dt); if (!doing && acting < 0.01) { acting = 0; act = null; }
-      const e = act && emotePose(act, since, beat ?? since / BEAT), mixed = (from, to) => from + (to - from) * acting;
+      const e = act && emotePose(act, since, beat?.id === act ? beat.at : since / beatOf(act)), mixed = (from, to) => from + (to - from) * acting;
       const crouch = e ? Math.max(go.crouch, e.suck * acting) : go.crouch;
       if (doing) mood ||= FACES[doing];
       if (speed > 0.4) { fx = ease(fx, across / speed, 12, dt); fz = ease(fz, ahead / speed, 12, dt); } // which way the feet go

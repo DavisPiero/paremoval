@@ -1,10 +1,8 @@
 // Turns the simulation's state into how the camera moves: footsteps, breathing, take-off
 // and landing, slide tilt and rattle, the pull of a mantle, the swing of a vault, and a
 // widening view at speed. Only looks; never changes the game.
-import { device } from './device.js';
 import { PLAYER } from '../../../shared/constants/game.js';
 
-const BASE_FOV = device.mobile ? 68 : 75; // a phone is wide and small: a little closer, or everything is tiny
 const SLIDE_TILT = 0.17;   // radians (10 degrees)
 // How far each footstep moves the head, at a walk and at a sprint.
 const STEP = { up: [0.04, 0.095], side: [0.024, 0.062], roll: [0.006, 0.021], nod: [0.004, 0.015] };
@@ -21,7 +19,9 @@ class Kick {
 export class CameraFeel {
   constructor(state) {
     this.eye = PLAYER.eyeHeight;
-    this.fov = BASE_FOV;
+    this.wide = 75;        // degrees seen when standing still, and how much footsteps move the head (0 to 1): the player's own choice
+    this.sway = 1;
+    this.fov = this.wide;
     this.lean = 0;         // roll from strafing and sliding
     this.knees = new Kick(150, 17);  // bending on landing
     this.nod = new Kick(120, 13);    // pitch: + tips the head back
@@ -90,7 +90,7 @@ export class CameraFeel {
     this.lean = ease(this.lean, lean, 8, dt);
 
     const fast = Math.max(0, speed - PLAYER.walkSpeed) / (PLAYER.maxSpeed - PLAYER.walkSpeed);
-    this.fov = ease(this.fov, BASE_FOV + 19 * Math.min(1, fast) + 5 * this.slide, speed > 5 ? 6 : 4.5, dt);
+    this.fov = ease(this.fov, this.wide + 19 * Math.min(1, fast) + 5 * this.slide, speed > 5 ? 6 : 4.5, dt);
 
     // Footsteps follow the ground covered: longer, harder strides at a sprint.
     const walking = s.grounded && s.mode === 'walk' && speed > 0.4 && !(s.out > 0);
@@ -118,7 +118,7 @@ export class CameraFeel {
     this.stairs = clamp(this.stairs, -0.35, 0.35);
     this.lastY = feetY;
 
-    const w = this.walk, swing = Math.sin(this.stride), fall = Math.cos(this.stride * 2), { slide, climb, vault, side, time } = this;
+    const w = this.walk * this.sway, swing = Math.sin(this.stride), fall = Math.cos(this.stride * 2), { slide, climb, vault, side, time } = this;
     // Down fast as the foot lands, up slowly as you push off.
     const up = (Math.abs(swing) ** 1.3 - 0.6) * mix(STEP.up, this.run) * w;
     // The floor rattling past under you.

@@ -1,7 +1,8 @@
-// The settings screen: Graphics, Sound, Controls, Mods. Opened from the main menu and from
+// The settings screen: Graphics, Sound, Controls, Gameplay, Mods. Opened from the main menu and from
 // pause; whatever is behind it stays in view, so you see each change as you make it.
 import { device } from '../core/device.js';
 import { presetFor } from '../core/graphics.js';
+import { playTrailer } from './trailer.js';
 import { CHOICES, FEATURES, LEVELS, MODS, SLIDERS, settings } from '../core/settings.js';
 
 const $ = (id) => document.getElementById(id);
@@ -11,7 +12,7 @@ const KEYS = [['W A S D', 'Move'], ['Mouse', 'Look'], ['Shift', 'Sprint'], ['Spa
 const THUMBS = [['Left thumb', 'Move. All the way to the rim sprints'], ['Right thumb', 'Look around. It may start on a button too'], ['Two arrows up', 'Jump. Hold it to climb and vault'], ['Arrow down', 'Tap to crouch and to stand, or hold it. At a run it slides'],
   ['Green button', 'Whatever it says: pick up, hide, trap it, push the cart'], ['Arrow over', 'Throw what you carry, or shove the cart off. Hold it for more'], ['Target', 'Fire, swing, wear it, open the drill\'s map'], ['Eye', 'Aim down any weapon. Tap it or hold it. You walk slower'], ['Slots', 'Tap what you want in your hand'],
   ['Trap', 'Set a trap on the floor. Loot beside it is bait'], ['First aid', 'Shows up when you are hurt. Tap it'], ['Face', 'Emotes. Then tap one'], ['Two bars', 'Pause']];
-const TABS = { graphics: 'Graphics', sound: 'Sound', controls: 'Controls', mods: 'Mods' };
+const TABS = { graphics: 'Graphics', sound: 'Sound', controls: 'Controls', gameplay: 'Gameplay', mods: 'Mods' };
 
 export function createSettings() {
   let sure = false; // starting again throws away the job you are on
@@ -26,11 +27,11 @@ export function createSettings() {
     b.onclick = () => { change(!on); paint(name); };
     return b;
   };
-  const slider = (name, value, least, most, step, change) => {
-    const row = el('label', 'row slide'), input = el('input'), out = el('output', '', `${value}%`);
+  const slider = (name, value, least, most, step, change, unit = '%') => {
+    const row = el('label', 'row slide'), input = el('input'), out = el('output', '', `${value}${unit}`);
     Object.assign(input, { type: 'range', min: least, max: most, step, value });
     const fill = () => input.style.setProperty('--at', `${((input.value - least) / (most - least)) * 100}%`);
-    input.oninput = () => { out.textContent = `${input.value}%`; fill(); change(Number(input.value)); };
+    input.oninput = () => { out.textContent = `${input.value}${unit}`; fill(); change(Number(input.value)); };
     fill(); row.append(el('b', '', name), input, out);
     return row;
   };
@@ -74,6 +75,11 @@ export function createSettings() {
       for (const [key, what] of device.mobile ? THUMBS : KEYS) list.append(el('dt', '', key), el('dd', '', what));
       if (device.mobile) return [slider('Look speed', settings.all.touch, 30, 250, 5, (touch) => settings.set({ touch })), toggle('Left-handed', 'The stick on the right, the buttons on the left', settings.all.lefty, ['Off', 'On'], (lefty) => settings.set({ lefty })), playing(), list];
       return [slider('Mouse speed', settings.all.mouse, 20, 300, 5, (mouse) => settings.set({ mouse })), playing(), list];
+    },
+    gameplay() {
+      const watch = el('button', 'watch', 'Watch the trailer'); watch.type = 'button'; watch.onclick = () => playTrailer(() => watch.focus({ preventScroll: true }));
+      return [slider('View width', settings.all.wide, 65, 95, 1, (wide) => settings.set({ wide }), '°'), slider('Footstep sway', settings.all.sway, 0, 100, 5, (sway) => settings.set({ sway })),
+        el('p', 'note', 'Queasy? Widen the view and turn the sway down.'), watch, ...($('pause').hidden ? [] : [el('p', 'note', 'The game does not stop while you watch.')])];
     },
     mods: () => [el('p', 'note', 'Mods change how the whole game looks.'),
       ...Object.entries(MODS).map(([id, [name, what]]) => toggle(name, what, !!settings.all.mods[id], ['Install', 'Installed'], (on) => settings.set({ mods: { ...settings.all.mods, [id]: on } })))],

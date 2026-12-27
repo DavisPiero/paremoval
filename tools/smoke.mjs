@@ -67,10 +67,10 @@ try {
   // Emotes: B opens the wheel, letting go does it, the camera goes outside, walking ends it and gives your view back.
   await page.waitForTimeout(500);
   const facing = await page.evaluate(() => window.__game.state().yaw);
-  await page.keyboard.down('KeyB'); await page.evaluate(() => { window.__game.input.wheel.y = -60; }); await page.waitForTimeout(100);
-  const wheel = await page.evaluate(() => !document.getElementById('emotes').hidden); await page.keyboard.up('KeyB');
-  await page.waitForTimeout(900);
-  ok(wheel && await page.evaluate(() => window.__game.state().emote === 1 && window.__game.selfie.far > 1 && window.__game.place.double.man.root.visible), 'B opens the wheel, and you see yourself dance');
+  await page.keyboard.down('KeyB'); const soon = (f) => page.waitForFunction(f, null, { timeout: 8000 }).then(() => true, () => false); // however slow the pictures come
+  const wheel = await soon(() => !document.getElementById('emotes').hidden); await page.evaluate(() => { window.__game.input.wheel.y = -60; }); await page.waitForTimeout(250); await page.keyboard.up('KeyB');
+  const dances = await soon(() => window.__game.state().emote === 1 && window.__game.selfie.far > 1 && window.__game.place.double.man.root.visible);
+  ok(wheel && dances, `B opens the wheel, and you see yourself dance (${wheel}, ${await page.evaluate(() => JSON.stringify([window.__game.state().emote, window.__game.selfie.far, window.__game.place.double.man.root.visible]))})`);
   await page.evaluate(() => window.__game.look(1, 0)); await page.waitForTimeout(100);
   await page.keyboard.down('KeyW'); await page.waitForFunction(() => !window.__game.state().emote, null, { timeout: 3000 }).catch(() => {}); await page.keyboard.up('KeyW');
   await page.waitForFunction(() => !window.__game.state().emote && !window.__game.selfie.k, null, { timeout: 3000 }).catch(() => {}); // however slow the pictures come
@@ -196,6 +196,9 @@ try {
   const was = await packed(); await job.locator('#station .tile', { hasText: 'SMG' }).click(); await job.waitForTimeout(300);
   ok(was !== await packed(), 'and packs or leaves a weapon');
   if (!await packed()) { await job.locator('#station .tile', { hasText: 'SMG' }).click(); await job.waitForTimeout(300); }
+  await job.locator('#station .tab', { hasText: 'Emotes' }).click(); await is(() => document.querySelectorAll('#station .tile.shut').length === 4);
+  await job.locator('#station .tile', { hasText: 'Wave' }).click(); await job.locator('#station .tile', { hasText: 'Payday' }).click();
+  ok(await is(() => window.__game.place.hq.emote === 9 && !JSON.parse(localStorage.getItem('paremoval.career')).wheel.includes('wave') && !JSON.parse(localStorage.getItem('paremoval.career')).wheel.includes('payday')), 'and takes an emote off the wheel; one you have not earned is only shown');
   await job.locator('#station .back').click();
   ok(await closed(), 'the back button closes it');
   await press([4.9, 0, 2.15], [6.95, 1.25, 2.15], 'open:norm'); await is(() => window.__game.station);
@@ -254,10 +257,14 @@ try {
   await front.evaluate(() => document.exitPointerLock());
   await front.waitForSelector('#pause:not([hidden])', { timeout: 10000 });
   await front.click('#pause-settings');
-  for (const [tab, find] of [['Sound', 'input[type=range]'], ['Controls', '.keys dt'], ['Mods', '.toggle'], ['Graphics', '.level']]) { await front.click(`#settings-tabs button:text("${tab}")`); await front.waitForSelector(`#settings-page ${find}`, { timeout: 5000 }); }
+  for (const [tab, find] of [['Sound', 'input[type=range]'], ['Controls', '.keys dt'], ['Gameplay', '.watch'], ['Mods', '.toggle'], ['Graphics', '.level']]) { await front.click(`#settings-tabs button:text("${tab}")`); await front.waitForSelector(`#settings-page ${find}`, { timeout: 5000 }); }
   // Every switch, one after the other, while the game runs behind it.
   await front.click('.level:text("low")'); await front.click('.toggle:has-text("Smooth edges")'); await front.click('.pick:has-text("Shadows") button:text-is("medium")'); await front.waitForTimeout(1500);
   ok(await front.evaluate(() => { const s = JSON.parse(localStorage.getItem('paremoval.settings')); return s.quality === 'low' && s.features.smooth === false && s.tune.shadows === 'medium'; }), 'quality and its switches change in the middle of a game, and are kept');
+  await front.click('#settings-tabs button:text("Gameplay")'); await front.click('.watch');
+  // This test browser cannot play mp4 (real ones all can), so it only checks that the player opens, quiet, on a film that is really there.
+  ok(await front.evaluate(async () => { const v = document.querySelector('#trailer video'), r = v && await fetch(v.src, { method: 'HEAD' }); return !!v && v.muted && r.ok && r.headers.get('content-type') === 'video/mp4'; }), 'the trailer opens from the Gameplay tab, silent when the sound is off');
+  await front.keyboard.press('Escape'); ok(await front.locator('#trailer').count() === 0 && await front.locator('#settings').isVisible(), 'Esc closes the trailer, not the settings');
   await front.click('#settings-tabs button:text("Mods")'); await front.click('.toggle:has-text("Old film")'); await front.keyboard.press('Escape');
   ok(await front.locator('#settings').isHidden() && await front.locator('#pause').isVisible(), 'Esc goes back to pause');
   await front.close();

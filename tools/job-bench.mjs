@@ -12,6 +12,7 @@ import { ERRANDS, ERRAND_IDS, PASSES, SECRET, STAFF } from '../shared/constants/
 import { Monster, stun } from '../shared/sim/monsters.js';
 import { WITS } from '../shared/constants/horror.js';
 import { pushHome } from './bots.mjs';
+import { EMOTES, WHEEL, afterJob, cleanCareer, isOpen } from '../shared/constants/emotes.js';
 import { JOB } from '../shared/constants/game.js';
 import { sanitizeInput } from '../shared/schemas/input.js';
 import { clearLine, eyeOf, findTarget, haul } from '../shared/sim/interact.js';
@@ -26,6 +27,16 @@ import { CART, PLAYER } from '../shared/constants/game.js';
 
 const R = await loadPhysics(), results = [];
 const check = (name, ok, value = '') => results.push({ name, ok: !!ok, value: String(value) });
+// Emotes you earn: what a finished job counts for, and what a broken or cheating save turns into.
+{
+  const none = cleanCareer(null), pay = (o) => ({ paid: true, goods: 900, bonus: 100, caught: 0, ...o }), one = afterJob(none, pay()), lost = afterJob(none, pay({ paid: false, caught: 2 }));
+  check('the first finished job opens the bow', one.opened.map((e) => e.id).join() === 'bow' && one.career.wheel.includes('bow') && one.career.earned === 1000, JSON.stringify(one.career));
+  check('a lost job pays nothing, but a caught monster counts', lost.career.jobs === 0 && lost.career.earned === 0 && lost.opened.map((e) => e.id).join() === 'error');
+  let c = none, all = 0; for (let i = 0; i < 12; i++) { const r = afterJob(c, pay({ caught: i % 2 })); c = r.career; all += r.opened.length; }
+  check('a dozen jobs open them all, once each', all === EMOTES.filter((e) => e.need).length && c.wheel.length === WHEEL && EMOTES.every((e) => isOpen(e, c)));
+  const bad = cleanCareer({ jobs: 'x', caught: -4, earned: Infinity, wheel: ['payday', 'wave', 'wave', '__proto__', 7] });
+  check('nobody dances what they have not earned', bad.wheel.join() === 'wave' && !bad.jobs && !bad.caught && !bad.earned, JSON.stringify(bad));
+}
 let seq = 0;
 const tick = (job, input = {}) => { const p = job.sim.players.get('me'); job.play('me', sanitizeInput({ seq: ++seq, yaw: p.yaw, pitch: p.pitch, ...input })); job.step(); };
 const aim = (p, [x, y, z]) => { const e = eyeOf(p); p.yaw = Math.atan2(-(x - e.x), -(z - e.z)); p.pitch = Math.atan2(y - e.y, Math.hypot(x - e.x, z - e.z)); };

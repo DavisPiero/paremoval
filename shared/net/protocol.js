@@ -5,7 +5,7 @@ import { ARM_IDS } from '../constants/weapons.js';
 import { sanitizeInput } from '../schemas/input.js';
 import { isRude } from '../schemas/manners.js';
 
-export const PROTOCOL = 13;
+export const PROTOCOL = 14;
 export const MAX_PLAYERS = 4;
 export const SNAP_EVERY = 3;       // simulation steps between updates (3 = 20 a second)
 export const SEND_EVERY = 2;       // steps of input per message to the server
