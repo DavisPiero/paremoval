@@ -533,9 +533,9 @@ function furnish(room, doors, out, rng, base = 0) {
       b.room = room.id;
       out.boxes.push(b);
     }
-    for (const [u, v, h] of piece.lockers || []) {
+    for (const [u, v, h, gap] of piece.lockers || []) {
       const [px, pz] = turn(q, u, v), [fx, fz] = turn(q, 0, 1), away = piece.d / 2 - v + 0.55;
-      out.lockers.push({ pos: [r4(x + px), 0, r4(z + pz)], face: [fx + 0, fz + 0], front: [r4(x + px + fx * away), 0, r4(z + pz + fz * away)], h, room: room.id });
+      out.lockers.push({ pos: [r4(x + px), 0, r4(z + pz)], face: [fx + 0, fz + 0], front: [r4(x + px + fx * away), 0, r4(z + pz + fz * away)], h, gap, room: room.id });
     }
     // Glass that shows something. set: a television, which somebody can climb out of.
     for (const [u, y, v, wide, high, set] of piece.screens || []) {

@@ -2,7 +2,7 @@
 // browser too, so a shot never waits for the server. Arsenal is the rest: things in flight,
 // what they hit, and what artifacts do. It belongs to the job.
 import { PLAYER, TICK_DT } from '../constants/game.js';
-import { ARMS, GUNS, PIN, RELICS } from '../constants/weapons.js';
+import { ARMS, GUNS, PIN, RELICS, tightOf } from '../constants/weapons.js';
 import { rayLeaves } from './doors.js';
 import { clearLine } from './interact.js';
 import { eyeOf, gazeOf, seededRandom } from './math.js';
@@ -12,9 +12,9 @@ import { exposed, hurting, stun } from './monsters.js';
 
 export const holding = (bag, slot) => bag?.[slot] || null;
 
-// Where each bolt of a shot goes. The same for everyone who knows the shot's number.
-export function spread(kind, dir, seed) {
-  const { bolts = 1, wide = 0 } = ARMS[kind];
+// Where each bolt of a shot goes. aimed: closer together. The same for everyone who knows the shot's number.
+export function spread(kind, dir, seed, aimed = false) {
+  const { bolts = 1 } = ARMS[kind], wide = (ARMS[kind].wide || 0) * (aimed ? tightOf(kind) : 1);
   if (!wide) return [dir];
   const rng = seededRandom((seed * 7919 + 13) >>> 0), flat = Math.hypot(dir.x, dir.z) || 1e-3, rx = -dir.z / flat, rz = dir.x / flat; // right of the way it goes
   const ux = -rz * dir.y, uy = rz * dir.x - rx * dir.z, uz = rx * dir.y;
@@ -83,9 +83,9 @@ export class Arsenal {
       me.traps--; job.touch();
     }
     if (arm.reach) { this.tell('swing', id, kind); this.blows.push({ id, kind, left: arm.lands }); return; } // it comes down a moment later, wherever you look by then
-    this.tell('shot', id, kind, n, eye, g);
+    this.tell('shot', id, kind, n, eye, g, p.aimed ? 1 : 0);
     if (kind === 'nail') job.spend(id, 'nail');
-    spread(kind, g, n).forEach((d) => this.flying.push({ n, kind, by: id, x: eye.x, y: eye.y, z: eye.z, dx: d.x, dy: d.y, dz: d.z, gone: 0 }));
+    spread(kind, g, n, p.aimed).forEach((d) => this.flying.push({ n, kind, by: id, x: eye.x, y: eye.y, z: eye.z, dx: d.x, dy: d.y, dz: d.z, gone: 0 }));
   }
 
   // Bone and hammer: whatever is in front of you and close.

@@ -3,10 +3,12 @@
 // The same code runs on the client (prediction) and the server (authority), so a player
 // is plain data: no physics objects inside, and copying one copies everything.
 import { PLAYER, THROW, TICK_DT } from '../constants/game.js';
-import { stepPush } from './cart.js';
+import { AIM, canAim } from '../constants/weapons.js';
+import { shoveOff, stepPush } from './cart.js';
 import { SLED } from '../constants/places.js';
 import { pushLeaves } from './doors.js';
 import { stepEmote } from './emote.js';
+import { clampLook } from './hideout.js';
 import { stepRide } from './rides.js';
 
 const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 };
@@ -28,6 +30,9 @@ export function createPlayer(spawn, yaw = 0) {
     climb: null,           // the ledge being climbed
     pace: 1,               // speed multiplier: what you carry, what boots you bought
     push: null,            // the cart, while you push it (cart.js)
+    shove: null,           // the cart, in the step you let it go with Q (cart.js)
+    laden: false,          // something hangs in your beam (job.js)
+    aimed: false,          // weapon at your eye
     wind: 0,               // seconds Q has been held
     toss: 0,               // Q let go this step: how long it had been held
     carries: 0,            // the friend in your beam
@@ -244,6 +249,7 @@ export function stepPlayer(sim, p, input) {
   p.yaw = input.yaw;
   p.pitch = input.pitch;
   p.lastSeq = input.seq;
+  if (p.hide >= 0) clampLook(sim.level.lockers[p.hide], p);
   p.sinceJumpPress = input.jump ? 0 : Math.min(NEVER, p.sinceJumpPress + dt);
   p.sinceSlide = p.mode === 'slide' ? 0 : Math.min(NEVER, p.sinceSlide + dt);
   p.sinceLanded = Math.min(NEVER, p.sinceLanded + dt);
@@ -251,13 +257,16 @@ export function stepPlayer(sim, p, input) {
   stepEmote(p, input);
   if (input.throw) { p.wind = Math.min(THROW.full, p.wind + dt); p.toss = 0; } else { p.toss = p.wind; p.wind = 0; }
 
+  p.shove = null;
+  p.aimed = !!input.aim && canAim(p.arm) && !p.laden && !p.carries && !p.push && !p.dig && p.hide < 0 && !(p.out > 0) && p.mode !== 'climb';
+
   // Hanging in a friend's beam: they move you (job.js). You can look and shoot.
   if (p.carriedBy) { p.vel.x = p.vel.y = p.vel.z = 0; p.mode = 'walk'; p.climb = null; p.crouched = false; p.grounded = false; p.sinceGrounded = p.sinceJumpPress = NEVER; return; }
   if (p.dig) { stepDig(p); return; }
   if (p.ride) { stepRide(sim, p, input); return; }
   // In a locker or on the floor you can only look.
   if (p.hide >= 0 || p.out > 0) { p.vel.x = p.vel.y = p.vel.z = 0; p.mode = 'walk'; p.climb = null; p.grounded = true; return; }
-  if (p.push) { stepPush(sim, p, input); return; }
+  if (p.push) { stepPush(sim, p, input); if (p.toss) shoveOff(p); return; }
   if (p.mode === 'climb') { stepClimb(p); return; }
 
   // Wanted horizontal direction from input, turned by where the player looks.
@@ -290,6 +299,7 @@ export function stepPlayer(sim, p, input) {
   } else if (p.grounded) {
     let speed = PLAYER.walkSpeed * p.pace * p.dragging;
     if (p.crouched) speed = PLAYER.crouchSpeed * p.pace;
+    else if (p.aimed) speed *= AIM.slow;
     else if (input.sprint && input.forward > 0) {
       // Extra speed from a slide wears off instead of vanishing.
       speed = Math.max(PLAYER.sprintSpeed * p.pace * p.dragging, hSpeed - PLAYER.overspeedLoss * dt);
@@ -297,7 +307,7 @@ export function stepPlayer(sim, p, input) {
     steerTo(p.vel, wishX * speed, wishZ * speed, (hasInput ? PLAYER.groundAccel : PLAYER.groundFriction) * dt);
   } else if (hasInput) {
     // In the air you can steer but you keep the speed you left the ground with.
-    const speed = Math.max((input.sprint && input.forward > 0 ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * p.pace, hSpeed);
+    const speed = Math.max((input.sprint && !p.aimed && input.forward > 0 ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * p.pace, hSpeed);
     steerTo(p.vel, wishX * speed, wishZ * speed, PLAYER.airAccel * dt);
   }
 

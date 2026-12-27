@@ -125,6 +125,15 @@ export const CART = {
   turn: 3.4,             // radians a second it can swing round, empty
   swing: 26,             // radians a second, each second: how gently that starts
   follow: 11,            // how closely it follows your eyes; it eases off as it catches up
+  // Shoved off with Q (THROW.full: how long you wind up).
+  shove: [2.2, 9.5],     // m/s, from a tap to a full shove, empty
+  most: 10.5,            // m/s
+  rolls: 1.9, air: 0.16, // m/s² it loses, and more the faster it goes
+  bounce: 0.27,          // speed it comes back off a wall with
+  hits: 2.4,             // m/s: slower than this it bothers no monster
+  daze: 1.5,             // s a monster staggers after a full hit
+  spills: 5.4,           // m/s into a wall: the top thing jumps out (two, if much harder)
+  loud: 9,               // m it is heard from while it rolls; a crash carries further
 };
 
 // How monsters behave as a whole. See shared/sim/director.js. How clever, how tough and how often: horror.js.

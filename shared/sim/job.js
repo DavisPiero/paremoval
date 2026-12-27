@@ -15,7 +15,7 @@ import { SITES, SITE_IDS, livesIn } from '../levels/sites.js';
 import { TEST_YARD } from '../levels/test-yard.js';
 import { VAN } from '../levels/van.js';
 import { newBody, sizeOf, stepHeld, stepLoose, throwSpeed } from './carry.js';
-import { grabCart, overCart, slotAt } from './cart.js';
+import { grabCart, overCart, rollCart, slotAt } from './cart.js';
 import { Director } from './director.js';
 import { clearLine, eyeOf, findTarget, gazeOf, haul, heldBy, inLift } from './interact.js';
 import { seededRandom } from './math.js';
@@ -96,7 +96,7 @@ export class Job {
     view.items = []; view.traps = []; view.alarm = null; view.ancient = ''; view.hiding = []; view.site = null; view.cart = null;
     view.ride = stage.kind === 'van' ? { left: this.time(stage.home ? RIDE.home : RIDE.van), home: !!stage.home, ready: [] } : null;
     this.next = stage.next; this.wanted = stage.relic; this.arsenal.flying = []; this.arsenal.blows = [];
-    this.monsters = []; this.spots = []; this.arsenal.told = false; this.grid = null; this.mood = null; this.warned = false; this.bodies.clear();
+    this.roll = null; this.monsters = []; this.spots = []; this.arsenal.told = false; this.grid = null; this.mood = null; this.warned = false; this.bodies.clear();
     this.sim = new Sim(this.R, levelFor(view.stage)); this.places = new Places(this);
     if (old) for (const [id, was] of old.players) this.seat(id, was);
     if (stage.kind === 'site') this.stock(view.stage);
@@ -213,6 +213,7 @@ export class Job {
   pace(id) {
     const p = this.sim.players.get(id), held = heldBy(this.view, id), { up, items } = this.view;
     p.pace = (1 + 0.04 * up.boots) * (1 - (held ? (JOB.loadSlow * GOODS[held.kind].weight) / (1 + BEAM.upgrade * 2 * up.beam) : p.carries ? MATE.slow : 0));
+    p.laden = !!held;
     if (p.push) p.push.load = items.reduce((n, i) => n + (i.slot >= 0 ? GOODS[i.kind].weight : 0), 0);
   }
   paceAll() { for (const id of this.sim.players.keys()) this.pace(id); }
@@ -238,6 +239,7 @@ export class Job {
     if (shot) this.arsenal.fire(id, p, shot);
     if (under && !p.dig && !under.vent) this.surface(id, p);
     if (p.push && view.cart) { view.cart.x = p.push.x; view.cart.z = p.push.z; view.cart.yaw = p.push.yaw; }
+    if (p.shove && view.cart) { this.roll = { ...p.shove, by: id, hit: new Set(), told: 0 }; Object.assign(view.cart, { by: 0, roll: 1 }); this.arsenal.tell('gear', 'shove', p.shove.x, 0.5, p.shove.z); this.touch(); }
     const held = heldBy(view, id);
     if (held && !stepHeld(sim, p, this.bodies.get(held.id), GOODS[held.kind].weight, view.up.beam)) this.letGo(id);
     if (p.carries) {
@@ -328,7 +330,7 @@ export class Job {
     else if (what === 'cart') {
       const push = grabCart(p, view.cart, (x, z) => fits(sim, x, 0.02, z, PLAYER.halfHeight));
       if (!push) return this.say('No room to stand behind it.');
-      p.push = push; view.cart.by = id;
+      p.push = push; view.cart.by = id; this.stopCart();
       this.pace(id);
     } else if (what === 'leave') { this.lift('leaving', RIDE.leaving); this.loud = 0; this.say('Going up. Get in!'); } else if (what === 'go') this.open({ kind: 'van', next: { kind: 'site', ...view.contracts[view.chosen] } });
     this.touch();
@@ -436,6 +438,37 @@ export class Job {
     Object.assign(item, { by: 0, slot: k });
     this.bodies.delete(item.id);
     this.paceAll();
+    this.touch();
+  }
+
+  // ---- The cart, shoved off and rolling by itself (cart.js) ----
+  stopCart() { this.roll = null; this.view.cart.roll = 0; this.touch(); }
+  stepCart() {
+    const { roll: c, sim, view, arsenal } = this, still = rollCart(sim, c), v = Math.hypot(c.vx, c.vz);
+    Object.assign(view.cart, { x: c.x, z: c.z, yaw: c.yaw });
+    if (still) return this.stopCart();
+    if (c.bump > 1.6) {
+      arsenal.tell('gear', c.bump > 4.2 ? 'crash' : 'bonk', c.x, 0.5, c.z);
+      if (this.places) this.places.lure(c.x, c.z, CART.loud + c.bump * 1.8, 1.5);
+      if (c.bump > CART.spills) this.spill(c, c.bump > CART.spills * 1.45 ? 2 : 1);
+    } else if ((c.told -= TICK_DT) < 0 && v > 1) { c.told = 0.8; this.places.lure(c.x, c.z, CART.loud, 2); }
+    if (v < CART.hits) return;
+    const sin = Math.sin(c.yaw), cos = Math.cos(c.yaw);
+    for (const m of this.monsters) { // over it goes, for a moment. No harm done
+      const x = m.x - c.x, z = m.z - c.z; if (c.hit.has(m.id) || m.y > 0.9 || m.y < -1 || Math.abs(x * cos - z * sin) > CART.width / 2 + 0.38 || Math.abs(x * sin + z * cos) > CART.length / 2 + 0.38) continue;
+      if (['trapped', 'snared', 'dazed', 'aired', 'tune', 'emerge', 'gone', 'boo', 'reel'].includes(m.state)) continue;
+      c.hit.add(m.id); const k = Math.min(1, v / 7);
+      arsenal.hurt(m, 0, c.by, c.vx * 0.55, c.vz * 0.55); m.be('reel'); m.target = c.by; m.reelFor = 0.5 + (CART.daze - 0.5) * k;
+      c.vx *= m.is.heavy ? 0.12 : 0.35; c.vz *= m.is.heavy ? 0.12 : 0.35; arsenal.tell('gear', 'ram', c.x, 0.6, c.z);
+    }
+  }
+  // A hard knock: what lies on top hops out, and lies about nearby.
+  spill(c, n) {
+    for (const i of this.view.items.filter((o) => o.slot >= 0).sort((a, b) => b.slot - a.slot).slice(0, n)) {
+      const [x, y, z] = slotAt(c, i.slot), b = newBody(x, y + 0.3, z, GOODS[i.kind].weight);
+      Object.assign(i, { x, y: y + 0.3, z, slot: -1, by: 0 }); Object.assign(b, { vx: c.vx * 1.4 + (this.rng() - 0.5) * 1.6, vy: 3.4, vz: c.vz * 1.4 + (this.rng() - 0.5) * 1.6, loose: true });
+      this.bodies.set(i.id, b);
+    }
     this.touch();
   }
 
@@ -585,6 +618,7 @@ export class Job {
       this.pace(id);
       this.touch();
     }
+    if (this.roll) this.stepCart();
     if (this.bodies.size) this.fall();
     if (view.site) this.stepLift();
     if (view.no !== no) return;

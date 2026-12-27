@@ -19,12 +19,12 @@ export const FAR_PIECES = {
   },
   ticketBooth() {
     const w = 1.2, d = 0.95;
-    return { w, d, access: ['front'], hides: [], climbs: [], lockers: [[0, 0, 2.05]], boxes: [['game', -w / 2, w / 2, 0, 2.05, -d / 2, d / 2 - 0.1], ['curtain', -0.42, 0.42, 0.08, 1.9, d / 2 - 0.1, d / 2 - 0.04], ['gilt', -w / 2, -0.44, 0, 2.05, d / 2 - 0.1, d / 2 - 0.02], ['gilt', 0.44, w / 2, 0, 2.05, d / 2 - 0.1, d / 2 - 0.02], ['marquee', -w / 2, w / 2, 2.05, 2.32, -0.2, d / 2], ['stripe', -0.4, 0.4, 2.32, 2.5, -0.2, 0.3]] };
+    return { w, d, access: ['front'], hides: [], climbs: [], lockers: [[0, 0, 2.05, 'hatch']], boxes: [['game', -w / 2, w / 2, 0, 2.05, -d / 2, d / 2 - 0.1], ['curtain', -0.42, 0.42, 0.08, 1.9, d / 2 - 0.1, d / 2 - 0.04], ['gilt', -w / 2, -0.44, 0, 2.05, d / 2 - 0.1, d / 2 - 0.02], ['gilt', 0.44, w / 2, 0, 2.05, d / 2 - 0.1, d / 2 - 0.02], ['marquee', -w / 2, w / 2, 2.05, 2.32, -0.2, d / 2], ['stripe', -0.4, 0.4, 2.32, 2.5, -0.2, 0.3]] };
   },
   // As tall as you are, with a crank on the side. Something inside is wound up already.
   jackBox() {
     const w = 1.2, d = 0.95, f = d / 2;
-    return { w, d, access: ['front'], hides: [], climbs: [], lockers: [[0, 0, 2]], boxes: [['game2', -0.52, 0.52, 0, 2, -f, f - 0.08], ['gilt', -0.52, 0.52, 0, 0.1, f - 0.08, f], ['gilt', -0.52, 0.52, 1.9, 2, f - 0.08, f], ['gilt', -0.52, -0.42, 0.1, 1.9, f - 0.08, f], ['gilt', 0.42, 0.52, 0.1, 1.9, f - 0.08, f], ['stripe', -0.28, 0.28, 0.55, 1.45, f - 0.08, f - 0.03], ['iron', 0.52, 0.58, 0.95, 1.05, -0.05, 0.05], ['iron', 0.55, 0.6, 1.05, 1.3, -0.04, 0.04]] };
+    return { w, d, access: ['front'], hides: [], climbs: [], lockers: [[0, 0, 2, 'keyhole']], boxes: [['game2', -0.52, 0.52, 0, 2, -f, f - 0.08], ['gilt', -0.52, 0.52, 0, 0.1, f - 0.08, f], ['gilt', -0.52, 0.52, 1.9, 2, f - 0.08, f], ['gilt', -0.52, -0.42, 0.1, 1.9, f - 0.08, f], ['gilt', 0.42, 0.52, 0.1, 1.9, f - 0.08, f], ['stripe', -0.28, 0.28, 0.55, 1.45, f - 0.08, f - 0.03], ['iron', 0.52, 0.58, 0.95, 1.05, -0.05, 0.05], ['iron', 0.55, 0.6, 1.05, 1.3, -0.04, 0.04]] };
   },
   carousel() {
     const w = 4.4, b = [['ledge', -1.3, 1.3, 0, 0.28, -2.2, 2.2], ['ledge', -2.2, -1.3, 0, 0.28, -1.3, 1.3], ['ledge', 1.3, 2.2, 0, 0.28, -1.3, 1.3], ['game', -0.45, 0.45, 0.28, 2.75, -0.45, 0.45], ['gilt', -0.47, 0.47, 1.3, 1.4, 0.45, 0.47], ['stripe', -1.3, 1.3, 2.75, 3, -2.2, 2.2], ['sheet', -2.2, -1.3, 2.75, 3, -1.3, 1.3], ['sheet', 1.3, 2.2, 2.75, 3, -1.3, 1.3], ['gilt', -0.8, 0.8, 3, 3.25, -0.8, 0.8]];
@@ -113,7 +113,7 @@ export const FAR_PIECES = {
   stove() { return { w: 0.9, d: 0.8, access: ['front'], hides: [], climbs: [], boxes: [['stone', -0.45, 0.45, 0, 0.1, -0.4, 0.4], ['iron', -0.32, 0.32, 0.1, 0.95, -0.28, 0.26], ['ember', -0.18, 0.18, 0.3, 0.5, 0.26, 0.275], ['iron', -0.08, 0.08, 0.95, 2.75, -0.18, -0.02], ['metal', 0.1, 0.28, 0.95, 1.14, 0, 0.18]] }; },
   freezer(rng) { // steel, upright, and unplugged: why would you plug it in
     const n = pick(rng, [1, 2]), w = n * 1.02, d = 0.85, f = d / 2, boxes = [], lockers = [];
-    for (let i = 0; i < n; i++) { const x = -w / 2 + 0.51 + i * 1.02; boxes.push(['enamel', x - 0.48, x + 0.48, 0, 2.08, -f, f - 0.1], ['metal', x - 0.42, x + 0.42, 0.08, 2, f - 0.1, f - 0.03], ['iron', x + 0.28, x + 0.34, 0.95, 1.3, f - 0.03, f], ['snow', x - 0.46, x + 0.46, 2.08, 2.14, -f + 0.05, f - 0.15]); lockers.push([x, 0, 2.05]); }
+    for (let i = 0; i < n; i++) { const x = -w / 2 + 0.51 + i * 1.02; boxes.push(['enamel', x - 0.48, x + 0.48, 0, 2.08, -f, f - 0.1], ['metal', x - 0.42, x + 0.42, 0.08, 2, f - 0.1, f - 0.03], ['iron', x + 0.28, x + 0.34, 0.95, 1.3, f - 0.03, f], ['snow', x - 0.46, x + 0.46, 2.08, 2.14, -f + 0.05, f - 0.15]); lockers.push([x, 0, 2.05, 'ajar']); }
     return { w, d, access: ['front'], hides: [], climbs: [], lockers, boxes };
   },
 
@@ -121,7 +121,7 @@ export const FAR_PIECES = {
   // Sleep pods. The lids are open, and the straps are cut from the inside.
   pods(rng) {
     const n = pick(rng, [1, 2]), w = n * 1.12, d = 0.95, f = d / 2, boxes = [], lockers = [];
-    for (let i = 0; i < n; i++) { const x = -w / 2 + 0.56 + i * 1.12; boxes.push(['hull', x - 0.52, x + 0.52, 0, 2.15, -f, f - 0.16], ['hull2', x - 0.52, x - 0.38, 0, 2.15, f - 0.16, f], ['hull2', x + 0.38, x + 0.52, 0, 2.15, f - 0.16, f], ['hull2', x - 0.38, x + 0.38, 1.98, 2.15, f - 0.16, f], ['glass', x - 0.36, x + 0.36, 0.1, 1.9, f - 0.16, f - 0.12], ['glow', x - 0.36, x + 0.36, 1.9, 1.93, f - 0.16, f - 0.08]); lockers.push([x, 0, 2.05]); }
+    for (let i = 0; i < n; i++) { const x = -w / 2 + 0.56 + i * 1.12; boxes.push(['hull', x - 0.52, x + 0.52, 0, 2.15, -f, f - 0.16], ['hull2', x - 0.52, x - 0.38, 0, 2.15, f - 0.16, f], ['hull2', x + 0.38, x + 0.52, 0, 2.15, f - 0.16, f], ['hull2', x - 0.38, x + 0.38, 1.98, 2.15, f - 0.16, f], ['glass', x - 0.36, x + 0.36, 0.1, 1.9, f - 0.16, f - 0.12], ['glow', x - 0.36, x + 0.36, 1.9, 1.93, f - 0.16, f - 0.08]); lockers.push([x, 0, 2.05, 'porthole']); }
     return { w, d, access: ['front'], hides: [], climbs: [], lockers, boxes };
   },
   console() {
@@ -177,7 +177,7 @@ export const FAR_PIECES = {
   },
   maiden(rng) { // iron, person-shaped, open. A tight fit
     const n = pick(rng, [1, 2]), w = n * 1.1, d = 0.85, f = d / 2, boxes = [], lockers = [];
-    for (let i = 0; i < n; i++) { const x = -w / 2 + 0.55 + i * 1.1; boxes.push(['iron', x - 0.48, x + 0.48, 0, 1.75, -f, f - 0.12], ['iron', x - 0.3, x + 0.3, 1.75, 2.15, -f, f - 0.12], ['pole', x - 0.42, x + 0.42, 0.1, 1.65, f - 0.12, f - 0.06], ['pole', x - 0.2, x + 0.2, 1.72, 2.08, f - 0.12, f - 0.04], ['hole', x - 0.12, x - 0.04, 1.86, 1.92, f - 0.04, f - 0.03], ['hole', x + 0.04, x + 0.12, 1.86, 1.92, f - 0.04, f - 0.03], ...[0.5, 0.85, 1.2].map((y, k) => ['iron', x + (k - 1) * 0.2 - 0.03, x + (k - 1) * 0.2 + 0.03, y, y + 0.06, f - 0.06, f])); lockers.push([x, 0, 2.05]); }
+    for (let i = 0; i < n; i++) { const x = -w / 2 + 0.55 + i * 1.1; boxes.push(['iron', x - 0.48, x + 0.48, 0, 1.75, -f, f - 0.12], ['iron', x - 0.3, x + 0.3, 1.75, 2.15, -f, f - 0.12], ['pole', x - 0.42, x + 0.42, 0.1, 1.65, f - 0.12, f - 0.06], ['pole', x - 0.2, x + 0.2, 1.72, 2.08, f - 0.12, f - 0.04], ['hole', x - 0.12, x - 0.04, 1.86, 1.92, f - 0.04, f - 0.03], ['hole', x + 0.04, x + 0.12, 1.86, 1.92, f - 0.04, f - 0.03], ...[0.5, 0.85, 1.2].map((y, k) => ['iron', x + (k - 1) * 0.2 - 0.03, x + (k - 1) * 0.2 + 0.03, y, y + 0.06, f - 0.06, f])); lockers.push([x, 0, 2.05, 'visor']); }
     return { w, d, access: ['front'], hides: [], climbs: [], lockers, boxes };
   },
   throne() {

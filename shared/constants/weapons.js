@@ -32,5 +32,11 @@ export const RELICS = {
 export const RELIC_CHANCE = [0.22, 0.3, 0.38]; // that a building has one at all, by danger
 export const PIN = { grace: 0.35, see: 26, cos: 0.8 }; // s nobody may look away from a nailed monster, m, how near the middle of the view
 
+// Right mouse: the weapon comes up to your eye. slow: share of your walk left, and no sprinting. zoom: how
+// much nearer everything looks. tight: share of the spread left. Not for things you swing or wear.
+export const AIM = { slow: 0.75, zoom: 1.28, tight: { shotgun: 0.7, minigun: 0.6 }, tighter: 0.45, not: ['bone', 'mask', 'horn', 'borer'] };
+export const canAim = (kind) => !!kind && !AIM.not.includes(kind);
+export const tightOf = (kind) => AIM.tight[kind] ?? AIM.tighter;
+
 export const ARMS = { ...GUNS, ...RELICS };
 export const ARM_IDS = Object.keys(ARMS);
