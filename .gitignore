@@ -5,3 +5,7 @@ Reference/
 .env
 .DS_Store
 .cache/
+
+art/blend/
+__pycache__/
+node_modules
