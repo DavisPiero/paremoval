@@ -5,7 +5,7 @@
 #crosshair .jaws { transform: rotate(var(--turn)); transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.15); transform-origin: 60px 60px; }
 #crosshair .jaw { opacity: 0; transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.25), opacity 0.14s; transform-origin: 60px 60px; stroke-linecap: round; stroke-linejoin: round; }
 #crosshair .jaw path { transform-origin: 60px 60px; }
-#crosshair .back { stroke: rgba(8, 12, 9, 0.75); stroke-width: 5.5; } #crosshair .line { stroke: var(--ink); stroke-width: 2.4; transition: stroke 0.16s; }
+#crosshair .under { stroke: rgba(8, 12, 9, 0.75); stroke-width: 5.5; } #crosshair .stroke { stroke: var(--ink); stroke-width: 2.4; transition: stroke 0.16s; }
 #crosshair .jaw:nth-child(1) { transform: rotate(0deg) translateY(calc(var(--r) * -1)) scaleX(var(--long)); } #crosshair .jaw:nth-child(2) { transform: rotate(90deg) translateY(calc(var(--r) * -1)) scaleX(var(--long)); }
 #crosshair .jaw:nth-child(3) { transform: rotate(180deg) translateY(calc(var(--r) * -1)) scaleX(var(--long)); } #crosshair .jaw:nth-child(4) { transform: rotate(270deg) translateY(calc(var(--r) * -1)) scaleX(var(--long)); }
 /* take: the claw of the beam opens round what you look at. hold: it has closed. */

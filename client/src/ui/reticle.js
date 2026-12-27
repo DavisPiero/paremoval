@@ -9,7 +9,7 @@ const JAW = 'M51 63 Q52 58.6 60 58.6 Q68 58.6 69 63'; // one bent finger, drawn 
 
 export function createReticle() {
   const root = $('crosshair'), last = {};
-  root.innerHTML = `<svg class="shape" viewBox="0 0 120 120" aria-hidden="true"><g class="jaws">${`<g class="jaw"><path class="back" d="${JAW}"/><path class="line" d="${JAW}"/></g>`.repeat(4)}</g></svg><i class="dot"></i>
+  root.innerHTML = `<svg class="shape" viewBox="0 0 120 120" aria-hidden="true"><g class="jaws">${`<g class="jaw"><path class="under" d="${JAW}"/><path class="stroke" d="${JAW}"/></g>`.repeat(4)}</g></svg><i class="dot"></i>
     <div id="throw" hidden><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${RING}"/><circle class="track" cx="60" cy="60" r="${RING}"/><circle id="throw-ring" cx="60" cy="60" r="${RING}" pathLength="100" stroke-dasharray="0 100"/></svg></div>`;
   const ring = $('throw'), arc = $('throw-ring');
   const put = (k, v, how) => { if (last[k] !== v) { last[k] = v; how(v); } };
