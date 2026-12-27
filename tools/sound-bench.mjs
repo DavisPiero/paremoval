@@ -4,6 +4,8 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { SOUNDS } from '../client/src/core/sounds.js';
+import { PAD, SONGS, beatOf } from '../client/src/core/songs.js';
+import { EMOTES } from '../shared/constants/emotes.js';
 import { MONSTER_IDS } from '../shared/constants/goods.js';
 
 const DIR = 'client/public/sounds', RATE = 22050;
@@ -23,6 +25,17 @@ for (const [name, { at }] of Object.entries(SOUNDS)) {
   });
 }
 if (!existsSync(`${DIR}/theme.mp3`)) fail('no theme'); else bytes += statSync(`${DIR}/theme.mp3`).size;
+// The songs of the emotes: there, long enough for their bars, as loud as the theme, and every dance has one.
+{
+  const rms = (w) => Math.sqrt(w.reduce((s, v) => s + v * v, 0) / w.length), theme = rms(read('theme'));
+  for (const { id, long } of EMOTES) if (!long && !SONGS[id]) fail(`${id} is danced to nothing`);
+  for (const [id, { file, from, bars }] of Object.entries(SONGS)) {
+    if (!existsSync(`${DIR}/${file}.mp3`)) { fail(`${id}: no song`); continue; }
+    const w = read(file), long = w.length / RATE, needs = PAD + (from + bars) * 4 * beatOf(id), loud = 20 * Math.log10(rms(w) / theme); if (file !== 'theme') bytes += statSync(`${DIR}/${file}.mp3`).size;
+    if (long < needs || (file !== 'theme' && long > needs + 0.4)) fail(`${id}: the song is ${long.toFixed(2)} s, its bars take ${needs.toFixed(2)}`);
+    if (Math.abs(loud) > 2) fail(`${id}: ${loud.toFixed(1)} dB from the theme`);
+  }
+}
 const files = (d) => readdirSync(d).flatMap((f) => (statSync(`${d}/${f}`).isDirectory() ? files(`${d}/${f}`) : f.endsWith('.js') ? [`${d}/${f}`] : []));
 const used = new Set();
 for (const f of files('client/src')) if (!f.endsWith('/sounds.js')) { const text = readFileSync(f, 'utf8'); for (const [, name] of text.matchAll(/(?:sfx|sound)\.(?:play|loop)\('(\w+)'/g)) { used.add(name); if (!SOUNDS[name]) fail(`${f} asks for "${name}", which does not exist`); } for (const name of Object.keys(SOUNDS)) if (new RegExp(`['"]${name}['"]`).test(text)) used.add(name); }
@@ -42,6 +55,6 @@ for (const kind of MONSTER_IDS) for (const what of ['Call', 'Talk', 'Hunt']) { u
 }
 const idle = Object.keys(SOUNDS).filter((n) => !used.has(n));
 if (idle.length) console.log(`never used: ${idle.join(', ')}`);
-console.log(`${Object.keys(SOUNDS).length} sounds, ${(bytes / 1e6).toFixed(1)} MB with the theme`);
+console.log(`${Object.keys(SOUNDS).length} sounds, ${(bytes / 1e6).toFixed(1)} MB with the songs`);
 console.log(failed ? `${failed} check(s) failed` : 'all sounds are fine');
 process.exit(failed ? 1 : 0);

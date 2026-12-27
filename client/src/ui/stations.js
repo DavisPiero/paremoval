@@ -6,13 +6,16 @@ import { HATS, MONSTERS, SHOP, SUITS, ownedOf, priceOf } from '../../../shared/c
 import { GUNS, SLOTS } from '../../../shared/constants/weapons.js';
 import { SITES, livesIn } from '../../../shared/levels/sites.js';
 import { FILES, PAPERS } from '../../../shared/sim/job.js';
+import { EMOTES, WHEEL, isOpen } from '../../../shared/constants/emotes.js';
+import { career } from '../core/career.js';
+import { emoteIcon } from './emotes.js';
 import { HAT_ICONS } from './icons.js';
 
 const $ = (id) => document.getElementById(id), css = (n) => `#${n.toString(16).padStart(6, '0')}`;
 const cash = (n) => `$${n.toLocaleString('en-US')}`;
 const el = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; };
 // Where the camera goes: position, yaw, pitch, view width.
-const VIEWS = { board: [[0.45, 1.5, -1.85], 0, 0.02, 60], files: [[3.565, 2.0, -3.72], 0, -0.57, 50], shop: [[-4.25, 1.72, -0.2], Math.PI / 2, -0.42, 56], locker: [[10.25, 1.16, 0.05], -Math.PI / 2 - 0.27, -0.02, 54] };
+const VIEWS = { board: [[0.45, 1.5, -1.85], 0, 0.02, 60], files: [[3.565, 2.0, -3.72], 0, -0.57, 50], shop: [[-4.25, 1.72, -0.2], Math.PI / 2, -0.42, 56], locker: [[10.25, 1.16, 0.05], -Math.PI / 2 - 0.27, -0.02, 54], stage: [[9.35, 1.2, 0.3], -Math.PI / 2 - 0.27, -0.06, 54] };
 const CABINET = 99; // what the mouse is over when it is over the filing cabinet
 const SHELVES = { guns: ['Weapons', Object.keys(GUNS).filter((k) => GUNS[k].price)], gear: ['Upgrades', Object.keys(SHOP)] };
 // What a gun is like, in three bars. Each from 0 to 1.
@@ -22,7 +25,7 @@ export function createStations({ order, sfx, onClose }) {
   const root = $('station'), body = $('station-body'), mouse = new THREE.Vector2(9, 9), ray = new THREE.Raycaster();
   let kind = null, files = false, item = 0, shelf = 'guns', tab = 'suit', hover = -1, view = null, me = null, painted = '', hq = null;
 
-  const close = () => { if (!kind) return; kind = null; root.hidden = true; hq?.show(null); sfx.play('tick', { gain: 0.5 }); onClose(); };
+  const close = () => { if (!kind) return; kind = null; root.hidden = true; hq?.perform(0); hq?.show(null); sfx.play('tick', { gain: 0.5 }); onClose(); };
   const wares = () => SHELVES[shelf][1];
   const buy = () => { const id = wares()[item], gun = GUNS[id], owned = gun ? 0 : ownedOf(view, id); if (gun ? view.guns.includes(id) || view.money < gun.price : owned >= SHOP[id].most || view.money < priceOf(id, owned)) { sfx.play('no', { gain: 0.5 }); return; } order({ do: 'buy', what: id }); sfx.play('buy', { gain: 0.6 }); };
   const page = (by) => { item = (item + by + wares().length) % wares().length; hq?.show('shop', wares()[item]); sfx.play('tick', { gain: 0.6 }); };
@@ -31,6 +34,9 @@ export function createStations({ order, sfx, onClose }) {
   const take = (n) => { if (!view.contracts[n]) return; order({ do: 'contract', n }); sfx.play('paper', { gain: 0.7 }); };
   const drawer = (on) => { if (files === on) return; files = on; hover = -1; painted = ''; sfx.play('drawer', { gain: 0.7, rate: on ? 1 : 1.15 }); if (on) sfx.play('paper', { gain: 0.5 }); };
   const wear = (o) => { order({ do: 'dress', outfit: { ...view.crew[me].outfit, ...o } }); sfx.play('zip', { gain: 0.6 }); };
+
+  // Show it, and put it on the wheel or take it off. One you have not earned yet he only shows.
+  const flaunt = (id) => { const open = isOpen(EMOTES.find((e) => e.id === id), career.all), done = career.swap(id); hq?.perform(EMOTES.findIndex((e) => e.id === id) + 1); if (done) sfx.play('stow', { gain: 0.5 }); else if (open) sfx.play('no', { gain: 0.5 }); };
 
   root.addEventListener('pointermove', (e) => { mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); });
   root.addEventListener('click', (e) => { if (kind === 'board' && !e.target.closest('button')) { if (hover === CABINET) drawer(!files); else if (hover >= 0) take(hover); } });
@@ -81,11 +87,19 @@ export function createStations({ order, sfx, onClose }) {
     },
     locker() {
       const o = view.crew[me].outfit, tabs = el('div', 'tabs'), grid = el('div', 'grid');
-      for (const [id, name] of [['suit', 'Suits'], ['hat', 'Hats'], ['guns', 'Weapons']]) { const b = el('button', `plate tab${tab === id ? ' on' : ''}`, name); b.onclick = () => { tab = id; painted = ''; sfx.play('tick', { gain: 0.6 }); }; tabs.append(b); }
+      for (const [id, name] of [['suit', 'Suits'], ['hat', 'Hats'], ['guns', 'Weapons'], ['emotes', 'Emotes']]) { const b = el('button', `plate tab${tab === id ? ' on' : ''}`, name); b.onclick = () => { tab = id; painted = ''; hq?.perform(0); sfx.play('tick', { gain: 0.6 }); }; tabs.append(b); }
       if (tab === 'guns') {
         const { load } = view.crew[me], side = el('div', 'side'); grid.classList.add('guns');
         for (const id of Object.keys(GUNS).filter((k) => view.guns.includes(k))) { const on = load.includes(id), b = el('button', `tile${on ? ' on' : ''}`, `<img src="./icons/${id}.webp" alt=""><span>${GUNS[id].name}</span><small>${on ? `Slot ${load.indexOf(id) + 1}` : 'Left here'}</small>`); b.setAttribute('aria-pressed', on); b.onclick = () => pack(id); grid.append(b); }
         side.append(el('h2', '', 'Your locker'), tabs, grid, el('p', 'plate', `${load.length} of ${SLOTS} packed. Leave a slot empty if you hope to find something old.`), back()); body.replaceChildren(side); return;
+      }
+      if (tab === 'emotes') {
+        const { wheel } = career.all, side = el('div', 'side'), have = (what, most) => (what === 'earned' ? `${Math.floor((career.all.earned / most) * 100)}%` : `${career.all[what]}/${most}`); grid.classList.add('guns', 'emotes');
+        for (const e of EMOTES) {
+          const mine = isOpen(e, career.all), on = wheel.includes(e.id), b = el('button', `tile${on ? ' on' : ''}${mine ? '' : ' shut'}`, `${emoteIcon(e.id)}<span>${e.name}</span><small>${on ? 'On the wheel' : mine ? 'Yours' : `${e.need[2]}: ${have(...e.need)}`}</small>`);
+          b.setAttribute('aria-pressed', on); b.onclick = () => flaunt(e.id); b.onpointerenter = () => sfx.cue(e.id); grid.append(b);
+        }
+        side.append(el('h2', '', 'Your locker'), tabs, grid, el('p', 'plate', `${wheel.length} of ${WHEEL} on the wheel${wheel.length >= WHEEL ? ', which is full. Take one off to make room.' : '. Hold <b>B</b> to use them.'}`), back()); body.replaceChildren(side); return;
       }
       const colour = css(SUITS[o.color][1]);
       (tab === 'suit' ? SUITS.map(([name, c]) => [name, `<svg viewBox="0 0 60 70"><path d="M30 6c14 0 22 10 22 24v22c0 8-6 13-22 13S8 60 8 52V30C8 16 16 6 30 6z" fill="${css(c)}"/><rect x="14" y="19" width="32" height="15" rx="7.5" fill="#050d0a" stroke="#17181b" stroke-width="3"/><ellipse cx="25" cy="26.5" rx="2.4" ry="3" fill="#e8fff2"/><ellipse cx="35" cy="26.5" rx="2.4" ry="3" fill="#e8fff2"/><path d="M8 46h44" stroke="#17181b" stroke-width="4"/></svg>`]) : HATS.map((name, i) => [name, HAT_ICONS[i](colour)]))
@@ -97,7 +111,7 @@ export function createStations({ order, sfx, onClose }) {
 
   return {
     get kind() { return kind; }, close,
-    get view() { return kind && VIEWS[files ? 'files' : kind]; },
+    get view() { return kind && VIEWS[files ? 'files' : kind === 'locker' && tab === 'emotes' ? 'stage' : kind]; },
     open(what, scene) {
       kind = what; files = false; hq = scene; hover = -1; painted = ''; mouse.set(9, 9);
       root.hidden = false; root.className = what;
@@ -115,7 +129,7 @@ export function createStations({ order, sfx, onClose }) {
         root.style.cursor = hover >= 0 ? 'pointer' : 'default';
         hq.show('board', undefined, hover, files);
       } else root.style.cursor = 'default';
-      const now = JSON.stringify([kind, files, hover, item, shelf, tab, view.guns, view.crew[me]?.load, view.money, view.up, view.kits, view.chosen, view.crew[me]?.outfit]);
+      const now = JSON.stringify([kind, files, hover, item, shelf, tab, view.guns, view.crew[me]?.load, view.money, view.up, view.kits, view.chosen, view.crew[me]?.outfit, career.all]);
       if (now === painted) return;
       painted = now;
       const had = document.activeElement?.className;

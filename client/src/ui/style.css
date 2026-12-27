@@ -168,6 +168,6 @@ body:has(#pause:not([hidden])) :is(#hud, #crosshair, #ko), body:has(#settings:no
 
 /* ---- The emote wheel (B). ---- */
 #emotes { position: fixed; left: 50%; top: 50%; width: min(400px, 62vh); aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; z-index: 2; }
-#emotes path { fill: rgba(3, 18, 10, 0.82); stroke: #2b6b3f; stroke-width: 3; } #emotes rect { fill: #cfe3c6; } #emotes text { font: 400 24px var(--bold); fill: #cfe3c6; }
-#emotes .on path { fill: var(--yellow); stroke: var(--yellow); } #emotes .on rect, #emotes .on text { fill: #1a1500; } #emotes circle { fill: var(--white); }
+#emotes path { fill: rgba(3, 18, 10, 0.82); stroke: #2b6b3f; stroke-width: 3; } #emotes rect { fill: #cfe3c6; } #emotes text { font: 400 21px var(--bold); fill: #cfe3c6; }
+#station .grid.emotes svg { height: clamp(30px, 7vh, 64px); } @media (max-height: 620px) { .side:has(.emotes) h2 { display: none; } .side:has(.emotes) { gap: 6px; } .side { max-height: 96vh; } #station .side .tabs { gap: 6px; } #station .side .tab { padding: 8px 12px; } .side > * { flex-shrink: 0; } .side .grid { flex-shrink: 1; min-height: 0; overflow-y: auto; } } #station .tile.shut { opacity: 0.75; border-style: dashed; } #station .tile.shut:hover { opacity: 1; } #emotes .on path { fill: var(--yellow); stroke: var(--yellow); } #emotes .on rect, #emotes .on text { fill: #1a1500; } #emotes circle { fill: var(--white); }
 body.posing #crosshair, body:has(#emotes:not([hidden])) #crosshair { visibility: hidden; }

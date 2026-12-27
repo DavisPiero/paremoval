@@ -2,6 +2,7 @@
 // shop's shelves and its keeper, your locker, and the van's tail. The screens that go with
 // them are in ui/stations.js.
 import * as THREE from 'three';
+import { EMOTES } from '../../../shared/constants/emotes.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MONSTERS, SHOP } from '../../../shared/constants/goods.js';
 import { SITES, hostOf, livesIn } from '../../../shared/levels/sites.js';
@@ -199,14 +200,17 @@ export function createHq(level, scene, preset) {
   const where = panel(2.4, 0.4, 240, (g, W, H, [text, on]) => { g.fillStyle = '#0a1410'; g.fillRect(0, 0, W, H); write(g, text, W / 2, H * 0.55, H * 0.84, on ? '#ffe14a' : '#7f9a80', { most: W * 0.94 }); }).at(3.9, 3.42, 5.38, Math.PI);
   scene.add(where.mesh);
 
-  let time = 0, item = null, spin = 0, open = 0, station = null, look = '', hover = -1;
+  let time = 0, item = null, spin = 0, open = 0, station = null, look = '', hover = -1, acted = 0;
   return {
     papers: [...papers.map((p) => p.p.mesh), ...files.map((f) => f.p.mesh), drawer, label],
     // What a screen wants shown: a station (or null), the shop item, the paper under the mouse.
     show(s, id = item, over = -1, open_ = false) { filing = s === 'board' && open_; if (id !== item || s !== station) spin = -0.35; station = s; item = id; hover = over; }, // a new one is shown side on first
     turn(by) { spin += by; },
-    update(dt, view, me, camera) {
-      time += dt;
+    // You, in front of the locker, showing an emote (its place in EMOTES plus one). 0: stop.
+    perform(n) { stand.emote = n; acted = 0; },
+    get emote() { return station === 'locker' ? stand.emote || 0 : 0; },
+    update(dt, view, me, camera, beat) {
+      time += dt; acted += dt; const { long } = EMOTES[(stand.emote || 0) - 1] || {}; if (long && acted > long) stand.emote = 0;
       // One letter's worth of bad wiring.
       const buzz = Math.sin(time * 0.7) + Math.sin(time * 0.31) > 1.6 && Math.sin(time * 61) > 0 ? 0.35 : 1; sign.color.setScalar(4.6 * buzz); glow.intensity = 9 * buzz;
       pulled += ((filing ? 1 : hover === 99 ? 0.12 : 0) - pulled) * (1 - Math.exp(-7 * dt)); drawer.position.z = fz + pulled * 0.5;
@@ -238,8 +242,8 @@ export function createHq(level, scene, preset) {
       door.rotation.y = -open * 1.9;
       lockerLamp.intensity = 26 * open; rim.intensity = 5 * open;
       if (o) { const key = `${o.color}.${o.hat}`; if (look && key !== look) { stand.landings++; stand.landedSpeed = 6; } look = key; you.dress(o); } // a pleased wobble at every change
-      stand.yaw = Math.PI / 2 + Math.sin(time * 0.6) * 0.55 + spin * 0;
-      you.update(stand, dt, { bare: true });
+      stand.yaw = Math.PI / 2 + Math.sin(time * 0.6) * (stand.emote ? 0.25 : 0.55);
+      you.update(stand, dt, { bare: true, beat });
       you.root.visible = mine;
     },
   };
