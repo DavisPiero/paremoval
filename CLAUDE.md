@@ -64,7 +64,7 @@ technical plan.
 - `client/src/main.js`: menu, then a session, then `game.js`, which draws it, runs the loop and
   rebuilds the scene when the crew drives somewhere.
 - `client/src/core/`: `config.js` (URL switches, env), `graphics.js` (quality levels, renderer), `settings.js` (what the player chose, kept in the browser; mods),
-  `loop.js` (fixed step), `ready.js` (the loading screen: whatever appears for the first time in play must be warmed there), `shadowed.js`, `camera-feel.js` (footsteps, landing, slide, mantle, view width),
+  `loop.js` (fixed step), `ready.js` (the loading screen: whatever appears for the first time in play must be warmed there), `shadowed.js`, `cheaper.js` (shortcuts in three.js's own light and shadow shader), `camera-feel.js` (footsteps, landing, slide, mantle, view width),
   `post.js` (corner shading, glow, grain, colour, danger at the edges), `adaptive.js` (drops effects, then sharpness, on slow computers),
   `sounds.js` (the list of sounds), `unease.js` (what a building sounds like when nobody is there, by mood), `sound.js` (plays them, placed and muffled, and the theme song), `foley.js` (which sound when).
 - `client/src/net/`: `solo-session.js`, `net-session.js` (prediction, corrections, friends' positions).

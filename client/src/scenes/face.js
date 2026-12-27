@@ -129,9 +129,8 @@ export function createSelf() {
       dizzy = Math.max(0, dizzy - dt); squeeze = Math.max(0, squeeze - dt); pleased = Math.max(0, pleased - dt);
       face.update(dt, { down: cur.out > 0, hurt: cur.hurt, dizzy: dizzy > 0, sucking: squeeze > 0, zapping: cur.zapping, scared, sliding: cur.mode === 'slide' || cur.carried || flung, climbing: cur.mode === 'climb', pushing: cur.pushing, holding, weak: cur.weak, pleased: pleased > 0, crouched: cur.crouched, idle });
       for (const c of canvases) {
-        if (!c.clientWidth) continue; // not on screen
+        if (copied.get(c) === face.drawn || !c.clientWidth) continue; // nothing new, or not on screen. In this order: asking for its size makes the browser lay out the page
         if (c.width !== face.canvas.width) { c.width = face.canvas.width; c.height = face.canvas.height; copied.delete(c); }
-        if (copied.get(c) === face.drawn) continue;
         copied.set(c, face.drawn); c.getContext('2d').drawImage(face.canvas, 0, 0);
       }
     },
