@@ -25,6 +25,8 @@ def noise(p, f):
     l1 = (g(0, 0, 1) * (1 - u) + g(1, 0, 1) * u) * (1 - v) + (g(0, 1, 1) * (1 - u) + g(1, 1, 1) * u) * v
     return (l0 * (1 - w) + l1 * w - 0.5).astype(np.float32)
 def fbm(p, f): f = A(f) * np.ones(3, np.float32); return noise(p, f) + 0.5 * noise(p, f * 2.1) + 0.25 * noise(p, f * 4.3)
+sin_ = math.sin
+def blot(v, f, seed=0): return float(fbm(A(v)[None] + seed, f)[0])
 ridge = lambda p, f: 1 - np.abs(noise(p, f)) * 4
 
 # How each stuff is worked with the small tools, in metres.
@@ -224,6 +226,24 @@ class Clay:
                 a = arc[0] + (arc[1] - arc[0]) * i / n; d = A((math.cos(a), 0, math.sin(a))); h = y + e * half + (wave(a) if wave else 0); q = A((about[0], h, about[1])) - s.shift * 0 + d * np.linspace(0.02, reach, 90, dtype=np.float32)[:, None]; f = s.field(q); k = np.flatnonzero(f > 0); row.append(q[k[0] if len(k) else -1] + d * out)
             rows.append(row)
         s.sheet(rows, bone, col, wet, thick)
+    def last(s, weight=None, tint=None, wrap=False):
+        """Second thoughts about the hard part just made: weight(v) gives {bone: share}, tint(v) a colour, for each point."""
+        h = (s.wrap_hard if wrap else s.hard)[-1]
+        if weight: h['bone'] = [weight(v) for v in h['v']]
+        if tint: h['col'] = [int(tint(v)) for v in h['v']]
+    def skirt(s, prof, top, long, hip, col, about=(0, 0), n=64, pleats=16, deep=.012, wave=None, squash=(1, 1), wet=.05, stain=None, open_=(0, 0)):
+        """A skirt or habit: turned cloth in pleats, carried by hip at the top and by its four bones skF skB skR skL lower down.
+        prof: (radius, height) from the top. stain(v) gives (how much, colour)."""
+        m = len(prof); s.lathe([(r, y) for r, y in prof], (about[0], 0, about[1]), (0, 1, 0), hip, col, n=n, wet=wet, squash=squash, wave=lambda t, i: (((deep * smooth(float((top - prof[i][1]) / long)) * (sin_(t * pleats) + .35 * sin_(t * pleats * 2 + 1)) if prof[i][0] > .1 else 0) + (wave(t, prof[i][1]) if wave and prof[i][0] > .1 else 0)), 0))
+        def weight(v):
+            t = float(smooth((top - v[1]) / long)); x, z = v[0] - about[0], v[2] - about[1]; r = max(1e-6, x * x + z * z); w = {hip: 1 - t}
+            for b, k in (('skF', max(0, -z) ** 2 / r), ('skB', max(0, z) ** 2 / r), ('skR', max(0, x) ** 2 / r), ('skL', max(0, -x) ** 2 / r)):
+                if k * t > .001: w[b] = k * t
+            return w
+        def tint(v):
+            if stain is None: return col
+            k, c = stain(v); a, b = rgb(col), rgb(c); q = np.clip(a + (b - a) * min(1, max(0, k)), 0, 1) * 255; return int(q[0]) << 16 | int(q[1]) << 8 | int(q[2])
+        s.last(weight, tint); return weight, tint
     def eye(s, at, r, bone, col=0x111008, glint=0.3, wet=1.0): s.ball(at, r, bone, col, wet, 12)
     def glint(s, at, r, bone='head'): s.eyes.append(([float(v) for v in A(at) + s.shift], float(r)))
 

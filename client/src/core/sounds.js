@@ -156,4 +156,6 @@ export const SOUNDS = {
   airSnow: {"at":[[0.08,8]],"loop":true,"from":[659,146]},
   airShip: {"at":[[0.08,8]],"loop":true,"from":[64,1471]},
   airUnderworld: {"at":[[0.08,8]],"loop":true,"from":[593,146]},
+  whistle: {"at":[[0.08,3.75],[3.91,2.85],[6.84,3.91]],"from":[]},
+  whistleFar: {"at":[[0.08,6.5],[6.66,5.6],[12.34,6.66]],"from":[]},
 };

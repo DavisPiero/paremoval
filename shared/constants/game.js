@@ -138,7 +138,7 @@ export const HUNT = {
   hintOff: [5, 11],      // m: how wrong that is
   tension: 38,           // s of being hunted before they back off
   relief: 20,            // s they then stay away
-  reach: 1.7,            // s from the Lodger touching your locker to its hand closing
+  reach: 1.7,            // s from El Sibone touching your locker to its hand closing
   baitNear: 2.4,         // m: loot this close to a set trap is bait
   baitSmell: 24,         // m from which bait draws a wandering monster; an empty trap only gets a sniff
   baitEvery: 0.55,       // chance that its next walk goes to bait in range

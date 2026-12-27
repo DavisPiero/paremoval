@@ -36,7 +36,7 @@ export const ownedOf = (view, id) => (SHOP[id].kit ? view.kits : view.up[id] || 
 // What a monster is. Behaviour is in shared/sim/monsters.js, looks in client/src/scenes/monsters.js.
 //   run is a full chase (you sprint at 6.6, slide at about 9). strength: how long to wear down.
 export const MONSTERS = {
-  lodger: { name: 'The Lodger', tip: 'The only one that reaches into lockers. If the door creaks, burst out.', walk: 1.9, run: 6.1, see: 16, hear: 1, hit: 22, tall: 2.3, strength: 100, value: 300, reaches: true },
+  lodger: { name: 'El Sibone', tip: 'Whistles. Loud means far. Faint means run. Reaches into lockers: if the door creaks, burst out.', walk: 1.9, run: 6.1, see: 16, hear: 1, hit: 22, tall: 2.3, strength: 100, value: 300, reaches: true },
   matron: { name: 'The Matron', tip: 'Her wounds do not heal. No first aid kit will bring that health back.', walk: 1.7, run: 6.4, see: 18, hear: 0.8, hit: 30, tall: 2.1, strength: 110, value: 380, wounds: true },
   nun: { name: 'The Sister', tip: 'Under the veil she can barely see. Once it is off, she does not lose you.', walk: 1.6, run: 6.2, see: 7, bareSee: 24, keeps: 3.2, hear: 1.3, hit: 28, tall: 2.1, strength: 110, value: 400 },
   foghorn: { name: 'Foghorn', tip: 'Deaf, but he sees a long way. His siren tells the others where you are.', walk: 2.1, run: 7.3, see: 24, hear: 0, hit: 32, tall: 2.45, strength: 140, value: 420, heavy: true, loud: true },
