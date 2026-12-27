@@ -31,7 +31,7 @@ const near = 'const l = g.level.lift, cx = (l.x0 + l.x1) / 2, z = l.z0;';
 const SHOTS = [
   ['hq', '', '', 1], ['hq-van', '', 'g.teleport(3.9, 0, 0.6); g.look(Math.PI, 0)', 1], ['hq-lockers', '', 'aim([9.6, 0, 1.2], [13, 1.2, -0.4])', 1], ['hq-counter', '', 'aim([-1.6, 0, 1.6], [-6, 1.2, -0.2])', 1],
   ['hq-lounge', '', 'aim([-1.4, 0, 2.6], [-5.6, 0.9, 5.4])', 1],
-  ['station-board', '', 'g.stations.open("board", g.place.hq)', 1], ['station-shop', '', 'j.money = j.view.money = 900; g.stations.open("shop", g.place.hq)', 1], ['station-locker', '', 'g.stations.open("locker", g.place.hq)', 1],
+  ['station-board', '', 'g.stations.open("board", g.place.hq)', 1], ['station-files', '', 'g.stations.open("board", g.place.hq); setTimeout(() => document.querySelector("#station .cabinet").click(), 700)', 2.4], ['station-shop', '', 'j.money = j.view.money = 900; g.stations.open("shop", g.place.hq)', 1], ['station-locker', '', 'g.stations.open("locker", g.place.hq)', 1],
   ['station-hats', '', 'g.stations.open("locker", g.place.hq); setTimeout(() => { document.querySelectorAll(".tab")[1].click(); setTimeout(() => document.querySelectorAll(".tile")[5].click(), 100); }, 600)', 2],
   ['van', 'level=van&slow', '', 2], ['van-back', 'level=van&slow', 'g.look(Math.PI, 0)', 2],
   ['lift-down', `${site()}&slow`, '', 2], ['lift-open', site(), '', 3], ['lift-board', site(), `${near} aim([cx, 0, z + 1.9], [cx, 1.9, z])`, 2], ['lift-outside', site(), `${near} aim([cx, 0, z - 2.6], [cx, 1.3, z + 1])`, 2],

@@ -259,6 +259,7 @@ export function stepMonster(m, job) {
   m.time += dt;
   m.zapped = Math.max(0, m.zapped - dt);
   if (m.state === 'trapped') return; // on its way into the can (job.js)
+  if (m.state === 'snared') return snared(m, job);
   m.deaf = Math.max(0, (m.deaf || 0) - dt);
   if (haunt(m, job)) return;
   if (is.tracks) prints(m, sim);
@@ -275,7 +276,7 @@ export function stepMonster(m, job) {
     m.be('notice'); m.bare = true; m.target = id; m.sees = true; m.sawAt = sim.tick; return;
   }
   if (m.state === 'dazed') {
-    if (m.time > (m.snared ? JOB.snareTime : JOB.dazeTime)) { m.strength = m.most * 0.5; m.snared = false; m.be('roam'); }
+    if (m.time > JOB.dazeTime) { m.strength = m.most * 0.5; m.be('roam'); }
     return;
   }
   if (m.zapped && calm) mood.wake();
@@ -516,6 +517,20 @@ export function stepMonster(m, job) {
   pushLeaves(sim.leaves, b, fx, fz, () => {}); // doors never stop it, only slow the reveal
 }
 
-// Down it goes. snared: by a trap it walked into, which holds longer but is not a real stun:
-// the trap that did it is spent.
-export function stun(m, snared = false) { m.be('dazed'); m.pin = 0; m.snared = snared; m.speed = 0; m.target = null; m.sees = false; m.y = 0; }
+// Caught by the ankles in a trap, wide awake and as strong as ever. It can still hit whoever comes
+// too close, and in the end it tears itself loose. Stun it in there and the trap does the rest.
+function snared(m, job) {
+  m.speed = 0; m.shoveX = m.shoveZ = 0; m.swipe = Math.max(0, (m.swipe || 0) - TICK_DT);
+  const near = [...job.sim.players].filter(([, p]) => p.hide < 0 && !(p.out > 0) && !p.dig).sort(([, a], [, b]) => flat(m, a.pos) - flat(m, b.pos))[0];
+  if (near) {
+    const [id, p] = near; facing(m, p.pos.x, p.pos.z, 0.06);
+    if (!m.swipe && flat(m, p.pos) < 1.3 && Math.abs(p.pos.y - m.y) < 1.25) { m.swipe = 2; job.hit(id, m.is.hit, m); }
+  }
+  if (m.time < JOB.snareTime) return;
+  if (near && !inSafe(job.grid, near[1].pos)) { m.be('notice'); m.bare = true; m.target = near[0]; m.sees = true; m.sawAt = job.sim.tick; } else m.be('roam');
+  m.goal = null; m.field = null;
+  job.say(`${m.is.name} tore itself out of the trap.`);
+}
+
+// Down it goes. In a trap that is all the trap was waiting for.
+export function stun(m) { m.be('dazed'); m.pin = 0; m.speed = 0; m.target = null; m.sees = false; m.y = 0; }

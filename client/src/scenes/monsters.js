@@ -121,7 +121,7 @@ export function createMonster(kind, preset) {
     // eye: where you are looking from. Returns whether it has a body yet.
     update(m, dt, eye = null) {
       dt = Math.min(dt, 0.05);
-      const { speed } = m, hunting = ['hunt', 'charge', 'return'].includes(m.state), after = hunting || ['notice', 'windup', 'gloat'].includes(m.state);
+      const { speed } = m, hunting = ['hunt', 'charge', 'return', 'snared'].includes(m.state), after = hunting || ['notice', 'windup', 'gloat'].includes(m.state);
       if (m.y < -10) { root.visible = false; yaw = null; wasState = m.state; stateFor = 0; return !!j.head; } root.visible = true;
       // Being looked at. The first moment it takes its pose, and after that nothing moves at all.
       const freeze = m.frozen && !m.zapped && !['dazed', 'trapped', 'reel'].includes(m.state);
@@ -136,7 +136,7 @@ export function createMonster(kind, preset) {
       if (m.state !== wasState) { if ((kind === 'matron' || kind === 'nun') && bareFor < 0) { if (m.state === 'notice') bareFor = 0; else if (hunting || m.state === 'gloat') bareFor = 99; } wasState = m.state; stateFor = 0; }
       if (!freeze) stateFor += dt; if (bareFor >= 0) bareFor += dt;
       chase = ease(chase, hunting ? 1 : 0, 5, dt); dazed = ease(dazed, m.state === 'dazed' ? 1 : 0, 6, dt);
-      scream = ease(scream, m.state === 'notice' || m.state === 'trapped' || m.state === 'scare' ? 1 : 0, m.state === 'scare' ? 26 : 12, dt); gloat = ease(gloat, m.state === 'gloat' ? 1 : 0, 9, dt);
+      scream = ease(scream, m.state === 'notice' || m.state === 'trapped' || m.state === 'scare' ? 1 : m.state === 'snared' ? Math.max(0, Math.sin(time * 2.1)) : 0, m.state === 'scare' ? 26 : 12, dt); gloat = ease(gloat, m.state === 'gloat' ? 1 : 0, 9, dt);
       reachIn = ease(reachIn, m.state === 'reach' ? 1 : 0, 7, dt); lurk = ease(lurk, m.state === 'lurk' ? 1 : 0, 4, dt); reel = ease(reel, m.state === 'reel' ? 1 : 0, 12, dt);
       caged = ease(caged, m.state === 'trapped' ? 1 : 0, 9, dt);
       watch = ease(watch, (m.state === 'stalk' && speed < 0.2) || m.state === 'boo' || m.state === 'taunt' ? 1 : 0, 3, dt);
@@ -148,7 +148,7 @@ export function createMonster(kind, preset) {
       if (!freeze) stride += speed * dt * (long ? (Math.PI / (2 * long * Math.sin(reachOf))) * 0.94 : kind === 'grub' ? 3.4 : 2.4); go = freeze ? (after ? 0.8 : 0) : ease(go, Math.min(1, speed / 1.4), 10, dt); sway = ease(sway, turn / Math.max(dt, 0.004), 5, dt); lean = ease(lean, speed, 4, dt);
       // The one in the tunnels goes on all fours, and stands up when it has you.
       if (creeps) crawl = ease(crawl, ['notice', 'boo', 'scare', 'taunt', 'trapped', 'reach', 'lurk', 'reel', 'gloat'].includes(m.state) ? 0 : 1, m.state === 'notice' ? 5 : 7, dt);
-      const s = Math.sin(stride), c = Math.cos(stride), idle = Math.sin(time * 1.3), jolt = () => Math.random() - 0.5, shake = zap * jolt() * 0.12 + scream * jolt() * 0.04;
+      const s = Math.sin(stride), c = Math.cos(stride), idle = Math.sin(time * 1.3), jolt = () => Math.random() - 0.5, shake = zap * jolt() * 0.12 + scream * jolt() * 0.04 + (m.state === 'snared' ? Math.sin(time * 9) * 0.05 : 0);
       // Its eyes stay on you, whatever the rest of it is doing.
       const wants = eye && (after || creep > 0.2 || ['stalk', 'emerge', 'reach', 'lurk', 'boo', 'scare', 'taunt'].includes(m.state) || (freeze && after)), spin = wants ? Math.atan2(-(eye.x - m.x), -(eye.z - m.z)) - yaw : 0, gazeTo = Math.atan2(Math.sin(spin), Math.cos(spin)), seenBy = wants && Math.abs(gazeTo) < 2 ? 1 : 0;
       lookY = ease(lookY, seenBy * Math.max(-1.15, Math.min(1.15, gazeTo)), 9, dt); lookX = ease(lookX, seenBy && at.head ? Math.max(-0.6, Math.min(0.5, Math.atan2(eye.y - m.y - at.head.y, Math.max(0.6, Math.hypot(eye.x - m.x, eye.z - m.z))))) : 0, 9, dt); held_ = ease(held_, seenBy, 6, dt);

@@ -160,11 +160,12 @@ export function createFoley(sfx) {
           if (m.state === 'charge') sfx.play(`${m.kind}Call`, { at, gain: 1.3, rate: 1.15, reach: 38, over: true });
           if (m.state === 'reach') sfx.play('creak', { at, gain: 0.95, rate: 0.7 });
           if (m.state === 'lurk') sfx.play('scrape', { at, gain: 0.8 });
+          if (m.state === 'snared') sfx.play(`${m.kind}Call`, { at, gain: 1.4, rate: 1.05, wall: b.wall, reach: 45 });
           if (m.state === 'dazed') sfx.play(`${m.kind}Talk`, { at, gain: 0.9, rate: 0.75 });
           if (m.state === 'reel') sfx.play(`${m.kind}Call`, { at, gain: 0.8, rate: 1.2 });
           b.state = m.state; b.for = 0;
         }
-        if ((b.growl -= dt * (m.state === 'lurk' ? 3 : m.state === 'hunt' ? 1.6 : 1)) < 0 && m.state !== 'dazed' && !creep && !still && !mute && m.state !== 'taunt') { b.growl = 7 + Math.random() * 12; sfx.play(`${m.kind}Talk`, { at, gain: 0.8, rate: vary(0.15), wall: b.wall, reach: 17 }); }
+        if ((b.growl -= dt * (m.state === 'snared' ? 5 : m.state === 'lurk' ? 3 : m.state === 'hunt' ? 1.6 : 1)) < 0 && m.state !== 'dazed' && !creep && !still && !mute && m.state !== 'taunt') { b.growl = 7 + Math.random() * 12; sfx.play(`${m.kind}Talk`, { at, gain: 0.8, rate: vary(0.15), wall: b.wall, reach: 17 }); }
         beasts.set(m.id, b);
       }
 

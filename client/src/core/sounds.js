@@ -156,4 +156,5 @@ export const SOUNDS = {
   airSnow: {"at":[[0.08,8]],"loop":true,"from":[659,146]},
   airShip: {"at":[[0.08,8]],"loop":true,"from":[64,1471]},
   airUnderworld: {"at":[[0.08,8]],"loop":true,"from":[593,146]},
+  drawer: {"at":[[0.08,0.95],[1.11,0.95]],"from":[2355,2356,792,793]},
 };

@@ -24,7 +24,7 @@ export const RELICS = {
   bone: { name: 'The Bone', what: 'Hit things with it. Hold Q to throw it.', every: 0.5, hurt: 19, reach: 2.3, shove: 3.2, thrown: 45, loud: 7 },
   nail: { name: 'The Long Nail', what: 'Pins a monster for as long as somebody looks at it.', every: 0.8, speed: 30, far: 40, loud: 8 },
   mask: { name: 'The Mask', what: 'Wear it and they take you for one of them. They will follow.', every: 0.6, loud: 0, wears: 20, rests: 14 },
-  launcher: { name: 'The Trap Launcher', what: 'Fires your traps. One hit holds a monster, the next one cans it.', every: 1.1, speed: 21, far: 45, loud: 22, kick: 3 },
+  launcher: { name: 'The Trap Launcher', what: 'Fires your traps. On its feet, a monster only gets stuck. Stunned, it goes in the can.', every: 1.1, speed: 21, far: 45, loud: 22, kick: 3 },
   horn: { name: 'The Horn Hammer', what: 'Whatever it hits goes deaf. Everything else hears it.', every: 1.05, hurt: 36, reach: 2.5, shove: 6.5, loud: 34, deaf: 14 },
   borer: { name: 'The Drill', what: 'Pick a spot on the map. Come up there.', every: 0.4, loud: 9, speed: 15, least: 1.3, rests: 9 },
 };

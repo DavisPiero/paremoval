@@ -103,6 +103,7 @@ const SOUNDS = {
   jingle: one([195, 416], 3.6, { rate: 0.5, wow: 0.05, low: 2400, hall: 2 }), oldTape: one([2154, 2160], 3.4, { rate: 0.6, wow: 0.05, high: 300, low: 2400, hall: 1.8, cut: true }), bell: one([135], 4, { rate: 0.5, low: 1500, hall: 2.4 }),
   drip: hits([1384, 1385, 1383], 0.8, { hits: 2, hall: 1.8 }), groan: one([616, 1051, 683], 2.8, { rate: 0.55, hall: 2 }), owl: one([1400, 936], 2.6, { hall: 1.4 }), crow: one([2764, 2765], 1.6, { hall: 1.2 }),
   // Screens and money.
+  drawer: [one([2355, 2356], 0.9, { rate: 1.35, gain: 0.8 }), hits([792, 793], 0.5, { hits: 2, at: 0.45, gain: 0.7 })],
   tick: hits([1742], 0.12, { hits: 2 }), paper: one([669, 362], 0.7), buy: [one([1417], 0.9, { gain: 0.6 }), one([193], 0.9)], no: one([593], 0.3), zip: one([3325, 3327, 270], 0.7),
 };
 

@@ -17,7 +17,7 @@ import { grabCart, overCart, slotAt } from './cart.js';
 import { Director } from './director.js';
 import { clearLine, eyeOf, findTarget, gazeOf, haul, heldBy, inLift } from './interact.js';
 import { seededRandom } from './math.js';
-import { Monster, WalkGrid, stepMonster, stun } from './monsters.js';
+import { Monster, WalkGrid, stepMonster } from './monsters.js';
 import { fits } from './player-move.js';
 import { Sim } from './sim.js';
 import { Arsenal, surfaceAt, trigger } from './weapons.js';
@@ -34,6 +34,7 @@ const whole = (v, most) => (Number.isInteger(v) && v >= 0 && v < most ? v : 0);
 export const cleanOutfit = (o) => ({ color: whole(o?.color, SUITS.length), hat: whole(o?.hat, HATS.length) });
 const DANGER = [1, 1.25, 1.5];
 const QUOTA = [430, 580, 760]; // dollars, give or take, by danger
+export const PAPERS = 5, FILES = 3; // contracts on the board, and special files in the cabinet: view.contracts holds both, in that order
 const cash = (n) => `$${n.toLocaleString('en-US')}`;
 
 export class Job {
@@ -72,9 +73,13 @@ export class Job {
   // ---- Places ----
 
   offerContracts() {
-    const pool = [...SITE_IDS];
-    this.view.contracts = [1, 1, 2, 2, 3].map((danger) => {
-      const site = pool.splice(Math.floor(this.rng() * pool.length), 1)[0];
+    // Five papers on the board, then three special files (places inspired by somebody else's) in
+    // the cabinet beside it: every such place at least once, as long as there are three or fewer.
+    const pool = SITE_IDS.filter((s) => !SITES[s].special), rare = SITE_IDS.filter((s) => SITES[s].special), files = [], dice = (list) => list.splice(Math.floor(this.rng() * list.length), 1)[0];
+    while (files.length < FILES) { const all = [...rare]; while (all.length && files.length < FILES) files.push(dice(all)); }
+    const levels = [1, 2, 3], dangers = files.map(() => dice(levels));
+    this.view.contracts = [1, 1, 2, 2, 3, ...dangers].map((danger, i) => {
+      const site = i < PAPERS ? dice(pool) : files[i - PAPERS];
       const quota = Math.round((QUOTA[danger - 1] * (0.85 + this.rng() * 0.3)) / 10) * 10;
       return { site, quota, seed: 1 + Math.floor(this.rng() * 99999), danger, bonus: Math.round((50 * DANGER[danger - 1] ** 2) / 10) * 10 };
     });
@@ -328,7 +333,8 @@ export class Job {
 
   // ---- Traps: view.traps, [{ id, x, y, z, yaw, by, state, who }] ----
   //   set     lies open on the floor, waiting. E picks it up again.
-  //   sprung  a monster that was still on its feet walked in: it is stunned, and this trap is spent
+  //   sprung  a monster still on its feet walked in: it is stuck, at full strength, for a while.
+  //           Stun it before it tears loose and this same trap closes on it
   //   catch   closing on a stunned monster (who): it folds up into a catalyst with the thing inside
 
   addTrap(t) { this.traps = (this.traps || 0) + 1; this.view.traps.push({ id: this.traps, y: 0, yaw: 0, who: 0, ...t }); this.touch(); }
@@ -354,7 +360,7 @@ export class Job {
   }
   surface(id, p) { // anything standing there goes over backwards
     this.arsenal.tell('rise', id, p.pos.x, 0, p.pos.z); p.noise = 16;
-    for (const m of this.monsters) if (!['dazed', 'trapped'].includes(m.state) && Math.hypot(m.x - p.pos.x, m.z - p.pos.z) < 2) { m.be('reel'); m.target = id; m.reelFor = 0; }
+    for (const m of this.monsters) if (!['dazed', 'trapped', 'snared'].includes(m.state) && Math.hypot(m.x - p.pos.x, m.z - p.pos.z) < 2) { m.be('reel'); m.target = id; m.reelFor = 0; }
   }
 
   // T: one of yours goes down on whatever is in front of you.
@@ -387,19 +393,21 @@ export class Job {
   }
   // It is in the trap. A nail that held it falls out.
   seize(m) { m.be('trapped'); if (m.pin) { m.pin = 0; this.leave('nail', m.x + 0.6, 0.02, m.z); } }
+  // Stunned while stuck: now the trap it stands in can do its work.
+  contain(m) { const t = this.view.traps.find((o) => o.who === m.id && o.state === 'sprung'); if (t) { t.state = 'catch'; this.seize(m); this.touch(); } }
   // Does a set trap have something in it?
   stepTraps() {
     const { view } = this;
     for (const t of view.traps) {
-      if (t.state === 'sprung' && !this.monsters.some((m) => m.id === t.who && m.snared && m.state === 'dazed')) { view.traps = view.traps.filter((o) => o !== t); this.touch(); continue; }
+      if (t.state === 'sprung' && !this.monsters.some((m) => m.id === t.who && m.state === 'snared')) { view.traps = view.traps.filter((o) => o !== t); this.touch(); continue; }
       if (t.state !== 'set') continue;
-      const m = this.monsters.find((o) => o.state !== 'trapped' && !o.snared && Math.abs(o.y - t.y) < 1 && Math.hypot(o.x - t.x, o.z - t.z) < JOB.trapBite + (o.is.heavy || o.is.shy ? 0.2 : 0));
+      const m = this.monsters.find((o) => !['trapped', 'snared', 'aired', 'tune', 'emerge', 'gone'].includes(o.state) && Math.abs(o.y - t.y) < 1 && Math.hypot(o.x - t.x, o.z - t.z) < JOB.trapBite + (o.is.heavy || o.is.shy ? 0.2 : 0));
       if (!m) continue;
       t.who = m.id;
-      if (m.state === 'dazed') { t.state = 'catch'; this.seize(m); } else { // on its feet: stunned, and everybody hears about it
-        t.state = 'sprung'; stun(m, true); m.x = t.x; m.z = t.z;
+      if (m.state === 'dazed') { t.state = 'catch'; this.seize(m); } else { // on its feet: stuck, and everybody hears about it
+        t.state = 'sprung'; m.be('snared'); m.x = t.x; m.z = t.z; m.speed = 0; m.swipe = 0.8; m.target = null; m.sees = false; m.frozen = false;
         view.alarm = { n: (view.alarm?.n || 0) + 1, x: t.x, y: t.y, z: t.z, who: m.id };
-        this.say(`Trap sprung! ${m.is.name} is stunned. Get another trap on it.`);
+        this.say(`${m.is.name} is stuck in a trap! Stun it before it tears loose.`);
       }
       this.touch();
     }
@@ -465,7 +473,7 @@ export class Job {
         if (m) {
           const v = Math.hypot(b.vx, b.vz) || 1;
           this.arsenal.hurt(m, RELICS.bone.thrown, b.hits, (b.vx / v) * 4, (b.vz / v) * 4); this.arsenal.tell('thump', 'bone', b.x, b.y, b.z);
-          if (m.state !== 'dazed') { m.be('reel'); m.target = b.hits; m.reelFor = 1.3; }
+          if (!['dazed', 'snared', 'trapped'].includes(m.state)) { m.be('reel'); m.target = b.hits; m.reelFor = 1.3; }
           b.vx *= -0.3; b.vz *= -0.3; b.vy = 2.5; b.hits = 0;
         }
         const still = stepLoose(sim, b, weight);
@@ -578,7 +586,7 @@ export class Job {
   dispose() { this.sim.dispose(); }
 }
 
-const STATES = ['roam', 'notice', 'hunt', 'gloat', 'flee', 'dazed', 'search', 'lurk', 'reach', 'stalk', 'reel', 'trapped', 'follow', 'creep', 'prowl', 'windup', 'charge', 'aired', 'tune', 'emerge', 'return', 'boo', 'scare', 'gone', 'taunt'];
+const STATES = ['roam', 'notice', 'hunt', 'gloat', 'flee', 'dazed', 'search', 'lurk', 'reach', 'stalk', 'reel', 'trapped', 'follow', 'creep', 'prowl', 'windup', 'charge', 'aired', 'tune', 'emerge', 'return', 'boo', 'scare', 'gone', 'taunt', 'snared'];
 const r2 = (v) => Math.round(v * 100) / 100;
 export const packMonster = (m) => [m.id, MONSTER_IDS.indexOf(m.kind), r2(m.x), r2(m.y), r2(m.z), r2(m.yaw), STATES.indexOf(m.state), r2(m.strength / m.most), (m.zapped > 0 ? 1 : 0) | (m.pin > 0 ? 2 : 0) | (m.deaf > 0 ? 4 : 0) | (m.frozen ? 8 : 0), r2(m.speed)];
 export const unpackMonster = ([id, kind, x, y, z, yaw, state, left, zapped, speed]) => ({ id, kind: MONSTER_IDS[kind], x, y, z, yaw, state: STATES[state], left, zapped: !!(zapped & 1), pin: !!(zapped & 2), deaf: !!(zapped & 4), frozen: !!(zapped & 8), speed });

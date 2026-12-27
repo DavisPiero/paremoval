@@ -249,7 +249,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     } else face = null;
 
     const v = stations.view;
-    if (v) { over.pos.fromArray(v[0]); over.yaw = v[1]; over.pitch = v[2]; over.fov = v[3]; }
+    if (v) { const k = near ? 1 - Math.exp(-6 * dt) : 1; for (let i = 0; i < 3; i++) over.pos.setComponent(i, over.pos.getComponent(i) + (v[0][i] - over.pos.getComponent(i)) * k); over.yaw += (v[1] - over.yaw) * k; over.pitch += (v[2] - over.pitch) * k; over.fov += (v[3] - over.fov) * k; } // from one to the next it glides
     near = clamp01(near + (v ? dt : -dt) / (v ? 0.5 : 0.32));
     if (near) { const k = smooth(near); p.lerp(over.pos, k); a.y = turn(a.y, over.yaw, k); a.x += (over.pitch - a.x) * k; a.z *= 1 - k; camera.fov += (over.fov - camera.fov) * k; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();

@@ -30,6 +30,7 @@ export const SITES = {
     themes: { entrance: ['tMouth'], corridor: ['tCorridor'], small: ['tNiche', 'tCrew'], medium: ['tPump', 'tDepot'], hall: ['tCistern'], shaft: ['shaft'] },
   },
   arcade: {
+    special: 'FNAF', // inspired by: only offered as a special file, from the cabinet beside the board
     name: 'Arcade', monsters: ['mascot'], plan: { halls: [2, 2], mediums: [4, 5], shape: [0, 0.7] }, leaves: 0.7, sky: [],
     heights: { entrance: 3.6, corridor: 3.2, small: 3.2, medium: 4, hall: 6 },
     themes: { entrance: ['aFoyer'], corridor: ['aCorridor'], small: ['aStaff', 'aPrizes', 'aRepair'], medium: ['aGames', 'aParty', 'aGames'], hall: ['aFloor', 'aShow'], shaft: ['shaft'] },
@@ -60,6 +61,7 @@ export const SITES = {
     themes: { entrance: ['sGate'], corridor: ['sTrench'], small: ['sBunks', 'sLab', 'sStore'], medium: ['sYard', 'sCave', 'sYard'], hall: ['sField'], shaft: ['shaft'] },
   },
   ship: {
+    special: 'Alien',
     name: 'Spaceship', monsters: ['stowaway'], plan: { halls: [2, 2], mediums: [4, 6], shape: [0.2, 1] }, leaves: 0.5, sky: [],
     heights: { entrance: 3.6, corridor: 3, small: 3, medium: 3.8, hall: 6 },
     themes: { entrance: ['xLock'], corridor: ['xSpine'], small: ['xPods', 'xStore', 'xPods'], medium: ['xBridge', 'xLabs', 'xNest'], hall: ['xEngine', 'xHold'], shaft: ['shaft'] },

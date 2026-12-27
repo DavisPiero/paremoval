@@ -51,6 +51,21 @@ function contract(g, W, H, c) {
   }
 }
 
+// A special file: a buff folder with a tab, a photograph clipped to it, and where the idea came from.
+function caseFile(g, W, H, c) {
+  const site = SITES[c.site], m = MONSTERS[hostOf(c.site, c.seed)], INK = '#1f1a16';
+  g.fillStyle = '#7e2a22'; g.fillRect(W * 0.06, 0, W * 0.42, H * 0.1); write(g, `FILE ${c.seed}`, W * 0.27, H * 0.055, H * 0.055, '#f0dcb8');
+  g.fillStyle = '#c9a466'; g.fillRect(0, H * 0.07, W, H); g.fillStyle = 'rgba(70,40,10,0.13)'; for (let i = 0; i < 50; i++) g.fillRect((i * 137.5) % W, H * 0.07 + ((i * 211.3) % H), 2 + (i % 5) * 9, 2);
+  g.fillStyle = '#efe6cc'; g.fillRect(W * 0.07, H * 0.26, W * 0.86, H * 0.56);
+  write(g, site.name.toUpperCase(), W / 2, H * 0.165, H * 0.1, INK, { font: BOLD, most: W * 0.86 });
+  write(g, `Inspired by: ${site.special}`, W / 2, H * 0.325, H * 0.068, '#8c1f18', { font: BOLD, most: W * 0.78 });
+  g.fillStyle = INK; g.fillRect(W * 0.12, H * 0.375, W * 0.76, 3);
+  write(g, `Quota ${cash(c.quota)}`, W / 2, H * 0.44, H * 0.075, INK, { font: BOLD }); write(g, `Bonus +${cash(c.bonus)}`, W / 2, H * 0.525, H * 0.06, '#2c6a34', { font: BOLD });
+  write(g, 'Seen on site:', W / 2, H * 0.61, H * 0.045, 'rgba(42,33,24,0.75)'); write(g, m.name, W / 2, H * 0.67, H * 0.07, '#a8261c', { font: BOLD, most: W * 0.78 });
+  write(g, 'Danger', W * 0.3, H * 0.765, H * 0.05, INK); for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(W * (0.52 + i * 0.13), H * 0.763, W * 0.036, 0, 7); g.lineWidth = 4; g.strokeStyle = INK; g.stroke(); if (i < c.danger) { g.fillStyle = ['#4c9a3a', '#d8a01c', '#b8261c'][c.danger - 1]; g.fill(); } }
+  g.save(); g.translate(W * 0.5, H * 0.9); g.rotate(-0.04); g.strokeStyle = 'rgba(150, 24, 18, 0.85)'; g.lineWidth = 6; g.strokeRect(-W * 0.32, -H * 0.045, W * 0.64, H * 0.09); write(g, c.taken ? 'TAKEN' : 'SPECIAL FILE', 0, H * 0.004, H * 0.075, 'rgba(150, 24, 18, 0.9)', { font: BOLD }); g.restore();
+}
+
 export function createHq(level, scene, preset) {
   const paint = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1 }));
   const make = (parts, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(mergeGeometries(parts), paint); m.castShadow = m.receiveShadow = true; m.position.set(x, y, z); return m; };
@@ -66,6 +81,12 @@ export function createHq(level, scene, preset) {
     return { g, p, tilt: g.rotation.z, up: 0 };
   });
   scene.add(panel(2.9, 0.42, 260, (g, W, H) => { g.fillStyle = '#3b2716'; g.fillRect(0, 0, W, H); g.strokeStyle = '#20140a'; g.lineWidth = 10; g.strokeRect(0, 0, W, H); write(g, 'CONTRACTS', W / 2, H * 0.54, H * 0.86, '#f0dca0', { font: BOLD }); }, { lit: false }).at(0, 3.42, -5.88).mesh);
+  // ---- The cabinet beside it: special files ----
+  const [fx, fy, fz] = [3.565, 1.09, -5.27], drawer = make([block(0x7e2a22, 0.5, 0.4, 0.03, 0, 0, 0, 0.015), block(0xb8b0a0, 0.17, 0.025, 0.03, 0, -0.03, 0.03, 0.008), ...[-1, 1].map((s) => block(0x5a1c18, 0.02, 0.3, 0.54, s * 0.23, -0.03, -0.28, 0.005)), block(0x5a1c18, 0.46, 0.02, 0.54, 0, -0.18, -0.28, 0.005), ...Array.from({ length: 9 }, (_, i) => block([0xc9a466, 0xb89050, 0xd8b87c][i % 3], 0.42, 0.25, 0.012, (i % 2) * 0.01, -0.03 + (i % 4) * 0.008, -0.08 - i * 0.05, 0.004))], fx, fy, fz);
+  scene.add(drawer); drawer.userData.contract = 99;
+  const label = panel(0.4, 0.1, 500, (g, W, H) => { g.fillStyle = '#efe6cc'; g.fillRect(0, 0, W, H); write(g, 'SPECIAL FILES', W / 2, H * 0.55, H * 0.9, '#7e2a22', { font: BOLD, most: W * 0.94 }); }, { lit: false }).at(0, 0.11, 0.018).mesh; label.userData.contract = 99; drawer.add(label);
+  const files = [5, 6, 7].map((n, i) => { const p = panel(0.44, 0.6, 900, caseFile, { lit: false }); p.mesh.material.transparent = true; p.mesh.material.alphaTest = 0.5; p.mesh.material.side = THREE.DoubleSide; p.mesh.material.emissive.setHex(0xffffff); p.mesh.material.emissiveMap = p.mesh.material.map; p.mesh.material.emissiveIntensity = 0.12; p.mesh.castShadow = true; p.mesh.userData.contract = n; scene.add(p.mesh); return { p, out: 0, up: 0, i }; });
+  let pulled = 0, filing = false;
   const boardLamp = new THREE.SpotLight(0xffd69a, 9, 8, 1, 0.6, 1.4);
   boardLamp.position.set(0, 4.3, -3.4); boardLamp.target.position.set(0, 1.7, -5.8);
   scene.add(boardLamp, boardLamp.target);
@@ -180,15 +201,21 @@ export function createHq(level, scene, preset) {
 
   let time = 0, item = null, spin = 0, open = 0, station = null, look = '', hover = -1;
   return {
-    papers: papers.map((p) => p.p.mesh),
+    papers: [...papers.map((p) => p.p.mesh), ...files.map((f) => f.p.mesh), drawer, label],
     // What a screen wants shown: a station (or null), the shop item, the paper under the mouse.
-    show(s, id = item, over = -1) { if (id !== item || s !== station) spin = -0.35; station = s; item = id; hover = over; }, // a new one is shown side on first
+    show(s, id = item, over = -1, open_ = false) { filing = s === 'board' && open_; if (id !== item || s !== station) spin = -0.35; station = s; item = id; hover = over; }, // a new one is shown side on first
     turn(by) { spin += by; },
     update(dt, view, me, camera) {
       time += dt;
       // One letter's worth of bad wiring.
       const buzz = Math.sin(time * 0.7) + Math.sin(time * 0.31) > 1.6 && Math.sin(time * 61) > 0 ? 0.35 : 1; sign.color.setScalar(4.6 * buzz); glow.intensity = 9 * buzz;
-      view.contracts.forEach((c, i) => {
+      pulled += ((filing ? 1 : hover === 99 ? 0.12 : 0) - pulled) * (1 - Math.exp(-7 * dt)); drawer.position.z = fz + pulled * 0.5;
+      files.forEach((f) => { // up out of the drawer, one after the other, and side by side
+        const c = view.contracts[5 + f.i], m = f.p.mesh, taken = view.chosen === 5 + f.i; f.out += ((filing && pulled > 0.35 + f.i * 0.2 ? 1 : 0) - f.out) * (1 - Math.exp(-(filing ? 6 : 16) * dt)); f.up += ((hover === 5 + f.i || taken ? 1 : 0) - f.up) * (1 - Math.exp(-12 * dt));
+        m.visible = !!c && f.out > 0.02; if (!m.visible) return; f.p.set({ ...c, taken });
+        const k = f.out, side = (f.i - 1) * 0.47; m.position.set(fx + side * k, fy + 0.02 + k * 0.4 + Math.sin(k * Math.PI) * 0.12 + f.up * 0.02, fz + pulled * 0.5 - 0.3 + k * 0.12 + f.up * 0.05); m.rotation.set(-0.42 * k, 0, (1 - k) * 0 + [0.03, -0.015, -0.035][f.i] * k * (1 - f.up)); m.scale.setScalar(0.86 + 0.14 * k);
+      });
+      view.contracts.slice(0, papers.length).forEach((c, i) => {
         const p = papers[i], taken = view.chosen === i;
         p.p.set({ ...c, taken });
         p.up += ((hover === i || taken ? 1 : 0) - p.up) * (1 - Math.exp(-12 * dt));

@@ -87,7 +87,7 @@ export const JOB = {
   trapTime: 2.1,         // s from throwing a trap at a stunned monster to the lid slamming shut
   trapReachSet: 1.25,    // m in front of you: where T puts one down
   trapBite: 0.62,        // m from its middle: a monster this close sets it off (big ones a bit more)
-  snareTime: 22,         // s a trap that caught nothing keeps a monster stunned: time to run there
+  snareTime: 22,         // s a monster is stuck in a trap before it tears loose: time to run there and stun it
 };
 
 // How long the trips take (s). quick: for tests.

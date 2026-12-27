@@ -96,7 +96,7 @@ export class Arsenal {
       if (!inFront(m.x, y, m.z)) continue;
       hit = [m.x, y, m.z];
       this.hurt(m, arm.hurt, id, g.x * arm.shove, g.z * arm.shove);
-      if (arm.deaf && m.state !== 'trapped') { m.deaf = arm.deaf; if (m.state !== 'dazed') { m.be('reel'); m.target = id; m.reelFor = 2.6; } }
+      if (arm.deaf && m.state !== 'trapped') { m.deaf = arm.deaf; if (!['dazed', 'snared'].includes(m.state)) { m.be('reel'); m.target = id; m.reelFor = 2.6; } }
     }
     for (const [k, f] of sim.players) if (k !== id && inFront(f.pos.x, f.pos.y + 0.8, f.pos.z)) { this.fling(f, g.x * arm.shove * 1.3, 3.4, g.z * arm.shove * 1.3); hit ||= [f.pos.x, f.pos.y + 1, f.pos.z]; }
     if (hit) this.tell('thump', kind, ...hit);
@@ -110,10 +110,10 @@ export class Arsenal {
   hurt(m, much, id, sx = 0, sz = 0) {
     if (m.state === 'trapped') return;
     this.job.mood?.wake();
-    const k = m.is.heavy ? 0.5 : 1; m.shoveX = (m.shoveX || 0) + sx * k; m.shoveZ = (m.shoveZ || 0) + sz * k;
+    const k = m.is.heavy ? 0.5 : 1; if (m.state !== 'snared') { m.shoveX = (m.shoveX || 0) + sx * k; m.shoveZ = (m.shoveZ || 0) + sz * k; }
     if (m.state === 'dazed') return;
     m.strength -= much; m.zapped = 0.25;
-    if (m.strength <= 0) { m.strength = 0; stun(m); }
+    if (m.strength <= 0) { m.strength = 0; const held = m.state === 'snared'; stun(m); if (held) this.job.contain(m); }
   }
 
   boom(b, x, y, z) {
@@ -166,7 +166,7 @@ export class Arsenal {
       } else if (b.kind === 'staff') this.boom(b, x, y, z);
       else if (b.kind === 'nail') {
         this.tell('nail', b.n, x, y, z, who ? 1 : 0);
-        if (who) { stun(who); who.pin = PIN.grace + 0.4; job.mood?.wake(); } else job.leave('nail', ...this.ground(b, x, y, z));
+        if (who) { const held = who.state === 'snared'; stun(who); who.pin = PIN.grace + 0.4; job.mood?.wake(); if (held) job.contain(who); } else job.leave('nail', ...this.ground(b, x, y, z));
       } else if (b.kind === 'launcher') {
         this.tell('land', b.n, x, y, z);
         if (who?.state === 'dazed') { const cell = job.grid.near(who.x, who.z), [tx, tz] = cell < 0 ? [who.x, who.z] : job.grid.at(cell); job.addTrap({ x: tx, z: tz, by: b.by, state: 'catch', who: who.id, shot: true }); job.seize(who); } else if (who) { const cell = job.grid ? job.grid.near(who.x, who.z) : -1, [tx, tz] = cell < 0 ? [who.x, who.z] : job.grid.at(cell); who.x = tx; who.z = tz; job.addTrap({ x: tx, z: tz, by: b.by, state: 'set', shot: true }); } else { const [gx, gy, gz] = this.ground(b, x, y, z); job.addTrap({ x: gx, y: gy, z: gz, by: b.by, state: 'set', shot: true }); }

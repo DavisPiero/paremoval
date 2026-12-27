@@ -50,6 +50,7 @@ const use = (job, at, done = () => true) => {
   for (const id of ['open:board', 'open:shop', 'open:locker']) { aim(p, spot(id)); p.pos = { x: spot(id)[0] + (id === 'open:shop' ? 1 : id === 'open:locker' ? -1 : 0), y: 0.02, z: spot(id)[2] + (id === 'open:board' ? 1 : 0) }; aim(p, spot(id)); check(`E finds ${id}`, findTarget(job.sim, v, [], 'me')?.id === id); }
   job.order('me', { do: 'contract', n: 1 }); check('contract taken', v.chosen === 1);
   use(job, spot('van')); check('the van sets off', v.stage.kind === 'van');
+  check('special files are only in the cabinet', v.contracts.length === 8 && v.contracts.every((c, i) => !!SITES[c.site].special === i >= 5) && new Set(v.contracts.slice(0, 5).map((c) => c.site)).size === 5);
   for (let i = 0; i < 60; i++) tick(job); check('and arrives at the site', v.stage.kind === 'site' && v.stage.site === v.contracts[1].site);
   check('three traps each', v.crew.me.traps === 3);
   job.dispose();
@@ -149,16 +150,20 @@ for (const site of SITE_IDS) {
   p.pos = { x: c[0], y: 0.02, z: c[1] }; tick(job, { yaw: 0, set: true });
   const u = v.traps[0]; p.pos = { x: c[0], y: 0.02, z: c[1] + 0.6 };
   Object.assign(m, { x: u.x, z: u.z }); tick(job, { yaw: 0 });
-  check('a monster on its feet springs it: stunned, and the crew hears', m.state === 'dazed' && m.snared && u.state === 'sprung' && v.alarm?.n === 1 && /Trap sprung/.test(v.note.text));
-  for (let i = 0; i < 60 * (JOB.dazeTime + 3); i++) { p.health = 100; tick(job, { yaw: 0 }); }
-  check('it holds longer than the zapper does', m.state === 'dazed');
-  p.pos = { x: u.x + 1, y: 0.02, z: u.z }; tick(job, { use: true }); check('and it takes another trap to catch it', m.state === 'trapped' && v.crew.me.traps === 1);
-  for (let i = 0; i < 60 * JOB.trapTime + 3; i++) tick(job); check('caught, and both traps are gone', !v.traps.length && v.items.some((i) => i.kind === 'caught'));
+  check('a monster on its feet gets stuck, not stunned, and the crew hears', m.state === 'snared' && m.strength === m.most && u.state === 'sprung' && v.alarm?.n === 1 && /stuck in a trap/.test(v.note.text));
+  p.pos = { x: u.x, y: 0.02, z: u.z + 3 }; for (let i = 0; i < 60 * (JOB.dazeTime + 3); i++) tick(job, { yaw: 0 });
+  check('it stays stuck and cannot reach you', m.state === 'snared' && p.health === 100 && Math.hypot(m.x - u.x, m.z - u.z) < 0.01);
+  const was = p.health; p.pos = { x: u.x + 1, y: 0.02, z: u.z }; for (let i = 0; i < 60 && p.health === was; i++) tick(job, { yaw: 0 }); check('but too close, it hits', p.health < was);
+  p.health = 100; p.pos = { x: u.x, y: 0.02, z: u.z + 3 }; m.time = 0;
+  for (let i = 0; i < 60 * 15 && m.state === 'snared'; i++) { p.battery = 100; p.pos = { x: c[0], y: 0.02, z: c[1] + 0.6 }; p.vel = { x: 0, y: 0, z: 0 }; aim(p, [m.x, m.y + 1.2, m.z]); tick(job, { fire: true }); }
+  check('stun it in there and the same trap takes it', m.state === 'trapped' && u.state === 'catch' && v.crew.me.traps === 2);
+  for (let i = 0; i < 60 * JOB.trapTime + 3; i++) tick(job); check('caught, and the trap is gone', !v.traps.length && v.items.some((i) => i.kind === 'caught'));
   job.dispose();
 }
 {
   const job = new Job(R, { seed: 4, quick: true, start: { kind: 'site', site: 'house', seed: 4 } }), v = job.view, p = job.addPlayer('me', {}), m = job.monsters[0];
   for (let i = 0; i < 40; i++) tick(job);
+  job.addTrap({ x: m.x, z: m.z, by: 'me', state: 'set' }); tick(job); const held = m.state === 'snared'; for (let i = 0; i < 60 * (JOB.snareTime + 0.2); i++) tick(job); check('left alone it tears itself loose, and the trap is spent', held && m.state !== 'snared' && !v.traps.length, m.state);
   m.be('dazed'); job.addTrap({ x: m.x + 0.4, z: m.z, by: 'me', state: 'set' }); tick(job);
   check('a set trap closes by itself on a stunned monster', m.state === 'trapped' && v.traps[0].state === 'catch');
   job.dispose();
@@ -281,7 +286,7 @@ for (const site of SITE_IDS) {
     check('in the mask it follows you and does nothing', on && m.state === 'follow' && p.health === 100 && d < 3.2, `${m.state}, ${d.toFixed(1)} m behind`); for (let i = 0; i < 60 * 14 && p.masked; i++) tick(job); for (let i = 0; i < 90; i++) tick(job); check('and then it comes off', !p.masked && (['notice', 'hunt', 'gloat'].includes(m.state)), m.state); job.dispose(); }
   { const { job, p, m, stand, give } = setup(); give('horn'); stand(m.x - 1.6); for (let i = 0; i < 14; i++) tick(job); const x = m.x; tick(job, { fire: true }); check('the hammer deafens what it hits', m.deaf > 10 && m.state === 'reel'); for (let i = 0; i < 30; i++) tick(job); check('and sends it flying', m.x > x + 0.6, `${(m.x - x).toFixed(1)} m`); job.dispose(); }
   { const { job, p, v, m, stand, give } = setup(); give('bone'); stand(m.x - 1.6); for (let i = 0; i < 14; i++) tick(job); tick(job, { fire: true }); check('the bone hits', m.strength < m.most, m.strength.toFixed(0)); m.strength = m.most; m.be('roam'); m.shoveX = m.shoveZ = 0; m.x = p.pos.x + 4; for (let i = 0; i < 50; i++) { m.x = p.pos.x + 4; stand(p.pos.x); tick(job, { throw: true, pitch: 0.05 }); } tick(job, { pitch: 0.05 }); let low = m.strength; for (let i = 0; i < 60; i++) { tick(job); low = Math.min(low, m.strength); } check('thrown, it hits harder', low < m.most - 35 && v.items.some((i) => i.kind === 'bone'), low.toFixed(0)); job.dispose(); }
-  { const { job, v, m, at, stand, give } = setup(); give('launcher'); stand(); for (let i = 0; i < 40; i++) { m.x = at[0] + 5; tick(job, { fire: i < 15 }); } const first = m.state === 'dazed' && m.snared; for (let i = 0; i < 80; i++) tick(job); stand(); for (let i = 0; i < 60; i++) tick(job, { fire: i < 3 }); check('the launcher: one hit holds it, the next cans it', first && m.state === 'trapped' && v.crew.me.traps === 1, `${m.state}, ${v.crew.me.traps} traps left`);
+  { const { job, v, m, at, stand, give } = setup(); give('launcher'); stand(); for (let i = 0; i < 40; i++) { m.x = at[0] + 5; tick(job, { fire: i < 15 }); } const first = m.state === 'snared'; job.arsenal.hurt(m, 999, 'me'); const shut = m.state === 'trapped'; job.monsters = [m]; v.traps = []; m.be('dazed'); for (let i = 0; i < 80; i++) { m.time = 0; tick(job); } stand(); for (let i = 0; i < 60; i++) tick(job, { fire: i < 3 }); check('the launcher: it sticks on its feet, and is canned when stunned', first && shut && m.state === 'trapped' && v.crew.me.traps === 1, `${m.state}, ${v.crew.me.traps} traps left`);
     for (let i = 0; i < 60 * JOB.trapTime; i++) tick(job); check('and the trap is there to carry', v.items.some((i) => i.kind === 'caught')); job.dispose(); }
   let came = 0, digs = 0, bad = 0;
   for (const site of SITE_IDS) { const job = new Job(R, { seed: 9, quick: true, start: { kind: 'site', site, seed: 9, relic: 'borer' } }), p = job.addPlayer('me', {}); for (let i = 0; i < 40; i++) tick(job); job.monsters.length = 0; job.view.crew.me.bag[1] = 'borer';
