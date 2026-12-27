@@ -84,13 +84,13 @@ export function createShots(scene, preset) {
       return () => { all.removeFromParent(); for (const m of some) m.count = 0; for (const b of blasts) { b.visible = false; b.frustumCulled = true; } };
     },
     // A shot leaves. eye, gaze: where the rules fly it from. muzzle: where it seems to come from.
-    fire(kind, n, eye, gaze, muzzle, mine, sim) {
+    fire(kind, n, eye, gaze, muzzle, mine, sim, aimed = false) {
       const from = new THREE.Vector3(eye.x, eye.y, eye.z), arm = ARMS[kind], out = SPENT[kind];
       if (muzzle) { // smoke at the end of it, sparks out of it, and the empty cell out of its side
         puff(muzzle, out ? out[1] : 3, out ? 0.16 + out[1] * 0.05 : 0.5, 0.55, 0.35); sparks(muzzle, out ? 3 + out[1] * 3 : 12, out ? HOT : VIOLET, { fast: 2.4, up: 0.4, long: 0.2, back: { x: -gaze.x, y: -gaze.y, z: -gaze.z } });
         if (out) { const l = Math.hypot(gaze.x, gaze.z) || 1, rx = -gaze.z / l, rz = gaze.x / l, k = 1.7 + Math.random() * 0.8; Object.assign(spent[nextCell = (nextCell + 1) % SHELLS], { x: muzzle.x - gaze.x * 0.3, y: muzzle.y + 0.02, z: muzzle.z - gaze.z * 0.3, vx: rx * k - gaze.x * 0.5, vy: 1.9 + Math.random() * 0.8, vz: rz * k - gaze.z * 0.5, turn: Math.random() * 6, spin: 14 + Math.random() * 12, floor: eye.y - 1.6, left: 2.4, fat: out[0], rang: false }); }
       }
-      for (const d of spread(kind, gaze, n)) {
+      for (const d of spread(kind, gaze, n, aimed)) {
         const dir = new THREE.Vector3(d.x, d.y, d.z), b = { kind, n, mine, dir, eye: from, off: muzzle ? muzzle.clone().sub(from) : new THREE.Vector3(), gone: 0, far: Math.min(arm.far, sim.ray(from, dir, arm.far)), pos: new THREE.Vector3() };
         b.wall = b.far < arm.far - 0.01; b.sim = sim;
         if (kind === 'staff') { b.mesh = new THREE.Group(); b.mesh.add(new THREE.Mesh(orb, hot), new THREE.Mesh(orb, pale)); b.mesh.children[1].scale.setScalar(0.55); }

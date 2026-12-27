@@ -1,6 +1,7 @@
 // Furniture for the hospital, building site, tunnels and graveyard. Same rules as
 // furniture.js: footprint centred on 0,0, back at -Z, front at +Z. See the notes there.
-// `lockers` lists [x, z, height]: places E lets you climb into, facing +Z.
+// `lockers` lists [x, z, height, gap]: places E lets you climb into, facing +Z, and what you
+// look out through (constants/lockers.js).
 import { FAR_PIECES, FAR_THEMES } from './far-pieces.js';
 const UNDER = 0.86;
 const pick = (rng, list) => list[Math.floor(rng() * list.length)];
@@ -153,7 +154,7 @@ export const SITE_PIECES = {
     return { w, d, access: ['front'], hides: [[0, 0]], climbs: [[0, UNDER + 0.1, 0]], boxes: [...legs('iron', w, d, UNDER, 0.14), ['game2', -w / 2, w / 2, UNDER, UNDER + 0.07, -d / 2, d / 2], ['enamel', -w / 2 + 0.07, w / 2 - 0.07, UNDER + 0.07, UNDER + 0.1, -d / 2 + 0.07, d / 2 - 0.07]] };
   },
   photoBooth() {
-    return { w: 1.1, d: 0.85, access: ['front'], hides: [], climbs: [], lockers: [[0, 0, 2.05]], boxes: [['game', -0.55, 0.55, 0, 2.05, -0.42, 0.34], ['curtain', -0.45, 0.45, 0.1, 1.85, 0.34, 0.42], ['marquee', -0.5, 0.5, 2.05, 2.25, -0.2, 0.42]] };
+    return { w: 1.1, d: 0.85, access: ['front'], hides: [], climbs: [], lockers: [[0, 0, 2.05, 'curtain']], boxes: [['game', -0.55, 0.55, 0, 2.05, -0.42, 0.34], ['curtain', -0.45, 0.45, 0.1, 1.85, 0.34, 0.42], ['marquee', -0.5, 0.5, 2.05, 2.25, -0.2, 0.42]] };
   },
   prizeCounter() {
     const w = 3, d = 1;
@@ -224,7 +225,7 @@ export const SITE_PIECES = {
   // The museum's lockers: painted coffins, standing open for you.
   mummies(rng) {
     const n = pick(rng, [1, 2]), w = n * 1.05, d = 0.8, boxes = [], lockers = [];
-    for (let i = 0; i < n; i++) { const x = -w / 2 + 0.525 + i * 1.05; boxes.push(['gilt', x - 0.44, x + 0.44, 0, 2.1, -d / 2, d / 2 - 0.1], ['gilt2', x - 0.36, x + 0.36, 0.08, 1.5, d / 2 - 0.1, d / 2 - 0.02], ['gilt', x - 0.24, x + 0.24, 1.5, 2, d / 2 - 0.1, d / 2], ['iron', x - 0.13, x - 0.05, 1.74, 1.79, d / 2, d / 2 + 0.02], ['iron', x + 0.05, x + 0.13, 1.74, 1.79, d / 2, d / 2 + 0.02]); lockers.push([x, 0, 2.05]); }
+    for (let i = 0; i < n; i++) { const x = -w / 2 + 0.525 + i * 1.05; boxes.push(['gilt', x - 0.44, x + 0.44, 0, 2.1, -d / 2, d / 2 - 0.1], ['gilt2', x - 0.36, x + 0.36, 0.08, 1.5, d / 2 - 0.1, d / 2 - 0.02], ['gilt', x - 0.24, x + 0.24, 1.5, 2, d / 2 - 0.1, d / 2], ['iron', x - 0.13, x - 0.05, 1.74, 1.79, d / 2, d / 2 + 0.02], ['iron', x + 0.05, x + 0.13, 1.74, 1.79, d / 2, d / 2 + 0.02]); lockers.push([x, 0, 2.05, 'eyes']); }
     return { w, d: d + 0.04, access: ['front'], hides: [], climbs: [], lockers, boxes };
   },
   tableCase() { // flat, with drawers of beetles; you fit underneath
@@ -263,7 +264,7 @@ export const SITE_PIECES = {
     for (let i = 0; i < n; i++) {
       const x = -w / 2 + 0.475 + i * 0.95;
       boxes.push(['wood', x - 0.42, x + 0.42, 0, 2.05, -d / 2, d / 2 - 0.08], ['door', x - 0.36, x + 0.36, 0.08, 1.95, d / 2 - 0.08, d / 2], ['metal', x - 0.04, x + 0.04, 1.2, 1.65, d / 2, d / 2 + 0.03], ['metal', x - 0.16, x - 0.04, 1.45, 1.53, d / 2, d / 2 + 0.03], ['metal', x + 0.04, x + 0.16, 1.45, 1.53, d / 2, d / 2 + 0.03]);
-      lockers.push([x, 0, 2.05]);
+      lockers.push([x, 0, 2.05, 'plank']);
     }
     return { w, d: d + 0.06, boxes: boxes.filter(([, a, b]) => b > a), access: ['front'], hides: [], climbs: [], lockers };
   },

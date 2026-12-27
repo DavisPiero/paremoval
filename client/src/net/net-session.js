@@ -5,6 +5,7 @@ import { io } from 'socket.io-client';
 import { Sim } from '../../../shared/sim/sim.js';
 import { levelFor, unpackMonster } from '../../../shared/sim/job.js';
 import { newBody, sizeOf, stepHeld, stepLoose, throwSpeed } from '../../../shared/sim/carry.js';
+import { rollCart } from '../../../shared/sim/cart.js';
 import { trigger } from '../../../shared/sim/weapons.js';
 import { eyeOf, gazeOf } from '../../../shared/sim/math.js';
 import { RELICS } from '../../../shared/constants/weapons.js';
@@ -100,7 +101,7 @@ class NetSession {
       this.friends.clear();
       this.monsterLog = [];
       this.thingLog = [];
-      this.body = this.flying = this.tow = this.flung = null; // see carry()
+      this.body = this.flying = this.tow = this.flung = this.rolling = null; // see carry()
       this.meLog = [];
       this.shift.x = this.shift.y = this.shift.z = 0;
     }
@@ -120,7 +121,7 @@ class NetSession {
   // The server calls you by a number; the rest of the game calls you 'me'.
   mine(view) {
     for (const i of view.items) if (i.by === this.you) i.by = this.flying?.id === i.id && this.flying.age < 0.6 ? 0 : ME; // already thrown, the server just hasn't heard
-    if (view.cart?.by === this.you) view.cart.by = ME;
+    if (view.cart?.by === this.you) Object.assign(view.cart, this.rolling?.age < 0.6 ? { by: 0, roll: 1 } : { by: ME }); // the same
     if (view.ride) view.ride.ready = view.ride.ready.map((id) => (id === this.you ? ME : id));
     view.crew[ME] = view.crew[this.you];
     return view;
@@ -146,7 +147,7 @@ class NetSession {
     this.pull(cmd, (kind) => { // your own shots never wait for the server
       const p = sim.players.get(ME);
       if (kind === 'launcher' && !this.view.crew[ME].traps) return;
-      this.heard.push([kind === 'mask' ? 'mask' : RELICS[kind]?.reach ? 'swing' : 'shot', ME, kind, ++this.shots, eyeOf(p), gazeOf(p)]);
+      this.heard.push([kind === 'mask' ? 'mask' : RELICS[kind]?.reach ? 'swing' : 'shot', ME, kind, ++this.shots, eyeOf(p), gazeOf(p), p.aimed ? 1 : 0]);
     });
     this.carry();
     for (const clock of [this.view.ride, this.view.site?.lift]) if (clock?.left > 0) clock.left -= TICK_DT;
@@ -187,6 +188,8 @@ class NetSession {
       this.flung = Object.assign(this.tow, { vx: v.x, vy: v.y, vz: v.z, loose: true, id: p.carries, age: 0 });
       p.carries = 0; p.tow = this.tow = null;
     }
+    if (p.shove && this.view.cart) { this.rolling = { ...p.shove, leaves: this.sim.leaves.map((l) => ({ ...l })) }; Object.assign(this.view.cart, { by: 0, roll: 1 }); } // its own doors: the real ones are the server's
+    if (this.rolling && (rollCart(this.sim, this.rolling, this.rolling.leaves), this.rolling.age > 0.9)) this.rolling = null;
     if (flying && ((flying.age += TICK_DT) > 3 || stepLoose(this.sim, flying, flying.weight))) this.flying = null;
     if (flung && ((flung.age += TICK_DT) > 0.5 || stepLoose(this.sim, flung, MATE.weight))) this.flung = null;
     if (p.carries) { this.tow ||= { ...p.tow }; stepHeld(this.sim, p, this.tow, MATE.weight, this.view.up.beam, MATE.middle + 0.04); } else this.tow = null;
@@ -206,7 +209,7 @@ class NetSession {
         const i = view.items.find((o) => o.id === id), n = b.list.find((o) => o[0] === id) || [id, x, y, z];
         if (i && i !== held && i.slot < 0) { i.x = x + (n[1] - x) * k; i.y = y + (n[2] - y) * k; i.z = z + (n[3] - z) * k; }
       }
-      if (a.cart && view.cart?.by && view.cart.by !== ME) {
+      if (a.cart && (view.cart?.by || view.cart?.roll) && view.cart.by !== ME) {
         const [x, z, yaw] = a.cart, n = b.cart || a.cart, turn = Math.atan2(Math.sin(n[2] - yaw), Math.cos(n[2] - yaw));
         view.cart.x = x + (n[0] - x) * k; view.cart.z = z + (n[1] - z) * k; view.cart.yaw = yaw + turn * k;
       }
@@ -214,6 +217,10 @@ class NetSession {
     if (held) { held.x = this.body.x; held.y = this.body.y - sizeOf(GOODS[held.kind].weight); held.z = this.body.z; }
     const f = this.flying && view.items.find((i) => i.id === this.flying.id);
     if (f && !f.by && f.slot < 0) { f.x = this.flying.x; f.y = this.flying.y - sizeOf(this.flying.weight); f.z = this.flying.z; }
+    if (this.rolling && view.cart) { // you shoved it: at once here, then over to the server's story of it
+      const r = this.rolling, c = view.cart, near = 1 - Math.max(0, (r.age - 0.4) / 0.5);
+      c.x += (r.x - c.x) * near; c.z += (r.z - c.z) * near; c.yaw += Math.atan2(Math.sin(r.yaw - c.yaw), Math.cos(r.yaw - c.yaw)) * near;
+    }
     const push = this.sim.players.get(ME).push;
     if (push && view.cart) { view.cart.x = push.x; view.cart.z = push.z; view.cart.yaw = push.yaw; }
   }

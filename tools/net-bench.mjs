@@ -8,6 +8,9 @@ import { seededRandom } from '../shared/sim/math.js';
 import { PROTOCOL } from '../shared/net/protocol.js';
 import { io } from 'socket.io-client';
 import { newBody } from '../shared/sim/carry.js';
+import { cartFits } from '../shared/sim/cart.js';
+import { fits } from '../shared/sim/player-move.js';
+import { CART, PLAYER } from '../shared/constants/game.js';
 import { GOODS } from '../shared/constants/goods.js';
 import { masher } from './bots.mjs';
 
@@ -101,6 +104,22 @@ check('everyone sees the same cart', crew.every((c) => Math.hypot(c.view.cart.x 
   check('everyone agrees where they landed', agree < 0.05, `${(agree * 100).toFixed(1)} cm`);
   check('landing does not hurt', B.health === well, `${B.health} health`);
   jobs.view.cart.x -= 40; jobs.touch(); keys[0] = {}; await wait(200);
+}
+
+// Shoving the cart off: at once for whoever does it, in the same place for everybody. And aiming.
+{
+  const [a, b] = crew, A = hp, jobs = room.job, cart = jobs.view.cart, r = [...room.sim.level.rooms].filter((o) => o.type !== 'lift' && o.type !== 'entrance').sort((x, y) => y.w * y.d - x.w * x.d)[0];
+  let at = null; for (let x = r.x + 0.8; x < r.x + r.w - 0.8 && !at; x += 0.2) { const z = r.z + r.d - 2.2; if ([0, 0.5, 1, 1.5, 2, 2.5].every((k) => cartFits(room.sim, x, z - k, 0)) && fits(room.sim, x, 0.02, z + CART.hold, PLAYER.halfHeight)) at = [x, z]; }
+  Object.assign(cart, { x: at[0], z: at[1], yaw: 0, by: a.you }); Object.assign(A, { pos: { x: at[0], y: 0.02, z: at[1] + CART.hold }, push: { x: at[0], z: at[1], yaw: 0, load: 0, spin: 0 }, carries: 0 }); Object.assign(A.vel, { x: 0, y: 0, z: 0 }); jobs.touch();
+  keys[0] = { yaw: 0 }; await wait(500); a.refresh(); const z0 = a.view.cart.z, before = a.corrections.count;
+  keys[0] = { yaw: 0, throw: true }; await wait(1000); keys[0] = { yaw: 0 };
+  let first = 0, jump = 0, was = null; const began = performance.now();
+  while (performance.now() - began < 1500) { await wait(16); a.refresh(); const { x, z } = a.view.cart; if (!first && z < z0 - 0.1) first = performance.now() - began; if (was) { jump = Math.max(jump, Math.hypot(x - was.x, z - was.z)); } was = { x, z }; }
+  check('the cart leaves your hands at once', first && first < 150, `${first.toFixed(0)} ms`); check('and rolls smoothly on your screen', jump < 0.7, `biggest step ${(jump * 100).toFixed(0)} cm`);
+  await wait(4500); crew.forEach((c) => c.refresh());
+  const off = Math.max(...crew.map((c) => Math.hypot(c.view.cart.x - cart.x, c.view.cart.z - cart.z))); check('everybody finds it in the same place', !cart.roll && !cart.by && off < 0.02 && crew.every((c) => !c.view.cart.by), `${(off * 100).toFixed(1)} cm, ${Math.abs(cart.z - at[1]).toFixed(1)} m away`);
+  keys[0] = { yaw: 0, aim: true, forward: 1 }; await wait(500); const v = Math.hypot(A.vel.x, A.vel.z), sees = b.others().find((o) => o.id === a.you).state.aimed; keys[0] = { yaw: 0 }; await wait(400);
+  check('friends see you aim', sees && A.arm, `${v.toFixed(1)} m/s`); check('and nothing was corrected', a.corrections.count - before <= 1, a.corrections.count - before);
 }
 
 // Emotes: friends see them, and moving ends them for everybody.

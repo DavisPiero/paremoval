@@ -168,7 +168,7 @@ export const PIECES = {
     const boxes = [['metal', -w / 2, w / 2, 0, h, -d / 2, f]];
     for (let i = 0; i < n; i++) boxes.push(['metal', -w / 2 + i * 0.6 + 0.03, -w / 2 + i * 0.6 + 0.57, 0.1, h - 0.05, f, d / 2]);
     // E lets you climb inside any of them.
-    const lockers = Array.from({ length: n }, (_, i) => [-w / 2 + i * 0.6 + 0.3, 0, h]);
+    const lockers = Array.from({ length: n }, (_, i) => [-w / 2 + i * 0.6 + 0.3, 0, h, i % 2 ? 'punched' : 'slats']);
     return { w, d, boxes, access: ['front'], hides: [], climbs: [[0, h, 0]], lockers };
   },
 
