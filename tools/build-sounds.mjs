@@ -301,7 +301,7 @@ for (const [name, spec] of Object.entries(SOUNDS)) {
   // A loop is wrapped a little at both ends, because the packing blurs the very edges.
   for (const x of out) { whole.set(x, p); if (looped) for (let i = 0; i < gap; i++) { whole[p - 1 - i] = x[x.length - 1 - i]; whole[p + x.length + i] = x[i]; } at.push([+(p / RATE).toFixed(5), +(x.length / RATE).toFixed(5)]); p += x.length + gap; }
   writeFileSync(`${CACHE}/tmp.raw`, Buffer.from(whole.buffer));
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-i', `${CACHE}/tmp.raw`, '-c:a', 'libmp3lame', '-b:a', looped ? '80k' : '96k', `${OUT}/${name}.mp3`]);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-i', `${CACHE}/tmp.raw`, '-c:a', 'libmp3lame', '-b:a', /(Call|Talk|Hunt)$/.test(name) ? '64k' : looped ? '80k' : '96k', `${OUT}/${name}.mp3`]);
   list[name] = { at, ...(looped && { loop: true }), from: [...new Set(layers.flatMap((l) => (l.made ? ['made'] : l.from)))] };
   console.log(name.padEnd(14), `${out.length} x ${(out[0].length / RATE).toFixed(2)} s`, 'loudness', out.slice(0, 4).map((x) => level(x, 0, x.length).toFixed(3)).join(' '));
 }

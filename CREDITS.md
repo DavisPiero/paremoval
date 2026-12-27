@@ -1,6 +1,6 @@
 # Credits
 
-Everything listed here is CC0: free for any use, no permission needed. Credited because they deserve it.
+Everything listed here is CC0 or public domain: free for any use, no permission needed. Credited because they deserve it.
 
 ## Sounds
 
@@ -237,6 +237,19 @@ Recorded by Joseph Sardin, [bigsoundbank.com](https://bigsoundbank.com). Each re
 - [Electric strike #1](https://bigsoundbank.com/sound-s3442.html)
 - [Electric strike #2](https://bigsoundbank.com/sound-s3443.html)
 - [Drone #1](https://bigsoundbank.com/sound-s3545.html)
+
+From [Wikimedia Commons](https://commons.wikimedia.org), licences checked on 2026-12-27. They are in the voices of the monsters.
+
+- [Angry tiger](https://commons.wikimedia.org/wiki/File:439280_schots_angry-tiger.wav), schots, CC0
+- [Demonic Woman Scream](https://commons.wikimedia.org/wiki/File:Nick121087_-_Demonic_Woman_Scream_(cc0)_(freesound).mp3), nick121087, CC0
+- [ahhh](https://commons.wikimedia.org/wiki/File:UncleSigmund_-_ahhh_(cc0)_(freesound).mp3), UncleSigmund, CC0
+- [Monster growls](https://commons.wikimedia.org/wiki/File:Monster_growls.ogg), [Monster growls 2](https://commons.wikimedia.org/wiki/File:Monster_growls_2.ogg), [Beast laughter](https://commons.wikimedia.org/wiki/File:Beast_laughter.ogg), stilgar, public domain
+- [Grizzly vocalizations](https://commons.wikimedia.org/wiki/File:Yellowstone_sound_library_-_Grizzly_Bear_vocalizations_-_001.mp3), [Grizzly bears roar](https://commons.wikimedia.org/wiki/File:Yellowstone_sound_library_-_Grizzly_Bears_Roar_-_001.mp3), NPS & MSU Acoustic Atlas / Jennifer Jerrett, public domain
+- [Common raven](https://commons.wikimedia.org/wiki/File:Yellowstone_sound_library_-_Common_Raven_-_001.mp3), NPS / David Restivo, public domain
+- [Alligator bellow](https://commons.wikimedia.org/wiki/File:Alligatorbellow1.ogg), [another](https://commons.wikimedia.org/wiki/File:27alligator2bellow.ogg), [alligator hiss](https://commons.wikimedia.org/wiki/File:Alligatorhiss.ogg), public domain
+- [American elk bugling](https://commons.wikimedia.org/wiki/File:American_Elk_Bugling.ogg), Jim Pisarowicz, public domain
+
+Sounds marked `made` in `sounds.js` are our own (`tools/voices.mjs`): throats, clicks, bones, bells, the siren.
 
 The theme song is our own (`tools/build-theme.mjs`).
 

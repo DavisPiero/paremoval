@@ -61,7 +61,7 @@ function caseFile(g, W, H, c) {
   write(g, `Inspired by: ${site.special}`, W / 2, H * 0.325, H * 0.068, '#8c1f18', { font: BOLD, most: W * 0.78 });
   g.fillStyle = INK; g.fillRect(W * 0.12, H * 0.375, W * 0.76, 3);
   write(g, `Quota ${cash(c.quota)}`, W / 2, H * 0.44, H * 0.075, INK, { font: BOLD }); write(g, `Bonus +${cash(c.bonus)}`, W / 2, H * 0.525, H * 0.06, '#2c6a34', { font: BOLD });
-  write(g, 'Seen on site:', W / 2, H * 0.61, H * 0.045, 'rgba(42,33,24,0.75)'); write(g, m.name, W / 2, H * 0.67, H * 0.07, '#a8261c', { font: BOLD, most: W * 0.78 });
+  write(g, 'Seen on site:', W / 2, H * 0.61, H * 0.045, 'rgba(42,33,24,0.75)'); write(g, livesIn(c.site, c.seed).map((k) => MONSTERS[k].name).join(' and '), W / 2, H * 0.67, H * 0.07, '#a8261c', { font: BOLD, most: W * 0.78 });
   write(g, 'Danger', W * 0.3, H * 0.765, H * 0.05, INK); for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(W * (0.52 + i * 0.13), H * 0.763, W * 0.036, 0, 7); g.lineWidth = 4; g.strokeStyle = INK; g.stroke(); if (i < c.danger) { g.fillStyle = ['#4c9a3a', '#d8a01c', '#b8261c'][c.danger - 1]; g.fill(); } }
   g.save(); g.translate(W * 0.5, H * 0.9); g.rotate(-0.04); g.strokeStyle = 'rgba(150, 24, 18, 0.85)'; g.lineWidth = 6; g.strokeRect(-W * 0.32, -H * 0.045, W * 0.64, H * 0.09); write(g, c.taken ? 'TAKEN' : 'SPECIAL FILE', 0, H * 0.004, H * 0.075, 'rgba(150, 24, 18, 0.9)', { font: BOLD }); g.restore();
 }

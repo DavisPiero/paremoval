@@ -123,3 +123,10 @@ One line each: date, decision, reason.
 - 2026-12-27: Lava eats a monster and leaves a cinder worth 60% of it: quick and cheap, so a trap stays the better pay.
 - 2026-12-27: The river, lava and boat are drawn on their own flat meshes instead of through real water, so they cost nothing measurable.
 - 2026-12-27: Gun sounds are recordings of real shots with the low end pushed, instead of electric zaps (David wants real rounds). The bolts stay beam.
+- 2026-12-27: One monster in a building, two only in the tunnels; harder is a higher quota and a cleverer monster (David). Quotas went from a few hundred to $900, $1350 and $1900, and there is more loot to match.
+- 2026-12-27: Guns no longer win a fight (David: nobody ran, because everybody could shoot). A monster on its feet takes about a third of the damage and heals; in a trap every gun finishes it.
+- 2026-12-27: "Something has noticed you" is gone (David) and the howl is only now and then: a warning on the screen is the opposite of not knowing.
+- 2026-12-27: Early on a monster that sees you mostly comes to look and leaves. It could have had you: that is worse than being chased every minute.
+- 2026-12-27: One face behind you per building at most, often none. The old one could come every 70 s.
+- 2026-12-27: Pacing is measured by a bot (`horror-bench.mjs`). It can say that nothing repeats and nothing is predictable, not that it is frightening.
+- 2026-12-27: Monster voices are real animals under throats we make ourselves. Bigsoundbank asks programs not to fetch its files any more, so nothing new comes from there.
