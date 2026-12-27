@@ -5,20 +5,22 @@ import * as THREE from 'three';
 import { HATS, MONSTERS, SHOP, SUITS, ownedOf, priceOf } from '../../../shared/constants/goods.js';
 import { GUNS, SLOTS } from '../../../shared/constants/weapons.js';
 import { SITES, hostOf } from '../../../shared/levels/sites.js';
+import { FILES, PAPERS } from '../../../shared/sim/job.js';
 import { HAT_ICONS } from './icons.js';
 
 const $ = (id) => document.getElementById(id), css = (n) => `#${n.toString(16).padStart(6, '0')}`;
 const cash = (n) => `$${n.toLocaleString('en-US')}`;
 const el = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; };
 // Where the camera goes: position, yaw, pitch, view width.
-const VIEWS = { board: [[0, 1.5, -2.35], 0, 0.02, 60], shop: [[-4.25, 1.72, -0.2], Math.PI / 2, -0.42, 56], locker: [[10.25, 1.16, 0.05], -Math.PI / 2 - 0.27, -0.02, 54] };
+const VIEWS = { board: [[0.45, 1.5, -1.85], 0, 0.02, 60], files: [[3.565, 2.0, -3.72], 0, -0.57, 50], shop: [[-4.25, 1.72, -0.2], Math.PI / 2, -0.42, 56], locker: [[10.25, 1.16, 0.05], -Math.PI / 2 - 0.27, -0.02, 54] };
+const CABINET = 99; // what the mouse is over when it is over the filing cabinet
 const SHELVES = { guns: ['Weapons', Object.keys(GUNS).filter((k) => GUNS[k].price)], gear: ['Upgrades', Object.keys(SHOP)] };
 // What a gun is like, in three bars. Each from 0 to 1.
 const GUN_BARS = [['Damage a second', (g) => Math.min(1, (g.hurt * g.bolts) / g.every / 62)], ['Reach', (g) => Math.min(1, g.far / 60)], ['Bang per battery', (g) => Math.min(1, (g.hurt * g.bolts) / g.cost / 1.9)]];
 
 export function createStations({ order, sfx, onClose }) {
   const root = $('station'), body = $('station-body'), mouse = new THREE.Vector2(9, 9), ray = new THREE.Raycaster();
-  let kind = null, item = 0, shelf = 'guns', tab = 'suit', hover = -1, view = null, me = null, painted = '', hq = null;
+  let kind = null, files = false, item = 0, shelf = 'guns', tab = 'suit', hover = -1, view = null, me = null, painted = '', hq = null;
 
   const close = () => { if (!kind) return; kind = null; root.hidden = true; hq?.show(null); sfx.play('tick', { gain: 0.5 }); onClose(); };
   const wares = () => SHELVES[shelf][1];
@@ -27,10 +29,11 @@ export function createStations({ order, sfx, onClose }) {
   const turnTo = (s) => { shelf = s; item = 0; page(0); };
   const pack = (id) => { const { load } = view.crew[me]; if (load.includes(id) ? load.length < 2 : load.length >= SLOTS) { sfx.play('no', { gain: 0.5 }); return; } order({ do: 'pack', what: id }); sfx.play('stow', { gain: 0.5 }); };
   const take = (n) => { if (!view.contracts[n]) return; order({ do: 'contract', n }); sfx.play('paper', { gain: 0.7 }); };
+  const drawer = (on) => { if (files === on) return; files = on; hover = -1; painted = ''; sfx.play('drawer', { gain: 0.7, rate: on ? 1 : 1.15 }); if (on) sfx.play('paper', { gain: 0.5 }); };
   const wear = (o) => { order({ do: 'dress', outfit: { ...view.crew[me].outfit, ...o } }); sfx.play('zip', { gain: 0.6 }); };
 
   root.addEventListener('pointermove', (e) => { mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); });
-  root.addEventListener('click', (e) => { if (kind === 'board' && !e.target.closest('button') && hover >= 0) take(hover); });
+  root.addEventListener('click', (e) => { if (kind === 'board' && !e.target.closest('button')) { if (hover === CABINET) drawer(!files); else if (hover >= 0) take(hover); } });
   let drag = null;
   root.addEventListener('pointerdown', (e) => { drag = e.target.closest('button') ? null : e.clientX; });
   root.addEventListener('pointerup', () => { drag = null; });
@@ -38,7 +41,7 @@ export function createStations({ order, sfx, onClose }) {
   addEventListener('keydown', (e) => {
     if (!kind) return;
     const n = Number(e.key) - 1;
-    if (e.code === 'KeyE' || e.code === 'Escape') { e.preventDefault(); close(); } else if (kind === 'board' && n >= 0 && n < view.contracts.length) take(n);
+    if (e.code === 'KeyE' || e.code === 'Escape') { e.preventDefault(); if (files) drawer(false); else close(); } else if (kind === 'board' && e.code === 'KeyF') drawer(!files); else if (kind === 'board' && n >= 0 && n < (files ? FILES : PAPERS)) take(n + (files ? PAPERS : 0));
     else if (kind === 'shop' && (e.code === 'ArrowLeft' || e.code === 'KeyA')) page(-1); else if (kind === 'shop' && (e.code === 'ArrowRight' || e.code === 'KeyD')) page(1);
     else if (kind === 'shop' && e.code === 'Enter' && document.activeElement?.tagName !== 'BUTTON') buy();
   });
@@ -46,12 +49,14 @@ export function createStations({ order, sfx, onClose }) {
   const back = () => { const b = el('button', 'plate back', 'Back to headquarters <i>E</i>'); b.onclick = close; return b; };
   const PAGES = {
     board() {
-      const n = hover >= 0 ? hover : view.chosen, c = view.contracts[n], info = el('div', 'plate info');
+      const n = hover >= 0 && hover !== CABINET ? hover : view.chosen, c = view.contracts[n], info = el('div', 'plate info');
       if (c) {
         const s = SITES[c.site], m = MONSTERS[hostOf(c.site, c.seed)];
-        info.innerHTML = `<h3>${s.name} <small>${['Quiet', 'Uneasy', 'Bad'][c.danger - 1]}</small></h3><p>Reported: <b>${m.name}</b>. ${m.tip}</p><p class="dim">${n === view.chosen ? 'This is your next job. Click it again to put it back.' : 'Click the paper to take the job.'}</p>`;
-      } else info.innerHTML = '<h3>Pick a job</h3><p>Fill the quota, get it to the elevator, get out.</p><p class="dim">Click a paper, or press 1 to 5.</p>';
-      body.replaceChildren(el('div', 'spacer'), info, back());
+        info.innerHTML = `<h3>${s.name} <small>${['Quiet', 'Uneasy', 'Bad'][c.danger - 1]}</small></h3>${s.special ? `<p class="inspired">Inspired by: <b>${s.special}</b></p>` : ''}<p>Reported: <b>${m.name}</b>. ${m.tip}</p><p class="dim">${n === view.chosen ? 'This is your next job. Click it again to put it back.' : 'Click it to take the job.'}</p>`;
+      } else if (files) info.innerHTML = '<h3>Special files</h3><p class="dim">Places you may have seen before. Click a file, or press 1 to 3.</p>'; else info.innerHTML = '<h3>Pick a job</h3><p>Fill the quota, get it to the elevator, get out.</p><p class="dim">Click a paper, or press 1 to 5.</p>';
+      const b = el('button', 'plate cabinet', files ? 'Shut the drawer <i>F</i>' : 'Special files: the cabinet <i>F</i>'); b.onclick = () => drawer(!files);
+      const row = el('div', 'pair'); row.append(b, back());
+      body.replaceChildren(el('div', 'spacer'), info, row);
     },
     shop() {
       const tabs = el('div', 'tabs'); for (const [k, [name]] of Object.entries(SHELVES)) { const b = el('button', `plate tab${shelf === k ? ' on' : ''}`, name); b.onclick = () => turnTo(k); tabs.append(b); }
@@ -92,9 +97,9 @@ export function createStations({ order, sfx, onClose }) {
 
   return {
     get kind() { return kind; }, close,
-    get view() { return kind && VIEWS[kind]; },
+    get view() { return kind && VIEWS[files ? 'files' : kind]; },
     open(what, scene) {
-      kind = what; hq = scene; hover = -1; painted = ''; mouse.set(9, 9);
+      kind = what; files = false; hq = scene; hover = -1; painted = ''; mouse.set(9, 9);
       root.hidden = false; root.className = what;
       hq.show(what, wares()[item]);
       sfx.play(what === 'locker' ? 'creak' : what === 'board' ? 'paper' : 'ding', { gain: 0.4, rate: what === 'shop' ? 1.4 : 1.2 });
@@ -105,12 +110,12 @@ export function createStations({ order, sfx, onClose }) {
       if (!kind) return;
       if (kind === 'board') {
         ray.setFromCamera(mouse, camera);
-        const hit = ray.intersectObjects(hq.papers)[0], n = hit ? hit.object.userData.contract : -1;
+        const hit = ray.intersectObjects(hq.papers)[0], n = hit && (hit.object.userData.contract === CABINET || hit.object.userData.contract >= PAPERS === files) ? hit.object.userData.contract : -1;
         if (n !== hover) { hover = n; if (n >= 0) sfx.play('tick', { gain: 0.25 }); }
         root.style.cursor = hover >= 0 ? 'pointer' : 'default';
-        hq.show('board', undefined, hover);
+        hq.show('board', undefined, hover, files);
       } else root.style.cursor = 'default';
-      const now = JSON.stringify([kind, hover, item, shelf, tab, view.guns, view.crew[me]?.load, view.money, view.up, view.kits, view.chosen, view.crew[me]?.outfit]);
+      const now = JSON.stringify([kind, files, hover, item, shelf, tab, view.guns, view.crew[me]?.load, view.money, view.up, view.kits, view.chosen, view.crew[me]?.outfit]);
       if (now === painted) return;
       painted = now;
       const had = document.activeElement?.className;

@@ -69,7 +69,7 @@ function meets(m, a, d, far, fat) {
 }
 
 export class Arsenal {
-  constructor(job) { this.job = job; this.flying = []; this.next = 0; this.news = []; }
+  constructor(job) { this.job = job; this.flying = []; this.blows = []; this.next = 0; this.news = []; }
   // What the picture and the sound need to hear about: [what, ...]. Emptied by whoever passes it on.
   tell(...e) { this.news.push(e); if (this.news.length > 200) this.news.shift(); }
 
@@ -81,7 +81,7 @@ export class Arsenal {
       if (!me.traps) { job.say('No traps left to fire. Pick one up.'); return; }
       me.traps--; job.touch();
     }
-    if (arm.reach) { this.tell('swing', id, kind); return this.swing(id, p, kind, eye, g); }
+    if (arm.reach) { this.tell('swing', id, kind); this.blows.push({ id, kind, left: arm.lands }); return; } // it comes down a moment later, wherever you look by then
     this.tell('shot', id, kind, n, eye, g);
     if (kind === 'nail') job.spend(id, 'nail');
     spread(kind, g, n).forEach((d) => this.flying.push({ n, kind, by: id, x: eye.x, y: eye.y, z: eye.z, dx: d.x, dy: d.y, dz: d.z, gone: 0 }));
@@ -96,24 +96,39 @@ export class Arsenal {
       if (!inFront(m.x, y, m.z)) continue;
       hit = [m.x, y, m.z];
       this.hurt(m, arm.hurt, id, g.x * arm.shove, g.z * arm.shove);
-      if (arm.deaf && m.state !== 'trapped') { m.deaf = arm.deaf; if (m.state !== 'dazed') { m.be('reel'); m.target = id; m.reelFor = 2.6; } }
+      if (arm.deaf && m.state !== 'trapped') { m.deaf = arm.deaf; if (!['dazed', 'snared'].includes(m.state)) { m.be('reel'); m.target = id; m.reelFor = 2.6; } }
     }
     for (const [k, f] of sim.players) if (k !== id && inFront(f.pos.x, f.pos.y + 0.8, f.pos.z)) { this.fling(f, g.x * arm.shove * 1.3, 3.4, g.z * arm.shove * 1.3); hit ||= [f.pos.x, f.pos.y + 1, f.pos.z]; }
-    if (hit) this.tell('thump', kind, ...hit);
+    if (!hit) { // nothing alive: the wall, the floor, the furniture
+      const far = sim.ray(eye, g, arm.reach); if (far < arm.reach - 0.01) hit = [eye.x + g.x * far, eye.y + g.y * far, eye.z + g.z * far];
+    }
+    if (!hit) return;
+    this.tell('thump', kind, ...hit); job.places.struck(...hit);
+    if (arm.wave) this.wave(id, arm, ...hit);
+  }
+  // The blast of the hammer rolls out over the floor.
+  wave(id, arm, x, y, z) {
+    const { job } = this;
+    for (const m of job.monsters) {
+      const dx = m.x - x, dz = m.z - z, d = Math.hypot(dx, dz) || 1e-3; if (d > arm.wave || Math.abs(m.y - y) > 2.5 || m.deaf > arm.deaf - 0.1 || !clearLine(job.sim, { x, y: y + 0.4, z }, { x: m.x, y: m.y + 0.9, z: m.z }, 0.3)) continue;
+      const k = 1 - d / arm.wave; this.hurt(m, arm.hurt * 0.3 * k, id, (dx / d) * 5 * k, (dz / d) * 5 * k);
+      if (['roam', 'search', 'notice', 'hunt', 'creep', 'prowl', 'windup', 'charge'].includes(m.state)) { m.be('reel'); m.target = id; m.reelFor = 0.9; }
+    }
+    for (const [k, f] of job.sim.players) if (k !== id) { const dx = f.pos.x - x, dz = f.pos.z - z, d = Math.hypot(dx, dz) || 1e-3; if (d < arm.wave) this.fling(f, (dx / d) * 3, 3.2 * (1 - d / arm.wave) + 1, (dz / d) * 3); }
   }
 
   // Friends are never hurt, only moved.
   fling(f, x, y, z) {
-    if (f.hide >= 0 || f.out > 0 || f.carriedBy || f.dig || f.push) return;
+    if (f.hide >= 0 || f.out > 0 || f.carriedBy || f.dig || f.push || f.ride) return;
     f.vel.x += x; f.vel.z += z; f.vel.y = Math.max(f.vel.y, y); f.mode = 'walk'; f.climb = null; f.grounded = false; f.sinceGrounded = 99;
   }
   hurt(m, much, id, sx = 0, sz = 0) {
     if (m.state === 'trapped') return;
     this.job.mood?.wake();
-    const k = m.is.heavy ? 0.5 : 1; m.shoveX = (m.shoveX || 0) + sx * k; m.shoveZ = (m.shoveZ || 0) + sz * k;
+    const k = m.is.heavy ? 0.5 : 1; if (m.state !== 'snared') { m.shoveX = (m.shoveX || 0) + sx * k; m.shoveZ = (m.shoveZ || 0) + sz * k; }
     if (m.state === 'dazed') return;
     m.strength -= much; m.zapped = 0.25;
-    if (m.strength <= 0) { m.strength = 0; stun(m); }
+    if (m.strength <= 0) { m.strength = 0; const held = m.state === 'snared'; stun(m); if (held) this.job.contain(m); }
   }
 
   boom(b, x, y, z) {
@@ -140,6 +155,12 @@ export class Arsenal {
 
   step() {
     const { job } = this, { sim } = job, { R } = sim, dt = TICK_DT;
+    for (const b of this.blows) {
+      if ((b.left -= dt) > 0) continue;
+      const p = sim.players.get(b.id); b.done = true;
+      if (p && p.arm === b.kind && p.hide < 0 && !(p.out > 0) && !p.dig) this.swing(b.id, p, b.kind, eyeOf(p), gazeOf(p));
+    }
+    if (this.blows.some((b) => b.done)) this.blows = this.blows.filter((b) => !b.done);
     for (const b of this.flying) {
       const arm = ARMS[b.kind], far = Math.min(arm.speed * dt, arm.far - b.gone), dir = { x: b.dx, y: b.dy, z: b.dz };
       if (b.kind !== 'nail' && !GUNS[b.kind]) b.dy -= (b.kind === 'launcher' ? 0.12 : 0.05) * dt;
@@ -159,14 +180,14 @@ export class Arsenal {
       b.gone += to;
       const stopped = who || mate || wall || to < far - 1e-6 || b.gone >= arm.far - 1e-6;
       if (!stopped) continue;
-      b.done = true;
+      b.done = true; if (!who && !mate) job.places.struck(x, y, z);
       if (GUNS[b.kind]) {
         if (who) { this.hurt(who, arm.hurt, b.by, dir.x * arm.shove, dir.z * arm.shove); this.tell('hit', b.kind, x, y, z); }
         if (mate) { this.fling(mate, dir.x * arm.shove, arm.shove > 0.5 ? 1.2 : 0, dir.z * arm.shove); this.tell('hit', b.kind, x, y, z); }
       } else if (b.kind === 'staff') this.boom(b, x, y, z);
       else if (b.kind === 'nail') {
         this.tell('nail', b.n, x, y, z, who ? 1 : 0);
-        if (who) { stun(who); who.pin = PIN.grace + 0.4; job.mood?.wake(); } else job.leave('nail', ...this.ground(b, x, y, z));
+        if (who) { const held = who.state === 'snared'; stun(who); who.pin = PIN.grace + 0.4; job.mood?.wake(); if (held) job.contain(who); } else job.leave('nail', ...this.ground(b, x, y, z));
       } else if (b.kind === 'launcher') {
         this.tell('land', b.n, x, y, z);
         if (who?.state === 'dazed') { const cell = job.grid.near(who.x, who.z), [tx, tz] = cell < 0 ? [who.x, who.z] : job.grid.at(cell); job.addTrap({ x: tx, z: tz, by: b.by, state: 'catch', who: who.id, shot: true }); job.seize(who); } else if (who) { const cell = job.grid ? job.grid.near(who.x, who.z) : -1, [tx, tz] = cell < 0 ? [who.x, who.z] : job.grid.at(cell); who.x = tx; who.z = tz; job.addTrap({ x: tx, z: tz, by: b.by, state: 'set', shot: true }); } else { const [gx, gy, gz] = this.ground(b, x, y, z); job.addTrap({ x: gx, y: gy, z: gz, by: b.by, state: 'set', shot: true }); }
@@ -191,9 +212,9 @@ export function watched(m, sim) {
 export function surfaceAt(sim, x, z) {
   const { rooms } = sim.level;
   if (!rooms || !Number.isFinite(x + z)) return null;
-  for (let r = 0; r <= 2.4; r += 0.3) for (let a = 0, n = r ? 12 : 1; a < n; a++) {
+  for (let r = 0; r <= 4.8; r += 0.3) for (let a = 0, n = r ? 12 : 1; a < n; a++) {
     const px = x + Math.cos((a / n) * 6.283) * r, pz = z + Math.sin((a / n) * 6.283) * r, room = rooms.find((o) => px > o.x + 0.4 && px < o.x + o.w - 0.4 && pz > o.z + 0.4 && pz < o.z + o.d - 0.4);
-    if (room && (room.type !== 'lift' || !sim.gate?.shut) && fits(sim, px, 0.02, pz, PLAYER.halfHeight)) return [px, pz];
+    if (room && !sim.level.noGo?.some((r) => px > r.x0 - 0.4 && px < r.x1 + 0.4 && pz > r.z0 - 0.4 && pz < r.z1 + 0.4) && (room.type !== 'lift' || !sim.gate?.shut) && fits(sim, px, 0.02, pz, PLAYER.halfHeight)) return [px, pz];
   }
   return null;
 }

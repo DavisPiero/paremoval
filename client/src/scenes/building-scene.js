@@ -354,7 +354,7 @@ function buildLamps(level, preset, scene, uniforms, place) {
     scene.add(light);
     lights.push({ light, lamp: null, fade: 0 });
   }
-  if (!lamps.length) return { update() {}, out() {}, lamps };
+  if (!lamps.length) return { update() {}, out() {}, blaze() {}, lamps };
 
   const glass = fittings(scene, lamps, lit), c = new THREE.Color();
   const roomOf = new Map((level.rooms || []).map((r) => [r.id, r]));
@@ -364,13 +364,14 @@ function buildLamps(level, preset, scene, uniforms, place) {
   let time = 0, check = 0, rest = 0;
 
   const safe = new Set((level.rooms || []).filter((r) => r.type === 'entrance' || r.type === 'lift').map((r) => r.id));
-  const out = new Map(); // rooms where something has put the lamps out, and until when
-  return { lamps, out(room, secs) { out.set(room, time + secs); }, update(dt, camera, moving, seen, monsters) {
+  const out = new Map(); let blaze = 0; // rooms where something has put the lamps out, and until when. blaze: every lamp full on until then
+  return { lamps, out(room, secs) { out.set(room, time + secs); }, blaze(secs) { blaze = time + secs; }, update(dt, camera, moving, seen, monsters) {
     time += dt;
     for (const [r, until] of out) if (time > until) out.delete(r);
     let changed = false;
     lamps.forEach((l, i) => {
       if (!l.on) return;
+      if (time < blaze || l.level > 1.05) { const v = time < blaze ? 1.9 * (blaze - time > 10.4 && Math.sin(time * 51) > 0 ? 0.2 : 1) : 1; if (Math.abs(v - l.level) < 0.01) return; l.level = v; glass.set(i, c.copy(l.color).multiplyScalar(9 * v)); if (uniforms.level) uniforms.level(l.room, v); changed = true; return; }
       // Lamps stutter when one of them is near, and all but die when it stands underneath.
       let near = 99;
       if (!safe.has(l.room)) for (const m of monsters) near = Math.min(near, Math.hypot(m.x - l.pos.x, m.z - l.pos.z));
@@ -574,6 +575,7 @@ export function buildBuildingScene(plan_, preset, leaves) {
     scene, light,
     dispose() { drift?.dispose(); light.dispose(); plan.texture.dispose(); },
     dark: lamps.out, // (room, seconds)
+    blaze: lamps.blaze, // (seconds)
     view(k) { scene.fog.density = place.fog / k; },
     // The colour of what stands round about here, for the light your lamp throws back.
     paint(x, z, up, into) { const r = (level.rooms || []).find((o) => x > o.x - 0.2 && x < o.x + o.w + 0.2 && z > o.z - 0.2 && z < o.z + o.d + 0.2), k = lookOf({ kind: up ? 'floor' : 'wall' }, r?.id); return into.set(k.color); },

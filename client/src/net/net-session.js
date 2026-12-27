@@ -50,6 +50,9 @@ export function connect(url, { name, outfit, code, seed, site, lag = 0, as = tok
   });
 }
 
+// Being under the floor, on the ferry, on a sled: what the server decides and you go along with.
+const tag = (p) => `${p.dig ? (p.dig.warn ? 2 : 1) : 0}${p.ride ? p.ride.kind + (p.ride.going ? 1 : 0) : ''}${p.sled}`;
+
 class NetSession {
   constructor(R, socket, hello, welcome, lag) {
     this.socket = socket;
@@ -138,6 +141,7 @@ class NetSession {
     const { sim } = this;
     cmd.seq = ++this.seqBase;
     sim.setInput(ME, cmd);
+    if (this.clock !== null) sim.clock = performance.now() / 1000 * TICK_RATE + this.clock; // where the server's wheel is
     sim.step();
     this.pull(cmd, (kind) => { // your own shots never wait for the server
       const p = sim.players.get(ME);
@@ -146,6 +150,7 @@ class NetSession {
     });
     this.carry();
     for (const clock of [this.view.ride, this.view.site?.lift]) if (clock?.left > 0) clock.left -= TICK_DT;
+    if (this.view.boat?.going) this.view.boat.t += TICK_DT;
     this.pending.push({ cmd, after: this.brief(), doors: sim.leaves.map((l) => l.angle) });
     if (this.pending.length > PENDING_MOST) this.pending.shift();
     if (this.online) this.outbox.push(packInput(cmd));
@@ -223,7 +228,7 @@ class NetSession {
 
   brief() {
     const p = this.sim.players.get(ME);
-    return { x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z, mode: p.mode, hide: p.hide, pace: p.pace, out: p.out, push: p.push ? p.push.yaw + p.push.load : null, mate: p.carries || p.carriedBy, battery: p.battery, masked: p.masked > 0, dig: !!p.dig };
+    return { x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z, mode: p.mode, hide: p.hide, pace: p.pace, out: p.out, push: p.push ? p.push.yaw + p.push.load : null, mate: p.carries || p.carriedBy, battery: p.battery, masked: p.masked > 0, dig: tag(p) };
   }
 
   snapshot({ n, t, me, p, d, m, i, c, w = [] }) {
@@ -262,7 +267,7 @@ class NetSession {
     while (this.pending.length && this.pending[0].cmd.seq <= me.lastSeq) was = this.pending.shift();
     if (!was || was.cmd.seq !== me.lastSeq) { if (this.pending.length) return; }
     const off = was ? Math.hypot(was.after.x - me.pos.x, was.after.y - me.pos.y, was.after.z - me.pos.z) : 1;
-    const wrong = off > 0.002 || was.after.mode !== me.mode || was.after.hide !== me.hide || was.after.mate !== (me.carries || me.carriedBy) || was.after.pace !== me.pace || Math.abs(was.after.battery - me.battery) > 0.6 || was.after.masked !== me.masked > 0 || was.after.dig !== !!me.dig || (was.after.out > 0) !== (me.out > 0) || (was.after.push === null) !== !me.push || (me.push && Math.abs(was.after.push - me.push.yaw - me.push.load) > 0.002) || Math.hypot(was.after.vx - me.vel.x, was.after.vy - me.vel.y, was.after.vz - me.vel.z) > 0.02;
+    const wrong = off > 0.002 || was.after.mode !== me.mode || was.after.hide !== me.hide || was.after.mate !== (me.carries || me.carriedBy) || was.after.pace !== me.pace || Math.abs(was.after.battery - me.battery) > 0.6 || was.after.masked !== me.masked > 0 || was.after.dig !== tag(me) || (was.after.out > 0) !== (me.out > 0) || (was.after.push === null) !== !me.push || (me.push && Math.abs(was.after.push - me.push.yaw - me.push.load) > 0.002) || Math.hypot(was.after.vx - me.vel.x, was.after.vy - me.vel.y, was.after.vz - me.vel.z) > 0.02;
     const now_ = this.sim.players.get(ME);
     now_.health = me.health; now_.out = me.out;
     if (!wrong && !this.auth.some((a, i) => Math.abs(a[0] - was.doors[i]) > 0.01)) return;

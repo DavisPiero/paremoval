@@ -32,7 +32,7 @@ export function createHud() {
       const next = view.contracts[view.chosen];
       if (!next) return ['On the road', '', wait];
       const s = SITES[next.site], m = MONSTERS[hostOf(next.site, next.seed)];
-      return [`To: ${s.name}`, `Quota ${cash(next.quota)}\nReported on site: ${m.name}\n${m.tip}`, wait];
+      return [`To: ${s.name}`, `Quota ${cash(next.quota)}\nReported on site: ${m.name}\n${m.tip}\n${s.trick}`, wait];
     }
     const lift = view.site?.lift;
     if (lift?.phase === 'down') return [placeName(view), `Bring ${cash(view.site.quota)} back to this elevator.`];
@@ -40,7 +40,7 @@ export function createHud() {
     return null;
   }
 
-  const spot = new Vector3();
+  const spot = new Vector3(), sprung = { id: 0, at: 0 };
   // A sprung trap is marked through the walls, or at the edge of the picture on the side it is.
   function mark(view, camera, off) {
     const t = !off && camera && view.traps.find((o) => o.state === 'sprung');
@@ -50,7 +50,8 @@ export function createHud() {
     spot.set(t.x, t.y + 1.4, t.z).applyMatrix4(camera.matrixWorldInverse); const behind = spot.z > -0.1;
     let x, y; if (behind) { x = spot.x > 0 ? 1 : -1; y = -0.2; } else { spot.applyMatrix4(camera.projectionMatrix); ({ x, y } = spot); }
     x = Math.max(-0.92, Math.min(0.92, x)); y = Math.max(-0.45, Math.min(0.55, y));
-    put('alarm-text', `${Math.round(far)} m`);
+    if (sprung.id !== t.id) { sprung.id = t.id; sprung.at = clock; }
+    put('alarm-text', `${Math.round(far)} m, ${Math.max(0, Math.ceil(JOB.snareTime - clock + sprung.at))} s`);
     $('alarm').style.transform = `translate(${((x + 1) / 2) * w}px, ${((1 - y) / 2) * h}px) translate(-50%, -50%)`;
   }
 
@@ -72,7 +73,7 @@ export function createHud() {
       health = cur.health;
       hurt = Math.max(0, hurt - dt * 1.6);
       show('hud-body', !hq && !van);
-      put('hud-health', String(Math.ceil(cur.health))); put('hud-health-most', `/${healthMost}`); flag('hud-health-most', 'wound', wound > 0);
+      put('hud-health', String(Math.ceil(cur.health))); put('hud-health-most', `/${Math.ceil(healthMost)}`); flag('hud-health-most', 'wound', wound > 0);
       put('hud-battery', String(Math.ceil(cur.battery))); put('hud-battery-most', `/${batteryMost}`);
       flag('hud-life', 'low', cur.health / healthMost < 0.35); flag('hud-power', 'low', cur.battery / batteryMost < 0.2); flag('hud-life', 'hit', hurt > 0.5);
 
@@ -106,7 +107,7 @@ export function createHud() {
 
       put('prompt-key', target && target.label && target.able ? target.key || 'E' : ''); put('prompt-text', target && !out && !van ? target.label : '');
       show('prompt', !!target?.label && !out && !van && !reach); flag('prompt', 'no', !!target && !target.able); flag('prompt', 'low', cur.pushing || cur.hide >= 0); flag('prompt', 'hot', !!target?.id.startsWith('trap'));
-      const wind = cur.wind / THROW.full, loaded = mine || cur.carrying || relic;
+      const wind = cur.wind / THROW.full, loaded = mine || cur.carrying || relic || level.site === 'snow';
       show('throw', !!loaded && wind > 0.08); if (loaded && wind > 0.08) $('throw-bar').style.width = `${Math.round(wind * 100)}%`; flag('throw', 'full', wind >= 1);
       show('load-key', !!(mine || cur.carrying));
       show('reach', reach);

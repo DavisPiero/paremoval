@@ -12,6 +12,7 @@
 // 0.8 m of height below it and an opening at least 0.9 m wide.
 
 import { SITE_PIECES, SITE_THEMES } from './site-pieces.js';
+import { GEAR_PIECES, GEAR_THEMES } from './gear-pieces.js';
 
 const UNDER = 0.86; // clear height under tables, desks and stands
 const LEG = 0.1;
@@ -235,10 +236,12 @@ export const PIECES = {
   },
 };
 
+Object.assign(PIECES, GEAR_PIECES);
+
 // What goes in each kind of room, in the order it is placed: [piece, where, least, most].
 // where: wall (back to a wall), floor (open space), rows (lined up across the room).
 export const THEMES = {
-  ...SITE_THEMES,
+  ...SITE_THEMES, ...GEAR_THEMES,
   entrance: [['sideboard', 'wall', 0, 1], ['bench', 'wall', 1, 2]],
   passage: [],
   corridor: [['stand', 'wall', 0, 1], ['lockers', 'wall', 0, 1], ['bench', 'wall', 0, 1], ['sideboard', 'wall', 0, 1], ['crate', 'wall', 0, 1]],

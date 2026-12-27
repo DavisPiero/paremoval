@@ -19,13 +19,14 @@ export const GUNS = {
 };
 
 // Artifacts are found, one in a building at most, and are gone when you leave it. No battery.
+//   lands: s from the click to the blow. wave: m around the blow in which everything staggers.
 export const RELICS = {
   staff: { name: 'The Staff', what: 'Throws purple fire. The blast throws you too.', every: 0.95, hurt: 30, speed: 15, far: 40, loud: 15, blast: 2.7, shove: 5, throwYou: 9.5 },
-  bone: { name: 'The Bone', what: 'Hit things with it. Hold Q to throw it.', every: 0.5, hurt: 19, reach: 2.3, shove: 3.2, thrown: 45, loud: 7 },
+  bone: { name: 'The Bone', what: 'Hit things with it. Hold Q to throw it.', every: 0.55, lands: 0.13, hurt: 19, reach: 2.3, shove: 4.2, thrown: 45, loud: 7 },
   nail: { name: 'The Long Nail', what: 'Pins a monster for as long as somebody looks at it.', every: 0.8, speed: 30, far: 40, loud: 8 },
   mask: { name: 'The Mask', what: 'Wear it and they take you for one of them. They will follow.', every: 0.6, loud: 0, wears: 20, rests: 14 },
-  launcher: { name: 'The Trap Launcher', what: 'Fires your traps. One hit holds a monster, the next one cans it.', every: 1.1, speed: 21, far: 45, loud: 22, kick: 3 },
-  horn: { name: 'The Horn Hammer', what: 'Whatever it hits goes deaf. Everything else hears it.', every: 1.05, hurt: 36, reach: 2.5, shove: 6.5, loud: 34, deaf: 14 },
+  launcher: { name: 'The Trap Launcher', what: 'Fires your traps. On its feet, a monster only gets stuck. Stunned, it goes in the can.', every: 1.1, speed: 21, far: 45, loud: 22, kick: 3 },
+  horn: { name: 'The Horn Hammer', what: 'What it hits goes deaf, what is near falls over. Everything hears it.', every: 1.3, lands: 0.36, hurt: 42, reach: 2.7, shove: 8.5, loud: 34, deaf: 14, wave: 3.4 },
   borer: { name: 'The Drill', what: 'Pick a spot on the map. Come up there.', every: 0.4, loud: 9, speed: 15, least: 1.3, rests: 9 },
 };
 export const RELIC_CHANCE = [0.22, 0.3, 0.38]; // that a building has one at all, by danger

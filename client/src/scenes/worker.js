@@ -52,13 +52,14 @@ function torsoParts() {
 }
 
 // Built round the middle of the head.
-const visor = () => { // a sheet of glass lying on the front of the head, bulging a little
+export const visor = () => { // a sheet of glass lying on the front of the head, bulging a little
   const rings = new THREE.RingGeometry(0.0001, 1, 48, 14), p = rings.attributes.position;
   for (let i = 0; i < p.count; i++) { const u = p.getX(i), v = p.getY(i), x = u * 0.264, y = v * 0.154 + 0.005; p.setXYZ(i, x, y, -SKULL[2] * Math.sqrt(Math.max(0.05, 1 - (x / SKULL[0]) ** 2 - (y / SKULL[1]) ** 2)) - 0.004 - 0.02 * (1 - u * u - v * v)); }
   rings.computeVertexNormals();
   const uv = rings.attributes.uv; for (let i = 0; i < p.count; i++) uv.setX(i, 1 - uv.getX(i)); // seen from the front, left is left
   return rings;
 };
+export const helmet = () => mergeGeometries(headParts()); // the head alone, for somebody who is not on the payroll
 function headParts() {
   return [
     ball(SUIT, [0, 0, 0], SKULL), rope(SUIT, (t) => { const a = t * Math.PI * 0.66; return V(0, Math.sin(a) * (SKULL[1] + 0.003), -Math.cos(a) * -(SKULL[2] + 0.003)); }, 0.011, 40),

@@ -12,7 +12,7 @@ export function climbRoute(sim, steps, { secondPress = 0.25, sprint = false } = 
   const mid = room ? [room.x + room.w / 2, room.z + room.d / 2] : [x0, z0 + 3];
   const a0 = Math.atan2(mid[1] - z0, mid[0] - x0);
   const spots = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6].flatMap((t) => [1.5, 1.2].map((r) => [x0 + Math.cos(a0 + t) * r, 0.02, z0 + Math.sin(a0 + t) * r]));
-  const p = sim.addPlayer('climber', spots.find(([x, y, z]) => fits(sim, x, y, z, PLAYER.halfHeight)) || spots[0]);
+  const p = sim.addPlayer('climber', spots.find(([x, y, z]) => fits(sim, x, y, z, PLAYER.halfHeight) && fits(sim, x, y + 1.3, z, PLAYER.halfHeight)) || spots.find(([x, y, z]) => fits(sim, x, y, z, PLAYER.halfHeight)) || spots[0]);
   let seq = 0, air = 0, tick = 0;
   const go = (input) => { sim.stepOne('climber', { ...idle, yaw: p.yaw, seq: ++seq, ...input }); sim.stepDoors(); tick++; };
   for (let i = 0; i < 20; i++) go({});

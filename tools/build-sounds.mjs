@@ -18,6 +18,7 @@ const only = process.argv.slice(2);
 // A sound: one layer or a list of them, laid over each other. Take k uses each layer's k-th cut.
 const hits = (from, len, more) => ({ from, len, hits: 3, ...more }), one = (from, len, more) => ({ from, len, ...more }), loop = (from, len, more) => ({ from, len, loop: true, ...more });
 const HALL = 1.6;
+const deep = (gain, rate) => hits([2452, 2453, 2454, 2455, 2456], 0.45, { hits: 1, rate: rate * 0.7, low: 190, drive: 3, gain }); // the part of a bang you feel in your chest
 const SOUNDS = {
   // Boots, by floor.
   step: hits([514], 0.34, { hits: 8 }), stepHard: hits([1318, 1319], 0.3, { hits: 5 }),
@@ -38,21 +39,27 @@ const SOUNDS = {
   // The cart: hard rubber wheels on concrete, a loose basket, and one wheel that wants oil.
   cart: loop([1316, 1317], 5, { hits: 1, low: 5200 }), basket: loop([1287], 3, { high: 300 }), wheel: hits([2516, 2517, 343], 0.7, { hits: 2 }),
   stow: hits([792, 793, 796], 0.7, { hits: 2 }),
-  // The company's guns: a real shot, with the crack of a beam laid over it.
-  gunPistol: [hits([1997, 1998, 1999], 0.32, { hits: 1, rate: 1.15 }), hits([134], 0.22, { hits: 3, rate: 1.5, gain: 0.75 })],
-  gunSmg: [hits([437], 0.16, { hits: 6, rate: 1.25 }), hits([134], 0.12, { hits: 3, rate: 1.8, gain: 0.5 })],
-  gunRifle: [hits([2853, 2854], 0.3, { hits: 2, rate: 1.2 }), hits([134], 0.16, { hits: 3, rate: 1.3, gain: 0.55 })],
-  gunMinigun: [hits([437], 0.12, { hits: 6, rate: 0.95 }), hits([134], 0.1, { hits: 3, rate: 1.2, gain: 0.5 })],
-  gunShotgun: [hits([532], 0.85, { hits: 3, rate: 0.85 }), hits([134], 0.35, { hits: 3, rate: 0.7, gain: 0.6 })],
-  gunDeagle: [hits([438], 0.75, { hits: 2, rate: 0.85 }), hits([134], 0.3, { hits: 3, rate: 0.8, gain: 0.6 })],
-  gunSniper: [one([397], 1.5, { rate: 0.8, hall: 0.9 }), hits([134], 0.45, { hits: 3, rate: 0.6, gain: 0.6 })],
-  gunEmpty: hits([1994, 1984], 0.25, { hits: 1 }), gunDraw: hits([1984, 1985], 0.4, { hits: 2 }), spin: loop([791], 2, { rate: 1.3 }), boltHit: hits([529], 0.2, { hits: 5, rate: 1.1 }),
+  // The company's guns: a real shot with its low end pushed (deep), a crack on top, and the room
+  // answering after it. The beam is only a sizzle underneath.
+  gunPistol: [hits([1997, 1998, 1999], 0.55, { hits: 1, rate: 0.98, drive: 3, hall: 0.35 }), deep(0.9, 0.8), hits([134], 0.2, { hits: 3, rate: 1.5, gain: 0.3 })],
+  gunSmg: [hits([437], 0.3, { hits: 6, rate: 1.05, drive: 3, hall: 0.2 }), deep(0.6, 1), hits([134], 0.1, { hits: 3, rate: 1.8, gain: 0.2 })],
+  gunRifle: [hits([2853, 2854], 0.45, { hits: 2, rate: 1, drive: 3, hall: 0.35 }), deep(0.8, 0.85), hits([134], 0.14, { hits: 3, rate: 1.3, gain: 0.2 })],
+  gunMinigun: [hits([437], 0.22, { hits: 6, rate: 0.8, drive: 4, hall: 0.2 }), deep(0.8, 0.8), hits([134], 0.08, { hits: 3, rate: 1.2, gain: 0.2 })],
+  gunShotgun: [hits([532], 1.2, { hits: 3, rate: 0.72, drive: 4, hall: 0.8 }), one([397], 1, { rate: 0.95, gain: 0.7, drive: 2 }), deep(1.3, 0.55), hits([1984, 1985], 0.35, { hits: 2, at: 0.5, gain: 0.35, rate: 0.8 })],
+  gunDeagle: [hits([438], 1.1, { hits: 2, rate: 0.72, drive: 4, hall: 0.7 }), one([397], 0.9, { rate: 1.15, gain: 0.6, drive: 2 }), deep(1.2, 0.6)],
+  gunSniper: [one([397], 2.2, { rate: 0.7, hall: 1.6, drive: 4 }), hits([532], 0.8, { hits: 3, rate: 0.6, gain: 0.7, drive: 3 }), deep(1.4, 0.45), hits([1984], 0.35, { hits: 2, at: 0.75, gain: 0.3, rate: 0.7 })],
+  // Where they land: in it, and in the wall behind it.
+  boltHit: [hits([529], 0.25, { hits: 5, rate: 0.9, drive: 2 }), hits([495], 0.3, { hits: 5, rate: 0.9, gain: 0.7 }), deep(0.8, 0.9)], boltWall: [hits([1771, 1266, 234], 0.35, { hits: 2, rate: 1.5, gain: 0.5 }), hits([596, 1408], 0.3, { hits: 2, rate: 1.1 })],
+  casing: hits([1742], 0.16, { hits: 3, rate: 1.9, high: 900 }),
+  gunEmpty: hits([1994, 1984], 0.25, { hits: 1 }), gunDraw: hits([1984, 1985], 0.4, { hits: 2 }), spin: loop([791], 2, { rate: 1.3 }),
   // Artifacts.
-  staffShot: [hits([1340, 1341], 0.9, { hits: 1, rate: 0.7 }), one([1482], 1, { back: true, gain: 0.5 })], staffBoom: [one([1807, 1808], 1.7, { rate: 0.75, hall: 0.8 }), hits([1340], 1, { hits: 1, rate: 0.5, gain: 0.6 })],
-  nailShot: [hits([528], 0.4, { hits: 3, rate: 0.6 }), hits([1771], 0.6, { hits: 1, rate: 1.6, gain: 0.5 })], nailIn: [hits([1266], 0.8, { hits: 2, rate: 0.7 }), one([1482], 1.2, { gain: 0.35 })],
-  boneHit: [hits([596, 1408, 1409], 0.35, { hits: 2, rate: 0.8 }), one([2459, 2460, 2461], 0.4, { rate: 0.7 })], swing: hits([13], 0.35, { hits: 5, rate: 1.4, high: 500 }),
-  hornHit: [one([1048, 1049], 1.5, { rate: 0.62, hall: 1, drive: 2 }), one([261], 1.5, { gain: 0.6, hall: 1 }), one([2453], 0.5, { rate: 0.6 })],
-  drill: loop([184], 3, { rate: 0.7 }), launch: [hits([528], 0.5, { hits: 3, rate: 0.35 }), one([1808], 0.8, { rate: 1.1, gain: 0.6 })],
+  staffShot: [hits([1340, 1341], 1.1, { hits: 1, rate: 0.55, drive: 3 }), one([1482], 1, { back: true, gain: 0.5 }), deep(1, 0.6)], staffBoom: [one([1807, 1808], 2.6, { rate: 0.55, hall: 1.6, drive: 4 }), hits([1340], 1.4, { hits: 1, rate: 0.4, gain: 0.8, drive: 2 }), deep(1.5, 0.4)],
+  nailShot: [hits([528], 0.5, { hits: 3, rate: 0.5, drive: 3 }), hits([1771], 0.8, { hits: 1, rate: 1.3, gain: 0.6, hall: 0.6 }), deep(0.9, 0.8)], nailIn: [hits([1266], 1.2, { hits: 2, rate: 0.55, drive: 3, hall: 0.8 }), hits([495], 0.5, { hits: 3, rate: 0.6, gain: 0.7 }), one([1482], 1.4, { gain: 0.35 }), deep(1.1, 0.6)],
+  boneHit: [hits([596, 1408, 1409], 0.5, { hits: 2, rate: 0.6, drive: 3 }), one([2459, 2460, 2461], 0.5, { rate: 0.55, drive: 2 }), deep(1.2, 0.6)], swing: hits([13], 0.35, { hits: 5, rate: 1.4, high: 500 }),
+  // The hammer: a long tearing swing, and then a ship's horn going off in your hands.
+  hornSwing: [hits([13], 0.7, { hits: 4, rate: 0.6, high: 120 }), one([659], 0.7, { rate: 1.7, gain: 0.5 })],
+  hornHit: [one([1048, 1049], 3, { bend: [[0, 0.62], [0.25, 0.5], [2, 0.46], [3, 0.3]], drive: 5, hall: 2.2 }), one([261, 262], 2.6, { rate: 0.5, gain: 0.8, drive: 3, hall: 2 }), hits([1108], 1, { hits: 2, rate: 0.4, gain: 1.2, drive: 3 }), deep(1.6, 0.4)],
+  drill: loop([184], 3, { rate: 0.7 }), launch: [hits([528], 0.7, { hits: 3, rate: 0.32, drive: 3 }), one([1808], 1.2, { rate: 0.85, gain: 0.8, drive: 2 }), deep(1.3, 0.5)],
   maskOn: one([3255, 3256], 1.8, { rate: 0.6, back: true, hall: 1.2 }), ancient: [one([1482], 4, { rate: 0.5, hall: 2 }), one([1484], 3, { rate: 0.6, back: true, gain: 0.5 })],
   // Electricity in a sprung trap, and the beam that carries things.
   zap: [loop([950], 2.2), loop([134], 2.2, { gain: 0.5 })], beam: loop([2118], 3), hum: loop([64], 3, { low: 900 }),
@@ -102,7 +109,14 @@ const SOUNDS = {
   airFair: [loop([659], 8, { rate: 0.7, low: 1200 }), loop([64], 8, { rate: 0.6, low: 700, gain: 0.4, wow: 0.02 })], airSnow: [loop([659], 8, { rate: 1.1, high: 150 }), loop([146], 8, { rate: 0.6, low: 700, gain: 0.5 })], airShip: [loop([64], 8, { rate: 0.5, low: 600 }), loop([1471], 8, { rate: 0.5, low: 1200, gain: 0.7 })], airUnderworld: [loop([593], 8, { rate: 0.3, low: 260 }), loop([146], 8, { rate: 0.35, low: 800, gain: 0.7 })],
   jingle: one([195, 416], 3.6, { rate: 0.5, wow: 0.05, low: 2400, hall: 2 }), oldTape: one([2154, 2160], 3.4, { rate: 0.6, wow: 0.05, high: 300, low: 2400, hall: 1.8, cut: true }), bell: one([135], 4, { rate: 0.5, low: 1500, hall: 2.4 }),
   drip: hits([1384, 1385, 1383], 0.8, { hits: 2, hall: 1.8 }), groan: one([616, 1051, 683], 2.8, { rate: 0.55, hall: 2 }), owl: one([1400, 936], 2.6, { hall: 1.4 }), crow: one([2764, 2765], 1.6, { hall: 1.2 }),
+  // What each place has of its own: glass, lava, the river, the wheel, the bell.
+  glass: [one([771, 387, 148], 2, { rate: 0.92, drive: 2, hall: 1.4 }), deep(0.8, 0.9)], splat: [hits([854, 855], 0.35, { hits: 3, rate: 1.15 }), hits([181], 0.25, { hits: 3, rate: 1.2, gain: 0.5 })],
+  burn: [one([987, 988], 2.6, { rate: 0.6, drive: 3, hall: 1.2 }), one([1519, 1520], 1.6, { rate: 0.5, drive: 2 }), deep(1.2, 0.5)], lava: loop([491], 5, { rate: 0.5, low: 1100 }),
+  river: [loop([864], 5, { rate: 0.8 }), loop([2754], 5, { rate: 0.6, low: 900, gain: 0.5 })], hands: hits([1529, 1530, 1531], 0.8, { hits: 1, rate: 0.7, hall: 0.8 }), oar: hits([1514], 1.1, { hits: 3, rate: 0.9 }),
+  wheelTurn: [loop([2674], 7, { rate: 0.62, wow: 0.03, low: 2600 }), loop([1711], 7, { rate: 0.5, gain: 0.5 })], bigBell: one([830, 135], 6, { rate: 0.7, hall: 2.6 }), breaker: [hits([1984], 0.4, { hits: 2, rate: 0.6, drive: 2 }), one([134], 1.2, { rate: 0.7, drive: 2, hall: 1.4 }), deep(1, 0.6)],
+  charon: one([2790, 2791], 2.4, { rate: 0.85, hall: 1.2 }), duct: hits([1108, 773], 0.4, { hits: 3, rate: 1.1, hall: 0.5 }),
   // Screens and money.
+  drawer: [one([2355, 2356], 0.9, { rate: 1.35, gain: 0.8 }), hits([792, 793], 0.5, { hits: 2, at: 0.45, gain: 0.7 })],
   tick: hits([1742], 0.12, { hits: 2 }), paper: one([669, 362], 0.7), buy: [one([1417], 0.9, { gain: 0.6 }), one([193], 0.9)], no: one([593], 0.3), zip: one([3325, 3327, 270], 0.7),
 };
 
