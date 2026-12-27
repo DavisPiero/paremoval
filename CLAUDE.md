@@ -44,7 +44,7 @@ technical plan.
   Run it after touching `shared/constants/game.js`, `shared/sim/` or `shared/levels/`.
   `node tools/level-bench.mjs --map 7` prints a map of building 7.
 - Pictures, saved to `review/`: `npm run tour` (every important moment; `npm run tour -- shop reach` for some; `place key- up-` for what each place has), `npm run shot -- 7 --site=tunnel --room=4` (a place, or `hq`),
-  `node tools/model-shot.mjs worker|monster|goods|arms|items [close]` (the models; `monster wendigo act` = how one moves), `icons` (slot pictures: run after changing a weapon model), `node tools/arms-shot.mjs [staff]` (in your hands), `faces` (every face), `moves [crouch,slide]` (film strips of the animations),
+  `node tools/model-shot.mjs worker|monster|goods|arms|items [close]` (the models; `monster wendigo act` = how one moves), `icons` (slot pictures: run after changing a weapon model), `node tools/arms-shot.mjs [staff]` (in your hands), `faces` (every face), `hats 9,16` (hats from all sides; `icons` after changing one), `moves [crouch,slide]` (film strips of the animations),
   `node tools/film.mjs mantle|vault|cart|rip|trap|sprung|boo|booyeti|booship|boolord|booman|lamps` (film strips from the running game).
 - Monsters: `node tools/monster-game.mjs [clown ...]` pictures them in the running game, `node tools/monster-shot.mjs all black` their outlines.
 - Smoke test (headless Chromium, no window, about a minute): `npm run smoke`. It loads the game,
@@ -64,14 +64,14 @@ technical plan.
 - `client/src/main.js`: menu, then a session, then `game.js`, which draws it, runs the loop and
   rebuilds the scene when the crew drives somewhere.
 - `client/src/core/`: `config.js` (URL switches, env), `graphics.js` (quality levels, renderer), `settings.js` (what the player chose, kept in the browser; mods),
-  `loop.js` (fixed step), `ready.js` (the loading screen: whatever appears for the first time in play must be warmed there), `shadowed.js`, `selfie.js` (the camera outside you during an emote), `camera-feel.js` (footsteps, landing, slide, mantle, view width),
+  `unlocks.js` (hats you have earned, kept in the browser), `loop.js` (fixed step), `ready.js` (the loading screen: whatever appears for the first time in play must be warmed there), `shadowed.js`, `selfie.js` (the camera outside you during an emote), `camera-feel.js` (footsteps, landing, slide, mantle, view width),
   `post.js` (corner shading, glow, grain, colour, danger at the edges), `adaptive.js` (drops effects, then sharpness, on slow computers),
   `sounds.js` (the list of sounds), `unease.js` (what a building sounds like when nobody is there, by mood), `sound.js` (plays them, placed and muffled, and the theme song), `lobby.js` (the theme out of the loudspeaker at headquarters, with that room's own echo), `foley.js` (which sound when).
 - `client/src/net/`: `solo-session.js`, `net-session.js` (prediction, corrections, friends' positions).
 - `client/src/input/input.js`: keys and mouse to input commands, pointer lock.
 - `client/src/scenes/`: `building-scene.js` (draws generated buildings), `fittings.js` (its details), `textures.js`, `gi.js` + `gi-worker.js` (bounced light and the pencil hatching: every material goes through `lit()`),
   `looks.js` (colours, light and fog per place), `hands.js` (your hands, suit lamp, what you hold), `arms.js` (models of all guns and artifacts), `shots.js` (bolts, fire, sparks, holes),
-  `test-scene.js` (the yard), `doors.js`, `dressing.js` (what makes each place itself: panelling, vaults, studs, railings, litter, stains; drawn only, never solid), `visibility.js` (which rooms are in view), `worker.js` (the character and how it moves), `emotes.js` (the poses of dance, wave, thumbs up), `face.js` (the display on its helmet),
+  `test-scene.js` (the yard), `doors.js`, `dressing.js` (what makes each place itself: panelling, vaults, studs, railings, litter, stains; drawn only, never solid), `visibility.js` (which rooms are in view), `worker.js` (the character and how it moves), `hats.js` (what it wears), `emotes.js` (the poses of dance, wave, thumbs up), `face.js` (the display on its helmet),
   `crew.js` (friends), `monsters.js`, `omens.js` (footprints that were not there), `screens.js` (arcade games, televisions, the harmless band), `goods.js` (loot), `gear.js` (what belongs to one place: wheel, Charon, drips, vents, cameras, lava, sleds), `trap.js` + `trap-parts.js` (traps, set or at work), `front.js` (the scene behind the menu), `cart.js`, `hq.js` (board, shop, locker, van), `speaker.js`,
   `lift.js` (elevator), `ride.js` (van ride), `grab.js` (the hand in the locker), `panel.js` (anything with writing),
   `beam.js` (carrying), `parts.js` (model helper).

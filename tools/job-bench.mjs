@@ -494,5 +494,22 @@ for (const site of SITE_IDS) {
 const w = Math.max(...results.map((r) => r.name.length));
 for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name.padEnd(w)}  ${r.value}`);
 const failed = results.filter((r) => !r.ok).length;
+// ---- Hats that are earned (client/src/core/unlocks.js): by place, by quests, and never twice ----
+{
+  const { createUnlocks } = await import('../client/src/core/unlocks.js'), { HATS } = await import('../shared/constants/goods.js'), kept = {}, store = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } }, n = (name) => HATS.findIndex((h) => h.name === name), said = [];
+  const open = () => createUnlocks(store, (names) => said.push(...names)), view = (o) => ({ day: 1, last: null, ...o });
+  check('every hat has a way to it', HATS.every(({ unlock: u }) => !u || (u.site ? Object.hasOwn(SITES, u.site) : u.quests > 0)) && HATS.slice(0, 8).every((h) => !h.unlock));
+  let me = open(); check('the old hats are everybody\'s, the earned ones are not', HATS.slice(0, 8).every((_, i) => me.has(i)) && HATS.every((h, i) => me.has(i) === !h.unlock) && !me.has(999));
+  me.look(null); me.look(view({ day: 5, last: { paid: true, site: 'hospital' }, questsDone: 4 })); check('what a crew did before you came does not count', !me.has(n('Nurse\'s cap')) && !me.has(n('Rubber duck')));
+  const job = new Job(R, { seed: 3, quick: true, start: { kind: 'site', site: 'snow', seed: 3, danger: 1 } }); job.addPlayer('me'); me = open(); me.look(job.view); job.finish(false); me.look(job.view); const lost = me.has(n('Fur hat')); job.dispose();
+  const paid = new Job(R, { seed: 3, quick: true, start: { kind: 'site', site: 'snow', seed: 3, danger: 1 } }); paid.addPlayer('me'); me = open(); me.look(paid.view); paid.finish(true); me.look(paid.view); me.look(paid.view); paid.dispose();
+  check('home with the quota earns that place\'s hat, thrown out does not', !lost && me.has(n('Fur hat')) && !me.has(n('Halo')) && said.join() === 'Fur hat', said.join());
+  me = open(); check('and it is still yours tomorrow', me.has(n('Fur hat')));
+  me.look(view({ questsDone: 0 })); me.look(view({ questsDone: 1 })); me.look(view({ questsDone: 1 })); check('a quest earns one too', me.has(n('Rubber duck')) && me.quests === 1);
+  me = open(); me.look(view({ questsDone: 1 })); me.look(view({ questsDone: 2 })); check('coming back counts nothing twice', me.quests === 2 && !me.has(n('Lampshade')), me.quests);
+  me = open(); me.look(view({})); me.look(view({ questsDone: 1 })); check('quests add up over jobs', me.quests === 3 && me.has(n('Lampshade')));
+  kept['paremoval.earned'] = '{"homes":["nowhere",5],"quests":"many"}'; me = open(); check('a broken record starts fresh', !me.has(n('Halo')) && me.quests === 0 && me.has(0));
+}
+
 console.log(failed ? `\n${failed} check(s) failed` : `\nall ${results.length} checks passed`);
 process.exit(failed ? 1 : 0);

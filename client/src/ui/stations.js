@@ -6,7 +6,7 @@ import { HATS, MONSTERS, SHOP, SUITS, ownedOf, priceOf } from '../../../shared/c
 import { GUNS, SLOTS } from '../../../shared/constants/weapons.js';
 import { SITES, livesIn } from '../../../shared/levels/sites.js';
 import { FILES, PAPERS } from '../../../shared/sim/job.js';
-import { HAT_ICONS } from './icons.js';
+import { hatIcon } from './icons.js';
 
 const $ = (id) => document.getElementById(id), css = (n) => `#${n.toString(16).padStart(6, '0')}`;
 const cash = (n) => `$${n.toLocaleString('en-US')}`;
@@ -18,9 +18,9 @@ const SHELVES = { guns: ['Weapons', Object.keys(GUNS).filter((k) => GUNS[k].pric
 // What a gun is like, in three bars. Each from 0 to 1.
 const GUN_BARS = [['Damage a second', (g) => Math.min(1, (g.hurt * g.bolts) / g.every / 62)], ['Reach', (g) => Math.min(1, g.far / 60)], ['Bang per battery', (g) => Math.min(1, (g.hurt * g.bolts) / g.cost / 1.9)]];
 
-export function createStations({ order, sfx, onClose }) {
+export function createStations({ order, sfx, unlocks, onClose }) {
   const root = $('station'), body = $('station-body'), mouse = new THREE.Vector2(9, 9), ray = new THREE.Raycaster();
-  let kind = null, files = false, item = 0, shelf = 'guns', tab = 'suit', hover = -1, view = null, me = null, painted = '', hq = null;
+  let kind = null, files = false, item = 0, shelf = 'guns', tab = 'suit', asked = -1, hover = -1, view = null, me = null, painted = '', hq = null;
 
   const close = () => { if (!kind) return; kind = null; root.hidden = true; hq?.show(null); sfx.play('tick', { gain: 0.5 }); onClose(); };
   const wares = () => SHELVES[shelf][1];
@@ -81,16 +81,20 @@ export function createStations({ order, sfx, onClose }) {
     },
     locker() {
       const o = view.crew[me].outfit, tabs = el('div', 'tabs'), grid = el('div', 'grid');
-      for (const [id, name] of [['suit', 'Suits'], ['hat', 'Hats'], ['guns', 'Weapons']]) { const b = el('button', `plate tab${tab === id ? ' on' : ''}`, name); b.onclick = () => { tab = id; painted = ''; sfx.play('tick', { gain: 0.6 }); }; tabs.append(b); }
+      for (const [id, name] of [['suit', 'Suits'], ['hat', 'Hats'], ['guns', 'Weapons']]) { const b = el('button', `plate tab${tab === id ? ' on' : ''}`, name); b.onclick = () => { tab = id; asked = -1; painted = ''; sfx.play('tick', { gain: 0.6 }); }; tabs.append(b); }
       if (tab === 'guns') {
         const { load } = view.crew[me], side = el('div', 'side'); grid.classList.add('guns');
         for (const id of Object.keys(GUNS).filter((k) => view.guns.includes(k))) { const on = load.includes(id), b = el('button', `tile${on ? ' on' : ''}`, `<img src="./icons/${id}.webp" alt=""><span>${GUNS[id].name}</span><small>${on ? `Slot ${load.indexOf(id) + 1}` : 'Left here'}</small>`); b.setAttribute('aria-pressed', on); b.onclick = () => pack(id); grid.append(b); }
         side.append(el('h2', '', 'Your locker'), tabs, grid, el('p', 'plate', `${load.length} of ${SLOTS} packed. Leave a slot empty if you hope to find something old.`), back()); body.replaceChildren(side); return;
       }
       const colour = css(SUITS[o.color][1]);
-      (tab === 'suit' ? SUITS.map(([name, c]) => [name, `<svg viewBox="0 0 60 70"><path d="M30 6c14 0 22 10 22 24v22c0 8-6 13-22 13S8 60 8 52V30C8 16 16 6 30 6z" fill="${css(c)}"/><rect x="14" y="19" width="32" height="15" rx="7.5" fill="#050d0a" stroke="#17181b" stroke-width="3"/><ellipse cx="25" cy="26.5" rx="2.4" ry="3" fill="#e8fff2"/><ellipse cx="35" cy="26.5" rx="2.4" ry="3" fill="#e8fff2"/><path d="M8 46h44" stroke="#17181b" stroke-width="4"/></svg>`]) : HATS.map((name, i) => [name, HAT_ICONS[i](colour)]))
-        .forEach(([name, icon], i) => { const on = (tab === 'suit' ? o.color : o.hat) === i, b = el('button', `tile${on ? ' on' : ''}`, `${icon}<span>${name}</span>`); b.setAttribute('aria-pressed', on); b.onclick = () => wear(tab === 'suit' ? { color: i } : { hat: i }); grid.append(b); });
-      const side = el('div', 'side'); side.append(el('h2', '', 'Your locker'), tabs, grid, back());
+      (tab === 'suit' ? SUITS.map(([name, c]) => [name, `<svg viewBox="0 0 60 70"><path d="M30 6c14 0 22 10 22 24v22c0 8-6 13-22 13S8 60 8 52V30C8 16 16 6 30 6z" fill="${css(c)}"/><rect x="14" y="19" width="32" height="15" rx="7.5" fill="#050d0a" stroke="#17181b" stroke-width="3"/><ellipse cx="25" cy="26.5" rx="2.4" ry="3" fill="#e8fff2"/><ellipse cx="35" cy="26.5" rx="2.4" ry="3" fill="#e8fff2"/><path d="M8 46h44" stroke="#17181b" stroke-width="4"/></svg>`]) : HATS.map(({ name }, i) => [name, hatIcon(i, colour)]))
+        .forEach(([name, icon], i) => {
+          const hat = tab === 'hat', on = (hat ? o.hat : o.color) === i, locked = hat && !on && !unlocks.has(i), b = el('button', `tile${on ? ' on' : ''}${locked ? ' locked' : ''}`, `${icon}<span>${name}</span>`); b.setAttribute('aria-pressed', on);
+          if (locked) b.setAttribute('aria-label', `${name}, locked. ${unlocks.how(i)}`);
+          b.onclick = () => { asked = locked ? i : -1; if (locked) { sfx.play('no', { gain: 0.4 }); painted = ''; } else wear(hat ? { hat: i } : { color: i }); }; grid.append(b);
+        });
+      const side = el('div', 'side'); side.append(el('h2', '', 'Your locker'), tabs, grid, ...(tab === 'hat' ? [el('p', 'plate how', asked < 0 ? 'Dark ones must be earned. Pick one to see how.' : `<b>${HATS[asked].name}.</b> ${unlocks.how(asked)}`)] : []), back()); grid.classList.toggle('hats', tab === 'hat');
       body.replaceChildren(side);
     },
   };
@@ -99,7 +103,7 @@ export function createStations({ order, sfx, onClose }) {
     get kind() { return kind; }, close,
     get view() { return kind && VIEWS[files ? 'files' : kind]; },
     open(what, scene) {
-      kind = what; files = false; hq = scene; hover = -1; painted = ''; mouse.set(9, 9);
+      kind = what; asked = -1; files = false; hq = scene; hover = -1; painted = ''; mouse.set(9, 9);
       root.hidden = false; root.className = what;
       hq.show(what, wares()[item]);
       sfx.play(what === 'locker' ? 'creak' : what === 'board' ? 'paper' : 'ding', { gain: 0.4, rate: what === 'shop' ? 1.4 : 1.2 });
@@ -115,11 +119,11 @@ export function createStations({ order, sfx, onClose }) {
         root.style.cursor = hover >= 0 ? 'pointer' : 'default';
         hq.show('board', undefined, hover, files);
       } else root.style.cursor = 'default';
-      const now = JSON.stringify([kind, files, hover, item, shelf, tab, view.guns, view.crew[me]?.load, view.money, view.up, view.kits, view.chosen, view.crew[me]?.outfit]);
+      const now = JSON.stringify([kind, files, hover, item, shelf, tab, view.guns, view.crew[me]?.load, view.money, view.up, view.kits, view.chosen, view.crew[me]?.outfit, unlocks.quests]);
       if (now === painted) return;
       painted = now;
       const had = document.activeElement?.className;
-      PAGES[kind]();
+      const down = body.querySelector('.grid')?.scrollTop || 0; PAGES[kind](); body.querySelector('.grid')?.scrollTo(0, down);
       if (had && root.contains(document.activeElement) === false) [...body.querySelectorAll('button')].find((b) => b.className === had)?.focus({ preventScroll: true });
     },
   };

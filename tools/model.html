@@ -20,6 +20,19 @@ if (what === 'worker') {
   const { createWorker } = await import('../client/src/scenes/worker.js'), { MOOD_NAMES } = await import('../client/src/scenes/face.js');
   MOOD_NAMES.forEach((mood, i) => { const w = createWorker({ name: '', outfit: { color: i % 8, hat: 0 } }, preset); s.add(w.root); const at = { ...still, x: 1.8 - (i % 5) * 0.9, y: 1.1 - Math.floor(i / 5) * 0.95, z: 0, crouched: true }; step.push((dt) => w.update(at, dt, { mood, bare: true })); });
   floor.visible = false; c.position.set(0, 0.6, -5.8); c.lookAt(0, 0.6, 0);
+} else if (what === 'hats') { // each from the front, the side, behind, and from five metres
+  const { createWorker } = await import('../client/src/scenes/worker.js'), want = (q.get('only') || '0,1,2,3,4,5').split(',').map(Number), tw = innerWidth / 8, th = innerHeight / Math.ceil(want.length / 2);
+  r.autoClear = false; r.setScissorTest(true); c.aspect = tw / th; s.background = null; r.setClearColor(0x20241f);
+  want.forEach((hat, n) => {
+    const w = createWorker({ name: '', outfit: { color: hat % 8, hat } }, preset); s.add(w.root);
+    [0, 0.75, 1.65, 3.14].forEach((yaw, i) => {
+      w.reset(); for (let k = 0; k < 40; k++) w.update({ ...still, yaw }, 1 / 60, { bare: true });
+      if (i === 1 && q.has('act')) { c.fov = 30; c.position.set(0, 1.62, -5); c.lookAt(0, 0.95, 0); } else { c.fov = 24; c.position.set(0, 1.75, -2.9); c.lookAt(0, 1.52, 0); } c.updateProjectionMatrix();
+      const x = ((n % 2) * 4 + i) * tw, y = innerHeight - (Math.floor(n / 2) + 1) * th; r.setViewport(x, y, tw, th); r.setScissor(x, y, tw, th); r.clear(); r.render(s, c);
+    });
+    w.dispose();
+  });
+  document.title = 'ready'; await new Promise(() => {});
 } else if (what === 'moves') {
   // A film strip: each row one move, eight frames of it.
   const { createWorker } = await import('../client/src/scenes/worker.js');
@@ -36,7 +49,7 @@ if (what === 'worker') {
   const want = (q.get('only') || Object.keys(MOVES).join()).split(','), rows = want.length, cols = 8, tw = 180, th = 190, zoom = q.has('only') ? 5.6 : 7;
   r.setSize(cols * tw, rows * th); r.autoClear = false; r.setScissorTest(true); c.aspect = tw / th; c.fov = 24; c.updateProjectionMatrix(); s.background = null; r.setClearColor(0x20241f);
   want.forEach((name, row) => {
-    const [long, f, extra] = MOVES[name], w = createWorker({ name: '', outfit: { color: row % 8, hat: [0, 1, 2, 0, 5, 0, 7, 0][row % 8] } }, preset); s.add(w.root);
+    const [long, f, extra] = MOVES[name], w = createWorker({ name: '', outfit: { color: row % 8, hat: [0, 21, 16, 14, 19, 17, 11, 18][row % 8] } }, preset); s.add(w.root);
     const at = (t) => (now = t, { ...still, yaw: 0.9, ...(({ vz = 0, vx = 0, ...o }) => ({ ...o, vx: Math.sin(0.9) * vz + Math.cos(0.9) * vx, vz: Math.cos(0.9) * vz - Math.sin(0.9) * vx }))(f(t)) });
     for (let i = 60; i > 0; i--) w.update(at(-i / 60), 1 / 60, extra);
     let done = 0;
@@ -83,8 +96,15 @@ if (what === 'worker') {
     list = ARM_IDS.map((id) => { const a = makeArm(id, mats); a.update(0.016, 0, 1); return [id, a.root, ['staff', 'bone', 'horn', 'mask'].includes(id) ? (id === 'mask' ? 0.35 : 0.9) : 2.0]; });
   } else { const { goodsMesh, GOODS_IDS } = await import('../client/src/scenes/goods.js'); list = GOODS_IDS.map((id) => [id, goodsMesh(id, preset), 0.45]); }
   await new Promise((d) => setTimeout(d, 2500)); // the textures
+  if (q.has('icons')) { // the hats, from the front, with the head cut out of them (ui/icons.js draws that)
+    const w = 162, h = 186, hr = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); hr.setSize(w, h); hr.toneMapping = THREE.ACESFilmicToneMapping; hr.toneMappingExposure = 1.15;
+    const { createHat, HAT_MODELS } = await import('../client/src/scenes/hats.js'), { helmet } = await import('../client/src/scenes/worker.js'), hs = new THREE.Scene(), hc = new THREE.OrthographicCamera(0.54, -0.54, 0.88, -0.36, 0.1, 10); hc.position.z = -3; hc.rotation.y = Math.PI; hc.left = -0.54; hc.right = 0.54; hc.updateProjectionMatrix();
+    hs.add(new THREE.HemisphereLight(0xe0e8f0, 0x6a6a50, 1.6)); const kl = new THREE.DirectionalLight(0xfff0d8, 2.2); kl.position.set(2.5, 3.5, -4); hs.add(kl);
+    const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65 }), hole = new THREE.Mesh(helmet(), new THREE.MeshBasicMaterial({ colorWrite: false })); hole.renderOrder = -1; hs.add(hole); window.icons = {};
+    HAT_MODELS.forEach((_, n) => { const hat = createHat(n, (g) => new THREE.Mesh(g, paint)); if (n === 5) hat.top.rotation.y = 0.35; hs.add(hat.root); hr.render(hs, hc); window.icons[`hat${n}`] = hr.domElement.toDataURL('image/webp', 0.9); hs.remove(hat.root); }); hr.dispose();
+  }
   if (q.has('icons')) { // the little pictures in your slots: from the side, on nothing
-    const w = 204, h = 144; r.dispose(); const ir = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); ir.setSize(w, h); ir.toneMapping = THREE.ACESFilmicToneMapping; ir.toneMappingExposure = 4; s.background = null; floor.visible = false; const oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 10); k.position.set(-4, 4, 3); b.position.set(-4, -1, -3); b.color.set(0xffffff); window.icons = {};
+    const w = 204, h = 144; r.dispose(); const ir = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); ir.setSize(w, h); ir.toneMapping = THREE.ACESFilmicToneMapping; ir.toneMappingExposure = 4; s.background = null; floor.visible = false; const oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 10); k.position.set(-4, 4, 3); b.position.set(-4, -1, -3); b.color.set(0xffffff);
     for (const [id, m] of list) {
       m.rotation.y = 0; if (['staff', 'bone', 'horn'].includes(id)) m.rotation.x = -1.0; if (id === 'mask') m.rotation.y = -1.9; m.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(m), mid = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()); s.add(m);
       const half = Math.max(size.y / 2, (size.z / 2) * (h / w)) * 1.04; oc.left = -half * (w / h); oc.right = half * (w / h); oc.top = half; oc.bottom = -half; oc.updateProjectionMatrix(); oc.position.copy(mid).add(new THREE.Vector3(-3, 0, 0)); oc.lookAt(mid); ir.render(s, oc); window.icons[id] = ir.domElement.toDataURL('image/webp', 0.9); s.remove(m);

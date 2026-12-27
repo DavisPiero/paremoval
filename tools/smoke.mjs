@@ -187,6 +187,10 @@ try {
   await is(() => /Antenna/.test(document.querySelector('#station .tile').textContent));
   await job.locator('#station .tile').nth(5).click();
   ok(await is(() => { const o = window.__game.view().crew.me.outfit; return o.color === 3 && o.hat === 5; }), 'the locker changes suit and hat');
+  const duck = job.locator('#station .tile', { hasText: 'Rubber duck' }); await duck.click();
+  ok(await is(() => /Finish a quest/.test(document.querySelector('#station .how').textContent)) && await job.evaluate(() => window.__game.view().crew.me.outfit.hat === 5), 'a hat that is not earned says how, and stays there');
+  await job.evaluate(() => { window.__game.view().questsDone = (window.__game.view().questsDone || 0) + 1; }); await is(() => !/locked/.test([...document.querySelectorAll('#station .tile')].find((t) => /Rubber duck/.test(t.textContent)).className)); await duck.click();
+  ok(await is(() => window.__game.view().crew.me.outfit.hat === 19 && /Rubber duck/.test(document.querySelector('#toast').textContent)), 'a quest earns the duck');
   const packed = () => job.evaluate(() => (window.__game.view().crew.me.load || []).includes('smg'));
   await job.locator('#station .tab').nth(2).click(); await job.waitForTimeout(300);
   const was = await packed(); await job.locator('#station .tile', { hasText: 'SMG' }).click(); await job.waitForTimeout(300);

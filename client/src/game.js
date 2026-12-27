@@ -13,6 +13,7 @@ import { createFoley } from './core/foley.js';
 import { createSelfie } from './core/selfie.js';
 import { settings } from './core/settings.js';
 import { getSound } from './core/sound.js';
+import { createUnlocks } from './core/unlocks.js';
 import { buildBuildingScene } from './scenes/building-scene.js';
 import { createCart } from './scenes/cart.js';
 import { createCrew } from './scenes/crew.js';
@@ -63,8 +64,10 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   const adaptive = createAdaptive(post.setPart, () => preset.features.auto && !config.fixedRes);
   const perf = new PerfPanel(document.getElementById('perf'), config.debug);
   const hud = createHud(), sfx = getSound(config.muted), foley = createFoley(sfx), self = createSelf(), faces = [document.getElementById('hud-face'), document.getElementById('pause-face')];
+  let earned = ''; // a new hat, said as soon as there is a picture to say it over
+  const unlocks = createUnlocks(localStorage, (names) => { earned = `New hat${names.length > 1 ? 's' : ''}: ${names.join(', ')}. ${names.length > 1 ? 'They are' : 'It is'} in your locker.`; });
   const stations = createStations({
-    order: (o) => session.order(o), sfx,
+    order: (o) => session.order(o), sfx, unlocks,
     onClose() { input.still = !!fading; input.forget(); if (!config.test) canvas.requestPointerLock()?.catch?.(() => onUnlocked()); },
   });
   const selfie = createSelfie(), wheel = createEmotes(document.getElementById('emotes')), DANCE = 1 + EMOTES.findIndex((e) => e.id === 'dance');
@@ -335,6 +338,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     moveCamera(dt, alpha);
     wheel.update(input.active ? input.wheel : (input.wheel = null)); document.body.classList.toggle('posing', selfie.k > 0);
     stations.update(view, me, camera);
+    unlocks.look(view.crew[me] ? view : null); if (earned && !fading && !loading) { say(earned); sfx.play('ding', { gain: 0.5 }); earned = ''; }
 
     const others = session.others(), mine = view.crew[me]?.outfit, ownCart = cart?.by === me ? cart : null, near_ = (o) => Math.hypot(o.state.x - cur.x, o.state.z - cur.z);
     const mate = cur.carrying && others.filter((o) => o.state.carried).sort((a, b) => near_(a) - near_(b))[0]?.state;

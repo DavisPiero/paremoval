@@ -1,5 +1,5 @@
 // Pictures of the models on a plain floor, headless.
-//   node tools/model-shot.mjs worker|faces|moves|monster|goods|arms|items [close | which ones]   -> review/model-*.png
+//   node tools/model-shot.mjs worker|faces|hats|moves|monster|goods|arms|items [close | which ones]   -> review/model-*.png
 //   node tools/model-shot.mjs monster mascot act   eight moments of what one does
 //   node tools/model-shot.mjs icons   makes the pictures in the slots again (client/public/icons/), after changing a weapon
 import { mkdirSync, writeFileSync } from 'node:fs';

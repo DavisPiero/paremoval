@@ -21,7 +21,7 @@ export function createFront(canvas) {
   const long = level.rooms.filter((r) => !['entrance', 'lift', 'shaft'].includes(r.type)).sort((a, b) => Math.max(b.w, b.d) / Math.min(b.w, b.d) - Math.max(a.w, a.d) / Math.min(a.w, a.d))[0];
   const alongX = long.w > long.d, cx = long.x + long.w / 2, cz = long.z + long.d / 2, half = Math.max(long.w, long.d) / 2;
   const at = (far, side = 0) => (alongX ? [cx - half + far, cz + side] : [cx + side, cz - half + far]); // far: metres from the dark end
-  const facing = alongX ? -Math.PI / 2 : Math.PI, camera = new THREE.PerspectiveCamera(42, 1, 0.05, 80);
+  const facing = alongX ? -Math.PI / 2 : Math.PI, camera = new THREE.PerspectiveCamera(46, 1, 0.05, 80);
   const you = createWorker({ outfit: { color: 0, hat: 0 } }, preset), beasts = createMonsters(scene, preset);
   scene.add(you.root);
   const stand = half * 2 - 3.3, [yx, yz] = at(stand), [ex, ez] = at(stand + 2.95), [bx, bz] = at(stand - 1.2);
@@ -60,7 +60,7 @@ export function createFront(canvas) {
     key.intensity = 60 * dark; rim.intensity = 7 * dark;
     back.position.set(mx, 2.2, mz); back.intensity = far ? (far > 3 ? 5 : 1.6) * dark : 0;
     camera.position.set(ex + (alongX ? 0 : Math.sin(time * 0.23) * 0.05), 1.12 + Math.sin(time * 0.31) * 0.02, ez + (alongX ? Math.sin(time * 0.23) * 0.05 : 0));
-    camera.lookAt(yx, 0.78, yz);
+    camera.lookAt(yx, 0.93, yz); // room above the head for the tallest hat
     update(dt, camera, []);
     renderer.info.reset();
     post.render(scene, camera, time, 0);

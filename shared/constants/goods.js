@@ -55,4 +55,13 @@ export const MONSTER_IDS = Object.keys(MONSTERS);
 
 // Your look. Numbers so they are cheap to send.
 export const SUITS = [['Amber', 0xf0b01c], ['Mint', 0x5fd8bc], ['Rose', 0xe8587e], ['Cobalt', 0x5f86ea], ['Lime', 0x8cd840], ['Plum', 0x8a55b8], ['Rust', 0xb4522a], ['Slate', 0x868e96]];
-export const HATS = ['Antenna', 'Hard hat', 'Traffic cone', 'Bucket', 'Miner\'s lamp', 'Propeller', 'Top hat', 'Crown'];
+// Hats. unlock: what you must have done, once, on any job: `site`, bring the quota home from that kind of place;
+// `quests`, finish that many. Without it, it is everybody's. What you have earned is kept in your browser
+// (client/src/core/unlocks.js). New ones go at the end: a saved outfit holds the number.
+export const HATS = [
+  { name: 'Antenna' }, { name: 'Hard hat' }, { name: 'Traffic cone' }, { name: 'Bucket' }, { name: 'Miner\'s lamp' }, { name: 'Propeller' }, { name: 'Top hat' }, { name: 'Crown' },
+  { name: 'Beanie' }, { name: 'Fedora' }, { name: 'Party hat' }, { name: 'Plunger' },
+  { name: 'Nurse\'s cap', unlock: { site: 'hospital' } }, { name: 'Beacon', unlock: { site: 'construction' } }, { name: 'Popcorn', unlock: { site: 'theatre' } }, { name: 'Viking', unlock: { site: 'museum' } },
+  { name: 'Witch\'s hat', unlock: { site: 'graveyard' } }, { name: 'Fur hat', unlock: { site: 'snow' } }, { name: 'Halo', unlock: { site: 'underworld' } },
+  { name: 'Rubber duck', unlock: { quests: 1 } }, { name: 'Lampshade', unlock: { quests: 3 } }, { name: 'Pet ghost', unlock: { quests: 6 } },
+];
