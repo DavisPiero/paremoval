@@ -1,4 +1,10 @@
-# Hand-off (2026-12-27, scarier)
+# Hand-off (2026-12-27, trailer)
+
+Done and merged: the trailer and the Gameplay tab (0.17.0), emotes (0.16.0).
+
+- To change the trailer: words, sounds and flashes in `tools/trailer-cut.mjs`, then `cut`. A shot: `tools/trailer-shots.mjs`, `draft` it, `film` it, then `cut`. The filmed shots are in `trailer/shots/`.
+- `window.__game.film` (with `?test` only) moves the camera, adds actors and lifts the brightness. The game itself never uses it.
+- The headless test browser plays no mp4. To see the player work, use the real Chrome, headless (`channel: 'chrome'`).
 
 Done and merged: scares, moods and voices (0.15.0), all 14 monsters rebuilt in Blender (0.14.0, how: docs/MONSTERS.md), the places (0.13.0).
 Speed (0.16.1): `core/cheaper.js` rewrites three.js's light and shadow shader and reports an error if a new three.js words it differently. A transparent, two-sided material needs `forceSinglePass: true`, or it is worked out twice every frame.

@@ -15,7 +15,7 @@ let shared = null;
 export const getSound = (muted) => (shared ||= createSound(muted));
 
 function createSound(muted) {
-  let ctx = null, master = null, world = null, still = 0, room = null, volume = 0.8, off = muted || localStorage.getItem('paremoval.quiet') === '1', wet = 0;
+  let ctx = null, master = null, world = null, still = 0, room = null, volume = 0.8, off = muted || localStorage.getItem('paremoval.quiet') === '1', wet = 0, hushed = false;
   const buffers = {}, loops = new Map(), ear = { x: 0, y: 0, z: 0, yaw: 0 }, last = {}, song = { want: 0, music: 1, muffle: 0 };
   let voices = 0;
 
@@ -30,7 +30,7 @@ function createSound(muted) {
     const squash = ctx.createDynamicsCompressor();
     squash.threshold.value = -12; squash.ratio.value = 5; squash.attack.value = 0.004; squash.release.value = 0.2;
     master = ctx.createGain();
-    master.gain.value = off ? 0 : volume;
+    master.gain.value = off || hushed ? 0 : volume;
     // Nothing gets past this, however loud: a siren is a shock, never a danger to ears.
     const cap = ctx.createDynamicsCompressor();
     cap.threshold.value = -7; cap.knee.value = 0; cap.ratio.value = 20; cap.attack.value = 0.001; cap.release.value = 0.12;
@@ -119,13 +119,15 @@ function createSound(muted) {
     loaded: () => (ctx ? unpacked / names.length : 1),
     async ready(most) { for (const end = performance.now() + most; ctx && unpacked < names.length && performance.now() < end;) await new Promise((k) => setTimeout(k, 50)); },
     // 0 to 1, from the settings screen.
-    set volume(v) { volume = v; if (master && !off) master.gain.setTargetAtTime(v, ctx.currentTime, 0.03); },
+    set volume(v) { volume = v; if (master && !off && !hushed) master.gain.setTargetAtTime(v, ctx.currentTime, 0.03); },
     // How big and hard the place is, 0 to 1.
     set echo(v) { wet = v; },
     // Ask every frame while anybody dances. Says how many seconds into its dance the song is, or null if it can't be heard.
     dance,
     music, set musicVolume(v) { song.music = v; music(song.want, song.muffle); },
-    toggle() { off = !off; localStorage.setItem('paremoval.quiet', off ? '1' : '0'); if (master) master.gain.setTargetAtTime(off ? 0 : volume, ctx.currentTime, 0.03); return off; },
+    toggle() { off = !off; localStorage.setItem('paremoval.quiet', off ? '1' : '0'); if (master) master.gain.setTargetAtTime(off || hushed ? 0 : volume, ctx.currentTime, 0.03); return off; },
+    // Everything quiet for as long as something else is playing: the trailer.
+    hush(on) { hushed = on; if (master) master.gain.setTargetAtTime(off || hushed ? 0 : volume, ctx.currentTime, 0.1); },
     // Once a frame, with the camera.
     listen(camera, yaw) {
       Object.assign(ear, { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw });

@@ -21,13 +21,13 @@ export const MODS = {
   mono: ['Old film', 'Soft greys, like a worn-out newsreel.'],
 };
 
-let data = { quality: 'medium', features: {}, tune: {}, volume: 80, music: 70, mouse: 100, mods: { grain: true } };
+let data = { quality: 'medium', features: {}, tune: {}, volume: 80, music: 70, mouse: 100, wide: 75, sway: 100, mods: { grain: true } };
 try {
   const saved = JSON.parse(localStorage.getItem(KEY)) || {};
   const flags = (o, known) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => Object.hasOwn(known, k) && typeof v === 'boolean'));
   const number = (v, least, most, other) => (Number.isFinite(v) ? Math.min(most, Math.max(least, v)) : other);
   const tune = Object.fromEntries(Object.entries(saved.tune || {}).filter(([k, v]) => CHOICES[k]?.[1].includes(v) || (SLIDERS[k] && Number.isFinite(v) && v >= SLIDERS[k][1] && v <= SLIDERS[k][2])));
-  data = { tune, quality: LEVELS.includes(saved.quality) ? saved.quality : data.quality, features: flags(saved.features, FEATURES), volume: number(saved.volume, 0, 100, data.volume), music: number(saved.music, 0, 100, data.music), mouse: number(saved.mouse, 20, 300, data.mouse), mods: { ...data.mods, ...flags(saved.mods, MODS) } };
+  data = { tune, quality: LEVELS.includes(saved.quality) ? saved.quality : data.quality, features: flags(saved.features, FEATURES), volume: number(saved.volume, 0, 100, data.volume), music: number(saved.music, 0, 100, data.music), mouse: number(saved.mouse, 20, 300, data.mouse), wide: number(saved.wide, 65, 95, data.wide), sway: number(saved.sway, 0, 100, data.sway), mods: { ...data.mods, ...flags(saved.mods, MODS) } };
 } catch { /* broken settings start fresh */ }
 if (LEVELS.includes(config.graphics)) { data.quality = config.graphics; data.features = {}; data.tune = {}; } // ?graphics=low
 
