@@ -38,7 +38,7 @@ import { JOB, MATE } from '../../shared/constants/game.js';
 import { MONSTERS } from '../../shared/constants/goods.js';
 import { BREAKER } from '../../shared/constants/places.js';
 import { GUNS } from '../../shared/constants/weapons.js';
-import { SITES, hostOf } from '../../shared/levels/sites.js';
+import { SITES, hostOf, livesIn } from '../../shared/levels/sites.js';
 import { findTarget } from '../../shared/sim/interact.js';
 
 const FADE = config.test ? 0.05 : 0.32; // s to black, and from black, when the place changes
@@ -75,7 +75,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   resize();
 
   // Who might be in there. (Online the first news of them comes a moment later.)
-  function expected() { const { stage } = session.view; return stage.kind !== 'site' ? [] : session.monsters.length ? session.monsters.map((m) => m.kind) : [hostOf(stage.site, stage.seed)]; }
+  function expected() { const { stage } = session.view; return stage.kind !== 'site' ? [] : session.monsters.length ? session.monsters.map((m) => m.kind) : livesIn(stage.site, stage.seed); }
   // Everything that belongs to one place.
   function build() {
     const { sim } = session, { level } = sim;

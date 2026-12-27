@@ -38,7 +38,7 @@ export const SITES = {
   },
   tunnel: {
     trick: 'Throw the breaker at the platform and every lamp comes on.',
-    name: 'Tunnels', monsters: ['grub', 'dweller'], plan: { halls: [0, 1], mediums: [3, 5], layout: 'twin', extraCorridors: 2, wide: [14, 17] }, leaves: 0.1, sky: [],
+    name: 'Tunnels', monsters: ['grub', 'dweller'], together: true, plan: { halls: [0, 1], mediums: [3, 5], layout: 'twin', extraCorridors: 2, wide: [14, 17] }, leaves: 0.1, sky: [],
     heights: { entrance: 3.6, corridor: 2.9, small: 2.9, medium: 3.6, hall: 6 },
     themes: { entrance: ['tMouth'], corridor: ['tCorridor'], small: ['tNiche', 'tCrew'], medium: ['tPump', 'tDepot'], hall: ['tCistern'], shaft: ['shaft'] },
     key: { theme: 'kTunnel', size: [7, 4], height: 4.4 }, dens: 3,
@@ -103,5 +103,6 @@ export const SITES = {
   },
 };
 export const SITE_IDS = Object.keys(SITES);
-// Who lives in this one. A place with two has one or the other, by the building's number.
+// Who lives in this one. A place with two has one or the other, by the building's number. together: both.
+export const livesIn = (site, seed) => (SITES[site].together ? SITES[site].monsters : [hostOf(site, seed)]);
 export const hostOf = (site, seed) => { const { monsters } = SITES[site]; return monsters[Math.floor(seed) % monsters.length]; };

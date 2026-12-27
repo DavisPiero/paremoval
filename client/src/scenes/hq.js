@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MONSTERS, SHOP } from '../../../shared/constants/goods.js';
-import { SITES, hostOf } from '../../../shared/levels/sites.js';
+import { SITES, hostOf, livesIn } from '../../../shared/levels/sites.js';
 import { GUNS } from '../../../shared/constants/weapons.js';
 import { armMaterials, armShapes, makeArm } from './arms.js';
 import { lit } from './gi.js';
@@ -41,7 +41,7 @@ function contract(g, W, H, c) {
   write(g, `Bonus +${cash(c.bonus)}`, W / 2, H * 0.505, H * 0.07, '#2c6a34', { font: BOLD });
   g.fillRect(W * 0.08, H * 0.565, W * 0.84, 2);
   write(g, 'Seen on site:', W / 2, H * 0.625, H * 0.052, 'rgba(42,33,24,0.75)');
-  write(g, m.name, W / 2, H * 0.695, H * 0.08, RED, { font: BOLD });
+  write(g, livesIn(c.site, c.seed).map((k) => MONSTERS[k].name.replace('The ', '')).join(' + '), W / 2, H * 0.695, H * 0.08, RED, { font: BOLD, most: W * 0.88 });
   write(g, 'Danger', W * 0.3, H * 0.83, H * 0.06, INK);
   for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(W * (0.52 + i * 0.13), H * 0.828, W * 0.043, 0, 7); g.lineWidth = 4; g.strokeStyle = INK; g.stroke(); if (i < c.danger) { g.fillStyle = ['#4c9a3a', '#d8a01c', '#b8261c'][c.danger - 1]; g.fill(); } }
   if (c.taken) {
