@@ -42,6 +42,9 @@ beating a monster and trapping it.
 - Guns are orange and worn yellow. Green is only for health and screens.
 
 ## Monsters
+- **Running is the way out, not shooting** (David). On its feet a monster hardly feels a gun; stuck in a trap it does.
+- **One monster in a building** (David), except the tunnels: the Grub and the Tunnel Dweller. A harder contract is a higher quota and a cleverer monster, nothing else.
+- **Fear has a rhythm**: calm, uneasy, tension, danger, relief, for each player. Most of what happens means nothing. A chase comes at the end of something.
 - They never know where you are. They see, hear and search. A director only hints at a rough area,
   and calls them off after a long chase, so fear comes in waves.
 - A locker is safe from all of them but **El Sibone**, who reaches in. Burst out to knock him over. His whistle lies: loud and close

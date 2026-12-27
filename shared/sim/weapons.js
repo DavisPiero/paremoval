@@ -7,7 +7,8 @@ import { rayLeaves } from './doors.js';
 import { clearLine } from './interact.js';
 import { eyeOf, gazeOf, seededRandom } from './math.js';
 import { fits } from './player-move.js';
-import { stun } from './monsters.js';
+import { TOUGH } from '../constants/horror.js';
+import { exposed, hurting, stun } from './monsters.js';
 
 export const holding = (bag, slot) => bag?.[slot] || null;
 
@@ -122,12 +123,14 @@ export class Arsenal {
     if (f.hide >= 0 || f.out > 0 || f.carriedBy || f.dig || f.push || f.ride) return;
     f.vel.x += x; f.vel.z += z; f.vel.y = Math.max(f.vel.y, y); f.mode = 'walk'; f.climb = null; f.grounded = false; f.sinceGrounded = 99;
   }
-  hurt(m, much, id, sx = 0, sz = 0) {
+  hurt(m, much, id, sx = 0, sz = 0, share = TOUGH.relic) {
     if (m.state === 'trapped') return;
     this.job.mood?.wake();
     const k = m.is.heavy ? 0.5 : 1; if (m.state !== 'snared') { m.shoveX = (m.shoveX || 0) + sx * k; m.shoveZ = (m.shoveZ || 0) + sz * k; }
     if (m.state === 'dazed') return;
-    m.strength -= much; m.zapped = 0.25;
+    const through = exposed(m); if (!through) much *= share;
+    if (!through && share === TOUGH.hide && !this.told) { this.told = true; this.job.say('It hardly feels that. Get it stuck in a trap first.'); }
+    m.strength -= much; m.zapped = 0.25; hurting(m, much);
     if (m.strength <= 0) { m.strength = 0; const held = m.state === 'snared'; stun(m); if (held) this.job.contain(m); }
   }
 
@@ -182,7 +185,7 @@ export class Arsenal {
       if (!stopped) continue;
       b.done = true; if (!who && !mate) job.places.struck(x, y, z);
       if (GUNS[b.kind]) {
-        if (who) { this.hurt(who, arm.hurt, b.by, dir.x * arm.shove, dir.z * arm.shove); this.tell('hit', b.kind, x, y, z); }
+        if (who) { this.hurt(who, arm.hurt, b.by, dir.x * arm.shove, dir.z * arm.shove, TOUGH.hide); this.tell('hit', b.kind, x, y, z); }
         if (mate) { this.fling(mate, dir.x * arm.shove, arm.shove > 0.5 ? 1.2 : 0, dir.z * arm.shove); this.tell('hit', b.kind, x, y, z); }
       } else if (b.kind === 'staff') this.boom(b, x, y, z);
       else if (b.kind === 'nail') {

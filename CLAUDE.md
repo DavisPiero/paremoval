@@ -38,9 +38,9 @@ technical plan.
   performance panel. `?graphics=low|medium|high|ultra` picks the quality for this visit (otherwise the settings screen decides). `?level=yard` is the movement test space;
   `?seed=1234` goes straight into a building (the same number is always the same building),
   `?site=house|hospital|construction|tunnel|arcade|theatre|museum|graveyard|fair|snow|ship|underworld` picks the kind and `?danger=1..3` how hard. `?test` drops the need
-  for pointer lock and exposes `window.__game`; it also skips the waiting in vans and elevators (`&slow` keeps it). `?level=van` starts in the van. `?relic=staff` puts that artifact in the building (`none`: never one).
+  for pointer lock and exposes `window.__game`; it also skips the waiting in vans and elevators (`&slow` keeps it). `?level=van` starts in the van. `?horror=0..4` sets how much happens to you, `?mood=tension` holds a mood (both alone only; F3 shows the mood). `?relic=staff` puts that artifact in the building (`none`: never one).
 - Benches (Node): `npm run bench` runs the movement bench, the level bench (500 of each kind of place),
-  the job bench (whole contracts) and the sound bench.
+  the job bench (whole contracts), the horror bench (pacing: `node tools/horror-bench.mjs hospital --log`) and the sound bench.
   Run it after touching `shared/constants/game.js`, `shared/sim/` or `shared/levels/`.
   `node tools/level-bench.mjs --map 7` prints a map of building 7.
 - Pictures, saved to `review/`: `npm run tour` (every important moment; `npm run tour -- shop reach` for some; `place key- up-` for what each place has), `npm run shot -- 7 --site=tunnel --room=4` (a place, or `hq`),
@@ -66,13 +66,13 @@ technical plan.
 - `client/src/core/`: `config.js` (URL switches, env), `graphics.js` (quality levels, renderer), `settings.js` (what the player chose, kept in the browser; mods),
   `loop.js` (fixed step), `ready.js` (the loading screen: whatever appears for the first time in play must be warmed there), `shadowed.js`, `selfie.js` (the camera outside you during an emote), `camera-feel.js` (footsteps, landing, slide, mantle, view width),
   `post.js` (corner shading, glow, grain, colour, danger at the edges), `adaptive.js` (drops effects, then sharpness, on slow computers),
-  `sounds.js` (the list of sounds), `sound.js` (plays them, placed and muffled, and the theme song), `foley.js` (which sound when).
+  `sounds.js` (the list of sounds), `unease.js` (what a building sounds like when nobody is there, by mood), `sound.js` (plays them, placed and muffled, and the theme song), `foley.js` (which sound when).
 - `client/src/net/`: `solo-session.js`, `net-session.js` (prediction, corrections, friends' positions).
 - `client/src/input/input.js`: keys and mouse to input commands, pointer lock.
 - `client/src/scenes/`: `building-scene.js` (draws generated buildings), `fittings.js` (its details), `textures.js`, `gi.js` + `gi-worker.js` (bounced light and the pencil hatching: every material goes through `lit()`),
   `looks.js` (colours, light and fog per place), `hands.js` (your hands, suit lamp, what you hold), `arms.js` (models of all guns and artifacts), `shots.js` (bolts, fire, sparks, holes),
   `test-scene.js` (the yard), `doors.js`, `dressing.js` (what makes each place itself: panelling, vaults, studs, railings, litter, stains; drawn only, never solid), `visibility.js` (which rooms are in view), `worker.js` (the character and how it moves), `emotes.js` (the poses of dance, wave, thumbs up), `face.js` (the display on its helmet),
-  `crew.js` (friends), `monsters.js`, `screens.js` (arcade games, televisions, the harmless band), `goods.js` (loot), `gear.js` (what belongs to one place: wheel, Charon, drips, vents, cameras, lava, sleds), `trap.js` + `trap-parts.js` (traps, set or at work), `front.js` (the scene behind the menu), `cart.js`, `hq.js` (board, shop, locker, van),
+  `crew.js` (friends), `monsters.js`, `omens.js` (footprints that were not there), `screens.js` (arcade games, televisions, the harmless band), `goods.js` (loot), `gear.js` (what belongs to one place: wheel, Charon, drips, vents, cameras, lava, sleds), `trap.js` + `trap-parts.js` (traps, set or at work), `front.js` (the scene behind the menu), `cart.js`, `hq.js` (board, shop, locker, van),
   `lift.js` (elevator), `ride.js` (van ride), `grab.js` (the hand in the locker), `panel.js` (anything with writing),
   `beam.js` (carrying), `parts.js` (model helper).
 - `client/src/ui/`: `menu.js`, `settings.js` (the settings screen), `hud.js` (all text over the game), `stations.js` (the three screens at headquarters), `map.js` (the drill's map), `duct.js` (inside a vent), `emotes.js` (the wheel under B), `icons.js`, `perf.js` (F3 panel), `style.css`.
@@ -80,14 +80,14 @@ technical plan.
   crouch, slide, mantle), `emote.js` (when one starts and ends), `doors.js` (hinges), `physics.js` (loads Rapier), `math.js` (euler to quaternion, seeded random).
 - `shared/sim/weapons.js` (triggers, bolts, what artifacts do), `job.js` (stages, money, loot, health, hiding: owns the Sim), `interact.js` (what E does),
   `monsters.js` (how they find their way and hunt), `director.js` (when they
-  hold back, hint and rest), `places.js` (what each place does that no other does), `rides.js` (wheel and boat), `toy.js` (how they play with you: silences, lamps, the one behind you), `carry.js` (things in the beam), `cart.js`.
-- `shared/constants/game.js`: every movement and job number. `emotes.js`: the list. `places.js`: numbers of each place's own rule. `weapons.js`: guns and artifacts. `goods.js`: loot, shop, monsters, outfits. `shared/schemas/input.js`: input command.
+  hold back, hint and rest), `places.js` (what each place does that no other does), `rides.js` (wheel and boat), `mood.js` (how tense each player is: calm, uneasy, tension, danger, relief), `scares.js` (the list of everything that may happen), `toy.js` (when, and to whom), `carry.js` (things in the beam), `cart.js`.
+- `shared/constants/game.js`: every movement and job number. `emotes.js`: the list. `horror.js`: every number about fear, how clever and how tough they are. `places.js`: numbers of each place's own rule. `weapons.js`: guns and artifacts. `goods.js`: loot, shop, monsters, outfits. `shared/schemas/input.js`: input command.
 - `shared/levels/`: `generate.js` (rooms, doors), `furniture.js` (what goes where), `sites.js` (kinds of
   place), `key-rooms.js` (the one special room of each), `site-pieces.js`, `far-pieces.js` and `gear-pieces.js` (their furniture), `hq.js`, `van.js`, `test-yard.js`.
 - `shared/net/protocol.js`: every message; raise `PROTOCOL` when it changes.
 - `server/`: `index.js` (sockets, codes, clock), `room.js` (one crew's job). `render.yaml` hosts it.
 - `art/`: the monsters, made in Blender by script, one file each in `art/creatures/` (docs/MONSTERS.md). `client/src/scenes/monster-files.js` loads them.
-- `tools/`: `build-sounds.mjs`, `build-theme.mjs`, `build-textures.mjs`, `pack-monsters.mjs` (used by `art/`), `monster-shot.mjs`, `monster-game.mjs`, `monster-cost.mjs` (these make what is in `client/public/`; sources go in CREDITS.md), `film.mjs`, `bots.mjs`, `net-bench.mjs`, `crew-shot.mjs`, `perf-bench.mjs`, `move-bench.mjs`, `level-bench.mjs`, `job-bench.mjs`, `sound-bench.mjs`, `model-shot.mjs`, `tour.mjs`, `smoke.mjs`, `shot.mjs`.
+- `tools/`: `build-sounds.mjs`, `voices.mjs` (sounds we make ourselves), `build-theme.mjs`, `build-textures.mjs`, `pack-monsters.mjs` (used by `art/`), `monster-shot.mjs`, `monster-game.mjs`, `monster-cost.mjs` (these make what is in `client/public/`; sources go in CREDITS.md), `film.mjs`, `bots.mjs`, `net-bench.mjs`, `crew-shot.mjs`, `perf-bench.mjs`, `move-bench.mjs`, `level-bench.mjs`, `job-bench.mjs`, `sound-bench.mjs`, `model-shot.mjs`, `tour.mjs`, `smoke.mjs`, `shot.mjs`.
 
 ## Out of scope (unless David asks)
 Open world, driving, rendered outdoor scenery from the truck, cosmetics beyond colour,

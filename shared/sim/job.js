@@ -7,10 +7,11 @@
 import { FERRY } from '../constants/places.js';
 import { BEAM, CART, HUNT, JOB, MATE, PLAYER, RIDE, THROW, TICK_DT } from '../constants/game.js';
 import { GOODS, HATS, LOOT, MONSTERS, MONSTER_IDS, SHOP, SUITS, ownedOf, priceOf } from '../constants/goods.js';
+import { HORROR } from '../constants/horror.js';
 import { GUNS, RELICS, RELIC_CHANCE, SLOTS } from '../constants/weapons.js';
 import { generateLevel } from '../levels/generate.js';
 import { HQ } from '../levels/hq.js';
-import { SITES, SITE_IDS, hostOf } from '../levels/sites.js';
+import { SITES, SITE_IDS, livesIn } from '../levels/sites.js';
 import { TEST_YARD } from '../levels/test-yard.js';
 import { VAN } from '../levels/van.js';
 import { newBody, sizeOf, stepHeld, stepLoose, throwSpeed } from './carry.js';
@@ -35,17 +36,17 @@ export function levelFor(stage) {
 const whole = (v, most) => (Number.isInteger(v) && v >= 0 && v < most ? v : 0);
 export const cleanOutfit = (o) => ({ color: whole(o?.color, SUITS.length), hat: whole(o?.hat, HATS.length) });
 const DANGER = [1, 1.25, 1.5];
-const QUOTA = [430, 580, 760]; // dollars, give or take, by danger
+const QUOTA = [900, 1350, 1900]; // dollars, give or take, by danger
 export const PAPERS = 5, FILES = 3; // contracts on the board, and special files in the cabinet: view.contracts holds both, in that order
 const cash = (n) => `$${n.toLocaleString('en-US')}`;
 
 export class Job {
   // start: { kind: 'hq' | 'site' | 'yard' | 'van', site, seed, danger }. saved: what `save` gave last time.
-  // quick: no waiting about in vans and elevators (tests).
-  constructor(R, { seed = 1, start = { kind: 'hq' }, saved, quick = false } = {}) {
+  // quick: no waiting about in vans and elevators (tests). horror: how much of it, 1 is normal. force: a mood everybody stays in (tests).
+  constructor(R, { seed = 1, start = { kind: 'hq' }, saved, quick = false, horror = 1, force = null } = {}) {
     this.R = R;
     this.seed = seed;
-    this.quick = quick;
+    this.quick = quick; this.horror = horror * HORROR.intensity; this.force = force;
     this.rng = seededRandom((seed ^ 0x6a0b) >>> 0);
     const n = (v, most) => (Number.isFinite(v) ? Math.max(0, Math.min(most, Math.floor(v))) : 0);
     this.view = {
@@ -83,7 +84,7 @@ export class Job {
     this.view.contracts = [1, 1, 2, 2, 3, ...dangers].map((danger, i) => {
       const site = i < PAPERS ? dice(pool) : files[i - PAPERS];
       const quota = Math.round((QUOTA[danger - 1] * (0.85 + this.rng() * 0.3)) / 10) * 10;
-      return { site, quota, seed: 1 + Math.floor(this.rng() * 99999), danger, bonus: Math.round((50 * DANGER[danger - 1] ** 2) / 10) * 10 };
+      return { site, quota, seed: 1 + Math.floor(this.rng() * 99999), danger, bonus: Math.round((100 * DANGER[danger - 1] ** 2) / 10) * 10 };
     });
     this.view.chosen = -1;
   }
@@ -95,7 +96,7 @@ export class Job {
     view.items = []; view.traps = []; view.alarm = null; view.ancient = ''; view.hiding = []; view.site = null; view.cart = null;
     view.ride = stage.kind === 'van' ? { left: this.time(stage.home ? RIDE.home : RIDE.van), home: !!stage.home, ready: [] } : null;
     this.next = stage.next; this.wanted = stage.relic; this.arsenal.flying = []; this.arsenal.blows = [];
-    this.monsters = []; this.grid = null; this.mood = null; this.warned = false; this.bodies.clear();
+    this.monsters = []; this.spots = []; this.arsenal.told = false; this.grid = null; this.mood = null; this.warned = false; this.bodies.clear();
     this.sim = new Sim(this.R, levelFor(view.stage)); this.places = new Places(this);
     if (old) for (const [id, was] of old.players) this.seat(id, was);
     if (stage.kind === 'site') this.stock(view.stage);
@@ -136,16 +137,16 @@ export class Job {
     const above = spots.filter((p) => p[1] > 3), den = (p) => level.rooms.some((r) => r.den && p[0] > r.x && p[0] < r.x + r.w && p[2] > r.z && p[2] < r.z + r.d);
     for (let i = Math.min(above.length, 4); i > 0; i--) { const pos = above.splice(Math.floor(rng() * above.length), 1)[0], t = table[Math.floor(rng() * table.length)]; spots.splice(spots.indexOf(pos), 1); add(pos, t[0], price(t, 1.5)); }
     const kit = !SITES[site].wounds && rng() < JOB.kitChance && spots.length > 14 ? take() : null;
-    for (let i = Math.min(spots.length, 13 + danger * 2); i > 0; i--) { const pos = take(), t = table[Math.floor(rng() * table.length)]; add(pos, t[0], price(t, den(pos) ? 1.5 : 1)); }
+    for (let i = Math.min(spots.length, 21 + danger * 2); i > 0; i--) { const pos = take(), t = table[Math.floor(rng() * table.length)]; add(pos, t[0], price(t, den(pos) ? 1.5 : 1)); }
     // What the river carries.
     if (level.river) for (let i = 0; i < FERRY.floats; i++) { const { from, to } = level.river, k = (i + rng()) / FERRY.floats, light = table.filter((t) => t[2] < 3), t = light[Math.floor(rng() * light.length)]; add([from[0] + (to[0] - from[0]) * k, -0.3, from[1] + (to[1] - from[1]) * k], t[0], price(t)); this.places.float(this.view.items.at(-1)); }
     // The prize for climbing the shaft.
     for (const r of level.routes) add(r.steps.at(-1), table[3][0], price(table[3], 1.6));
-    // Priced so the quota is a bit over a third of what is there.
-    const total = this.view.items.reduce((n, i) => n + i.value, 0), fit = quota / (0.34 + danger * 0.03) / total;
+    // Priced so the quota is more than half of what is there: it takes most of the building, and more than one trip.
+    const total = this.view.items.reduce((n, i) => n + i.value, 0), fit = quota / (0.52 + danger * 0.04) / total;
     for (const i of this.view.items) i.value = Math.max(10, Math.round((i.value * fit) / 10) * 10);
     if (kit) add(kit, 'medkit', 0);
-    this.hideRelic(spots, seed, danger);
+    this.hideRelic(spots, seed, danger); this.spots = spots.filter((p) => p[1] < 3); // free places, for things that move by themselves (scares.js)
     this.view.cart = { x: lift.cart[0], z: lift.cart[1], yaw: 0, by: 0 };
     this.view.site = { quota, strikes: 0, lift: null };
     this.lift('down', RIDE.down);
@@ -155,9 +156,8 @@ export class Job {
     this.cells = [];
     for (let c = 0; c < field.length; c++) if (field[c] >= 0) this.cells.push(c);
     this.cells.sort((a, b) => field[a] - field[b]);
-    const own = SITES[site].monsters, first = hostOf(site, seed), second = own.find((k) => k !== first) || first, any = MONSTER_IDS.filter((k) => MONSTERS[k].airs !== true || own.includes(k)), kinds = [first];
-    if (danger >= 2) kinds.push(danger === 2 ? second : any[Math.floor(rng() * any.length)]);
-    if (danger >= 3) kinds.push(second);
+    // One in a building (David), except where two belong together: the Grub and the Tunnel Dweller.
+    const kinds = livesIn(site, seed);
     kinds.forEach((kind, i) => {
       const [x, z] = this.grid.at(this.cells[Math.floor(this.cells.length * (0.62 + 0.36 * rng()))]);
       this.monsters.push(new Monster(i + 1, kind, x, z, rng));

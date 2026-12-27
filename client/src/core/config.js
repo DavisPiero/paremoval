@@ -1,6 +1,8 @@
 // Every setting that can change between machines or builds lives here.
 // URL switches are for testing; build-time values come from .env (VITE_*).
 
+import { MOODS } from '../../../shared/constants/horror.js';
+
 const params = new URLSearchParams(location.search);
 
 export const config = {
@@ -27,6 +29,9 @@ export const config = {
   // Multiplayer server address, set per build in .env or by the publishing workflow.
   // A published build without one has no multiplayer, and says so.
   serverUrl: import.meta.env.VITE_SERVER_URL || (import.meta.env.DEV ? `http://${location.hostname}:8790` : null),
+  // How much happens to you: (?horror=0) nothing, 1 normal, 2 twice as much. Playing alone only. (?mood=tension) stays in that mood.
+  horror: params.has('horror') ? Math.max(0, Math.min(4, Number(params.get('horror')) || 0)) : 1,
+  mood: MOODS.includes(params.get('mood')) ? params.get('mood') : null,
   // An invite link: straight to that crew. (?join=ABCD)
   join: params.get('join'),
   // For tests: host at once (?host), and pretend the connection is this slow each way (?lag=80, in ms).

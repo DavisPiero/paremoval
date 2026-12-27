@@ -87,7 +87,6 @@ export const JOB = {
   trapTime: 2.1,         // s from throwing a trap at a stunned monster to the lid slamming shut
   trapReachSet: 1.25,    // m in front of you: where T puts one down
   trapBite: 0.62,        // m from its middle: a monster this close sets it off (big ones a bit more)
-  snareTime: 22,         // s a monster is stuck in a trap before it tears loose: time to run there and stun it
 };
 
 // How long the trips take (s). quick: for tests.
@@ -128,14 +127,10 @@ export const CART = {
   follow: 11,            // how closely it follows your eyes; it eases off as it catches up
 };
 
-// How monsters behave as a whole. See shared/sim/director.js.
+// How monsters behave as a whole. See shared/sim/director.js. How clever, how tough and how often: horror.js.
 export const HUNT = {
-  calm: [80, 62, 48],     // s they leave you alone, by danger
+  calm: [80, 62, 48],     // s they leave you alone, by danger; up to 1.7 times that, never the same twice
   keepAway: 9,           // m they keep from you until then
-  knows: 0.6,            // s it still guesses right after losing sight of you
-  searchTime: 20,        // s it looks around where it lost you
-  hintEvery: 19,         // s without contact before one is told roughly where you are
-  hintOff: [5, 11],      // m: how wrong that is
   tension: 38,           // s of being hunted before they back off
   relief: 20,            // s they then stay away
   reach: 1.7,            // s from El Sibone touching your locker to its hand closing
@@ -150,23 +145,8 @@ export const HUNT = {
   smell: 26,             // m from which the Wendigo smells somebody who is nearly dead
   prints: 14,            // s your footprints last, for the Yeti
   greed: 0.32,           // how much faster a full cart makes the Landlord
-  aired: [8, 16],        // s the girl stays in the televisions between visits
   out: 17,               // s she can stand being outside
   reel: 1.8,             // s it staggers if you burst out in its face
-};
-
-// How they play with you between hunts. See shared/sim/toy.js. All in seconds, except chances.
-export const TOY = {
-  first: 24,             // before the first trick
-  every: [20, 46],       // between two of them
-  after: 14,             // left alone after a real chase
-  hush: [5.5, 11],       // how long a silence lasts
-  nothing: 0.42,         // chance that a silence ends in nothing at all
-  face: 0.36,            // chance that it ends with one of them behind you
-  booGap: 70,            // at least about this long between two of those
-  waits: 9,              // it stands there, waiting for you to turn round
-  scare: 0.75,           // you see it for this long
-  feint: 0.32,           // chance that a chase is only for show
 };
 
 export const LOOK = {

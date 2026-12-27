@@ -32,7 +32,7 @@ const menu = createMenu({
   async solo({ outfit }) {
     const start = config.start(config.seed);
     await fonts;
-    play(soloSession(await physics, { seed: config.seed, start, outfit, keep: start.kind === 'hq' && !config.test, quick: config.test && !config.slow }));
+    play(soloSession(await physics, { seed: config.seed, start, outfit, keep: start.kind === 'hq' && !config.test, quick: config.test && !config.slow, horror: config.horror, mood: config.mood }));
   },
   async crew({ name, outfit, code }) {
     // The networking code is only downloaded by people who play online.

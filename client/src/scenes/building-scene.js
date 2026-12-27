@@ -364,8 +364,9 @@ function buildLamps(level, preset, scene, uniforms, place) {
   let time = 0, check = 0, rest = 0;
 
   const safe = new Set((level.rooms || []).filter((r) => r.type === 'entrance' || r.type === 'lift').map((r) => r.id));
-  const out = new Map(); let blaze = 0; // rooms where something has put the lamps out, and until when. blaze: every lamp full on until then
-  return { lamps, out(room, secs) { out.set(room, time + secs); }, blaze(secs) { blaze = time + secs; }, update(dt, camera, moving, seen, monsters) {
+  const out = new Map(), sag = new Set(); let blaze = 0; // sag: they only go dim, all at once.
+  // rooms where something has put the lamps out, and until when. blaze: every lamp full on until then
+  return { lamps, out(room, secs, brown) { out.set(room, time + secs); if (brown) sag.add(room); else sag.delete(room); }, blaze(secs) { blaze = time + secs; }, update(dt, camera, moving, seen, monsters) {
     time += dt;
     for (const [r, until] of out) if (time > until) out.delete(r);
     let changed = false;
@@ -384,7 +385,7 @@ function buildLamps(level, preset, scene, uniforms, place) {
         const burst = Math.sin(t * 0.9) + Math.sin(t * 0.37 + 1.3) > 1.05;
         if (burst) v *= Math.sin(t * 47) * Math.sin(t * 29.3) > 0.1 ? 0.12 : 0.85;
       }
-      if (out.has(l.room)) { const left = out.get(l.room) - time; v = left < 0.5 && Math.sin(t * 61) > 0.3 ? 0.5 : 0; } // stuttering as they come back
+      if (out.has(l.room)) { const left = out.get(l.room) - time; v = sag.has(l.room) ? 0.16 + 0.12 * Math.sin(time * 23) : left < 0.5 && Math.sin(t * 61) > 0.3 ? 0.5 : 0; } // stuttering as they come back
       if (Math.abs(v - l.level) < 0.01) return;
       l.level = v;
       glass.set(i, c.copy(l.color).multiplyScalar(9 * v));
@@ -574,7 +575,7 @@ export function buildBuildingScene(plan_, preset, leaves) {
   return {
     scene, light,
     dispose() { drift?.dispose(); light.dispose(); plan.texture.dispose(); },
-    dark: lamps.out, // (room, seconds)
+    dark: lamps.out, // (room, seconds, only dim?)
     blaze: lamps.blaze, // (seconds)
     view(k) { scene.fog.density = place.fog / k; },
     // The colour of what stands round about here, for the light your lamp throws back.
