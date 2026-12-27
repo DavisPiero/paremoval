@@ -100,10 +100,10 @@ function createSound(muted) {
     const x = at[0] - ear.x, y = at[1] - ear.y, z = at[2] - ear.z, d = Math.hypot(x, y, z), k = Math.max(0, 1 - d / reach);
     return { gain: k * k, pan: d < 0.3 ? 0 : ((x * Math.cos(ear.yaw) - z * Math.sin(ear.yaw)) / d) * 0.85 };
   }
-  function chain(name, loop, over) {
+  function chain(name, loop, over, take) {
     const src = ctx.createBufferSource(), wall = ctx.createBiquadFilter(), gain = ctx.createGain(), pan = ctx.createStereoPanner();
     // One of its takes, never the same twice running.
-    const { at } = SOUNDS[name]; let k = Math.floor(Math.random() * at.length); if (at.length > 1 && k === last[name]) k = (k + 1) % at.length; last[name] = k;
+    const { at } = SOUNDS[name]; let k = Math.floor(Math.random() * at.length); if (at.length > 1 && k === last[name]) k = (k + 1) % at.length; if (take >= 0) k = take % at.length; last[name] = k;
     const [from, len] = at[k];
     src.buffer = buffers[name]; src.loop = loop;
     if (loop) { src.loopStart = from; src.loopEnd = from + len; }
@@ -143,12 +143,12 @@ function createSound(muted) {
     // The world falls silent, to 'floor' of itself, for as long as you keep asking.
     hush(floor) { still = Math.max(still, 1 - floor); },
     // over: heard over everything, even a hush.
-    // One sound. at: where. wall: 0 clear .. 1 behind walls. reach: how far it carries (m).
-    play(name, { at = null, gain = 1, rate = 1, wall = 0, reach = FAR, over = false } = {}) {
+    // One sound. take: which of its takes (otherwise any). at: where. wall: 0 clear .. 1 behind walls. reach: how far it carries (m).
+    play(name, { at = null, gain = 1, rate = 1, wall = 0, reach = FAR, over = false, take } = {}) {
       if (!ctx || off || ctx.state !== 'running' || (voices > 32 && !over) || !buffers[name]) return;
       const p = place(at, reach);
       if (gain * p.gain < 0.004) return;
-      const c = chain(name, false, over);
+      const c = chain(name, false, over, take);
       c.src.playbackRate.value = rate; c.gain.gain.value = gain * p.gain * (1 - wall * 0.35); c.pan.pan.value = p.pan;
       if (wall) c.wall.frequency.value = 16000 * (1 - wall) + 520 * wall;
       voices++;

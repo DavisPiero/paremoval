@@ -22,6 +22,7 @@ import { seededRandom } from './math.js';
 import { Monster, WalkGrid, stepMonster } from './monsters.js';
 import { Places, isSnow } from './places.js';
 import { fits } from './player-move.js';
+import { riverAt } from './rides.js';
 import { Sim } from './sim.js';
 import { Arsenal, surfaceAt, trigger } from './weapons.js';
 
@@ -70,7 +71,7 @@ export class Job {
     return ok.length ? ok : guns.slice(0, SLOTS);
   }
   touch() { this.changed++; }
-  say(text) { this.view.note = { n: this.view.note.n + 1, text }; this.touch(); }
+  say(text, at) { this.view.note = { n: this.view.note.n + 1, text, ...(at && { at }) }; this.touch(); } // at: [x, z, m]: only who is that near reads it
   time(s) { return this.quick ? Math.min(s, RIDE.quick) : s; }
 
   // ---- Places ----
@@ -139,7 +140,7 @@ export class Job {
     const kit = !SITES[site].wounds && rng() < JOB.kitChance && spots.length > 14 ? take() : null;
     for (let i = Math.min(spots.length, 21 + danger * 2); i > 0; i--) { const pos = take(), t = table[Math.floor(rng() * table.length)]; add(pos, t[0], price(t, den(pos) ? 1.5 : 1)); }
     // What the river carries.
-    if (level.river) for (let i = 0; i < FERRY.floats; i++) { const { from, to } = level.river, k = (i + rng()) / FERRY.floats, light = table.filter((t) => t[2] < 3), t = light[Math.floor(rng() * light.length)]; add([from[0] + (to[0] - from[0]) * k, -0.3, from[1] + (to[1] - from[1]) * k], t[0], price(t)); this.places.float(this.view.items.at(-1)); }
+    if (level.river) for (let i = 0; i < FERRY.floats; i++) { const at = riverAt(level.river, ((i + rng()) / FERRY.floats) * level.river.long), light = table.filter((t) => t[2] < 3), t = light[Math.floor(rng() * light.length)]; add([at.x, -0.3, at.z], t[0], price(t)); this.places.float(this.view.items.at(-1)); }
     // The prize for climbing the shaft.
     for (const r of level.routes) add(r.steps.at(-1), table[3][0], price(table[3], 1.6));
     // Priced so the quota is more than half of what is there: it takes most of the building, and more than one trip.
@@ -521,7 +522,7 @@ export class Job {
       if (SITES[site]?.wounds && !this.warned) { this.warned = true; if (damage < p.health) this.say('Wounds stay open in here. Only an IV drip closes them.'); }
       this.view.crew[id].wound = (this.view.crew[id].wound || 0) + damage;
     }
-    p.ride = null;
+    if (p.ride?.kind !== 'boat') p.ride = null; // knocked out of the boat would be into the fire
     p.health -= damage; p.hitBy = m.id; p.hitTick = this.sim.tick; p.emote = 0;
     const dx = p.pos.x - m.x, dz = p.pos.z - m.z, d = Math.hypot(dx, dz) || 1;
     if (p.carriedBy) this.letGo(p.carriedBy);

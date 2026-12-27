@@ -4,9 +4,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TICK_DT } from '../../../shared/constants/game.js';
-import { DRIP, FERRY, SNOWBALL } from '../../../shared/constants/places.js';
+import { DRIP, FERRY, SNOWBALL, STYX } from '../../../shared/constants/places.js';
 import { WHEEL } from '../../../shared/levels/key-rooms.js';
-import { boatAt, holdAt, wheelTurn } from '../../../shared/sim/rides.js';
+import { boatAt, holdAt, riverAt, riverNear, wheelTurn } from '../../../shared/sim/rides.js';
 import { createFace } from './face.js';
 import { GI, lit } from './gi.js';
 import { panel, write } from './panel.js';
@@ -89,14 +89,21 @@ const grille = () => join([...Array.from({ length: 7 }, (_, i) => slab(STEEL, 0.
 const hand = () => join([rod(BONE, [[0, -0.5, 0], [0.02, -0.2, 0], [0, 0.05, 0]], 0.034, 10, 7), ball(BONE, 0, 0.09, 0, 0.045, 0.055, 0.025), ...[-1.5, -0.5, 0.5, 1.5].map((i) => rod(BONE, [[i * 0.02, 0.12, 0], [i * 0.036, 0.19, -0.015], [i * 0.04, 0.24, -0.06]], 0.0095, 6, 5)), rod(BONE, [[0.04, 0.07, 0], [0.085, 0.12, -0.02], [0.09, 0.16, -0.05]], 0.0105, 6, 5)]);
 const bigBell = () => join([turned(BRASS, [[0.001, 0.78], [0.12, 0.77], [0.2, 0.66], [0.25, 0.36], [0.34, 0.1], [0.44, 0], [0.4, 0.01]]), ball(DARK, 0, 0.02, 0, 0.09), can(DARK, 0.02, 0.02, 0.4, 0, 0.2, 0, undefined, 6), slab(OAK, 1.6, 0.16, 0.18, 0, 0.88, 0, undefined, 0.02)]);
 
-// The river: slow, black, and something pale going round in it.
-const flowing = (m, along) => { m.userData.flow = { value: 0 }; return lit(m, `styx-${along}`, (s) => {
-  s.uniforms.uFlow = m.userData.flow;
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFlow;')
-    .replace('#include <emissivemap_fragment>', `vec2 on = vec2( vGiPos.${along} , vGiPos.${along === 'x' ? 'z' : 'x'} ); vec4 w1 = texture2D( tStrokes, vec2( on.x * 0.055 - uFlow * 0.035, on.y * 0.2 ) ), w2 = texture2D( tStrokes, vec2( on.x * 0.11 - uFlow * 0.05, on.y * 0.33 + 0.4 ) );
-      float curl = smoothstep( 0.5, 0.62, w1.b * 0.6 + w2.a * 0.5 ) * smoothstep( 0.75, 0.6, w1.b * 0.6 + w2.a * 0.5 );
-      totalEmissiveRadiance += vec3( 0.07, 0.085, 0.12 ) * curl + vec3( 0.006, 0.008, 0.014 ); roughnessFactor = mix( 0.12, 0.6, curl );`);
-}, { world: true }); };
+// What lava looks like, in a pit and in the Styx: black skin that cracks and closes, and what is
+// under it. river: how long it is, once round (m); its pattern then runs along it, in metres (uv).
+const molten = (flow, river = 0) => new THREE.ShaderMaterial({ uniforms: { uFlow: flow, tStrokes: GI.tStrokes, uFog: { value: new THREE.Color(0x120302) } },
+  vertexShader: `varying vec3 vAt; varying vec2 vOn; varying float vFar; void main() { vec4 w = modelMatrix * vec4( position, 1.0 ); vAt = w.xyz; vOn = ${river ? 'uv' : 'w.xz'}; vec4 e = viewMatrix * w; vFar = length( e.xyz ); gl_Position = projectionMatrix * e; }`,
+  fragmentShader: `uniform float uFlow; uniform sampler2D tStrokes; uniform vec3 uFog; varying vec3 vAt; varying vec2 vOn; varying float vFar;
+    vec2 hash( vec2 p ) { ${river ? `p.x = mod( p.x, ${Math.round(river * 1.9)}.0 );` : ''} return fract( sin( vec2( dot( p, vec2( 127.1, 311.7 ) ), dot( p, vec2( 269.5, 183.3 ) ) ) ) * 43758.5453 ); }
+    void main() { vec2 p = ${river ? `vec2( vOn.x * ${(Math.round(river * 1.9) / river).toFixed(6)} - uFlow * 1.05, vOn.y * 1.9 )` : 'vOn * 1.9'}, c = floor( p ), f = fract( p ); float a = 9.0, b = 9.0;
+      for ( int j = -1; j <= 1; j++ ) for ( int i = -1; i <= 1; i++ ) { vec2 g = vec2( float( i ), float( j ) ), h = hash( c + g ); float d = length( g + 0.5 + 0.42 * sin( uFlow * 0.5 + 6.283 * h ) - f ); if ( d < a ) { b = a; a = d; } else b = min( b, d ); }
+      float crack = 1.0 - smoothstep( 0.02, 0.22 + 0.08 * sin( uFlow + ${river ? 'hash( c ).x * 6.0' : 'c.x * 1.7 + c.y'} ), b - a ), grit = texture2D( tStrokes, vAt.xz * 0.4 ).b;
+      ${river ? 'crack = mix( crack, 0.42, smoothstep( 9.0, 26.0, vFar ) );' : ''}
+      gl_FragColor = vec4( mix( vec3( 0.07, 0.009, 0.003 ) * ( 0.6 + grit ), vec3( ${river ? '1.3, 0.31, 0.035' : '1.5, 0.36, 0.04'} ), crack * crack ), 1.0 );
+      ${river ? 'gl_FragColor.rgb = mix( uFog, gl_FragColor.rgb, exp( -vFar * vFar * 0.0011 ) );' : ''}
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` });
 
 export function createGear(level, scene, preset) {
   const gear = level.gear || [], of = (kind) => gear.filter((g) => g.kind === kind), snow = level.site === 'snow';
@@ -125,22 +132,34 @@ export function createGear(level, scene, preset) {
     });
   }
 
-  // ---- The river, the boat and its ferryman ----
+  // ---- The Styx, the boat and its ferryman ----
   if (level.river) {
-    const { river } = level, along = Math.abs(river.to[0] - river.from[0]) > Math.abs(river.to[1] - river.from[1]) ? 'x' : 'z', far = Math.hypot(river.to[0] - river.from[0], river.to[1] - river.from[1]), mid = [(river.from[0] + river.to[0]) / 2, (river.from[1] + river.to[1]) / 2];
-    const water = flowing(new THREE.MeshStandardMaterial({ color: 0x0c1016, roughness: 0.2 }), along), top = put(new THREE.PlaneGeometry(along === 'x' ? far : river.half * 2, along === 'x' ? river.half * 2 : far).rotateX(-PI / 2), scene, water); top.position.set(mid[0], -0.4, mid[1]); top.receiveShadow = true;
-    const sign = Math.sign(along === 'x' ? river.to[0] - river.from[0] : river.to[1] - river.from[1]);
-    const hands = many(hand(), 12), ux = (river.to[0] - river.from[0]) / far, uz = (river.to[1] - river.from[1]) / far, spots = Array.from({ length: 12 }, (_, i) => ({ u: (i + 0.3 + seeded(i) * 0.5) / 12 * far, v: (seeded(i + 20) - 0.5) * 2.5, at: seeded(i + 40) * 20, k: 0.8 + seeded(i + 60) * 0.5 }));
+    const { river } = level, flow = { value: 0 }, fire = molten(flow, river.long), roomAt = (x, z) => level.rooms.find((o) => river.rooms.includes(o.id) && x >= o.x && x <= o.x + o.w && z >= o.z && z <= o.z + o.d)?.id;
+    // A ribbon along its middle, cut by room. It runs on under the banks, so that the bends are filled.
+    const n = Math.round(river.long), ribbons = new Map();
+    for (let i = 0; i < n; i++) {
+      const [u0, u1] = [i, i + 1].map((k) => (k / n) * river.long), a = riverAt(river, u0), b = riverAt(river, u1 - 1e-6), id = roomAt((a.x + b.x) / 2, (a.z + b.z) / 2), g = ribbons.get(id) || { at: [], uv: [], index: [] }, k = g.at.length / 3; ribbons.set(id, g);
+      for (const [p, u] of [[a, u0], [b, u1]]) for (const v of [-3, river.half + 0.05]) { g.at.push(p.x - p.dz * v, river.y, p.z + p.dx * v); g.uv.push(u, v); }
+      g.index.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
+    }
+    for (const [id, { at, uv, index }] of ribbons) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(index); fire.side = THREE.DoubleSide; own(id, put(g, scene, fire)); }
+    // A flame on each post of a landing: that is how you find one from the far end of a side.
+    const wickAt = (s) => turned(0xffffff, [[0.001, 0], [0.06, 0.03], [0.085, 0.09], [0.05, 0.19], [0.022, 0.29], [0.001, 0.36]], 9).translate(s * (STYX.gate / 2 + 0.12), 1.79, 0), wick = join([wickAt(-1), wickAt(1)]), torch = plain(0xff9a48), torches = [];
+    for (const g of of('dock')) { const m = put(wick, scene, torch); m.position.set(g.pos[0], 0, g.pos[2]); m.rotation.y = spin(g); own(g.room, m); torches.push(m); }
+    // Hands and bubbles: only the ones near you exist, and each always comes up in the same place.
+    const HANDS = 12, POPS = 26, hands = many(hand(), HANDS), pops = many(new THREE.IcosahedronGeometry(1, 1), POPS, plain(0xd85a18)), turnOf = (k, m) => ((k % m) + m) % m;
     const ferry = new THREE.Group(), man = new THREE.Group(), head = new THREE.Group(), arms = [1, -1].map((s) => { const a = new THREE.Group(); a.position.set(s * 0.17, 1.58, 0); put(sleeve(), a); man.add(a); return a; }), face = createFace(), oar = put(join([can(OAK, 0.022, 0.028, 3.1, 0, 0, 0, undefined, 8), slab(OAK, 0.17, 0.6, 0.03, 0, -1.7, 0, undefined, 0.012)]), man), light = put(lantern(), ferry), flame = put(new THREE.IcosahedronGeometry(0.05, 1), ferry, glow);
     put(boat(), ferry); put(robe(), man); head.position.y = 2.12; head.add(new THREE.Mesh(tinted(helmet(), 0x74687c), solid), new THREE.Mesh(visor(), face.material)); put(hood(), head); man.add(head); man.position.set(-1.35, 0, 0); ferry.add(man); light.position.set(FERRY.long / 2 - 0.2, 1.06, 0); flame.position.copy(light.position); scene.add(ferry);
-    own(level.river.room, top, hands, ferry); heard.push({ name: 'river', gain: 0.5, reach: 16, near: (p) => { const u = Math.max(0, Math.min(far, (p.x - river.from[0]) * ux + (p.z - river.from[1]) * uz)); return [river.from[0] + ux * u, -0.3, river.from[1] + uz * u]; } });
-    let wave = 0, was = false, stroke = 0;
+    own(river.rooms, hands, pops); let here = 0; heard.push({ name: 'lava', gain: 0.55, reach: 15, near: () => { const p = riverAt(river, here); return [p.x, -0.3, p.z]; } });
+    let wave = 0, talk = 0, was = false, stroke = 0;
     works.push((dt, { view, alpha, cur, seen, events }) => {
-      const b = view.boat; if (!b) return; water.userData.flow.value = (water.userData.flow.value + dt * sign) % 1000;
-      const mine = cur.ride?.kind === 'boat' ? cur.ride : null, going = mine ? mine.going : b.going, t = Math.max(0, (mine ? mine.t : b.t) - (going ? (1 - alpha) * TICK_DT : 0)), at = boatAt(river, mine ? mine.from : b.from, t); afloat = at;
-      if (seen && !seen.has(level.river.room)) return;
+      const b = view.boat; if (!b) return; flow.value = (flow.value + dt) % 2000; here = riverNear(river, cur.x, cur.z);
+      const mine = cur.ride?.kind === 'boat' ? cur.ride : null, trip = mine ? { from: mine.from, t: mine.t } : b, going = (mine || b).going, at = boatAt(river, { ...trip, t: Math.max(0, trip.t - (going ? (1 - alpha) * TICK_DT : 0)) }); afloat = at;
+      if (events.some((e) => e[1] === 'charon')) { talk = 2.6; if (!going) wave = 2.4; }
+      const home = roomAt(at.x, at.z); ferry.visible = !seen || seen.has(home) || !!mine;
+      if (seen && !river.rooms.some((id) => seen.has(id))) return;
       const bob = Math.sin(time * 1.3) * 0.012; ferry.position.set(at.x, at.y + bob, at.z); ferry.rotation.set(Math.sin(time * 0.9) * 0.012, Math.atan2(-at.dz, at.dx), 0);
-      if (events.some((e) => e[1] === 'charon')) wave = 2.4; wave = Math.max(0, wave - dt); if (going && !was) wave = 0; was = going;
+      wave = Math.max(0, wave - dt); talk = Math.max(0, talk - dt); if (going && !was) wave = 0; was = going;
       const dx = cur.x - at.x, dz = cur.z - at.z, near = Math.hypot(dx, dz) < 7;
       // Looks where he is going when he rows, and at you when he does not. (The model faces -z.)
       const lx = dx * at.dx + dz * at.dz + 1.35, lz = -dx * at.dz + dz * at.dx, to = going || !near ? -PI / 2 : Math.atan2(-lx, -lz); man.rotation.y += Math.atan2(Math.sin(to - man.rotation.y), Math.cos(to - man.rotation.y)) * (1 - Math.exp(-3 * dt));
@@ -148,26 +167,20 @@ export function createGear(level, scene, preset) {
       man.position.y = Math.sin(time * 1.6) * 0.012 + Math.max(0, Math.sin(wave * 9)) * 0.03 * (wave > 0 ? 1 : 0); man.rotation.x = going ? s * 0.07 : 0;
       oar.position.set(0.52, 1.0 + c * 0.06, -0.12 - s * 0.16); oar.rotation.set(0.12 + s * 0.22, 0, 0.1);
       arms[0].rotation.set(0.95 + s * 0.2, 0, 0.32); arms[1].rotation.set(wave > 0 ? 2.7 : going ? 1.05 + s * 0.25 : 0.12, 0, wave > 0 ? -0.5 + Math.sin(time * 9) * 0.35 : going ? 0.5 : -0.12);
-      head.rotation.set(Math.sin(time * 0.8) * 0.05, 0, Math.sin(time * 0.6) * 0.07); face.update(dt, {}, wave > 0 || (near && !going) ? 'happy' : 'smile');
+      head.rotation.set(Math.sin(time * 0.8) * 0.05 + (talk > 0 ? Math.sin(time * 11) * 0.045 : 0), 0, Math.sin(time * 0.6) * 0.07); face.update(dt, {}, talk > 0 || (near && !going) ? 'happy' : 'smile');
       flame.scale.setScalar(0.9 + Math.sin(time * 13) * 0.12);
-      spots.forEach((o, i) => { const up_ = Math.max(0, Math.sin(time * 0.35 + o.at)), y = -0.62 + up_ * 0.62; set(hands, i, river.from[0] + ux * o.u - uz * o.v, y, river.from[1] + uz * o.u + ux * o.v, o.at + Math.sin(time + o.at) * 0.3, o.k); }); hands.instanceMatrix.needsUpdate = true;
+      const many_ = Math.round(river.long / 3.4), first = Math.round((here / river.long) * many_) - HANDS / 2; // one every 3.4 m
+      for (let i = 0; i < HANDS; i++) { const k = turnOf(first + i, many_), p = riverAt(river, ((k + seeded(k) * 0.6) / many_) * river.long), v = (seeded(k + 20) - 0.6) * 1.9, o = seeded(k + 40) * 20, up_ = Math.max(0, Math.sin(time * 0.35 + o)); set(hands, i, p.x - p.dz * v, -0.66 + up_ * 0.66, p.z + p.dx * v, o + Math.sin(time + o) * 0.3, 0.8 + seeded(k + 60) * 0.5); }
+      const all = Math.round(river.long / 1.1), start = Math.round((here / river.long) * all) - POPS / 2;
+      for (let i = 0; i < POPS; i++) { const k = turnOf(start + i, all), t = time * (0.35 + seeded(k) * 0.3) + seeded(k + 9) * 7, turn = Math.floor(t), p = riverAt(river, ((k + seeded(k * 7 + turn)) / all) * river.long), v = (seeded(k * 11 + turn * 3) - 0.5) * 2.3; set(pops, i, p.x - p.dz * v, river.y - 0.02, p.z + p.dx * v, 0, Math.max(0.001, Math.sin((t - turn) * PI) * (0.05 + seeded(k + 3) * 0.1))); }
+      torches.forEach((m, i) => { m.scale.y = 1 + Math.sin(time * 9 + i) * 0.03; });
+      hands.instanceMatrix.needsUpdate = pops.instanceMatrix.needsUpdate = true;
     });
     works.dispose = () => face.dispose();
   }
   const lavas = (level.pits || []).filter((p) => p.kind === 'lava');
   if (lavas.length) {
-    const flow = { value: 0 }, hot = new THREE.ShaderMaterial({ uniforms: { uFlow: flow, tStrokes: GI.tStrokes },
-      vertexShader: 'varying vec3 vAt; void main() { vec4 w = modelMatrix * vec4( position, 1.0 ); vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      // Black skin that cracks and closes, and what is under it.
-      fragmentShader: `uniform float uFlow; uniform sampler2D tStrokes; varying vec3 vAt;
-        vec2 hash( vec2 p ) { return fract( sin( vec2( dot( p, vec2( 127.1, 311.7 ) ), dot( p, vec2( 269.5, 183.3 ) ) ) ) * 43758.5453 ); }
-        void main() { vec2 p = vAt.xz * 1.9, c = floor( p ), f = fract( p ); float a = 9.0, b = 9.0;
-          for ( int j = -1; j <= 1; j++ ) for ( int i = -1; i <= 1; i++ ) { vec2 g = vec2( float( i ), float( j ) ), h = hash( c + g ); float d = length( g + 0.5 + 0.42 * sin( uFlow * 0.5 + 6.283 * h ) - f ); if ( d < a ) { b = a; a = d; } else b = min( b, d ); }
-          float crack = 1.0 - smoothstep( 0.02, 0.22 + 0.08 * sin( uFlow + c.x * 1.7 + c.y ), b - a ), grit = texture2D( tStrokes, vAt.xz * 0.4 ).b;
-          gl_FragColor = vec4( mix( vec3( 0.07, 0.009, 0.003 ) * ( 0.6 + grit ), vec3( 1.5, 0.36, 0.04 ), crack * crack ), 1.0 );
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }` });
+    const flow = { value: 0 }, hot = molten(flow);
     for (const p of lavas) { const m = put(new THREE.PlaneGeometry(p.x1 - p.x0, p.z1 - p.z0).rotateX(-PI / 2), scene, hot); m.position.set((p.x0 + p.x1) / 2, p.y + 0.012, (p.z0 + p.z1) / 2); own(p.room, m); } works.push((dt) => { flow.value += dt; });
     const n = lavas.length * 7, pops = many(new THREE.IcosahedronGeometry(1, 1), n, plain(0xd85a18)); for (const p of lavas) heard.push({ name: 'lava', at: [(p.x0 + p.x1) / 2, -0.5, (p.z0 + p.z1) / 2], gain: 0.5, reach: 11 });
     works.push(() => { for (let i = 0; i < n; i++) { const p = lavas[Math.floor(i / 7)], t = time * (0.35 + seeded(i) * 0.3) + seeded(i + 9) * 7, turn = Math.floor(t), k = t - turn, a = seeded(i * 7 + turn), b = seeded(i * 11 + turn * 3); set(pops, i, p.x0 + 0.2 + a * (p.x1 - p.x0 - 0.4), p.y - 0.02, p.z0 + 0.2 + b * (p.z1 - p.z0 - 0.4), 0, Math.max(0.001, Math.sin(k * PI) * (0.05 + seeded(i + 3) * 0.1))); } pops.instanceMatrix.needsUpdate = true; });
@@ -276,7 +289,7 @@ export function createGear(level, scene, preset) {
     // s: { sim, view, me, cur, others, alpha, yaw, seen, news }
     update(dt, s) {
       time += dt;
-      const events = s.news.filter((e) => e[0] === 'gear'); for (const o of placed) o.visible = !s.seen || s.seen.has(o.userData.at);
+      const events = s.news.filter((e) => e[0] === 'gear'); for (const o of placed) { const { at } = o.userData; o.visible = !s.seen || (Array.isArray(at) ? at.some((id) => s.seen.has(id)) : s.seen.has(at)); }
       for (const work of works) work(dt, { ...s, events });
     },
     dispose() { works.dispose?.(); },

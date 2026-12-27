@@ -169,15 +169,4 @@ export const KEY_ROOMS = {
     k.b('crate', -2.5, -1.5, 0, 1, 1.75, 2.9); k.solid(-2.5, -1.5, 1.75, 2.9); k.climb(-2, 1, 2.3); k.steps([[-2, 1, 2.3], [-2, 2.4, 3.7]]);
     k.b('hull', 1.6, 2.7, 0, 0.95, -2.6, -1.9); k.b('glow', 1.7, 2.6, 0.95, 1, -2.5, -2.1); k.solid(1.6, 2.7, -2.6, -1.9);
   },
-
-  // The Styx: right through the building, wall to wall. Too wide to step over; not too wide to jump.
-  underworld(k) {
-    const u = k.L / 2 - 4.3, w = 1.55;
-    k.pit('water', -u, u, -w, w); k.solid(-u, u, -w, w); k.river(-u, u, w);
-    both((s) => { // a dock at either end
-      both((t) => { k.b('pole', ...span(s * (u + 0.05), s * (u + 0.2)), 0, 1, ...span(t * 1.35, t * 1.5)); k.b('ember', ...span(s * (u + 0.04), s * (u + 0.21)), 1, 1.18, ...span(t * 1.33, t * 1.52)); k.solid(...span(s * (u + 0.05), s * (u + 0.2)), ...span(t * 1.35, t * 1.5)); });
-      k.gear('dock', [s * (u + 0.1), 0.9, 0], [s, 0], { end: s > 0 ? 1 : 0 });
-    });
-    for (let i = 0; i < 4; i++) { const x = (i - 1.5) * u * 0.5, t = i % 2 ? 1 : -1, y = 2.2 + k.rng() * 1.6; k.b('basalt', x - 0.35, x + 0.35, k.h - y, k.h, ...span(t * 0.4, t * 1.1)); }
-  },
 };

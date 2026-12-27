@@ -16,12 +16,12 @@ const SHOT = { pistol: ['gunPistol', 0.85, 44], smg: ['gunSmg', 0.62, 44], rifle
 const DUCK = { shotgun: 0.7, deagle: 0.65, sniper: 0.85, launcher: 0.6, pistol: 0.25, rifle: 0.2 }; // how much a bang drowns out everything else for a moment
 const HEARD = { hit: ['boltHit', 0.8, 30], thump: ['boneHit', 1.1, 32], boom: ['staffBoom', 1.5, 70], nail: ['nailIn', 1.1, 40], slam: ['slam', 1, 45] };
 // Place things: sound, gain, how far (m), rate.
-const GEAR = { wheel: ['stow', 0.7, 16], vent: ['locker', 0.8, 14, 1.2], ventback: ['clang', 0.5, 14], skitter: ['stowawayTalk', 1.4, 20, 1.3], breaker: ['breaker', 1.4, 60], desk: ['lampOut', 1.2, 30, 0.6], bell: ['bigBell', 1.8, 120], glass: ['glass', 1.4, 45], board: ['scrape', 0.4, 12, 1.5], ferrybell: ['ding', 1, 50, 0.55], charon: ['charon', 1, 18, 1.1], ball: ['jump', 0.5, 14, 1.3], splat: ['splat', 0.9, 26], burn: ['burn', 1.5, 55], hands: ['hands', 0.9, 18] };
+const GEAR = { wheel: ['stow', 0.7, 16], vent: ['locker', 0.8, 14, 1.2], ventback: ['clang', 0.5, 14], skitter: ['stowawayTalk', 1.4, 20, 1.3], breaker: ['breaker', 1.4, 60], desk: ['lampOut', 1.2, 30, 0.6], bell: ['bigBell', 1.8, 120], glass: ['glass', 1.4, 45], board: ['scrape', 0.4, 12, 1.5], ferrybell: ['ding', 1, 50, 0.55], charon: ['charon', 1.5, 22], ball: ['jump', 0.5, 14, 1.3], splat: ['splat', 0.9, 26], burn: ['burn', 1.5, 55], hands: ['hands', 0.9, 18] };
 const any = (list) => list[Math.floor(Math.random() * list.length)], vary = (r = 0.08) => 1 + (Math.random() - 0.5) * 2 * r;
 
 export function createFoley(sfx) {
   const unease = createUnease(sfx, FEET), beasts = new Map(), friends = new Map(), falls = new Map();
-  let elbow = 0, last = null, stride = 0, near = 0, beat = 0, held = null, items = null, puff = 0, ear = 0, lift = '', alarm = 0, squeak = 3, inHand = null, flat = false, chimed = false, swings = new Map(), quiet = 0, shock = 0, tuned = false, duck = 0, wasHunted = false, wasNear = 0, spin = 0;
+  let elbow = 0, last = null, stride = 0, near = 0, beat = 0, held = null, items = null, ear = 0, lift = '', alarm = 0, squeak = 3, inHand = null, flat = false, chimed = false, swings = new Map(), quiet = 0, shock = 0, tuned = false, duck = 0, wasHunted = false, wasNear = 0, spin = 0;
   return {
     reset() { beasts.clear(); friends.clear(); falls.clear(); last = null; held = null; items = null; lift = ''; alarm = null; chimed = false; inHand = null; swings.clear(); quiet = shock = spin = wasNear = 0; wasHunted = tuned = false; unease.reset(); },
     unease,
@@ -62,7 +62,7 @@ export function createFoley(sfx) {
       if (cur.dig && !cur.dig.vent) sfx.loop('drill', 0.4, { rate: 0.8 });
       if (cur.dig?.vent && (elbow -= dt) < 0) { elbow = 0.34 + Math.random() * 0.1; sfx.play('duct', { gain: 0.4, rate: vary(0.12) }); }
       // What the place itself is doing (scenes/gear.js, shared/sim/places.js).
-      for (const [what, name, ...e] of news) if (what === 'gear' && GEAR[name]) { const [sound, gain, reach, rate = 1] = GEAR[name]; sfx.play(sound, { at: [e[0], e[1] + 0.3, e[2]], gain, reach, rate: vary(0.06) * rate, over: reach > 60 }); }
+      for (const [what, name, ...e] of news) if (what === 'gear' && GEAR[name]) { const [sound, gain, reach, rate = 1] = GEAR[name]; sfx.play(sound, { at: [e[0], e[1] + 0.3, e[2]], gain, reach, rate: name === 'charon' ? 1 : vary(0.06) * rate, take: name === 'charon' ? e[3] : undefined, over: reach > 60 }); }
       for (const o of gear?.heard || []) { const at = o.near ? o.near(cur) : o.at; sfx.loop(o.name, o.gain * (cur.ride ? 1.2 : 1), { at, reach: o.reach, key: `${o.name}${at.map(Math.round)}`.slice(0, o.near ? o.name.length : 40) }); }
       if (cur.ride?.going && (elbow -= dt) < 0) { elbow = 1.5; sfx.play('oar', { gain: 0.6, rate: vary() }); }
       for (const [what, ...e] of news) {
@@ -74,7 +74,6 @@ export function createFoley(sfx) {
       for (const [name, gain, at] of shots?.heard || []) sfx.play(name, { at, gain, rate: vary(0.15), reach: name === 'casing' ? 9 : 24 });
       if (duck > 0.02) { sfx.hush(1 - duck * 0.8); duck *= Math.exp(-4.5 * dt); } else duck = 0;
       if (!chimed && view.ancient === 'hidden' && view.site?.lift.phase === 'open') { chimed = true; sfx.play('ancient', { gain: 0.7 }); }
-      puff += ((speed > 5.5 ? 1 : 0) - puff) * dt * (speed > 5.5 ? 0.22 : 0.3);
 
       // ---- Carrying ----
       const mine = view.items.find((i) => i.by === me), now = new Map(view.items.map((i) => [i.id, i]));
@@ -186,8 +185,6 @@ export function createFoley(sfx) {
       tuned = !!inside;
       const fear = Math.max(0, near), hunted = monsters.some((m) => (m.state === 'hunt' || m.state === 'reach' || m.state === 'lurk' || m.state === 'charge') && Math.hypot(m.x - cur.x, m.z - cur.z) < 16);
       if (hunted) sfx.loop('dread', 0.45); else if (fear > 0.1) sfx.loop('tape', fear * 0.22);
-      const breath = Math.max(mute ? 0.09 : 0, hidden ? 0.1 + fear * 0.3 : 0, puff * 0.32, fear * 0.2 - 0.05);
-      if (breath > 0.02 && !(cur.out > 0)) sfx.loop('breath', breath, { key: mute ? 'breathOver' : 'breath', over: mute, rate: 0.85 + puff * 0.6 + (hunted ? 0.35 : 0) });
       if (fear > 0.25 && (beat -= dt) < 0) { beat = hunted ? 0.52 : 1 - fear * 0.35; sfx.play('heart', { gain: 0.25 + fear * 0.7, over: mute }); }
       else if (mute && (beat -= dt) < 0) { beat = 1.05; sfx.play('heart', { gain: 0.3, over: true }); }
 

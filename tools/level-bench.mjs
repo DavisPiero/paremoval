@@ -8,6 +8,7 @@ import { loadPhysics } from '../shared/sim/physics.js';
 import { Sim } from '../shared/sim/sim.js';
 import { TICK_RATE, PLAYER, DOOR } from '../shared/constants/game.js';
 import { generateLevel } from '../shared/levels/generate.js';
+import { ashore, riverAt } from '../shared/sim/rides.js';
 import { climbRoute } from './bots.mjs';
 
 const SHELL = new Set(['floor', 'wall', 'ceiling', 'sky', 'trim']);
@@ -34,7 +35,7 @@ function planDistance(b, x, z) {
 }
 
 function bounds(level) {
-  const f = level.boxes.filter((b) => b.kind === 'floor');
+  const f = level.boxes.filter((b) => b.kind === 'floor' || b.kind === 'ember');
   return [Math.min(...f.map((b) => lo(b, 0))) - 1, Math.min(...f.map((b) => lo(b, 2))) - 1, Math.max(...f.map((b) => hi(b, 0))) + 1, Math.max(...f.map((b) => hi(b, 2))) + 1];
 }
 
@@ -111,6 +112,15 @@ function intersect(a, b) {
   return true;
 }
 
+// The Styx: nowhere can you step out over it, and it has no beginning and no end. Followed along its
+// middle, every half metre is over fire, and every room but its own four sides is inside the bend.
+function styxRound({ river, rooms, pits }) {
+  const on = (x, z) => pits.some((p) => p.kind === 'styx' && x > p.x0 - 1e-6 && x < p.x1 + 1e-6 && z > p.z0 - 1e-6 && z < p.z1 + 1e-6), start = riverAt(river, 0), end = riverAt(river, river.long - 1e-6);
+  if (Math.hypot(start.x - end.x, start.z - end.z) > 0.01) return false;
+  let prev = end; for (let u = 0; u < river.long; u += 0.5) { const p = riverAt(river, u); if (Math.hypot(p.x - prev.x, p.z - prev.z) > 0.6 || ![-1.2, 0, 0.7].every((v) => on(p.x - p.dz * v, p.z + p.dx * v))) return false; prev = p; }
+  return rooms.every((r) => river.rooms.includes(r.id) || (r.x > river.x0 + river.half && r.x + r.w < river.x1 - river.half && r.z > river.z0 + river.half && r.z + r.d < river.z1 - river.half));
+}
+
 // Every rule for one building. Returns the names of the rules it breaks, with a detail.
 function inspect(level) {
   const bad = [], fail = (rule, detail = '') => bad.push([rule, detail]);
@@ -130,7 +140,7 @@ function inspect(level) {
 
   // The entrance: on the outer edge, spawn inside it, uncluttered.
   const e = rooms[0], south = car.z;
-  if (e.type !== 'entrance' || Math.abs(e.z + e.d - south) > 1e-6 || Math.max(...rooms.slice(0, -1).map((r) => r.z + r.d)) > south + 1e-6 || level.spawn[0] < car.x || level.spawn[0] > car.x + car.w || level.spawn[2] < car.z || level.spawn[2] > car.z + car.d) fail('entrance on the edge');
+  if (e.type !== 'entrance' || Math.abs(e.z + e.d - south) > 1e-6 || (level.river ? !styxRound(level) : Math.max(...rooms.slice(0, -1).map((r) => r.z + r.d)) > south + 1e-6) || level.spawn[0] < car.x || level.spawn[0] > car.x + car.w || level.spawn[2] < car.z || level.spawn[2] > car.z + car.d) fail('entrance on the edge');
 
   // Nothing overlaps anything (ceilings and floors are meant to run into the walls).
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
@@ -210,6 +220,14 @@ function inspect(level) {
     for (let i = 1; i < steps.length; i++) if (steps[i][1] - steps[i - 1][1] > REACH) fail('shaft shelves within reach', `room ${id} shelf ${i}`);
   }
 
+  if (level.river) {
+    if (!styxRound(level)) fail('the Styx runs right round');
+    const docks = level.gear.filter((g) => g.kind === 'dock');
+    if (docks.length !== 4 || new Set(docks.map((g) => g.room)).size !== 4 || docks.some((g) => { const a = riverAt(level.river, level.river.stops[g.end]); return Math.hypot(a.x - g.pos[0], a.z - g.pos[2]) > 1.7 || [0, 1, 2, 3].some((k) => { const o = ashore(level.river, g.end, k); return !near(wide, wideSeen, o.x, o.z, 0.15); }); })) fail('every landing can be reached');
+    // Nobody who is only walking ends up in it: the parapet has no gap.
+    if (level.pits.some((p) => { if (p.kind !== 'styx') return false; for (let x = p.x0; x <= p.x1; x += 0.2) for (let z = p.z0; z <= p.z1; z += 0.2) if (seen[stand.cell(x, z)]) return true; return false; })) fail('the parapet is whole');
+  }
+
   // Things to use: somebody can stand in front of them.
   for (const g of level.gear) if (!['balls', 'sled', 'wheel'].includes(g.kind) && !near(stand, seen, g.front[0], g.front[2], 0.45)) fail('gear can be reached', `${g.kind} in room ${g.room} ${room(g.room).theme}`);
 
@@ -272,7 +290,7 @@ const RULES = ['same seed, same building', 'boxes well formed', 'sealed', 'all r
   'at most 960 boxes', 'no overlapping boxes', 'doors 1.4 to 2 m wide', 'doors clear 1.2 m both sides', '1 m route to every door', 'room floor reachable',
   'hides covered, 0.8 m high', 'hides fit a crouched player', 'hides can be reached', '6 hides in 4 rooms',
   'a key room', 'dens only by crawling', 'second floor all joined up', 'gear can be reached', 'climbs have a top', 'climbs have headroom', 'high ledges have a way up', '6 climbs',
-  'one climbing shaft', 'shaft climbs to the top', 'shaft shelves within reach', 'doors swing freely', 'about 1 in 8 lamps on'];
+  ...(SITE === 'underworld' ? ['the Styx runs right round', 'every landing can be reached', 'the parapet is whole'] : []), 'one climbing shaft', 'shaft climbs to the top', 'shaft shelves within reach', 'doors swing freely', 'about 1 in 8 lamps on'];
 const broken = new Map(RULES.map((r) => [r, []]));
 const stats = { 'build time (ms)': [], boxes: [], rooms: [], doors: [], 'dead-end rooms': [], hides: [], climbs: [], 'floor reachable (%)': [] };
 const layouts = new Set(), types = {};

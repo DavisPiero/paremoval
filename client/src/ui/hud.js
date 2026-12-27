@@ -118,7 +118,7 @@ export function createHud() {
       if (c) { put('card-title', c[0]); put('card-text', c[1]); put('card-key', van ? (view.ride.ready.includes(me) ? 'Waiting for the others' : c[2] ? 'E  Ready (someone is waiting)' : 'E  Skip the drive') : ''); }
 
       if (note === null) note = view.note.n - (view.note.text ? 1 : 0);
-      if (view.note.n !== note) { note = view.note.n; noteLeft = 4.5; put('note', view.note.text); $('note').classList.remove('fresh'); void $('note').offsetWidth; $('note').classList.add('fresh'); }
+      if (view.note.n !== note) { note = view.note.n; const { at } = view.note; if (!at || Math.hypot(at[0] - cur.x, at[1] - cur.z) < at[2]) { noteLeft = 4.5; put('note', view.note.text); $('note').classList.remove('fresh'); void $('note').offsetWidth; $('note').classList.add('fresh'); } }
       noteLeft -= dt;
       show('note', noteLeft > 0 && !c);
       mark(view, camera, off || out || van || !s);

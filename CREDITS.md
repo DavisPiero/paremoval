@@ -79,7 +79,6 @@ Recorded by Joseph Sardin, [bigsoundbank.com](https://bigsoundbank.com). Each re
 - [Steps in the long grass](https://bigsoundbank.com/sound-s0855.html)
 - [Neighing Horse #2](https://bigsoundbank.com/sound-s0859.html)
 - [Horse Neighing #3](https://bigsoundbank.com/sound-s0863.html)
-- [Brooklet](https://bigsoundbank.com/sound-s0864.html)
 - [Hair clippersin a vacuum](https://bigsoundbank.com/sound-s0890.html)
 - [Ford Courier Engine](https://bigsoundbank.com/sound-s0896.html)
 - [Long-Eared Owl #1](https://bigsoundbank.com/sound-s0936.html)
@@ -92,7 +91,6 @@ Recorded by Joseph Sardin, [bigsoundbank.com](https://bigsoundbank.com). Each re
 - [Gas fog horn #1](https://bigsoundbank.com/sound-s1048.html)
 - [Gas fog horn #2](https://bigsoundbank.com/sound-s1049.html)
 - [Wind and tree squeaks](https://bigsoundbank.com/sound-s1051.html)
-- [Breathless Man](https://bigsoundbank.com/sound-s1103.html)
 - [Hammer fall on concrete](https://bigsoundbank.com/sound-s1108.html)
 - [Metal trash can](https://bigsoundbank.com/sound-s1266.html)
 - [Car door #2](https://bigsoundbank.com/sound-s1276.html)
@@ -208,7 +206,6 @@ Recorded by Joseph Sardin, [bigsoundbank.com](https://bigsoundbank.com). Each re
 - [Radio, frequency sweep #9](https://bigsoundbank.com/sound-s2625.html)
 - [Heels #2](https://bigsoundbank.com/sound-s2627.html)
 - [Old merry-go-round](https://bigsoundbank.com/sound-s2674.html)
-- [Mountain stream #1](https://bigsoundbank.com/sound-s2754.html)
 - [Crow #1](https://bigsoundbank.com/sound-s2764.html)
 - [Crow #2](https://bigsoundbank.com/sound-s2765.html)
 - [Mass: Amen](https://bigsoundbank.com/sound-s2790.html)
@@ -252,6 +249,8 @@ From [Wikimedia Commons](https://commons.wikimedia.org), licences checked on 202
 Sounds marked `made` in `sounds.js` are our own (`tools/voices.mjs`): throats, clicks, bones, bells, the siren.
 
 The theme song is our own (`tools/build-theme.mjs`).
+
+Charon's voice: every word he says is ours (`shared/constants/charon.js`), spoken by [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL-3.0-or-later, used only as a tool: its licence does not cover what it says) and turned into a small robot by `tools/speak.mjs`.
 
 ## Textures
 

@@ -7,11 +7,12 @@ import * as THREE from 'three';
 export function createVisibility(level) {
   const rooms = level.rooms || [], all = new Set(rooms.map((r) => r.id));
   const doors = (level.doors || []).map((d) => {
-    const half = d.width / 2 + 0.05, t = 0.13, low = d.up || 0, h = low + d.height + 0.1, corners = [];
+    // see: a wide arch over water. You walk through a part of it (pos), and look through all of it.
+    const half = (d.see ? d.see[1] : d.width) / 2 + 0.05, t = 0.13, low = d.see ? -0.5 : d.up || 0, h = d.see ? d.see[2] : low + d.height + 0.1, corners = [], px = d.see && d.axis === 'z' ? d.see[0] : d.pos[0], pz = d.see && d.axis === 'x' ? d.see[0] : d.pos[2];
     for (const u of [-half, half]) for (const v of [-t, t]) for (const y of [low, h]) {
-      corners.push(new THREE.Vector4(d.pos[0] + (d.axis === 'z' ? u : v), y, d.pos[2] + (d.axis === 'z' ? v : u), 1));
+      corners.push(new THREE.Vector4(px + (d.axis === 'z' ? u : v), y, pz + (d.axis === 'z' ? v : u), 1));
     }
-    return { ...d, corners };
+    return { ...d, corners, px, pz, wide: half + 0.45 };
   });
   const byRoom = new Map(rooms.map((r) => [r.id, doors.filter((d) => d.a === r.id || d.b === r.id)]));
   const seen = new Set(), path = new Set(), view = new THREE.Matrix4(), c = new THREE.Vector4();
@@ -36,7 +37,7 @@ export function createVisibility(level) {
     for (const door of byRoom.get(id)) {
       const next = door.a === id ? door.b : door.a;
       if (path.has(next)) continue;
-      const near = Math.hypot(x - door.pos[0], z - door.pos[2]) < door.width / 2 + 0.5;
+      const near = Math.hypot(x - door.px, z - door.pz) < door.wide;
       const part = near ? clip : cover(door, clip);
       if (part) look(next, part, x, z);
     }

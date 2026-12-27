@@ -81,13 +81,13 @@ technical plan.
 - `shared/sim/weapons.js` (triggers, bolts, what artifacts do), `job.js` (stages, money, loot, health, hiding: owns the Sim), `interact.js` (what E does),
   `monsters.js` (how they find their way and hunt), `director.js` (when they
   hold back, hint and rest), `places.js` (what each place does that no other does), `rides.js` (wheel and boat), `mood.js` (how tense each player is: calm, uneasy, tension, danger, relief), `scares.js` (the list of everything that may happen), `toy.js` (when, and to whom), `carry.js` (things in the beam), `cart.js`.
-- `shared/constants/game.js`: every movement and job number. `emotes.js`: the list. `horror.js`: every number about fear, how clever and how tough they are. `places.js`: numbers of each place's own rule. `weapons.js`: guns and artifacts. `goods.js`: loot, shop, monsters, outfits. `shared/schemas/input.js`: input command.
+- `shared/constants/game.js`: every movement and job number. `emotes.js`: the list. `horror.js`: every number about fear, how clever and how tough they are. `places.js`: numbers of each place's own rule. `weapons.js`: guns and artifacts. `goods.js`: loot, shop, monsters, outfits. `charon.js`: what the ferryman says. `shared/schemas/input.js`: input command.
 - `shared/levels/`: `generate.js` (rooms, doors), `furniture.js` (what goes where), `sites.js` (kinds of
-  place), `key-rooms.js` (the one special room of each), `site-pieces.js`, `far-pieces.js` and `gear-pieces.js` (their furniture), `hq.js`, `van.js`, `test-yard.js`.
+  place), `key-rooms.js` (the one special room of each), `site-pieces.js`, `far-pieces.js` and `gear-pieces.js` (their furniture), `styx.js` (the river round the underworld), `hq.js`, `van.js`, `test-yard.js`.
 - `shared/net/protocol.js`: every message; raise `PROTOCOL` when it changes.
 - `server/`: `index.js` (sockets, codes, clock), `room.js` (one crew's job). `render.yaml` hosts it.
 - `art/`: the monsters, made in Blender by script, one file each in `art/creatures/` (docs/MONSTERS.md). `client/src/scenes/monster-files.js` loads them.
-- `tools/`: `build-sounds.mjs`, `voices.mjs` (sounds we make ourselves), `build-theme.mjs`, `build-textures.mjs`, `pack-monsters.mjs` (used by `art/`), `monster-shot.mjs`, `monster-game.mjs`, `monster-cost.mjs` (these make what is in `client/public/`; sources go in CREDITS.md), `film.mjs`, `bots.mjs`, `net-bench.mjs`, `crew-shot.mjs`, `perf-bench.mjs`, `move-bench.mjs`, `level-bench.mjs`, `job-bench.mjs`, `sound-bench.mjs`, `model-shot.mjs`, `tour.mjs`, `smoke.mjs`, `shot.mjs`.
+- `tools/`: `build-sounds.mjs`, `voices.mjs` (sounds we make ourselves), `speak.mjs` (Charon's voice), `build-theme.mjs`, `build-textures.mjs`, `pack-monsters.mjs` (used by `art/`), `monster-shot.mjs`, `monster-game.mjs`, `monster-cost.mjs` (these make what is in `client/public/`; sources go in CREDITS.md), `film.mjs`, `bots.mjs`, `net-bench.mjs`, `crew-shot.mjs`, `perf-bench.mjs`, `move-bench.mjs`, `level-bench.mjs`, `job-bench.mjs`, `sound-bench.mjs`, `model-shot.mjs`, `tour.mjs`, `smoke.mjs`, `shot.mjs`.
 
 ## Out of scope (unless David asks)
 Open world, driving, rendered outdoor scenery from the truck, cosmetics beyond colour,

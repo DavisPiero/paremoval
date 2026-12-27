@@ -17,10 +17,13 @@ export function createMap(canvas) {
     c.fillStyle = INK; c.fillRect(0, 0, w, h); c.lineJoin = 'round';
     const px = (r) => [fit.x + r.x * k, fit.y + r.z * k, r.w * k, r.d * k];
     for (const r of level.rooms) { c.fillStyle = r.type === 'lift' ? '#3a1f5c' : '#1d1726'; c.fillRect(...px(r)); }
+    // The Styx, and where Charon stops.
+    if (level.river) { c.fillStyle = '#8c3010'; for (const p of level.pits) if (p.kind === 'styx') c.fillRect(fit.x + p.x0 * k, fit.y + p.z0 * k, (p.x1 - p.x0) * k + 1, (p.z1 - p.z0) * k + 1); }
     // Pencil strokes inside, a wobbling double line for the walls.
     c.save(); c.beginPath(); for (const r of level.rooms) c.rect(...px(r)); c.clip(); c.strokeStyle = 'rgba(233, 227, 214, 0.05)'; c.lineWidth = 1.5; for (let i = -h; i < w; i += 9) { c.beginPath(); c.moveTo(i, h); c.lineTo(i + h * 0.8, 0); c.stroke(); } c.restore();
     c.strokeStyle = BONE; for (const wide of [3.2, 1.2]) { c.lineWidth = wide; c.globalAlpha = wide > 2 ? 0.9 : 0.5; for (const r of level.rooms) { const [x, y, a, b] = px(r), j = (n) => ((Math.sin(r.x * 12.9 + r.z * 78.2 + n * 37.7) * 43758.5) % 1) * (wide > 2 ? 1.4 : 4); c.beginPath(); c.moveTo(x + j(1), y + j(2)); c.lineTo(x + a + j(3), y + j(4)); c.lineTo(x + a + j(5), y + b + j(6)); c.lineTo(x + j(7), y + b + j(8)); c.closePath(); c.stroke(); } }
     c.globalAlpha = 1; c.fillStyle = '#1d1726'; for (const d of level.doors) { const s = 0.75 * k; c.fillRect(fit.x + d.pos[0] * k - s, fit.y + d.pos[2] * k - s, s * 2, s * 2); } // doorways
+    for (const d of level.gear || []) if (d.kind === 'dock') { c.fillStyle = '#ffb04a'; c.beginPath(); c.arc(fit.x + (d.pos[0] - d.face[0] * 1.4) * k, fit.y + (d.pos[2] - d.face[1] * 1.4) * k, 0.75 * k, 0, 7); c.fill(); }
     const lift = level.rooms.find((r) => r.type === 'lift') || level.rooms[level.lift?.room ?? 0];
     if (lift) { const [x, y, a, b] = px(lift); c.fillStyle = BONE; c.font = `${Math.round(h * 0.03)}px 'Jersey 10', VT323, monospace`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ELEVATOR', x + a / 2, y + b + h * 0.026); }
     return plan_;

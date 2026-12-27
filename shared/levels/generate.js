@@ -10,6 +10,7 @@ import { DOOR } from '../constants/game.js';
 import { PIECES, THEMES } from './furniture.js';
 import { KEY_ROOMS, UPSTAIRS } from './key-rooms.js';
 import { SITES } from './sites.js';
+import { digStyx } from './styx.js';
 
 const CELL = 2.4;           // grid size (m)
 const T = 0.2;              // wall thickness (m), centred on the grid line
@@ -49,12 +50,13 @@ function attempt(seed, site, rng) {
   const dens = planHoles(plan, links, rng, S.dens ?? 2), up = S.upstairs ? planUpstairs(plan, links, dens) : new Set();
   if (up.size && up.size < 4) return null;
 
-  const out = { boxes: [], hides: [], climbs: [], routes: [], lamps: [], lockers: [], screens: [], figures: [], gear: [], pits: [], noGo: [], ups: [], hills: [], river: null, extras: new Map(), spoilt: false };
+  const out = { boxes: [], hides: [], climbs: [], routes: [], lamps: [], lockers: [], screens: [], figures: [], gear: [], pits: [], noGo: [], ups: [], hills: [], river: null, dug: new Map(), extras: new Map(), spoilt: false };
   const decks = {};
   const rooms = plan.rooms.map((r, id) => describeRoom(r, id, plan, decks, rng, S));
   for (const r of rooms) { r.den = dens.has(r.id); r.up = up.has(r.id) ? UPSTAIRS : 0; if (r.up && r.type !== 'key') r.h = UPSTAIRS + 3; }
   dealGear(rooms, out, rng, S);
   const doors = buildShell(plan, rooms, links, out, rng, S);
+  if (S.plan.moat) digStyx(rooms, doors, out, rng);
   const at = (room) => doors.filter((d) => d.a === room.id || d.b === room.id);
   for (const room of [...rooms].sort((a, b) => (b.type === 'key') - (a.type === 'key'))) furnish(room, at(room), out, rng);
   for (const room of rooms) if (room.up && room.type !== 'key') furnish({ ...room, h: 3, type: 'upstairs', theme: S.upstairs[Math.floor(rng() * S.upstairs.length)] }, at(room).filter((d) => d.up), out, rng, UPSTAIRS);
@@ -82,15 +84,16 @@ function attempt(seed, site, rng) {
 // ---------------------------------------------------------------- 1 and 2: rooms
 
 // Rooms here are whole cells: { x, z, w, d, type }. The grid holds a room id or -1.
-function planRooms(rng, { halls: hallRange = [1, 2], mediums: mediumRange = [4, 5], shape = [0, 1], extraCorridors = 0, layout, wide = [13, 18], cells = [205, 235] }, key) {
+function planRooms(rng, { halls: hallRange = [1, 2], mediums: mediumRange = [4, 5], shape = [0, 1], extraCorridors = 0, layout, wide = [13, 18], cells = [205, 235], moat = 0, below = 0 }, key) {
   const int = (a, b) => a + Math.floor(rng() * (b - a + 1));
-  const W = int(...wide), D = Math.max(11, Math.round(int(...cells) / W));
+  // moat: cells kept all round the building for a river. below: rows beside the elevator, inside it.
+  const w0 = int(...wide), W = w0 + moat * 2, D = Math.max(11, Math.round(int(...cells) / w0)) + moat * 2 + below;
   const grid = new Int16Array(W * D).fill(-1);
   const rooms = [], most = int(16, MAX_ROOMS);
-  const at = (x, z) => (x < 0 || z < 0 || x >= W || z >= D ? -1 : grid[z * W + x]);
+  const at = (x, z) => (x < 0 || z < 0 || x >= W || z >= D ? -1 : Math.max(-1, grid[z * W + x]));
   const free = (x, z, w, d) => {
     if (x < 0 || z < 0 || x + w > W || z + d > D) return false;
-    for (let j = z; j < z + d; j++) for (let i = x; i < x + w; i++) if (grid[j * W + i] >= 0) return false;
+    for (let j = z; j < z + d; j++) for (let i = x; i < x + w; i++) if (grid[j * W + i] !== -1) return false;
     return true;
   };
   const add = (type, x, z, w, d) => {
@@ -101,10 +104,13 @@ function planRooms(rng, { halls: hallRange = [1, 2], mediums: mediumRange = [4, 
   };
 
   // The entrance is on the south edge (high Z), looking north into the building.
-  const ew = int(3, 5), ed = 3, ex = int(2, W - ew - 2), ez = D - ed;
+  const ew = moat ? 4 : int(3, 5), ed = 3, ex = int(2, W - ew - 2), ez = D - ed - moat - below;
   add('entrance', ex, ez, ew, ed);
+  if (below) for (let j = 0; j < below; j++) grid.fill(-2, (ez + ed + j) * W + ex + 1, (ez + ed + j) * W + ex + 3); // where the elevator stands
   if (layout) LAYOUTS[layout]({ rng, int, W, D, ex, ew, ez, add, key });
   else layCorridors(rng, int, { W, D, ex, ew, ez, add, shape: shape[0] + rng() * (shape[1] - shape[0]) });
+
+  if (moat) for (const r of rooms) if (r.type === 'key') r.moat = true;
 
   // Pack rooms: try every position and keep the one that touches the most.
   const place = (type, w, d) => {
@@ -165,7 +171,7 @@ function planRooms(rng, { halls: hallRange = [1, 2], mediums: mediumRange = [4, 
   while (place('corridor', 1, 5) || place('corridor', 1, 4) || place('corridor', 1, 3)) { /* narrow passages */ }
 
   for (const r of rooms) if (r.type === 'small' && Math.min(r.w, r.d) >= 3) r.type = 'medium';
-  return { W, D, rooms, at, origin: [-(ex + ew / 2) * CELL, -D * CELL] };
+  return { W, D, rooms, at, origin: [-(ex + ew / 2) * CELL, -(ez + ed) * CELL] };
 }
 
 // Three corridor shapes, so buildings feel different before any room is placed.
@@ -215,11 +221,11 @@ const LAYOUTS = {
     add('key', x - Math.floor(w / 2) + 1, z, w, d); add('corridor', x, z + d, 2, ez - z - d); add('corridor', x, 0, 2, z);
     add('corridor', rng() < 0.5 ? 0 : x + 2, int(z + d + 1, ez - 3), x, 1);
   },
-  // The river from wall to wall, and a path along each side of the building.
-  river({ int, W, ex, ew, ez, add, key }) {
-    const d = key.size[1], z = int(4, 5);
-    add('key', 0, z, W, d); const mx = int(ex, ex + ew - 2);
-    add('corridor', mx, z + d, 2, ez - z - d); add('corridor', int(1, 3), z - 1, W - int(3, 5), 1);
+  // The Styx all the way round: four sides, joined at the corners, and the building inside them. A
+  // street straight through to the far bank, and a passage across it.
+  styx({ int, W, D, ex, ew, ez, add }) {
+    add('key', 0, 0, W, 2); add('key', W - 2, 2, 2, D - 4); add('key', 0, D - 2, W, 2); add('key', 0, 2, 2, D - 4);
+    const mx = int(ex, ex + ew - 2), z = int(5, ez - 4); add('corridor', mx, 2, 2, ez - 2); for (const [x, w] of [[2, mx - 2], [mx + 2, W - mx - 4]]) if (w > 1) add('corridor', x, z, w, 1);
   },
   // Wards off three long corridors, all joined at the front desk.
   comb({ int, W, ex, ew, ez, add }) {
@@ -265,7 +271,8 @@ function planDoors({ rooms }, rng) {
     let cost = c === 2 ? 0 : c === 1 ? 1 : 3;
     if (A.type === 'entrance') cost += c ? -1 : 3;
     if (A.type === 'key' || B.type === 'key') cost -= 1;
-    pairs.push({ a, b, axis, line, from, to, cost: cost + rng() * 0.9, open: false });
+    const corner = A.type === 'key' && B.type === 'key' && A.moat; // the river goes on round it
+    pairs.push({ a, b, axis, line, from, to, cost: corner ? -9 : cost + rng() * 0.9, open: false, corner });
   }
   pairs.sort((p, q) => p.cost - q.cost || p.a - q.a || p.b - q.b);
 
@@ -275,13 +282,14 @@ function planDoors({ rooms }, rng) {
   let joined = 1;
   for (const p of pairs) {
     const a = find(p.a), b = find(p.b);
-    if (a !== b) { group[a] = b; open(p); joined++; }
+    if (a !== b) { group[a] = b; joined++; }
+    if (a !== b || p.corner) open(p);
   }
   if (joined < rooms.length) return null;
 
   // Each room wants a second way out (halls a third). A few small rooms stay dead ends.
   rooms.forEach((r, id) => {
-    const want = r.type === 'key' ? 4 : r.type === 'hall' ? 3 : r.type === 'small' && rng() < 0.25 ? 1 : 2;
+    const want = r.moat ? 5 : r.type === 'key' ? 4 : r.type === 'hall' ? 3 : r.type === 'small' && rng() < 0.25 ? 1 : 2;
     const spare = pairs.filter((p) => !p.open && (p.a === id || p.b === id) && (id === 0 || p.a !== 0));
     while (degree[id] < want && spare.length) open(spare.splice(Math.floor(rng() * spare.length), 1)[0]);
   });
@@ -289,6 +297,7 @@ function planDoors({ rooms }, rng) {
 
   const links = pairs.filter((p) => p.open);
   for (const p of links) {
+    if (p.corner) { Object.assign(p, { width: 1.6, archway: true, at: p.from + 1 }); continue; }
     const run = p.to - p.from;
     p.archway = false;
     const wide = rooms[p.a].type === 'corridor' && rooms[p.b].type === 'corridor';
@@ -351,6 +360,7 @@ function dealGear(rooms, out, rng, S) {
 // Holes in the floor: the slab is cut round them, and there is something at the bottom.
 function cutPits(out) {
   for (const p of out.pits) {
+    if (p.kind === 'styx') continue; // dug already
     const deep = p.kind === 'lava' ? 0.95 : 0.55, y0 = -deep - 0.3, box = (kind, x0, x1, a, b, z0, z1) => out.boxes.push({ kind, pos: [r4((x0 + x1) / 2), r4((a + b) / 2), r4((z0 + z1) / 2)], size: [r4(x1 - x0), r4(b - a), r4(z1 - z0)], room: p.room });
     const i = out.boxes.findIndex((b) => b.kind === 'floor' && b.room === p.room && b.pos[1] < 0 && b.pos[1] > -0.2 && Math.abs(b.pos[0] - (p.x0 + p.x1) / 2) < b.size[0] / 2 && Math.abs(b.pos[2] - (p.z0 + p.z1) / 2) < b.size[2] / 2);
     const [f] = out.boxes.splice(i, 1), x0 = f.pos[0] - f.size[0] / 2, x1 = f.pos[0] + f.size[0] / 2, z0 = f.pos[2] - f.size[2] / 2, z1 = f.pos[2] + f.size[2] / 2;
@@ -408,6 +418,11 @@ function buildShell({ W, D, rooms: cells, at, origin }, rooms, links, out, rng, 
       : box(kind, c - t + ox, c + t + ox, y0, y1, u0 + oz, u1 + oz, room));
     const door = links.find((l) => l.a === Math.min(a, b) && l.b === Math.max(a, b));
     if (!door) { put('wall', s, e, -SLAB / 2, top, T / 2); return; }
+    if (door.corner) { // a stone arch over the river; you walk along the bank
+      const u = line * CELL, high = 3.5, l = Math.max(s, from * CELL + T / 2), r = Math.min(e, to * CELL - T / 2);
+      put('wall', s, l, -SLAB / 2, top, T / 2); put('wall', r, e, -SLAB / 2, top, T / 2); put('wall', l, r, high, top, T / 2); doors.push({ a: door.a, b: door.b, pos: isX ? [0, 0, r4(u + oz)] : [r4(u + ox), 0, 0], axis: isX ? 'z' : 'x', width: 1.6, height: DOOR_H, leaves: [], see: [r4((l + r) / 2 + (isX ? ox : oz)), r4(r - l), high] });
+      return;
+    }
     const m = door.at * CELL, l = m - door.width / 2, r = m + door.width / 2, f = T / 2 + 0.03, H = door.crawl ? HOLE_H : DOOR_H;
     put('wall', s, l - FRAME, -SLAB / 2, top, T / 2);
     put('wall', r + FRAME, e, -SLAB / 2, top, T / 2);
@@ -417,7 +432,7 @@ function buildShell({ W, D, rooms: cells, at, origin }, rooms, links, out, rng, 
     else put('wall', l - FRAME, r + FRAME, H + FRAME, top, T / 2);
     // Leaves hang in the middle of the wall and swing both ways. Wide doors are a pair.
     const leaves = [];
-    if (!door.archway && !door.crawl && (S.leaves >= 1 || rng() < S.leaves)) {
+    if (!door.archway && !door.crawl && !cells[door.a].moat && !cells[door.b].moat && (S.leaves >= 1 || rng() < S.leaves)) {
       const pair = door.width >= 1.6, g = DOOR.gap, length = r4(pair ? door.width / 2 - g * 1.5 : door.width - g * 2);
       const flip = rng() < 0.5, ajar = rng() < 0.3 ? (rng() < 0.5 ? -1 : 1) * (0.2 + rng() * 0.9) : 0;
       for (const side of pair ? [1, -1] : [flip ? -1 : 1]) {
@@ -557,7 +572,7 @@ function furnish(room, doors, out, rng, base = 0) {
     for (const o of overhead) if (o.y > y && overlaps({ x0: x - 0.35, x1: x + 0.35, z0: z - 0.35, z1: z + 0.35 }, o)) top = Math.min(top, o.y);
     if (top - y >= HEADROOM) out.climbs.push({ pos: [r4(x), r4(y + base), r4(z)], room: room.id, ...(base && { base }) });
   };
-  if (room.type === 'key') { buildKey(); if (!routeOpen(solid, goals)) out.spoilt = true; }
+  if (out.dug.has(room.id)) { solid.push(...out.dug.get(room.id)); if (!routeOpen(solid, goals)) out.spoilt = true; } else if (room.type === 'key') { buildKey(); if (!routeOpen(solid, goals)) out.spoilt = true; }
 
   // Hands the builder in key-rooms.js a room that always runs along u.
   function buildKey() {
@@ -577,7 +592,6 @@ function furnish(room, doors, out, rng, base = 0) {
       gear(kind, [u, y, v], [fu, fv], more) { const [x, z] = at(u, v), [fx, fz] = turn(way, fu, fv); out.gear.push({ kind, pos: [r4(x), r4(y), r4(z)], face: [fx + 0, fz + 0], front: [r4(x + fx * (more?.away || 1.1)), 0, r4(z + fz * (more?.away || 1.1))], room: room.id, ...more }); },
       pit(kind, ...r) { const p = rect(...r); for (const o in p) p[o] = r2(p[o]); out.pits.push({ kind, room: room.id, ...p }); out.noGo.push(p); },
       steps(list) { out.ups.push({ room: room.id, steps: list.map(([u, y, v]) => { const [x, z] = at(u, v); return [r4(x), y, r4(z)]; }) }); },
-      river(u0, u1, w) { out.river = { room: room.id, from: at(u0, 0).map(r4), to: at(u1, 0).map(r4), half: w }; },
       // A ramp of 24 degrees (sine and cosine written out, so it is the same in every browser).
       slope(kind, u, height, v0, v1, thick) {
         const SIN = 0.4067366, COS = 0.9135455, A = 0.418879, down = height < 0, rise = Math.abs(height), far = (rise * COS) / SIN, long = rise / SIN, dir = down ? -1 : 1, u1 = u + far;

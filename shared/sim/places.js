@@ -2,15 +2,16 @@
 //   hospital      any wound stays open; only an IV drip closes it     museum   break the glass: bones, and noise
 //   arcade        cameras in the security rooms (client only)         fair     the wheel (rides.js)
 //   spaceship     vents, sometimes with somebody in them              snow     sleds and snowballs
-//   underworld    lava, and a ferry down the river                    house    a board that knows where it is
+//   underworld    lava, and a ferry right round it                     house    a board that knows where it is
 //   tunnels       a breaker: light                                    theatre  the desk that puts her off the air
 //   graveyard     a bell                                              building site: only its second floor
 // view.gear[id] is what everybody knows about one of them: { broken, left, by, rest, taken }.
 import { TICK_DT } from '../constants/game.js';
 import { MONSTERS } from '../constants/goods.js';
-import { BELL, BOARD, BREAKER, BUGS, DESK, DRIP, FERRY, LAVA, SNOWBALL, VENT, WATER } from '../constants/places.js';
+import { BELL, BOARD, BREAKER, BUGS, DESK, DRIP, FERRY, LAVA, SNOWBALL, VENT } from '../constants/places.js';
+import { CHARON, TALK, firstOf } from '../constants/charon.js';
 import { sizeOf } from './carry.js';
-import { boatAt, ferryTime, holdAt, lowest } from './rides.js';
+import { ashore, boatAt, holdAt, lowest, nextStop, riverAt, riverNear } from './rides.js';
 import { eyeOf, gazeOf } from './math.js';
 
 const flat = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -34,7 +35,7 @@ export function offerGear(sim, view, id, p, held, offer) {
     else if (g.kind === 'vent') { const to = ventTo(level, g.id); put(held ? 'Your hands are full' : `Crawl through to ${nameOf(level, to)}`, !held); }
     else if (g.kind === 'sled') { if (!s.taken) put(p.sled ? 'You have a sled' : 'Take the sled. Run, then hold C', !p.sled, [g.pos[0], g.pos[1] + 0.35, g.pos[2]]); }
     else if (g.kind === 'wheel') { const a = lowest(sim), at = [g.pos[0], 1, g.pos[2]]; if (p.pos.y < 1) offer(at, 1.7, () => ({ id: `wheel:${g.id}`, label: held ? 'Hold on with both hands: put that down' : 'Climb aboard', able: !held, a }), 3.4); }
-    else if (g.kind === 'dock' && view.boat) { const here = view.boat.at === g.end; put(view.boat.going ? 'The boat is on the water' : here ? 'Ask Charon for a ride' : 'Ring for the boat', !view.boat.going && !(here && held), [g.pos[0], 1.1, g.pos[2]], 3.1, 1.3); }
+    else if (g.kind === 'dock' && view.boat) { const here = view.boat.at === g.end; const riders = view.boat.riders > 0, full = riders && view.boat.riders >= FERRY.seats.length; put(view.boat.going ? 'Charon is on the river' : here ? (held ? 'Your hands are full' : full ? 'The boat is full' : 'Ask Charon for a ride') : riders ? 'Charon is coming round' : 'Ring for the boat', !view.boat.going && (here ? !held && !full : !riders), [g.pos[0], 1.1, g.pos[2]], 3.1, 1.3); }
     else if (g.kind === 'breaker') put(s.rest ? 'The fuse is cooling down' : 'Throw the breaker', !s.rest);
     else if (g.kind === 'desk') put(s.rest ? 'The transmitter is warming up' : 'Take the station off the air', !s.rest);
     else if (g.kind === 'board') put(s.rest ? 'It does not answer' : 'Ask where it is', !s.rest, g.pos, 3);
@@ -46,14 +47,14 @@ export function offerRide(sim, p, held) {
   if (p.dig) return p.dig.warn ? { id: 'backout', label: 'Something is in here. Turn back!', able: true } : null;
   if (p.ride?.kind === 'wheel') return { id: 'hop', key: 'Space', label: p.pos.y > 3.1 ? 'Jump to the second floor' : 'Hop off', able: true };
   if (p.ride && held) return { id: 'boatload', label: 'Put it in the boat', able: true };
-  if (p.ride && !p.ride.going) return { id: 'hop', key: 'Space', label: 'Get out', able: true };
+  if (p.ride && !p.ride.going) return { id: 'hop', key: 'Space', label: 'Get out here, or stay for the next landing', able: true };
   return undefined;
 }
 
 export class Places {
   constructor(job) {
-    const { level } = job.sim; this.job = job; this.balls = []; this.n = 0; this.cold = new Map(); this.wet = 0; this.floating = 0;
-    const { view } = job; view.gear = {}; view.boat = level.river ? { at: 0, from: 0, going: false, t: 0, wait: 0 } : null;
+    const { level } = job.sim; this.job = job; this.balls = []; this.n = 0; this.cold = new Map(); 
+    const { view } = job; view.gear = {}; view.boat = level.river ? { at: 0, from: 0, to: 1, going: false, quick: false, t: 0, wait: 0, riders: 0 } : null; this.talk = { rest: 0, again: {}, last: {}, idle: 20, ride: 4 };
     for (const g of level.gear || []) if (g.kind === 'drip') view.gear[g.id] = { left: DRIP.holds, by: 0 };
     this.clocks = [];
   }
@@ -131,35 +132,65 @@ export class Places {
   }
 
   // ---- The ferry ----
+  // Round the building and never back: at every landing he waits a moment, and whoever is aboard
+  // gets out or stays for the next one. With nobody aboard he waits where he is until somebody rings.
   hail(id, p, g) {
-    const { job } = this, { view, sim } = job, b = view.boat;
-    if (b.at !== g.end) { Object.assign(b, { from: b.at, going: true, t: 0 }); job.arsenal.tell('gear', 'ferrybell', ...g.pos); return; }
-    const taken = [...sim.players.values()].filter((o) => o.ride?.kind === 'boat').map((o) => o.ride.seat); let seat = 0; while (taken.includes(seat)) seat++;
-    p.ride = { kind: 'boat', seat, from: b.at, going: false, t: 0 }; Object.assign(b, { from: b.at, wait: FERRY.waits });
-    job.arsenal.tell('gear', 'charon', ...g.pos); job.say(['“Sit down, sit down. No charge today.”', '“Mind the hands. They only want to say hello.”', '“If you see something you like, just take it.”', '“You are early. Most people are.”'][Math.floor(job.rng() * 4)]);
+    const { job } = this, { view } = job, b = view.boat; if (b.going) return;
+    if (b.at !== g.end) { if (this.aboard().length) return; Object.assign(b, { from: b.at, to: g.end, going: true, quick: true, t: 0 }); job.arsenal.tell('gear', 'ferrybell', ...g.pos); this.speak('coming', g.pos); return; }
+    const taken = this.aboard().map((o) => o.ride.seat); let seat = 0; while (taken.includes(seat)) seat++;
+    if (seat >= FERRY.seats.length) return;
+    p.ride = { kind: 'boat', seat, from: b.at, going: false, t: 0 }; if (!taken.length) Object.assign(b, { from: b.at, to: nextStop(job.sim.level.river, b.at), quick: false, t: 0 });
+    b.wait = Math.max(b.wait, FERRY.waits); b.riders = taken.length + 1; this.speak('greet');
   }
+  aboard() { return [...this.job.sim.players.values()].filter((p) => p.ride?.kind === 'boat'); }
   ferry(dt) {
-    const { job } = this, { view, sim } = job, b = view.boat, { river } = sim.level, riders = [...sim.players.values()].filter((p) => p.ride?.kind === 'boat');
-    if (!b.going && b.wait > 0 && (b.wait -= dt) <= 0 && riders.length) { Object.assign(b, { from: b.at, going: true, t: 0 }); for (const p of riders) p.ride.going = true; job.arsenal.tell('gear', 'ferrybell', ...river.from.slice(0, 1), 0, river.from[1]); job.touch(); }
+    const { job } = this, { view, sim } = job, b = view.boat, { river } = sim.level, riders = this.aboard();
+    if (riders.length !== b.riders) { if (riders.length < b.riders && !b.going) { this.speak('leave'); if (!riders.length) this.unload(b.at); } b.riders = riders.length; job.touch(); }
+    if (!b.going && riders.length && (b.wait -= dt) <= 0) { // off again
+      Object.assign(b, { from: b.at, to: nextStop(river, b.at), going: true, quick: false, t: 0 }); for (const p of riders) p.ride = { ...p.ride, from: b.at, going: true, t: 0 };
+      const bow = riverAt(river, river.stops[b.at]); job.arsenal.tell('gear', 'ferrybell', bow.x, 0, bow.z); this.talk.ride = this.speak('depart') ? 60 : 2; this.talk.hands = 3; job.touch();
+    }
     if (b.going) {
       b.t += dt;
-      if (b.t >= ferryTime(boatAt(river, b.from, 0).far) + 0.05) { // everything ashore
-        Object.assign(b, { at: 1 - b.from, from: 1 - b.from, going: false, t: 0, wait: 0 });
-        const end = b.at ? river.to : river.from, back = b.at ? river.from : river.to, len = flat(end, back), dx = (end[0] - back[0]) / len, dz = (end[1] - back[1]) / len;
-        for (const i of view.items) if (i.aboard !== undefined) { const k = i.aboard, u = 0.75 + Math.floor(k / 4) * 0.5, v = ((k % 4) - 1.5) * 0.55; Object.assign(i, { x: end[0] + dx * u - dz * v, y: 0, z: end[1] + dz * u + dx * v }); delete i.aboard; job.bodies.delete(i.id); }
+      if (b.t >= boatAt(river, b).long + 0.05) {
+        Object.assign(b, { at: b.to, from: b.to, to: nextStop(river, b.to), going: false, quick: false, t: 0, wait: FERRY.stays });
+        if (riders.length) this.speak('arrive'); else this.unload(b.at);
         job.touch();
       }
     }
-    const at = boatAt(river, b.from, b.t);
+    const at = boatAt(river, b);
     for (const i of view.items) if (i.aboard !== undefined) { if (i.by) { delete i.aboard; continue; } [i.x, i.y, i.z] = holdAt(at, i.aboard); const o = job.bodies.get(i.id); if (o) { o.x = i.x; o.y = i.y + sizeOf(1); o.z = i.z; o.kept = true; } }
+    if (b.going && riders.length && (this.talk.hands -= dt) < 0) { this.talk.hands = 3.5 + job.rng() * 4; job.arsenal.tell('gear', 'hands', at.x - at.dz * 1.1, -0.3, at.z + at.dx * 1.1); } // one of them had hold of the side
+    this.chat(dt, at, riders);
+  }
+  // What was in the boat goes ashore where its last passenger got out.
+  unload(stop) {
+    const { job } = this, { river } = job.sim.level;
+    for (const i of job.view.items) if (i.aboard !== undefined) { const k = i.aboard, o = ashore(river, stop, k % 4); Object.assign(i, { x: o.x + (o.x - riverAt(river, river.stops[stop]).x) * 0.12 * Math.floor(k / 4), y: 0, z: o.z + (o.z - riverAt(river, river.stops[stop]).z) * 0.12 * Math.floor(k / 4) }); delete i.aboard; job.bodies.delete(i.id); }
+  }
+  // Charon says something of this kind, if he has not just spoken. at: who for, when that is not whoever is by the boat.
+  speak(kind, at) {
+    const { job, talk } = this, { view } = job, b = view.boat, list = CHARON[kind]; if (!b || talk.rest > 0 || talk.again[kind] > 0) return false;
+    let k = Math.floor(job.rng() * list.length); if (list.length > 1 && k === talk.last[kind]) k = (k + 1) % list.length; talk.last[kind] = k;
+    const c = boatAt(job.sim.level.river, b), from = at || [c.x, 1.6, c.z]; talk.rest = TALK.gap; talk.again[kind] = TALK.again[kind]; talk.idle = TALK.again.idle * (0.8 + job.rng() * 0.6);
+    job.arsenal.tell('gear', 'charon', from[0], 1.6, from[2], firstOf(kind) + k); job.say(`“${list[k]}”`, [from[0], from[2], TALK.near]);
+    return true;
+  }
+  // What he remarks on by himself: whoever is near, whatever is behind them.
+  chat(dt, at, riders) {
+    const { job, talk } = this, { sim } = job; talk.rest -= dt; for (const k in talk.again) talk.again[k] -= dt;
+    if (talk.rest > 0) return;
+    const there = [...sim.players.values()].filter((p) => !(p.out > 0) && p.hide < 0 && Math.hypot(p.pos.x - at.x, p.pos.z - at.z) < TALK.close); if (!there.length) return;
+    if (!riders.length && !job.view.boat.going && job.monsters.some((m) => ['hunt', 'charge'].includes(m.state) && there.some((p) => Math.hypot(p.pos.x - m.x, p.pos.z - m.z) < 12))) { this.speak('monster'); return; }
+    if (job.view.boat.going && riders.length) { if ((talk.ride -= dt) < 0) { talk.ride = 60; this.speak('ride'); } } else if (!riders.length && (talk.idle -= dt) < 0) this.speak('idle');
   }
   // Something the river carries off: round and round, until somebody takes it.
-  float(i) { const w = this.job.sim.level.river; if (w) this.job.bodies.set(i.id, { x: i.x, y: -0.3, z: i.z, vx: 0, vy: 0, vz: 0, loose: true, still: 0, drift: true, way: Math.max(-1, Math.min(1, 0.72 * (i.id % 2 ? 1 : -1))) }); }
-  drift(i, b) { // one step on the water. far: along it, side: across
-    const { from, to } = this.job.sim.level.river, len = flat(from, to), dx = (to[0] - from[0]) / len, dz = (to[1] - from[1]) / len;
-    let u = (b.x - from[0]) * dx + (b.z - from[1]) * dz + FERRY.drift * TICK_DT, v = (b.x - from[0]) * -dz + (b.z - from[1]) * dx; if (u > len - 0.3) u = 0.3;
-    v += (b.way * 1.05 + Math.sin(u * 0.8 + i.id) * 0.16 - v) * 0.02;
-    i.x = b.x = from[0] + dx * u - dz * v; i.z = b.z = from[1] + dz * u + dx * v; b.y = i.y = -0.34 + Math.sin(this.job.sim.tick * 0.05 + i.id) * 0.03;
+  float(i) { const w = this.job.sim.level.river; if (w) this.job.bodies.set(i.id, { x: i.x, y: -0.3, z: i.z, vx: 0, vy: 0, vz: 0, loose: true, still: 0, drift: true, way: 0.62 * (i.id % 2 ? 1 : -1) }); }
+  drift(i, b) { // one step on the river. u: along it, v: across
+    const { river } = this.job.sim.level; b.u = (b.u ?? riverNear(river, b.x, b.z)) + FERRY.drift * TICK_DT;
+    const c = riverAt(river, b.u), now = (b.x - c.x) * -c.dz + (b.z - c.z) * c.dx; b.v = b.v ?? now;
+    b.v += (b.way + Math.sin(b.u * 0.8 + i.id) * 0.16 - b.v) * 0.02;
+    i.x = b.x = c.x - c.dz * b.v; i.z = b.z = c.z + c.dx * b.v; b.y = i.y = -0.34 + Math.sin(this.job.sim.tick * 0.05 + i.id) * 0.03;
   }
 
   // ---- Snowballs ----
@@ -224,17 +255,17 @@ export class Places {
       const vx = (m.shoveX || 0) - (m.state === 'charge' ? Math.sin(m.dir) * m.speed : 0), vz = (m.shoveZ || 0) - (m.state === 'charge' ? Math.cos(m.dir) * m.speed : 0); if (Math.hypot(vx, vz) < 2.5) continue;
       const v = Math.hypot(vx, vz), pit = pitAt(level, m.x + (vx / v) * 0.5, m.z + (vz / v) * 0.5, 0.12); if (pit?.kind === 'lava') this.burn(m, pit);
     }
-    this.wet -= dt; const bite = this.wet <= 0; if (bite) this.wet = WATER.every;
     for (const [id, p] of sim.players) {
       if (p.out > 0 || p.ride || p.dig || p.pos.y > -0.2) continue;
       const pit = pitAt(level, p.pos.x, p.pos.z, 0.05); if (!pit) continue;
-      if (pit.kind === 'lava') { job.arsenal.tell('gear', 'burn', p.pos.x, 0, p.pos.z); job.harm(id, 9999, 'The lava'); } else if (bite) { job.harm(id, WATER.hurts, 'The river'); job.arsenal.tell('gear', 'hands', p.pos.x, 0, p.pos.z); }
+      // The Styx looks like lava, so it is lava: the same end, whichever you fall into.
+      job.arsenal.tell('gear', 'burn', p.pos.x, 0, p.pos.z); job.harm(id, 9999, pit.kind === 'styx' ? 'The Styx' : 'The lava'); if (pit.kind === 'styx') { const at = [p.pos.x, 0, p.pos.z]; this.after(Math.max(2.6, this.talk.rest + 0.1), () => this.speak('fallen', at)); } // when the bill has been read
     }
   }
   // Where a thing that fell ended up, if that was a hole. True if it is gone or afloat.
   sunk(i, b) {
     const pit = b.y < -0.12 && pitAt(this.job.sim.level, b.x, b.z); if (!pit) return false;
-    if (pit.kind === 'water') { this.float(i); this.job.touch(); return true; }
+    if (pit.kind === 'styx') { this.float(i); this.job.touch(); return true; }
     this.job.arsenal.tell('gear', 'burn', b.x, 0, b.z); this.job.bodies.delete(i.id);
     if (i.value) { this.job.view.items = this.job.view.items.filter((o) => o !== i); this.job.say('That was worth something.'); } else { const [x, y, z] = this.job.sim.level.spawn; Object.assign(i, { x, y, z }); } // an artifact always comes back
     this.job.touch(); return true;

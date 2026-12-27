@@ -95,11 +95,11 @@ export const SITES = {
     key: { theme: 'kShip', size: [6, 6], height: 6.4 }, dens: 1, gear: { vent: ['vent', 7, 4, ['small', 'medium', 'hall', 'corridor']] }, pairs: 'vent',
   },
   underworld: {
-    trick: 'Lava kills anything. Ask Charon for a ride down the river.',
-    name: 'Underworld', monsters: ['landlord'], plan: { halls: [1, 1], mediums: [6, 8], layout: 'river', wide: [13, 16], cells: [230, 250] }, leaves: 0.15, sky: [],
+    trick: 'Lava kills anything. The Styx goes all the way round: ask Charon for a ride.',
+    name: 'Underworld', monsters: ['landlord'], plan: { halls: [1, 1], mediums: [6, 8], layout: 'styx', moat: 2, below: 2, wide: [11, 13], cells: [146, 164] }, leaves: 0.15, sky: [],
     heights: { entrance: 4.8, corridor: 3.6, small: 3.6, medium: 4.8, hall: 7.2 },
     themes: { entrance: ['uGate'], corridor: ['uPath'], small: ['uCell', 'uOssuary'], medium: ['uChapel', 'uPit'], hall: ['uCourt', 'uAbyss'], shaft: ['shaft'] },
-    key: { theme: 'kUnderworld', size: [16, 4], height: 5.4 }, dens: 1, gear: { lava: ['lava', 5, 2, ['medium', 'hall'], 'floor'] },
+    key: { theme: 'kUnderworld', size: [16, 2], height: 5.4, count: 4 }, dens: 1, gear: { lava: ['lava', 5, 2, ['medium', 'hall'], 'floor'] },
   },
 };
 export const SITE_IDS = Object.keys(SITES);

@@ -562,13 +562,15 @@ export function buildBuildingScene(plan_, preset, leaves) {
   const towers = place.sky ? level.rooms.filter((r) => r.type === 'shaft').map((r) => r.id) : [];
   const lamps = buildLamps(level, preset, scene, shared, place), c = new THREE.Color();
   // What the lamps throw back off the walls. Extra lamps (spots at headquarters) come with the level.
+  const river = (b) => !!level.river && b.kind === 'ember' && b.pos[1] < -0.5 && level.river.rooms.includes(b.room); // the bed of the Styx shines all over
   const light = bounce(level, {
+    hot: (b) => (river(b) ? [2.3, 0.56, 0.07] : null),
     sky: place.sky ? [0.05, 0.075, 0.085].map((v) => v * (place.moon ?? 1)) : [0, 0, 0],
     colorOf(b) { const k = lookOf(b); c.set(k.color).multiplyScalar(LIFT * 0.27 * (SURFACES[k.mat]?.dull ?? 1)); return [c.r, c.g, c.b].map((v) => Math.min(0.85, v)); },
     lamps: [...lamps.lamps.filter((l) => l.on).map((l) => ({ x: l.pos.x, y: l.pos.y - 0.2, z: l.pos.z, r: l.color.r, g: l.color.g, b: l.color.b, power: place.lamp * l.power, range: RANGE, decay: 2 })), ...(level.spots3d || []),
       ...(level.site === 'arcade' ? level.screens.map((s, i) => ({ x: s.pos[0] + s.face[0] * 0.25, y: s.pos[1], z: s.pos[2] + s.face[1] * 0.25, r: [0.9, 0.5, 0.7][i % 3], g: [0.45, 0.6, 0.4][i % 3], b: [0.5, 1, 0.95][i % 3], power: 1.1, range: 4.5, decay: 2 })) : []),
       // Fire and glowing machinery light the room they stand in. Only the big pieces.
-      ...level.boxes.filter((b) => place.glow?.[b.kind] && (b.size[0] * b.size[2] > 0.3 || b.size[1] > 1.2)).flatMap((b) => { const [r, g, l] = place.glow[b.kind], tall = b.size[1] > 1.2, one = (x, y) => ({ x, y, z: b.pos[2], r, g, b: l, power: tall ? 5 : 7, range: 7, decay: 2 }); return tall ? [one(b.pos[0] - 0.7, b.pos[1]), one(b.pos[0] + 0.7, b.pos[1])] : [one(b.pos[0], b.pos[1] + 0.75)]; })],
+      ...level.boxes.filter((b) => place.glow?.[b.kind] && !river(b) && (b.size[0] * b.size[2] > 0.3 || b.size[1] > 1.2)).flatMap((b) => { const [r, g, l] = place.glow[b.kind], tall = b.size[1] > 1.2, one = (x, y) => ({ x, y, z: b.pos[2], r, g, b: l, power: tall ? 5 : 7, range: 7, decay: 2 }); return tall ? [one(b.pos[0] - 0.7, b.pos[1]), one(b.pos[0] + 0.7, b.pos[1])] : [one(b.pos[0], b.pos[1] + 0.75)]; })],
   });
   shared.level = light.level;
   const drift = place.drift && drifting(level, scene, place.drift);

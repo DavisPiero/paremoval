@@ -2,11 +2,14 @@
 // bigsoundbank.com, by Joseph Sardin. Downloads, cuts, layers, levels, and packs one file per
 // sound into client/public/sounds/, with a list of what is where in client/src/core/sounds.js.
 //   node tools/build-sounds.mjs [name clown* ...]     only those; the rest stay as they are
+// Charon's words are spoken by speak.mjs.
 // Animals come from Wikimedia Commons (WILD, below: public domain or CC0), and whatever no animal can do is made in voices.mjs.
 // Bigsoundbank asks programs not to fetch its files any more (seen 2026-12-27): download a missing one by hand, from its own page.
 // Needs ffmpeg. Downloads are kept in .cache/sounds, so a second run is quick.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { CHARON_LINES } from '../shared/constants/charon.js';
+import { speak } from './speak.mjs';
 import * as MADE from './voices.mjs';
 
 const RATE = 44100, CACHE = '.cache/sounds', OUT = 'client/public/sounds', LIST = 'client/src/core/sounds.js';
@@ -88,7 +91,7 @@ const SOUNDS = {
   trapAlarm: one([2249], 3), trapMorph: [one([1572, 1573], 1), hits([795], 0.9, { hits: 2 })], trapSuck: [one([890], 2, { rate: 1.1 }), one([147], 2, { gain: 0.7 })],
   trapShut: [one([971, 1276], 0.9), hits([1771, 1772], 1.2, { hits: 1, rate: 0.7 })],
   // Your body.
-  breath: loop([1103], 6, { low: 6000 }), heart: one([243], 0.9, { rate: 0.9, low: 400 }),
+  heart: one([243], 0.9, { rate: 0.9, low: 400 }),
   hurt: [hits([2459, 2460, 2461], 0.5, { hits: 1 }), hits([2465, 2466, 2467], 0.4, { hits: 1, rate: 0.7 })], heal: one([43], 0.8),
   // The things you should be afraid of: a call when it sees you, and what it mutters.
   lodgerCall: [voice({ len: 2.4, f: [[0, 62], [0.3, 170], [1.3, 215], [2.4, 74]], mouth: 'uoaao', size: 0.82, rough: 0.8, air: 0.2 }, { hall: HALL }), wild('growls', 2.2, { rate: 0.72, drive: 2, gain: 0.75, hall: HALL }), made('bones', { len: 1.8, many: 22 }, { gain: 0.35 })],
@@ -185,9 +188,9 @@ const SOUNDS = {
   // What each place has of its own: glass, lava, the river, the wheel, the bell.
   glass: [one([771, 387, 148], 2, { rate: 0.92, drive: 2, hall: 1.4 }), deep(0.8, 0.9)], splat: [hits([854, 855], 0.35, { hits: 3, rate: 1.15 }), hits([181], 0.25, { hits: 3, rate: 1.2, gain: 0.5 })],
   burn: [one([987, 988], 2.6, { rate: 0.6, drive: 3, hall: 1.2 }), one([1519, 1520], 1.6, { rate: 0.5, drive: 2 }), deep(1.2, 0.5)], lava: loop([491], 5, { rate: 0.5, low: 1100 }),
-  river: [loop([864], 5, { rate: 0.8 }), loop([2754], 5, { rate: 0.6, low: 900, gain: 0.5 })], hands: hits([1529, 1530, 1531], 0.8, { hits: 1, rate: 0.7, hall: 0.8 }), oar: hits([1514], 1.1, { hits: 3, rate: 0.9 }),
+  hands: hits([1529, 1530, 1531], 0.8, { hits: 1, rate: 0.7, hall: 0.8 }), oar: hits([1514], 1.1, { hits: 3, rate: 0.9 }),
   wheelTurn: [loop([2674], 7, { rate: 0.62, wow: 0.03, low: 2600 }), loop([1711], 7, { rate: 0.5, gain: 0.5 })], bigBell: one([830, 135], 6, { rate: 0.7, hall: 2.6 }), breaker: [hits([1984], 0.4, { hits: 2, rate: 0.6, drive: 2 }), one([134], 1.2, { rate: 0.7, drive: 2, hall: 1.4 }), deep(1, 0.6)],
-  charon: one([2790, 2791], 2.4, { rate: 0.85, hall: 1.2 }), duct: hits([1108, 773], 0.4, { hits: 3, rate: 1.1, hall: 0.5 }),
+  charon: { from: [], said: CHARON_LINES }, duct: hits([1108, 773], 0.4, { hits: 3, rate: 1.1, hall: 0.5 }),
   // Screens and money.
   drawer: [one([2355, 2356], 0.9, { rate: 1.35, gain: 0.8 }), hits([792, 793], 0.5, { hits: 2, at: 0.45, gain: 0.7 })],
   tick: hits([1742], 0.12, { hits: 2 }), paper: one([669, 362], 0.7), buy: [one([1417], 0.9, { gain: 0.6 }), one([193], 0.9)], no: one([593], 0.3), zip: one([3325, 3327, 270], 0.7),
@@ -278,6 +281,7 @@ function whistled(notes, low = 9000) {
 }
 async function cuts(layer, name = '') {
   const all = (layer.whistle || []).map((n) => fade(normal(whistled(n, layer.low)), 0.01, 0.1));
+  for (const line of layer.said || []) all.push(fade(normal(await speak(line)), 0.003, 0.03)); // take k is line k
   if (layer.made) for (let k = 0; k < (layer.loop ? 1 : layer.takes); k++) {
     let x = MADE[layer.made](layer.with, [...name].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) % 9973 + k * 101 + 1);
     if (layer.low || layer.high || layer.drive || (layer.rate || 1) !== 1) x = decode(x, layer);
@@ -306,13 +310,13 @@ async function cuts(layer, name = '') {
   return all.map((c) => { if (layer.back) c.reverse(); return layer.hall ? fade(normal(hall(c, layer.hall)), 0, 0.3) : c; });
 }
 
-mkdirSync(OUT, { recursive: true });
+mkdirSync(OUT, { recursive: true }); mkdirSync(CACHE, { recursive: true });
 const list = existsSync(LIST) ? (await import(`../${LIST}`)).SOUNDS : {};
 for (const [name, spec] of Object.entries(SOUNDS)) {
   if (!fits(name)) continue;
   const layers = [].concat(spec), cut = [];
   for (const l of layers) cut.push(await cuts(l, `${name}${cut.length}`));
-  const looped = !!layers[0].loop, mixed = layers.some((l) => l.made || l.best), takes = looped ? 1 : Math.min(8, mixed ? Math.max(...cut.map((c) => c.length)) : cut[0].length), out = [];
+  const looped = !!layers[0].loop, mixed = layers.some((l) => l.made || l.best), said = layers.some((l) => l.said), takes = looped ? 1 : said ? cut[0].length : Math.min(8, mixed ? Math.max(...cut.map((c) => c.length)) : cut[0].length), out = [];
   for (let k = 0; k < takes; k++) {
     if (looped && layers.length === 1) { out.push(cut[0].length > 1 ? cut[0][k] : cut[0][0]); continue; }
     const parts = layers.map((l, i) => ({ x: cut[i][k % cut[i].length], g: l.gain ?? 1, at: Math.round((l.at || 0) * RATE) })), size = looped ? parts[0].x.length : Math.max(...parts.map((p) => p.x.length + p.at)), y = new Float32Array(size);
@@ -325,15 +329,16 @@ for (const [name, spec] of Object.entries(SOUNDS)) {
   // A loop is wrapped a little at both ends, because the packing blurs the very edges.
   for (const x of out) { whole.set(x, p); if (looped) for (let i = 0; i < gap; i++) { whole[p - 1 - i] = x[x.length - 1 - i]; whole[p + x.length + i] = x[i]; } at.push([+(p / RATE).toFixed(5), +(x.length / RATE).toFixed(5)]); p += x.length + gap; }
   writeFileSync(`${CACHE}/tmp.raw`, Buffer.from(whole.buffer));
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-i', `${CACHE}/tmp.raw`, '-c:a', 'libmp3lame', '-b:a', /(Call|Talk|Hunt)$/.test(name) ? '64k' : looped ? '80k' : '96k', `${OUT}/${name}.mp3`]);
-  list[name] = { at, ...(looped && { loop: true }), from: [...new Set(layers.flatMap((l) => (l.made ? ['made'] : l.from)))] };
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-i', `${CACHE}/tmp.raw`, '-c:a', 'libmp3lame', '-b:a', said || /(Call|Talk|Hunt)$/.test(name) ? '64k' : looped ? '80k' : '96k', `${OUT}/${name}.mp3`]);
+  list[name] = { at, ...(looped && { loop: true }), from: [...new Set(layers.flatMap((l) => (l.said ? ['espeak'] : l.made ? ['made'] : l.from)))] };
   console.log(name.padEnd(14), `${out.length} x ${(out[0].length / RATE).toFixed(2)} s`, 'loudness', out.slice(0, 4).map((x) => level(x, 0, x.length).toFixed(3)).join(' '));
 }
 rmSync(`${CACHE}/tmp.raw`, { force: true });
 for (const n of Object.keys(list)) if (!SOUNDS[n]) delete list[n];
 writeFileSync(LIST, `// Made by tools/build-sounds.mjs. Every sound: where each take starts and how long it is (s) in
 // client/public/sounds/<name>.mp3, and what it was cut from. A number is a recording of bigsoundbank.com (Joseph
-// Sardin, CC0), a name one of Wikimedia Commons (public domain or CC0), 'made' our own (tools/voices.mjs).
+// Sardin, CC0), a name one of Wikimedia Commons (public domain or CC0), 'made' our own (tools/voices.mjs), 'espeak'
+// spoken by eSpeak NG and turned into a robot by us (tools/speak.mjs).
 export const SOUNDS = {
 ${Object.entries(list).map(([n, s]) => `  ${n}: ${JSON.stringify(s)},`).join('\n')}
 };

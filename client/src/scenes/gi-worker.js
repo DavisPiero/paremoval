@@ -6,7 +6,7 @@ const CELL = 1.2, TAU = Math.PI * 2;
 
 self.onmessage = ({ data }) => self.postMessage(bake(data), []);
 
-export function bake({ boxes, lamps, grid, rooms, sky, rays = 72, reach = 16 }) {
+export function bake({ boxes, lamps, grid, rooms, sky, fires, rays = 72, reach = 16 }) {
   const { x0, y0, z0, s, nx, ny, nz } = grid, n = boxes.length / 9;
   // Which boxes are in which square metre or so of the plan.
   let bx0 = Infinity, bz0 = Infinity, bx1 = -Infinity, bz1 = -Infinity;
@@ -95,7 +95,7 @@ export function bake({ boxes, lamps, grid, rooms, sky, rays = 72, reach = 16 }) 
               const sign = Math.sign(nor[m]), axis = Math.abs(nor[m]) - 1, u = near((at[m * 3] + (axis === 0 ? sign * 0.6 * s : 0) - x0) / s, 0, nx - 1), v = near((at[m * 3 + 1] + (axis === 1 ? sign * 0.6 * s : 0) - y0) / s, 0, ny - 1), o = near((at[m * 3 + 2] + (axis === 2 ? sign * 0.6 * s : 0) - z0) / s, 0, nz - 1), f = ((v * nz + o) * nx + u) * 12 + c * 4;
               e += Math.max(0, before[f] + sign * before[f + 1 + axis]);
             }
-            light = (e * boxes[b * 9 + 6 + c]) / Math.PI;
+            light = (e * boxes[b * 9 + 6 + c]) / Math.PI + (fires?.get(b)?.[c] || 0);
           }
           const f = cell * 12 + c * 4;
           now[f] += light * 0.25 * w; now[f + 1] += light * dx * 0.5 * w; now[f + 2] += light * dy * 0.5 * w; now[f + 3] += light * dz * 0.5 * w;

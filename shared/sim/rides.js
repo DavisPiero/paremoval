@@ -2,7 +2,7 @@
 // says where on it you are, and every step moves you along, the same in your browser as on the
 // server. Where the thing itself is, for everybody who only looks at it, is worked out here too.
 import { TICK_DT } from '../constants/game.js';
-import { FERRY } from '../constants/places.js';
+import { FERRY, STYX } from '../constants/places.js';
 import { WHEEL } from '../levels/key-rooms.js';
 
 const TAU = Math.PI * 2;
@@ -15,23 +15,41 @@ export function carAt(g, a, side = 0) { const [fx, fz] = g.face, u = Math.cos(a)
 // The car nearest the bottom right now: [angle].
 export function lowest(sim) { const t = wheelTurn(sim), step = TAU / WHEEL.cars, down = -TAU / 4; return t + Math.round((down - t) / step) * step; }
 
-// ---- The ferry ----
-export const ferryTime = (far) => far / FERRY.speed + FERRY.speed / FERRY.push;
-// How far along after t seconds: it pulls away slowly and comes in slowly.
-export function ferryGone(far, t) {
-  const long = ferryTime(far), k = FERRY.speed / FERRY.push, up = (s) => 0.5 * FERRY.push * s * s;
-  if (t <= 0) return 0; if (t >= long) return far;
-  return t < k ? up(t) : t > long - k ? far - up(long - t) : up(k) + (t - k) * FERRY.speed;
+// ---- The Styx, and the ferry on it ----
+// u metres along the river: a rectangle with round corners, clockwise from its north-west bend.
+// Returns the middle of the water there and which way it flows; the bank is on the right.
+export function riverAt({ x0, x1, z0, z1, r, long }, u) {
+  const w = x1 - x0 - 2 * r, h = z1 - z0 - 2 * r, bend = (Math.PI / 2) * r; u = ((u % long) + long) % long;
+  for (const [far, x, z, dx, dz] of [[w, x0 + r, z0, 1, 0], [h, x1, z0 + r, 0, 1], [w, x1 - r, z1, -1, 0], [h, x0, z1 - r, 0, -1]]) {
+    if (u <= far) return { x: x + dx * u, z: z + dz * u, dx, dz };
+    if ((u -= far) <= bend) { const c = Math.cos(u / r), s = Math.sin(u / r); return { x: x + dx * (far + r * s) - dz * r * (1 - c), z: z + dz * (far + r * s) + dx * r * (1 - c), dx: dx * c - dz * s, dz: dz * c + dx * s }; }
+    u -= bend;
+  }
+  return { x: x0 + r, z: z0, dx: 1, dz: 0 };
 }
-// from: the end it left (0 or 1). Returns its middle and which way it points.
-export function boatAt(river, from, t) {
-  const a = from ? river.to : river.from, b = from ? river.from : river.to, dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), far = len - FERRY.long, s = FERRY.long / 2 + ferryGone(far, t);
-  return { x: a[0] + (dx / len) * s, y: FERRY.deck, z: a[1] + (dz / len) * s, dx: dx / len, dz: dz / len, far };
+// The nearest place on the river to a point: how far along it.
+export function riverNear(river, x, z, step = 1.5) {
+  let best = 0, far = Infinity; for (let u = 0; u < river.long; u += step) { const p = riverAt(river, u), d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < far) { far = d; best = u; } }
+  return best;
+}
+export const nextStop = (river, stop) => (stop + 1) % river.stops.length;
+export const farTo = (river, from, to) => (((river.stops[to] - river.stops[from]) % river.long) + river.long) % river.long;
+export const ferryTime = (far, speed = FERRY.speed) => far / speed + speed / FERRY.push;
+// How far along after t seconds: it pulls away slowly and comes in slowly.
+export function ferryGone(far, t, speed = FERRY.speed) {
+  const long = ferryTime(far, speed), k = speed / FERRY.push, up = (s) => 0.5 * FERRY.push * s * s;
+  if (t <= 0) return 0; if (t >= long) return far;
+  return t < k ? up(t) : t > long - k ? far - up(long - t) : up(k) + (t - k) * speed;
+}
+// trip: { from, to, t, quick } (landings; seconds since it left; whether it hurries). Its middle and which way it points.
+export function boatAt(river, { from, to = nextStop(river, from), t = 0, quick = false }) {
+  const speed = quick ? FERRY.quick : FERRY.speed, far = farTo(river, from, to), u = river.stops[from] + ferryGone(far, t, speed), a = riverAt(river, u - 1.4), b = riverAt(river, u + 1.4), m = riverAt(river, u), dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
+  return { x: m.x, y: FERRY.deck, z: m.z, dx: dx / d, dz: dz / d, far, long: ferryTime(far, speed), u };
 }
 export const seatAt = (b, seat) => { const [u, v] = FERRY.seats[seat % FERRY.seats.length]; return { x: b.x + b.dx * u - b.dz * v, y: b.y, z: b.z + b.dz * u + b.dx * v }; };
 export const holdAt = (b, k) => { const u = FERRY.hold + (k % 2) * 0.42, v = (Math.floor(k / 2) - 1) * 0.42; return [b.x + b.dx * u - b.dz * v, b.y + 0.12 + (k > 5 ? 0.3 : 0), b.z + b.dz * u + b.dx * v]; };
-// The step ashore at an end, for whoever sat in this seat.
-export const ashore = (river, end, seat = 0) => { const a = end ? river.from : river.to, b = end ? river.to : river.from, len = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / len, dz = (b[1] - a[1]) / len, v = ((seat % 4) - 1.5) * 0.7; return { x: b[0] + dx * 1.1 - dz * v, y: 0.02, z: b[1] + dz * 1.1 + dx * v }; };
+// The step ashore at a landing, for whoever sat in this seat.
+export const ashore = (river, stop, seat = 0) => { const a = riverAt(river, river.stops[stop]), u = ((seat % 4) - 1.5) * 0.6, v = river.half + STYX.rail + 0.7; return { x: a.x + a.dx * u - a.dz * v, y: 0.02, z: a.z + a.dz * u + a.dx * v }; };
 
 // ---- One step of riding ----
 export function stepRide(sim, p, input) {
@@ -47,9 +65,9 @@ export function stepRide(sim, p, input) {
     return;
   }
   if (r.going) r.t += TICK_DT;
-  const b = boatAt(level.river, r.from, r.t), at = seatAt(b, r.seat);
-  if (r.going && r.t >= ferryTime(b.far)) { p.pos = ashore(level.river, 1 - r.from, r.seat); p.ride = null; return; }
-  if (!r.going && input.jump) { p.pos = ashore(level.river, r.from, r.seat); p.ride = null; return; } // changed your mind
+  const b = boatAt(level.river, r), at = seatAt(b, r.seat);
+  if (r.going && r.t >= b.long) { p.ride = { ...r, from: nextStop(level.river, r.from), going: false, t: 0 }; return; } // in at a landing: stay, or get out
+  if (!r.going && input.jump) { p.pos = ashore(level.river, r.from, r.seat); p.ride = null; return; }
   const v = r.going ? (ferryGone(b.far, r.t) - ferryGone(b.far, r.t - TICK_DT)) / TICK_DT : 0;
   Object.assign(p.pos, at); p.vel.x = b.dx * v; p.vel.z = b.dz * v; // what hangs in your beam comes along
 }

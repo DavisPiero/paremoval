@@ -91,9 +91,10 @@ export function lit(material, key = 'lit', more = null, { world = !material.map,
 }
 
 // level: rooms, boxes, lamps. colorOf(box): how much red, green and blue it throws back.
+// hot(box): what it gives off by itself, or null.
 // lamps: [{ x, y, z, r, g, b, power, range, decay, ... }]. sky: light from above where there is no roof.
 // Returns { level(room, 0..1), dispose }. Starts dark, fades in when the sums are done.
-export function bounce(level, { colorOf, lamps, sky = [0, 0, 0] }) {
+export function bounce(level, { colorOf, lamps, sky = [0, 0, 0], hot = () => null }) {
   const rooms = level.rooms || [];
   GI.uGi.value = 0;
   if (!rooms.length) return { done: Promise.resolve(), show() {}, level() {}, update() {}, dispose() {} };
@@ -118,11 +119,12 @@ export function bounce(level, { colorOf, lamps, sky = [0, 0, 0] }) {
   const tInfo = new THREE.DataTexture(info, rooms.length, 2, THREE.RGBAFormat, THREE.FloatType); tInfo.needsUpdate = true;
   GI.tRoomId.value = tId; GI.tRoomInfo.value = tInfo; GI.uPlan.value.set(px0, pz0, 1 / w, 1 / d); GI.uProbeAt.value.set(grid.x0, grid.y0, grid.z0, s); GI.uProbeN.value.set(nx, ny, nz);
 
-  const solid = [];
+  const solid = [], fires = new Map(); // fires: boxes that shine by themselves
   for (const b of level.boxes) {
     if (b.kind === 'sky' || (b.size[0] * b.size[1] * b.size[2] < 0.004)) continue;
     let [a, h, c] = b.size;
     if (b.rot?.some((v) => Math.abs(v) > 1e-6)) { const m = Math.min(a, c); a = c = (a + c + m) / 3; h *= 0.8; } // turned ones: about their size
+    const f = hot(b); if (f) fires.set(solid.length / 9, f);
     solid.push(b.pos[0] - a / 2, b.pos[1] - h / 2, b.pos[2] - c / 2, b.pos[0] + a / 2, b.pos[1] + h / 2, b.pos[2] + c / 2, ...colorOf(b));
   }
   for (const o of level.doors || []) if (o.leaves?.length) { const thick = 0.05, wide = o.width / 2, x = o.axis === 'x'; solid.push(o.pos[0] - (x ? thick : wide), 0, o.pos[2] - (x ? wide : thick), o.pos[0] + (x ? thick : wide), o.height, o.pos[2] + (x ? wide : thick), 0.2, 0.15, 0.1); }
@@ -137,7 +139,7 @@ export function bounce(level, { colorOf, lamps, sky = [0, 0, 0] }) {
     probes.type = THREE.HalfFloatType; probes.format = THREE.RGBAFormat; probes.minFilter = probes.magFilter = THREE.LinearFilter; probes.needsUpdate = true;
     GI.tProbes.value = probes; fade = 0.001; finish();
   };
-  worker.postMessage({ boxes: new Float32Array(solid), lamps, grid, rooms: spans, sky });
+  worker.postMessage({ boxes: new Float32Array(solid), lamps, grid, rooms: spans, sky, fires });
   return {
     get ready() { return fade >= 1; }, done,
     show() { if (probes) GI.uGi.value = fade = 1; }, // at once, behind the loading screen
