@@ -386,19 +386,19 @@ for (const kind of MONSTER_IDS) {
     for (let i = 0; i < 40; i++) tick(job);
     const m = job.monsters[0]; job.mood.calm = 0; job.mood.hint = 99;
     const last = job.mood.around(m.x, m.z, 5, 8);
-    let away; do away = job.mood.around(last[0], last[1], 16, 25); while (Math.hypot(away[0] - m.x, away[1] - m.z) < 14); // really gone, not standing behind it
-    m.be('hunt'); m.target = 'me'; m.sees = true; m.last = last; m.lost = 0; m.sawAt = job.sim.tick;
+    let away; do away = job.mood.around(last[0], last[1], 16, 25); while (Math.hypot(away[0] - m.x, away[1] - m.z) < 14 || job.grid.open(...away, ...last) || job.grid.open(...away, m.x, m.z)); // really gone, not standing behind it nor in plain view of that spot
+    m.be('hunt'); m.target = 'me'; m.sees = true; m.last = last; m.lost = 1; m.sawAt = job.sim.tick;
     p.pos = { x: away[0], y: 0.02, z: away[1] };
-    let near = 1e9; for (let t = 0; t < 480; t++) { m.sees = t === 0; if (t === 1) m.last = last; tick(job); near = Math.min(near, Math.hypot(m.x - last[0], m.z - last[1])); }
-    tries++; if (near < 2 && p.health === 100) fooled++;
+    let near = 1e9, again = false; for (let t = 0; t < 480 && !again; t++) { m.sees = t === 0; if (t === 1) m.last = last; tick(job); again = t > 1 && m.sees && near >= 2; near = Math.min(near, Math.hypot(m.x - last[0], m.z - last[1])); }
+    if (!again) tries++; if (!again && near < 2 && p.health === 100) fooled++;
     job.dispose();
   }
-  check('out of sight, it goes to where it last saw you', fooled >= tries - 1, `${fooled} of ${tries}`);
+  check('out of sight, it goes to where it last saw you', fooled >= tries - 1 && tries > 7, `${fooled} of ${tries}`);
 }
 
 // The four from the far places, and what each of them minds.
 {
-  const start = (site, kind, seed = 4) => { const job = new Job(R, { seed, quick: true, start: { kind: 'site', site, seed } }), p = job.addPlayer('me', {}); for (let i = 0; i < 40; i++) tick(job); job.mood.calm = 0; job.mood.toy.next = 1e9; job.mood.hint = 1e9; job.monsters = [new Monster(1, kind, 0, 0, job.rng)]; return { job, p, m: job.monsters[0], v: job.view }; };
+  const start = (site, kind, seed = 4) => { const job = new Job(R, { seed, quick: true, start: { kind: 'site', site, seed } }), p = job.addPlayer('me', {}); for (let i = 0; i < 40; i++) tick(job); job.mood.calm = 0; job.mood.toy.next = 1e9; job.mood.hint = 1e9; job.force = 'danger'; job.monsters = [new Monster(1, kind, 0, 0, job.rng)]; return { job, p, m: job.monsters[0], v: job.view }; };
   const cellNear = (job, x, z, from, to, open = true) => job.cells.map((c) => job.grid.at(c)).find(([a, b]) => { const d = Math.hypot(a - x, b - z); return d > from && d < to && (!open || job.grid.open(x, z, a, b)); });
   { // Mister Jolly: hear the tune and walk away, and nothing comes out.
     let left = 0, stayed = 0, sprung = 0; const n = 6;
