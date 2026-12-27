@@ -69,6 +69,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   });
   const selfie = createSelfie(), wheel = createEmotes(document.getElementById('emotes')), DANCE = 1 + EMOTES.findIndex((e) => e.id === 'dance');
   let dancing = 0; // s since somebody began
+  const film = config.test ? { cam: null, cast: null, lamp: true, hands: true, exposure: 1 } : null; // tools/trailer.mjs puts its own camera and actors in here
   const map = createMap(document.getElementById('map')), under = document.getElementById('under'), duct = createDuct(document.getElementById('duct')), camsUi = { all: document.getElementById('cams'), name: document.getElementById('cams-name'), what: document.getElementById('cams-what') }, closeMap = () => { input.cursor = null; input.clicked = false; map.close(); };
   addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && (input.active || stations.kind)) say(sfx.toggle() ? 'Sound off' : 'Sound on'); });
 
@@ -288,6 +289,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
       p.set(eye.x, eye.y, eye.z); a.set(eye.pitch + swing(input.pitch - watch.pitch, 0.35), eye.yaw + swing(input.yaw - watch.yaw, 0.7), 0); camera.fov = 82; camera.updateProjectionMatrix();
       camsUi.name.textContent = `Camera ${watch.i + 1}  ${eye.name}`; camsUi.what.textContent = list.some(inside) || session.others().some((o) => inside(o.state)) ? 'Motion' : '';
     }
+    film?.cam?.(camera, dt);
     camera.updateMatrixWorld();
   }
 
@@ -319,7 +321,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     const fade = Math.exp(-11 * dt);
     shift.x *= fade; shift.y *= fade; shift.z *= fade;
     // Position is blended between the last two steps; looking is never delayed.
-    const speed = Math.hypot(cur.vx, cur.vz), hidden = cur.hide >= 0, out = cur.out > 0, { hands, crew } = place;
+    const speed = Math.hypot(cur.vx, cur.vz), hidden = cur.hide >= 0, out = cur.out > 0, { hands } = place;
     const all = session.monsters.map((m) => between(m, `m${m.id}`, alpha)); list = all.filter((m) => m.y > -10); // not the one who is still inside a television
     const news = session.news();
     const items = view.items.map((i) => (i.slot < 0 ? between(i, i.id, alpha) : i)), cart = view.cart && between(view.cart, 'cart', alpha);
@@ -336,7 +338,8 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     wheel.update(input.active ? input.wheel : (input.wheel = null)); document.body.classList.toggle('posing', selfie.k > 0);
     stations.update(view, me, camera);
 
-    const others = session.others(), mine = view.crew[me]?.outfit, ownCart = cart?.by === me ? cart : null, near_ = (o) => Math.hypot(o.state.x - cur.x, o.state.z - cur.z);
+    if (film?.cast) place.crew ||= createCrew(place.scene, { ...preset, shadows: false }); // (more lamps with shadows than the chip has room for)
+    const others = film?.cast || session.others(), mine = view.crew[me]?.outfit, ownCart = cart?.by === me ? cart : null, near_ = (o) => Math.hypot(o.state.x - cur.x, o.state.z - cur.z);
     const mate = cur.carrying && others.filter((o) => o.state.carried).sort((a, b) => near_(a) - near_(b))[0]?.state;
     const held = items.find((i) => i.by === me) || (mate && { x: mate.x, y: mate.y + MATE.middle, z: mate.z });
     if (mine) {
@@ -344,8 +347,8 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
       const now = JSON.stringify(mine);
       if (now !== outfit) { outfit = now; onOutfit(mine); }
     }
-    hands.hide(!!watch || selfie.k > 0 || hidden || out || near > 0.05 || !!glide || zoom > 0.6 || soil > 0.7);
-    if (hands.on !== (!hidden && (!out || !!face) && near < 0.5 && !watch)) hands.toggle(); // a station has its own lamp
+    hands.hide((film && !film.hands) || !!watch || selfie.k > 0 || hidden || out || near > 0.05 || !!glide || zoom > 0.6 || soil > 0.7);
+    if (hands.on !== (film?.lamp !== false && !hidden && (!out || !!face) && near < 0.5 && !watch)) hands.toggle(); // a station has its own lamp
     // How far to what you look at: walls, or somebody pale standing in the beam.
     let ahead = sim.lookDistance(me, 10);
     const wall = ahead, fx = -Math.sin(input.yaw), fz = -Math.cos(input.yaw), someone = (x, z) => {
@@ -361,7 +364,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     const stars = [{ state: cur }, ...others].filter((o) => o.state.emote === DANCE).sort((a, b) => near_(a) - near_(b)); dancing = stars.length ? dancing + dt : 0;
     const beat = stars.length ? (sfx.dance([stars[0].state.x, stars[0].state.y + 1, stars[0].state.z]) ?? dancing) / (60 / 115) : null;
     place.double.update(dt, { ...cur, x: prev.x + (cur.x - prev.x) * alpha, y: prev.y + (cur.y - prev.y) * alpha, z: prev.z + (cur.z - prev.z) * alpha, arm: view.crew[me]?.bag?.[input.slot] || null }, beat);
-    crew?.update(dt, others, camera, (s, max) => sim.reach(s, max), items, list, { x: cur.x, y: cur.y, z: cur.z, carried: cur.carried }, beat);
+    place.crew?.update(dt, others, camera, (s, max) => sim.reach(s, max), items, list, { x: cur.x, y: cur.y, z: cur.z, carried: cur.carried }, beat);
     place.traps.update(dt, view.traps, (id) => { // out of your left hand, or theirs
       const man = place.crew?.men.get(id);
       return man ? spot.copy(man.root.position).setY(man.root.position.y + 0.8) : spot.set(-0.24, -0.2, -0.6).applyQuaternion(camera.quaternion).add(camera.position);
@@ -401,7 +404,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     hud.update(dt, { view, me, cur, target, mate: cur.carrying ? others.filter((o) => o.state.carried).sort((a, b) => near_(a) - near_(b))[0]?.name : '', crew: session.crew, level: sim.level, off: !!stations.kind, reach: grabbed >= 0, slats: hidden && !glide, camera, slot: input.slot, scope: zoom > 0.6, hits: place.shots.hits, map: !!input.cursor || !!cur.dig || !!watch });
 
     // In a locker your eyes get used to the dark, so you can watch what is out there.
-    renderer.toneMappingExposure += ((watch ? 22 : (grabbed >= 0 ? 3 : hidden && !glide ? 32 : 1)) - renderer.toneMappingExposure) * (1 - Math.exp(-(hidden && grabbed < 0 ? 2.5 : 8) * dt));
+    renderer.toneMappingExposure += ((watch ? 22 : (grabbed >= 0 ? 3 : hidden && !glide ? 32 : film?.exposure || 1)) - renderer.toneMappingExposure) * (1 - Math.exp(-(hidden && grabbed < 0 ? 2.5 : 8) * dt));
     renderer.info.reset();
     const undo = fresh && place.shots.warm(camera); if (fresh) hands.warm(); // the first picture of a place is still behind black
     post.render(place.scene, camera, time, Math.max(scare, hud.hurt, out ? 0.8 : 0));
@@ -419,7 +422,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
 
   if (config.test) {
     window.__game = {
-      get level() { return session.sim.level; }, get scene() { return place.scene; }, get crew() { return place.crew; }, get feel() { return feel; }, get target() { return target; }, get watch() { return watch; }, selfie, get busy() { return moved || loading || fading > 0; }, get station() { return stations.kind; }, get place() { return place; }, sfx, input, map, stations,
+      get level() { return session.sim.level; }, get scene() { return place.scene; }, get crew() { return place.crew; }, get feel() { return feel; }, get target() { return target; }, get watch() { return watch; }, selfie, film, get busy() { return moved || loading || fading > 0; }, get station() { return stations.kind; }, get place() { return place; }, sfx, input, map, stations,
       session, camera, settings, self, state: () => session.sim.playerState(me), look: (y, p) => input.look(y, p), fps: () => perf.fps,
       doors: () => session.sim.leaves.map((l) => l.angle), draws: () => renderer.info.render.calls, memory: () => ({ ...renderer.info.memory }), rooms: () => seen?.size, view: () => session.view, monsters: () => session.monsters,
       // Draws this view n times and waits for the graphics chip to finish. Milliseconds per frame.
