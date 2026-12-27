@@ -7,7 +7,7 @@ import * as THREE from 'three';
 export function createVisibility(level) {
   const rooms = level.rooms || [], all = new Set(rooms.map((r) => r.id));
   const doors = (level.doors || []).map((d) => {
-    const half = d.width / 2 + 0.05, t = 0.13, low = d.up || 0, h = low + d.height + 0.1, corners = [];
+    const half = d.width / 2 + 0.05, t = 0.13, low = 0, h = (d.up || 0) + d.height + 0.1, corners = []; // up: a second doorway straight above this one
     for (const u of [-half, half]) for (const v of [-t, t]) for (const y of [low, h]) {
       corners.push(new THREE.Vector4(d.pos[0] + (d.axis === 'z' ? u : v), y, d.pos[2] + (d.axis === 'z' ? v : u), 1));
     }

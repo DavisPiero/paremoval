@@ -148,6 +148,14 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     wasOut = false; wasHid = -1; glide = face = watch = null; selfie.reset(); health = cur.health; grabbed = -1; near = 0; got = null; closeMap(); before.clear(); foley.reset();
     onPlace(hud.placeName(session.view));
   }
+  // Loot, monsters and traps in rooms out of view aren't drawn, nor do they go into your lamp's shadow.
+  // wide: how far they may stick out through a doorway (m).
+  function unseen(rooms) {
+    if (!rooms || !place.level.rooms) return;
+    const shows = ({ x, z }, wide) => { let inside = false; for (const r of place.level.rooms) if (x > r.x - wide && x < r.x + r.w + wide && z > r.z - wide && z < r.z + r.d + wide) { if (rooms.has(r.id)) return true; inside = true; } return !inside; };
+    for (const o of place.goods.shown.values()) o.mesh.visible = shows(o.mesh.position, 0.7);
+    for (const m of place.monsters.now.values()) if (m.root.visible) m.root.visible = shows(m.root.position, 2.2);
+  }
   let fresh = true; // nothing of this place has been drawn yet
   session.onStage = () => { moved = true; }; // may come in the middle of a step
   arrive();
@@ -389,7 +397,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     place.cart.update(dt, cart);
     place.grab?.update(grabbed);
     place.hq?.update(dt, view, me, camera);
-    seen = place.update(dt, camera, list); place.screens?.update(dt, seen || new Set(), all); place.omens?.update(dt);
+    seen = place.update(dt, camera, list); unseen(seen); place.screens?.update(dt, seen || new Set(), all); place.omens?.update(dt);
 
     const fear = foley.update(dt, { sim, view, me, cur: still, feel, camera: ears, yaw: ears.rotation.y, gear: place.gear, monsters: list, inside: all.find((m) => m.state === 'tune'), others, cartSpeed: Math.abs(place.cart.speed || 0), cartAt: cart, liftScene: place.lift, ride: place.ride, arm: view.crew[me]?.bag?.[input.slot], calm: view.site && !view.site.awake, traps: place.traps, items, ground: place.ground, news, shots: place.shots });
     if (foley.unease.shake > 0.02) feel.shake(foley.unease.shake * dt * 2.2);
