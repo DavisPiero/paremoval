@@ -5,7 +5,7 @@ import { loadPhysics } from '../shared/sim/physics.js';
 import { Job } from '../shared/sim/job.js';
 import { SITE_IDS, SITES, hostOf } from '../shared/levels/sites.js';
 import { GOODS, MONSTERS, MONSTER_IDS } from '../shared/constants/goods.js';
-import { ARMS, GUNS, RELICS } from '../shared/constants/weapons.js';
+import { AIM, ARMS, GUNS, RELICS } from '../shared/constants/weapons.js';
 import { ERRANDS, ERRAND_IDS, PASSES, SECRET, STAFF } from '../shared/constants/errands.js';
 import { Monster, stun } from '../shared/sim/monsters.js';
 import { WITS } from '../shared/constants/horror.js';
@@ -13,10 +13,14 @@ import { pushHome } from './bots.mjs';
 import { JOB } from '../shared/constants/game.js';
 import { sanitizeInput } from '../shared/schemas/input.js';
 import { clearLine, eyeOf, findTarget, haul } from '../shared/sim/interact.js';
+import { canTake, cartFits } from '../shared/sim/cart.js';
+import { easeLook, facing, gapOf } from '../shared/sim/hideout.js';
+import { GAPS } from '../shared/constants/lockers.js';
+import { spread } from '../shared/sim/weapons.js';
 import { newBody, stepLoose } from '../shared/sim/carry.js';
 import { seededRandom } from '../shared/sim/math.js';
 import { fits } from '../shared/sim/player-move.js';
-import { PLAYER } from '../shared/constants/game.js';
+import { CART, PLAYER } from '../shared/constants/game.js';
 
 const R = await loadPhysics(), results = [];
 const check = (name, ok, value = '') => results.push({ name, ok: !!ok, value: String(value) });
@@ -541,6 +545,75 @@ for (const site of SITE_IDS) {
     job.dispose();
   }
   check(`${SITES[site].name}: the cart gets home from the far rooms`, home === runs, `${home} of ${runs}, slowest ${slow.toFixed(0)} s ${stuck}`);
+}
+// Shoving the cart off with Q: from all over every kind of building, in every direction, as hard as it goes.
+{
+  let throws = 0, out = 0, jumps = 0, long = 0, never = 0, wedged = 0, far = 0, spilled = 0, lost = 0, blind = 0;
+  for (const site of SITE_IDS) for (let seed = 1; seed <= 5; seed++) {
+    const job = new Job(R, { seed, quick: true, start: { kind: 'site', site, seed } }), p = job.addPlayer('me', {}), { level } = job.sim, rng = seededRandom(seed * 77), v = job.view;
+    for (let i = 0; i < 40; i++) tick(job); job.monsters.length = 0;
+    v.items.filter((i) => i.value).slice(0, 5).forEach((i, k) => { i.slot = k; }); const worth = v.items.reduce((n, i) => n + i.value, 0), rooms = level.rooms.filter((r) => !['shaft', 'lift', 'entrance'].includes(r.type));
+    for (let n = 0; n < 6; n++) {
+      let at = null;
+      for (let t = 0; t < 60 && !at; t++) { const r = rooms[Math.floor(rng() * rooms.length)], x = r.x + 0.6 + rng() * (r.w - 1.2), z = r.z + 0.6 + rng() * (r.d - 1.2), yaw = rng() * 6.28; if (cartFits(job.sim, x, z, yaw) && fits(job.sim, x + Math.sin(yaw) * CART.hold, 0.02, z + Math.cos(yaw) * CART.hold, PLAYER.halfHeight) && !level.pits?.some((o) => x > o.x0 - 0.6 && x < o.x1 + 0.6 && z > o.z0 - 0.6 && z < o.z1 + 0.6)) at = { x, z, yaw }; }
+      if (!at) continue; throws++;
+      job.stopCart(); Object.assign(v.cart, at, { by: 'me' }); p.pos = { x: at.x + Math.sin(at.yaw) * CART.hold, y: 0.02, z: at.z + Math.cos(at.yaw) * CART.hold }; p.vel = { x: 0, y: 0, z: 0 }; p.health = 100; p.push = { x: at.x, z: at.z, yaw: at.yaw, load: n % 2 ? 10 : 0, spin: 0 };
+      for (let t = 0; t < 58; t++) tick(job, { throw: true, yaw: at.yaw }); tick(job, { yaw: at.yaw });
+      if (!v.cart.roll || p.push) never++;
+      let t = 0, was = { ...v.cart }, start = was; for (; t < 60 * 25 && v.cart.roll; t++) {
+        tick(job); const c = v.cart; if (Math.hypot(c.x - was.x, c.z - was.z) > 0.25) jumps++;
+        if (!level.rooms.some((r) => c.x > r.x - 0.3 && c.x < r.x + r.w + 0.3 && c.z > r.z - 0.3 && c.z < r.z + r.d + 0.3)) out++;
+        was = { ...c };
+      }
+      if (v.cart.roll) never++; long = Math.max(long, t / 60); far = Math.max(far, Math.hypot(was.x - start.x, was.z - start.z)); if (!cartFits(job.sim, v.cart.x, v.cart.z, v.cart.yaw)) blind++;
+      if (!canTake(job.sim, v.cart)) wedged++;
+      if (n % 3 === 0) { p.pos = { x: v.cart.x + 1.2, y: 0.02, z: v.cart.z }; }
+    }
+    for (let i = 0; i < 200; i++) tick(job); spilled += v.items.filter((i) => i.slot < 0 && i.value).length; if (v.items.reduce((n, i) => n + i.value, 0) < worth) lost++;
+    job.dispose();
+  }
+  check('a shoved cart never leaves the building', throws > 200 && !out && !jumps && !blind, `${throws} shoves, ${out} out, ${jumps} jumps, ${blind} in a wall`);
+  check('it always comes to rest where you can take it again', !never && !wedged && long < 14, `${never} never, ${wedged} wedged, longest ${long.toFixed(1)} s, farthest ${far.toFixed(1)} m`);
+  check('a crash loses nothing for good', lost === 0, lost);
+
+  // One tidy example in a long corridor of our own choosing: a tap, a full shove, and a monster in the way.
+  const roll = (hold, load, foe) => {
+    const job = new Job(R, { seed: 7, quick: true, start: { kind: 'site', site: 'hospital', seed: 7 } }), p = job.addPlayer('me', {}), { level } = job.sim, r = [...level.rooms].sort((a, b) => b.w * b.d - a.w * a.d)[0]; for (let i = 0; i < 40; i++) tick(job);
+    let best = null; for (let x = r.x + 0.6; x < r.x + r.w - 0.6; x += 0.2) for (const yaw of [0, Math.PI]) { let z = yaw ? r.z + 1.8 : r.z + r.d - 1.8, n = 0; const z0 = z; while (cartFits(job.sim, x, z, yaw) && n < 100) { z += yaw ? 0.1 : -0.1; n++; } if ((!best || n > best.n) && fits(job.sim, x, 0.02, z0 + Math.cos(yaw) * CART.hold, PLAYER.halfHeight)) best = { x, z: z0, yaw, n }; }
+    const m = job.monsters[0]; job.monsters.length = 0;
+    Object.assign(job.view.cart, { x: best.x, z: best.z, yaw: best.yaw, by: 'me' }); p.pos = { x: best.x, y: 0.02, z: best.z + Math.cos(best.yaw) * CART.hold }; p.push = { x: best.x, z: best.z, yaw: best.yaw, load, spin: 0 };
+    for (let i = 0; i < hold; i++) tick(job, { throw: true, yaw: best.yaw }); if (foe) { job.monsters.push(m); Object.assign(m, { x: best.x, y: 0, z: best.z - Math.cos(best.yaw) * 2 }); m.be('gloat'); } tick(job, { yaw: best.yaw }); const c = job.roll, v = Math.hypot(c.vx, c.vz); let reeled = false;
+    for (let i = 0; i < 40; i++) { tick(job); if (foe && m.state === 'reel') reeled = true; } const health = m.strength / m.most; job.dispose(); return { v, reeled, health };
+  };
+  const [tap, full, heavy, foe] = [roll(3, 0), roll(60, 0), roll(60, 30), roll(60, 0, true)];
+  check('Q on the cart: a tap nudges it, holding sends it off, a full one goes slower', tap.v < 3.2 && full.v > 8.5 && heavy.v < full.v * 0.8, [tap, full, heavy].map((o) => o.v.toFixed(1)).join(', '));
+  check('it bowls a monster over and does it no harm', foe.reeled && foe.health > 0.99, `${foe.reeled}, ${foe.health}`);
+}
+
+// Looking out of hiding places: every gap is known, and nothing turns your head past it.
+{
+  const seen = new Map(); let past = 0;
+  for (const site of SITE_IDS) for (let seed = 1; seed <= 3; seed++) {
+    const job = new Job(R, { seed, quick: true, start: { kind: 'site', site, seed } }), p = job.addPlayer('me', {}), { lockers } = job.sim.level;
+    for (const [k, l] of lockers.entries()) {
+      if (seen.has(l.gap)) continue; seen.set(l.gap, site); const g = gapOf(l), out = facing(l);
+      p.hide = k; for (const yaw of [out + 3, out - 3, out + 6.2, out - 0.1 - Math.PI * 4]) for (const pitch of [1.5, -1.5]) { tick(job, { yaw, pitch }); const off = Math.atan2(Math.sin(p.yaw - out), Math.cos(p.yaw - out)); if (Math.abs(off) > g.side + 1e-6 || p.pitch > g.up + 1e-6 || p.pitch < -g.down - 1e-6) past++; }
+      const o = { yaw: out, pitch: 0 }; for (let i = 0; i < 400; i++) easeLook(l, o, 0.02, 0.02); const edge = Math.atan2(Math.sin(o.yaw - out), Math.cos(o.yaw - out)), copy = { ...o }; tick(job, copy); if (Math.abs(p.yaw - o.yaw) > 1e-6 || edge < g.side * 0.93 || edge > g.side + 1e-6) past++; // what your mouse does is what the rules allow
+      easeLook(l, o, -0.02, 0); if (Math.abs(Math.atan2(Math.sin(o.yaw - out), Math.cos(o.yaw - out)) - (edge - 0.02)) > 1e-6) past++; // and coming back never sticks
+      p.hide = -1; tick(job, { yaw: out + 2 }); if (Math.abs(p.yaw - out - 2) > 1e-6 && Math.abs(Math.sin((p.yaw - out - 2) / 2)) > 1e-6) past++;
+    }
+    job.dispose();
+  }
+  check('every hiding place has its own gap', seen.size === Object.keys(GAPS).length && !seen.has(undefined), [...seen.keys()].join(', ')); check('and you can only turn as far as it lets you see', past === 0, past);
+}
+
+// Aiming: slower, no sprint, tighter. Not with empty hands, not with something in the beam.
+{
+  const job = new Job(R, { seed: 1, quick: true, start: { kind: 'yard' } }), p = job.addPlayer('me', {}), bag = job.view.crew.me.bag;
+  const speed = (input, arm = 'pistol') => { bag[0] = arm; p.pos = { x: 0, y: 0.02, z: 0 }; p.vel = { x: 0, y: 0, z: 0 }; for (let i = 0; i < 25; i++) tick(job, { yaw: 0, forward: 1, slot: 0, ...input }); return Math.hypot(p.vel.x, p.vel.z); };
+  const walk = speed({}), aimed = speed({ aim: true }), rush = speed({ aim: true, sprint: true }), empty = speed({ aim: true }, null), club = speed({ aim: true }, 'bone'); p.laden = true; const laden = speed({ aim: true }); p.laden = false;
+  check('aiming slows your walk by the number in the constants', Math.abs(aimed / walk - AIM.slow) < 0.01 && Math.abs(rush - aimed) < 0.05, `${walk.toFixed(2)} to ${aimed.toFixed(2)} m/s`); check('but not empty hands, a club, or something in the beam', [empty, club, laden].every((n) => Math.abs(n - walk) < 0.05));
+  const wide = (a) => Math.max(...Array.from({ length: 200 }, (_, i) => { const [d] = spread('smg', { x: 0, y: 0, z: -1 }, i, a); return Math.hypot(d.x, d.y); })); check('and shots stay closer together', wide(true) < wide(false) * 0.6, `${wide(false).toFixed(3)} to ${wide(true).toFixed(3)}`); job.dispose();
 }
 const w = Math.max(...results.map((r) => r.name.length));
 for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name.padEnd(w)}  ${r.value}`);

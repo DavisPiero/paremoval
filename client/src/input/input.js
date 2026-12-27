@@ -2,6 +2,7 @@
 // (shared/schemas/input.js). Nothing else in the game reads the keyboard. On a phone the thumbs
 // fill in `pad` (touch.js), and `engaged` stands for having the mouse.
 import { LOOK } from '../../../shared/constants/game.js';
+import { easeLook } from '../../../shared/sim/hideout.js';
 import { SLOTS } from '../../../shared/constants/weapons.js';
 
 const ONCE = ['jump', 'use', 'throw', 'heal', 'set']; // count once per press
@@ -30,12 +31,13 @@ export class Input {
     this.engaged = false;  // on a phone: playing, not paused
     this.forget();
     this.firing = false;   // left mouse button: what is in your hand
-    this.aiming = false;   // right mouse button: a scope, or put the map away
+    this.aiming = false;   // right mouse button: the weapon to your eye, or put the map away
     this.slot = 0;         // which of your five, 0 to 4
     this.bag = [];         // what is in them, so the wheel can skip the empty ones
     this.cursor = null;    // { x, y } while the drill's map is open: the mouse moves this instead of your head
     this.clicked = false;
     this.wheel = null;     // { x, y, pick } while B is held: the mouse points at an emote (ui/emotes.js sets pick)
+    this.limit = null;     // the hiding place you are in: you can only turn so far
     this.zoom = 1;         // a scope slows the mouse down
     this.still = false;    // true while the screen is covered: keys do nothing
     this.yaw = 0;
@@ -74,6 +76,7 @@ export class Input {
 
   look(dYaw, dPitch) {
     dYaw /= this.zoom; dPitch /= this.zoom;
+    if (this.limit) return easeLook(this.limit, this, dYaw, dPitch);
     this.yaw = (this.yaw + dYaw) % (Math.PI * 2);
     this.pitch = Math.min(LOOK.maxPitch, Math.max(-LOOK.maxPitch, this.pitch + dPitch));
   }

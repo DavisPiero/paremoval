@@ -1,19 +1,19 @@
 // Photographs weapons and artifacts in your hands in the running game, headless and muted.
-//   node tools/arms-shot.mjs [pistol,staff,...] [--site=hospital] [--seed=7] [--size=1280x720] [--graphics=high] [--idle] -> review/arm-*.png
+//   node tools/arms-shot.mjs [pistol,staff,...] [--site=hospital] [--seed=7] [--size=1280x720] [--graphics=high] [--idle] [--aim] -> review/arm-*.png
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ARM_IDS, RELICS } from '../shared/constants/weapons.js';
+import { ARM_IDS, RELICS, canAim } from '../shared/constants/weapons.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), flags = { site: 'hospital', seed: '7', size: '1280x720', graphics: 'high' }; let want = ARM_IDS;
 for (const a of process.argv.slice(2)) { const m = a.match(/^--(\w+)(?:=(.*))?$/); if (m) flags[m[1]] = m[2] ?? true; else want = a.split(','); }
 const [width, height] = flags.size.split('x').map(Number), cacheDir = mkdtempSync(join(tmpdir(), 'paremoval-arms-'));
 let server, browser, bad = 0;
 try {
-  server = await createServer({ configFile: join(root, 'vite.config.js'), root: join(root, 'client'), cacheDir, logLevel: 'error', server: { port: 8894, hmr: false, watch: null } });
+  server = await createServer({ configFile: join(root, 'vite.config.js'), root: join(root, 'client'), cacheDir, logLevel: 'error', server: { port: +process.env.PORT || 8894, hmr: false, watch: null } });
   await server.listen(); mkdirSync(join(root, 'review'), { recursive: true });
   browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
   const page = await browser.newPage({ viewport: { width, height } });
@@ -31,6 +31,9 @@ try {
   });
   for (const kind of want) {
     await page.evaluate((k) => window.scene(k), kind); await page.waitForTimeout(700); await snap(`${kind}-hold`);
+    if (flags.aim) { // down the sights
+      if (!canAim(kind)) continue; await page.evaluate(() => { window.__game.input.aiming = true; }); await page.waitForTimeout(700); await snap(`${kind}-aim`); await page.evaluate(() => { window.__game.input.aiming = false; }); continue;
+    }
     if (flags.idle) continue;
     await page.evaluate(() => { window.__game.input.firing = true; });
     await page.waitForTimeout({ minigun: 1100, bone: 150, horn: 230, staff: 140, sniper: 40, launcher: 60 }[kind] ?? 60); await snap(`${kind}-fire`);

@@ -35,7 +35,7 @@ body.mobile { --u: clamp(44px, 15.4vh, 88px); --u: clamp(44px, 15.4dvh, 88px); -
 .tb.crouch { --s: calc(var(--u) * 1.02); inset-inline-end: calc(var(--r) + var(--u) * 1.6); bottom: var(--b); }
 .tb.fire { --s: calc(var(--u) * 1.2); inset-inline-end: calc(var(--r) + var(--u) * 0.15); bottom: calc(var(--b) + var(--u) * 1.68); box-shadow: inset 0 0 0 3px rgba(255, 157, 46, 0.75); } .tb.fire.down { background: rgba(255, 157, 46, 0.5); }
 .tb.aim { inset-inline-end: calc(var(--r) + var(--u) * 1.62); bottom: calc(var(--b) + var(--u) * 1.32); }
-.tb.throw { --s: calc(var(--u) * 1.2); inset-inline-end: calc(var(--r) + var(--u) * 0.15); bottom: calc(var(--b) + var(--u) * 1.68); color: var(--yellow); } .tb.throw::before { content: ''; position: absolute; inset: -5px; border-radius: 50%; background: conic-gradient(var(--orange) var(--w, 0deg), transparent 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); mask: radial-gradient(closest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); }
+.tb.throw { --s: calc(var(--u) * 1.2); inset-inline-end: calc(var(--r) + var(--u) * 0.15); bottom: calc(var(--b) + var(--u) * 1.68); color: var(--yellow); }
 .tb.fire:not([hidden]) ~ .tb.throw { --s: var(--u); bottom: calc(var(--b) + var(--u) * 3.05); }
 .tb.pill { width: auto; min-width: calc(var(--u) * 1.6); height: auto; min-height: calc(var(--u) * 0.86); padding: 4px 16px 6px 10px; gap: 8px; border-radius: calc(var(--u) * 0.45); background: rgba(12, 60, 30, 0.82); box-shadow: inset 0 0 0 3px var(--green); font-size: clamp(21px, calc(var(--u) * 0.42), 34px); text-shadow: 0 2px 0 #000; } .tb.pill svg { flex: none; width: calc(var(--u) * 0.5); height: calc(var(--u) * 0.5); } .tb.pill.down { background: var(--green); color: #04140b; text-shadow: none; }
 .tb.use { inset-inline-end: calc(var(--r) + var(--u) * 2.86); bottom: calc(var(--b) + var(--u) * 1.4); max-width: 44vw; } .tb.use.hot { background: var(--yellow); color: #1a1500; text-shadow: none; box-shadow: 0 0 0 4px var(--orange); animation: blink 0.4s steps(1) infinite; font-size: calc(var(--u) * 0.56); }
@@ -48,7 +48,7 @@ body.mobile { --u: clamp(44px, 15.4vh, 88px); --u: clamp(44px, 15.4dvh, 88px); -
 .mobile:has(.tb.leave:not([hidden])) .stick, .mobile:has(.tb.dig:not([hidden])) .stick, .mobile:has(#emotes:not([hidden])) .stick { visibility: hidden; }
 
 /* ---- Written over the game: fewer things, bigger, out from under the thumbs. ---- */
-.mobile #hud { font-size: clamp(21px, 6vh, 34px); } .mobile kbd, .mobile #load-key, .mobile #card-key, .mobile #cams-keys, .mobile #throw, .mobile #hud-power small, .mobile #hud-life small:not(.wound) { display: none; }
+.mobile #hud { font-size: clamp(21px, 6vh, 34px); } .mobile kbd, .mobile #load-key, .mobile #card-key, .mobile #cams-keys, .mobile #hud-power small, .mobile #hud-life small:not(.wound) { display: none; }
 .mobile #hud-body { top: var(--t); left: var(--l); gap: 12px; } .mobile #hud-self { padding: 3px; } .mobile #hud-face { width: calc(var(--u) * 1.35); }
 .mobile #hud-life { font-size: calc(var(--u) * 0.8); } .mobile #hud-power { font-size: calc(var(--u) * 0.54); margin-top: 0; }
 .mobile #hud-cash { top: var(--t); right: calc(var(--r) + var(--u) * 2.05); } .mobile #hud-money { font-size: calc(var(--u) * 0.72); } .mobile #hud #hud-quota { font-size: calc(var(--u) * 0.44); }
@@ -67,7 +67,7 @@ body.mobile { --u: clamp(44px, 15.4vh, 88px); --u: clamp(44px, 15.4dvh, 88px); -
 .mobile #ko { font-size: clamp(22px, calc(var(--u) * 0.46), 32px); } .mobile #ko h2 { font-size: calc(var(--u) * 1.4); }
 .mobile #cams { box-shadow: inset 0 0 0 8px #050608, inset 0 0 90px 24px rgba(0, 0, 0, 0.6); font-size: 24px; } .mobile #cams h2 { left: calc(var(--l) + 14px); bottom: calc(var(--b) + 12px); font-size: calc(var(--u) * 0.7); } .mobile #cams-what { right: calc(var(--r) + 14px); bottom: calc(var(--b) + 12px); font-size: calc(var(--u) * 0.65); }
 .mobile #emotes { width: min(74vh, 460px); z-index: 3; } .mobile:has(#emotes:not([hidden])) :is(#hud-goal, #slots) { visibility: hidden; }
-.mobile #crosshair { width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; opacity: 0.95; }
+.mobile #crosshair { transform: scale(0.9); }
 .mobile #loading { left: calc(var(--l) + 3vw); right: calc(var(--r) + 3vw); bottom: calc(var(--b) + 5vh); } .mobile #loading h2 { font-size: clamp(38px, 13vh, 80px); } .mobile #loading-tip { margin: 10px 0 14px; font-size: clamp(20px, 5.4vh, 26px); }
 .mobile #toast { bottom: auto; top: calc(var(--t) + var(--u) * 1.5); font-size: 21px; max-width: 70vw; box-sizing: border-box; }
 

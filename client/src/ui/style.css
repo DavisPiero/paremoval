@@ -8,8 +8,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 #view { display: block; width: 100vw; height: 100vh; }
 [hidden] { display: none !important; }
 p, h1, h2, dl, dd { margin: 0; }
-#crosshair { position: fixed; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
-  background: var(--white); box-shadow: 0 0 6px var(--green); opacity: 0.8; pointer-events: none; }
 
 /* ---- Menu, pause, settings: the list is on the left, the world is on the right. ---- */
 .screen { position: fixed; inset: 0; user-select: none; }
@@ -97,9 +95,9 @@ kbd { display: inline-block; min-width: 1em; padding: 0 0.3em; border-radius: 0;
 #hud #hud-quota { font-size: 42px; opacity: 1; color: #b9c9b4; }
 #hud-errand { margin-top: 6px; font-size: 25px; line-height: 1.15; white-space: pre-line; color: #e8d060; }
 #hud-goal { margin-top: 4px; font-size: 32px; color: var(--orange); } #hud-strikes { margin-top: 6px; font-size: 28px; color: #ff5a48; } #hud-crew { margin-top: 12px; font-size: 26px; line-height: 1.2; white-space: pre-line; opacity: 0.85; color: var(--white); }
-#prompt, #reach { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); white-space: nowrap; font-size: 36px; color: var(--white); } #prompt kbd:empty { display: none; } #prompt kbd, #reach kbd { margin-right: 0.4em; font-style: normal; }
+#prompt, #reach { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 36px; color: var(--white); } #prompt kbd:empty { display: none; } #prompt kbd, #reach kbd { margin-right: 0.4em; font-style: normal; }
 #prompt.no { color: #a9b8a4; } #prompt.low { top: auto; bottom: 150px; font-size: 28px; opacity: 0.85; } #prompt.hot { font-size: 44px; color: var(--yellow); }
-#reach { font-size: 58px; color: #ff5a48; animation: shiver 0.12s steps(2) infinite; }
+#reach { top: 58%; font-size: 58px; color: #ff5a48; animation: shiver 0.12s steps(2) infinite; }
 @keyframes shiver { 50% { margin-left: 5px; margin-top: -3px; } }
 #note { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); max-width: 80vw; font-size: 42px; color: var(--yellow); text-align: center; } #note.fresh { animation: pop 0.22s ease-out; }
 #alarm { position: fixed; left: 0; top: 0; margin: 0; display: flex; flex-direction: column; align-items: center; font-size: 26px; color: var(--yellow); } #alarm i { width: 20px; height: 20px; background: #ff5a48; transform: rotate(45deg); margin-bottom: 8px; animation: blink 0.7s steps(1) infinite; }
@@ -108,7 +106,6 @@ kbd { display: inline-block; min-width: 1em; padding: 0 0.3em; border-radius: 0;
 #card { position: absolute; left: 7vw; bottom: 11vh; max-width: 34em; animation: pop 0.5s ease-out; } #card h2 { text-align: left; font: inherit; font-size: clamp(40px, 6vw, 76px); color: var(--yellow); }
 #card-text { margin-top: 10px; font-size: 35px; line-height: 1.1; white-space: pre-line; color: var(--white); } #card-key { margin-top: 16px; font-size: 28px; color: var(--orange); }
 #hud-carry { position: absolute; left: 50%; bottom: 108px; transform: translateX(-50%); font-size: 36px; color: var(--yellow); white-space: nowrap; } #load-key { margin-left: 18px; font-size: 28px; color: var(--white); }
-#throw { position: absolute; left: 50%; top: 54%; width: 180px; height: 14px; margin-left: -90px; background: rgba(4, 14, 8, 0.75); box-shadow: 0 0 0 3px rgba(242, 255, 230, 0.4); } #throw-bar { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--yellow) 0 12px, transparent 12px 15px); } #throw.full #throw-bar { background-color: var(--orange); }
 #slots { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 26px; }
 #arms, #extras { display: flex; gap: 8px; } #extras[hidden] { display: none; }
 #slots div div { position: relative; width: 62px; height: 62px; border-radius: 0; background: rgba(10, 11, 12, 0.6); box-shadow: inset 0 0 0 2px rgba(242, 255, 230, 0.26); color: var(--white); }
@@ -126,9 +123,6 @@ kbd { display: inline-block; min-width: 1em; padding: 0 0.3em; border-radius: 0;
 #duct { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: cover; pointer-events: none; } #duct[hidden], #cams[hidden] { display: none; }
 #cams { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 14px #050608, inset 0 0 140px 40px rgba(0, 0, 0, 0.6); font: 400 32px/1 var(--bold); color: var(--white); text-shadow: 0 3px 0 rgba(0, 0, 0, 0.8); } #cams h2 { position: absolute; left: 44px; bottom: 40px; margin: 0; font: inherit; font-size: 58px; } #cams p { margin: 0; } #cams-what { position: absolute; right: 48px; bottom: 44px; font-size: 52px; color: var(--orange); animation: blink 0.8s steps(1) infinite; } #cams-keys { position: absolute; left: 50%; top: 36px; transform: translateX(-50%); font-size: 28px; }
 #map { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-0.4deg); box-shadow: 0 0 0 5px #e9e3d6, 0 0 0 9px #0b080f, 0 0 60px rgba(140, 60, 240, 0.35); pointer-events: none; }
-#crosshair.hit::after { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; background: conic-gradient(from 45deg, transparent) , linear-gradient(45deg, transparent 47%, var(--orange) 47% 53%, transparent 53%), linear-gradient(-45deg, transparent 47%, var(--orange) 47% 53%, transparent 53%); }
-#slats { position: fixed; inset: 0; pointer-events: none; background: repeating-linear-gradient(#060806 0 3.4vh, #000 3.4vh 3.8vh, transparent 4.4vh 11.6vh, #10160f 12vh 12.4vh); animation: pop 0.15s ease-out; }
-#slats::before { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 9vw #030403, inset 0 0 70px 11vw #000; }
 #ko { animation: dark 1.5s; position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; background: radial-gradient(rgba(0, 0, 0, 0.25), rgba(20, 0, 0, 0.86)); pointer-events: none; font: 400 28px/1.2 var(--bold); color: var(--white); } @keyframes dark { 0%, 45% { opacity: 0; } } #ko h2 { font: inherit; font-size: 92px; color: #ff5a48; }
 #cover { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.45s; } #cover.on { opacity: 1; transition: opacity 0.28s; }
 

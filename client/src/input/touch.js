@@ -2,8 +2,8 @@
 // same input command as the keyboard does (input.js); nothing further on knows there were fingers.
 // Every finger keeps the job it landed on until it lifts, so you can run, look and shoot at once.
 import { words } from '../core/words.js';
-import { GUNS, RELICS } from '../../../shared/constants/weapons.js';
-import { PLAYER, THROW } from '../../../shared/constants/game.js';
+import { RELICS, canAim } from '../../../shared/constants/weapons.js';
+import { PLAYER } from '../../../shared/constants/game.js';
 
 const LOOK = 0.0052, FLICK = 0.45;    // radians for each step of the page a thumb moves; how much further a fast one goes
 const DEAD = 0.14, RUN = 0.93, WALK = 0.75; // of the way to the rim: nothing below this; sprints from here, until back at here
@@ -122,11 +122,11 @@ export function createTouch(input, { onPause }) {
       if (pick) { pick = false; if (input.wheel) input.choose(); }
       if (slideFor > 0) slideFor -= dt; if (![...fingers.values()].some((f) => f.id === 'crouch')) pad.crouch = latched || slideFor > 0;
       if (!input.cursor && ![...fingers.values()].some((f) => f.away) && seen.away) input.aiming = false;
-      const { stage } = view, arm = view.crew[me]?.bag?.[input.slot], gun = GUNS[arm], out = cur.out > 0, still = cur.hide >= 0 || !!cur.dig || stage.kind === 'van' || !!watch || out || !!cur.carriedBy, map = !!input.cursor, wheel = !!input.wheel, free = !still && !map && !wheel;
+      const { stage } = view, arm = view.crew[me]?.bag?.[input.slot], out = cur.out > 0, still = cur.hide >= 0 || !!cur.dig || stage.kind === 'van' || !!watch || out || !!cur.carriedBy, map = !!input.cursor, wheel = !!input.wheel, free = !still && !map && !wheel;
       if (seen.still !== still) { seen.still = still; stick.hidden = still; } show('jump', free); show('crouch', free && !cur.ride); lit('crouch', latched);
-      show('fire', free && !!arm && !held && !cur.pushing); show('aim', free && !!gun && !held && !cur.pushing); lit('aim', input.aiming);
+      show('fire', free && !!arm && !held && !cur.pushing); show('aim', free && canAim(arm) && !held && !cur.pushing); lit('aim', input.aiming);
       if (!seen.aim && input.aiming && !map) input.aiming = false;
-      show('throw', free && !!(held || cur.pushing || RELICS[arm] || snow)); buttons.throw.style.setProperty('--w', `${Math.round(Math.min(1, cur.wind / THROW.full) * 360)}deg`);
+      show('throw', free && !!(held || cur.pushing || RELICS[arm] || snow)); // how far it is wound up shows round the crosshair: a thumb covers the button
       const say = out || map || wheel || watch || !now?.able ? '' : words(now.label) || (held ? 'Put it down' : ''); show('use', !!say); if (seen.say !== say) { seen.say = say; label.textContent = say; } buttons.use.classList.toggle('hot', !!now?.id.startsWith('trap'));
       for (const id of ['prev', 'next', 'leave']) show(id, !!watch); show('dig', map); show('away', map);
       show('emote', (free && cur.grounded !== false && !held && !cur.pushing) || wheel); show('pause', !wheel);

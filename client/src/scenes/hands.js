@@ -123,7 +123,7 @@ export function createHands(scene, camera, preset) {
     cloth.position.set(now.hand[0], now.hand[1] - (fists.grip.visible ? 0.045 : 0), now.hand[2]); posed.rotation.set(...now.tilt); star.position.copy(now.tip);
     if (now.gauge) strip.position.set(now.gauge[0], now.gauge[1], now.gauge[2]); strip.visible = !!now.gauge;
   }
-  let held_ = '', now = NONE, wish = '', draw = 0, flash = 0, back = 0, rise = 0, swing_ = 9, side_ = 1, worn = 0, held_up = 0;
+  let held_ = '', now = NONE, wish = '', draw = 0, flash = 0, back = 0, rise = 0, swing_ = 9, side_ = 1, worn = 0, held_up = 0, sight = 0, pushed = 9;
   const nearGeo = nearPart(), tipGeo = tipPart(), foreGeo = sleeving(0.053, 0.07), upperGeo = sleeving(0.07, 0.092);
   const freeArm = (side) => {
     const root = new THREE.Group(), hand = new THREE.Group(), knuckles = new THREE.Group(), joints = new THREE.Group(), fore = near(new THREE.Mesh(foreGeo, suit)), upper = near(new THREE.Mesh(upperGeo, suit));
@@ -193,7 +193,8 @@ export function createHands(scene, camera, preset) {
       const sx = swing * 0.011 * w, sy = -Math.abs(Math.cos(feel.stride)) * 0.014 * w + breath * 0.0022 + feel.dip * 0.16 + feel.fall * 0.35;
 
       // The hand stays nearer the view than the lamp does.
-      aim.copy(view).slerp(lagged, 0.45);
+      sight += ((s.aimed && now.eye && wish === held_ && !work ? 1 : 0) - sight) * (1 - Math.exp(-(s.aimed ? 15 : 12) * dt)); if (sight < 0.002) sight = 0; // up to your eye
+      const steady = 1 - sight; aim.copy(view).slerp(lagged, 0.45 * (1 - sight * 0.93));
       group.position.copy(eye);
       group.quaternion.copy(aim);
       // Up and forward while it works. Out of sight while both hands are on the cart or a ledge.
@@ -204,6 +205,11 @@ export function createHands(scene, camera, preset) {
       gone += ((oneHand ? 0.3 : s.mode === 'climb' || (cart && !busy) ? 1 : 0) - gone) * (1 - Math.exp(-(s.mode === 'climb' ? 28 : 14) * dt));
       gun.position.set(HAND.x + sx - 0.05 * up + feel.slide * 0.03, HAND.y - 0.03 + sy + 0.05 * up - gone * 0.4, HAND.z - 0.04 * up);
       gun.rotation.set(0.24 - 0.14 * up + sy * 1.5 + (held ? Math.sin(time * 9) * 0.006 : 0), 0.2 - 0.06 * up + sx * 1.5, 0.05 + feel.lean * 0.6);
+      if (sight && now.eye) { // the line along its sights goes through the middle of the picture, whatever else moves
+        const [ex, ey, ez, lean = now.tilt] = now.eye, calm = 0.12, w = sight * sight * (3 - 2 * sight);
+        gun.position.lerp(v.set(-ex + sx * calm, -ey + sy * calm, ez), w); gun.rotation.set(gun.rotation.x * (1 - w), gun.rotation.y * (1 - w), gun.rotation.z * (1 - w));
+        if (now.eye[3]) posed.rotation.set(...now.tilt.map((t, i) => t + (lean[i] - t) * w));
+      } else if (now.eye?.[3]) posed.rotation.set(...now.tilt);
       // Winding up a throw it pulls back and trembles; letting go kicks it forward.
       const wind = held ? (s.wind || 0) / THROW.full : 0;
       if (wound > 0.05 && !wind && !held) fling = 0.35 + wound; wound = wind; fling = Math.max(0, fling - dt * 5);
@@ -212,8 +218,8 @@ export function createHands(scene, camera, preset) {
       // The kick, the swing, the mask going up to your face, the shake of a motor.
       back *= Math.exp(-13 * dt); rise *= Math.exp(-(rise > 0.2 ? 9 : 12) * dt); flash = Math.max(0, flash - dt * (held_ === 'minigun' ? 9 : 14)); this.jolt *= Math.exp(-14 * dt);
       const [ax, ay, az] = now.at, spin = s.spin || 0, hum = spin * 0.0022 + work * 0.004;
-      gun.position.x += ax + (hum ? (Math.random() - 0.5) * hum : 0); gun.position.y += ay - draw * 0.34 + rise * 0.02 + (hum ? (Math.random() - 0.5) * hum : 0); gun.position.z += az + back;
-      gun.rotation.x += rise - draw * 0.9; gun.rotation.z += rise * 0.12;
+      gun.position.x += ax * steady + (hum ? (Math.random() - 0.5) * hum : 0); gun.position.y += ay * steady - draw * 0.34 + rise * 0.02 * steady + (hum ? (Math.random() - 0.5) * hum : 0); gun.position.z += az * steady + back * (1 - sight * 0.45);
+      gun.rotation.x += rise * (1 - sight * 0.78) - draw * 0.9; gun.rotation.z += rise * 0.12 * steady;
       if (work) { gun.rotation.x -= work * 0.85; gun.position.y += work * 0.05; }
       if (SWING[held_] && (swing_ += held_up > 0 ? 0 : dt / SWING[held_]) < 1) { // back over the shoulder, across, and through; it lands when the rules say so
         const t = swing_, at = ARMS[held_].lands / SWING[held_], heavy = held_ === 'horn' ? 1 : 0, go = at * (heavy ? 0.72 : 0.5), fall = mid(t, go, at + 0.02), wind = mid(t, 0, go) - fall, hit = fall * (1 - mid(t, at + 0.2, 1)), buzz = held_up > 0 ? (Math.random() - 0.5) * (heavy ? 0.09 : 0.03) : 0;
@@ -236,6 +242,7 @@ export function createHands(scene, camera, preset) {
         ledge = { y: s.y + s.rise * (1 - s.climb), age: 0, clock: 0, lead: feel.side || 1, vault: !!s.vault, turn: flat.clone(), at: new THREE.Vector3(0, 0, s.vault ? -0.66 : -0.5).applyQuaternion(flat).add(eye) };
       }
       if (ledge) { ledge.clock += dt; if (s.mode !== 'climb') ledge.age += dt; if (ledge.age > 0.24) ledge = null; }
+      if (cart) pushed = 0; else pushed += dt; // just shoved off: the arms follow through
       grip += ((cart ? 1 : 0) - grip) * (1 - Math.exp(-14 * dt));
       palmR.visible = palmL.visible = false;
       if (!this.hidden && ledge) {
@@ -261,10 +268,16 @@ export function createHands(scene, camera, preset) {
         for (const m of [right, left]) {
           const { side } = m; if (side > 0 && gone < 0.6) continue; // that one is busy firing
           m.hand.quaternion.copy(flat).multiply(tilt.setFromEuler(turnBy.set(0.25, side * 0.15, side * -0.1, 'YXZ')));
-          m.hand.position.set(side * 0.2, CART.high + 0.105 - (1 - grip) * 0.3, CART.length / 2 + 0.11).applyQuaternion(flat);
+          m.hand.position.set(side * 0.2, CART.high + 0.105 - (1 - grip) * 0.3, CART.length / 2 + 0.11 - (s.wind || 0) / THROW.full * 0.02).applyQuaternion(flat);
+          if (s.wind) { const k = s.wind / THROW.full; m.hand.position.y += Math.sin(time * 41 + side) * 0.0035 * k; m.hand.position.x += Math.sin(time * 47) * 0.003 * k; }
           m.hand.position.x += cart.x; m.hand.position.z += cart.z;
           m.bend(cam, 0.75 * grip);
         }
+      }
+
+      if (!this.hidden && !cart && !ledge && pushed < 0.3 && s.shoved) for (const m of [right, left]) { // out flat, and down again
+        const t = pushed / 0.3, out = Math.sin(Math.min(1, t * 1.7) * Math.PI * 0.62), drop = mid(t, 0.45, 1);
+        m.hand.quaternion.copy(view); m.hand.position.set(m.side * 0.2, -0.24 - drop * 0.4, -0.42 - out * 0.2 + drop * 0.14).applyQuaternion(view).add(eye); m.hand.rotateX(0.75 - drop * 0.9); m.bend(cam, 0.08 + drop * 0.4);
       }
 
       if (lob < 1 && !palmL.visible && !this.hidden) { // underarm: up from below, out, and away
