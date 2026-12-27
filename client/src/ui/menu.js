@@ -4,6 +4,7 @@ import { SUITS } from '../../../shared/constants/goods.js';
 import { CODE_LENGTH, COLORS, cleanCode, cleanName, NAME_LENGTH } from '../../../shared/net/protocol.js';
 
 import { cleanOutfit } from '../../../shared/sim/job.js';
+import { device } from '../core/device.js';
 import { createSettings } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
@@ -77,7 +78,7 @@ export function createMenu({ hasServer, join, solo, crew, onLock, scene = true }
   // Leaving a job half done costs you what you gathered, so it asks once.
   $('quit').onclick = () => {
     if (!sure && facts()?.working) { sure = true; $('quit').textContent = 'Sure? This job is lost'; $('quit').classList.add('sure'); return; }
-    location.href = location.pathname;
+    device.restart();
   };
   $('copy').onclick = async () => {
     const link = new URL(location.href);

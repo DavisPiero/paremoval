@@ -2,6 +2,8 @@
 // itself stays in the world (scenes/hq.js) and the buttons go round it.
 // Nothing is decided here: every choice goes to the job as an order.
 import * as THREE from 'three';
+import { device } from '../core/device.js';
+import { wordsIn } from '../core/words.js';
 import { HATS, MONSTERS, SHOP, SUITS, ownedOf, priceOf } from '../../../shared/constants/goods.js';
 import { GUNS, SLOTS } from '../../../shared/constants/weapons.js';
 import { SITES, livesIn } from '../../../shared/levels/sites.js';
@@ -13,6 +15,8 @@ const cash = (n) => `$${n.toLocaleString('en-US')}`;
 const el = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; };
 // Where the camera goes: position, yaw, pitch, view width.
 const VIEWS = { board: [[0.45, 1.5, -1.85], 0, 0.02, 60], files: [[3.565, 2.0, -3.72], 0, -0.57, 50], shop: [[-4.25, 1.72, -0.2], Math.PI / 2, -0.42, 56], locker: [[10.25, 1.16, 0.05], -Math.PI / 2 - 0.27, -0.02, 54] };
+// A phone is low and wide: there the plates stand beside the ware and under the papers, not over them.
+if (device.mobile) { VIEWS.shop[0][2] -= 0.42; VIEWS.board[2] -= 0.09; }
 const CABINET = 99; // what the mouse is over when it is over the filing cabinet
 const SHELVES = { guns: ['Weapons', Object.keys(GUNS).filter((k) => GUNS[k].price)], gear: ['Upgrades', Object.keys(SHOP)] };
 // What a gun is like, in three bars. Each from 0 to 1.
@@ -32,8 +36,10 @@ export function createStations({ order, sfx, onClose }) {
   const drawer = (on) => { if (files === on) return; files = on; hover = -1; painted = ''; sfx.play('drawer', { gain: 0.7, rate: on ? 1 : 1.15 }); if (on) sfx.play('paper', { gain: 0.5 }); };
   const wear = (o) => { order({ do: 'dress', outfit: { ...view.crew[me].outfit, ...o } }); sfx.play('zip', { gain: 0.6 }); };
 
-  root.addEventListener('pointermove', (e) => { mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); });
-  root.addEventListener('click', (e) => { if (kind === 'board' && !e.target.closest('button')) { if (hover === CABINET) drawer(!files); else if (hover >= 0) take(hover); } });
+  // A finger has no hover: it points at a paper by touching it, and the button on the plate takes the job.
+  if (device.mobile) root.addEventListener('pointerdown', (e) => { if (!e.target.closest('button, .plate')) mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); });
+  else root.addEventListener('pointermove', (e) => { mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); });
+  root.addEventListener('click', (e) => { if (kind === 'board' && !e.target.closest('button')) { if (hover === CABINET) { mouse.set(9, 9); drawer(!files); } else if (hover >= 0 && !device.mobile) take(hover); } });
   let drag = null;
   root.addEventListener('pointerdown', (e) => { drag = e.target.closest('button') ? null : e.clientX; });
   root.addEventListener('pointerup', () => { drag = null; });
@@ -53,6 +59,7 @@ export function createStations({ order, sfx, onClose }) {
       if (c) {
         const s = SITES[c.site], who = livesIn(c.site, c.seed).map((k) => MONSTERS[k]);
         info.innerHTML = `<h3>${s.name} <small>${['It wanders', 'It looks for you', 'It learns'][c.danger - 1]}</small></h3>${s.special ? `<p class="inspired">Inspired by: <b>${s.special}</b></p>` : ''}<p>Reported: ${who.map((m) => `<b>${m.name}</b>. ${m.tip}`).join(' ')}</p><p class="dim">${n === view.chosen ? 'This is your next job. Click it again to put it back.' : 'Click it to take the job.'}</p>`;
+        if (device.mobile) { info.querySelector('.dim').remove(); const b = el('button', 'plate buy', n === view.chosen ? 'Put it back' : 'Take this job'); b.onclick = () => take(n); info.append(b); }
       } else if (files) info.innerHTML = '<h3>Special files</h3><p class="dim">Places you may have seen before. Click a file, or press 1 to 3.</p>'; else info.innerHTML = '<h3>Pick a job</h3><p>Fill the quota, get it to the elevator, get out.</p><p class="dim">Click a paper, or press 1 to 5.</p>';
       const b = el('button', 'plate cabinet', files ? 'Shut the drawer <i>F</i>' : 'Special files: the cabinet <i>F</i>'); b.onclick = () => drawer(!files);
       const row = el('div', 'pair'); row.append(b, back());
@@ -119,7 +126,7 @@ export function createStations({ order, sfx, onClose }) {
       if (now === painted) return;
       painted = now;
       const had = document.activeElement?.className;
-      PAGES[kind]();
+      PAGES[kind](); wordsIn(body); // on a phone nobody presses E
       if (had && root.contains(document.activeElement) === false) [...body.querySelectorAll('button')].find((b) => b.className === had)?.focus({ preventScroll: true });
     },
   };
