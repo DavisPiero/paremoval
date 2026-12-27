@@ -11,6 +11,8 @@ import { lit } from './gi.js';
 import { goodsMesh } from './goods.js';
 import { BOLD, FONT, cash, panel, write } from './panel.js';
 import { rounded, smooth } from './parts.js';
+import { SPEAKER } from '../core/lobby.js';
+import { speakerParts } from './speaker.js';
 import { createWorker } from './worker.js';
 
 const block = (c, w, h, d, x, y, z, r = 0.02, rot) => smooth(rounded(w, h, d, r), c, [x, y, z], rot);
@@ -187,6 +189,7 @@ export function createHq(level, scene, preset) {
   lockerLamp.position.set(10.2, 2.7, 1.3); lockerLamp.target.position.set(yx, 0.9, yz); rim.position.set(13.1, 2.1, -1.2);
   scene.add(lockerLamp, lockerLamp.target, rim);
 
+  const speaker = make(speakerParts(level.rooms.find((r) => r.theme === 'garage').h - SPEAKER[1]), ...SPEAKER); speaker.rotation.y = 2.5; scene.add(speaker); // the theme comes out of it
   // ---- The van's tail ----
   const van = make([
     ...[-1, 1].flatMap((s) => [block(0x74500c, 1.12, 1.78, 0.05, 3.9 + s * 0.58, 1.56, 6.33, 0.03), block(0x101614, 0.62, 0.46, 0.02, 3.9 + s * 0.58, 2.02, 6.3, 0.04), block(0x98a2a6, 0.05, 0.3, 0.04, 3.9 + s * 0.1, 1.45, 6.29, 0.01), ...[0.85, 2.2].map((y) => block(0x565f66, 0.12, 0.07, 0.05, 3.9 + s * 1.13, y, 6.3, 0.01)),

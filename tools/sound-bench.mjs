@@ -40,6 +40,20 @@ for (const kind of MONSTER_IDS) for (const what of ['Call', 'Talk', 'Hunt']) { u
   }
   for (const site of SITE_IDS) for (const mood of MOODS) { unease.reset(); unease.hear([['trick', 'me', 'mood', 0, 0, 0, [MOODS.indexOf(mood), 50, '']]], now); for (let i = 0; i < 6000; i++) unease.update(0.1, { ...now, site, walking: false, fear: 0, step: 'step', airs: 'airHouse' }); }
 }
+// The garage at headquarters rings the way a room that size does, and nobody pants any more (core/lobby.js).
+{
+  const { answer, acoustics, SPEAKER } = await import('../client/src/core/lobby.js'), { HQ } = await import('../shared/levels/hq.js'), rate = 24000, [l, r] = await answer(rate), g = HQ.rooms.find((o) => o.theme === 'garage'), bands = acoustics();
+  if (!(SPEAKER[0] > g.x && SPEAKER[0] < g.x + g.w && SPEAKER[2] > g.z && SPEAKER[2] < g.z + g.d && SPEAKER[1] < g.h)) fail('the loudspeaker hangs outside the garage');
+  if (l.some((v) => !Number.isFinite(v)) || r.some((v) => !Number.isFinite(v))) fail('the garage answers with nonsense');
+  // Its measured ring (Schroeder: what is left after each moment, from 5 to 35 dB down) against the one worked out from its walls.
+  const left = new Float64Array(l.length + 1); for (let i = l.length - 1; i >= 0; i--) left[i] = left[i + 1] + l[i] ** 2;
+  const at = (db) => left.findIndex((v) => v < left[0] * 10 ** (-db / 10)) / rate, rings = (at(35) - at(5)) * 2, mid = bands.find((b) => b.hz === 1000).rt;
+  if (Math.abs(rings / mid - 1) > 0.3) fail(`the garage rings ${rings.toFixed(2)} s, its walls say ${mid.toFixed(2)} s`);
+  if (bands.at(-1).rt > mid * 0.6) fail('the garage does not swallow the highest notes');
+  const small = acoustics({ w: 6, d: 6, h: 3 }).find((b) => b.hz === 1000).rt; if (small >= mid) fail('a small room rings longer than the garage');
+  if (SOUNDS.breath) fail('the player breathes again');
+  console.log(`headquarters rings for ${rings.toFixed(2)} s`);
+}
 const idle = Object.keys(SOUNDS).filter((n) => !used.has(n));
 if (idle.length) console.log(`never used: ${idle.join(', ')}`);
 console.log(`${Object.keys(SOUNDS).length} sounds, ${(bytes / 1e6).toFixed(1)} MB with the theme`);

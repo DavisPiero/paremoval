@@ -205,8 +205,8 @@ export function createFoley(sfx) {
         sfx.loop('engine', 0.42);
         if (ride?.bumped) sfx.play('bump', { gain: 0.3 + ride.bumped * 0.35, rate: vary() });
       } else if (kind === 'hq') sfx.loop('airHq', 0.12);
-      // The theme: on a radio across the garage at headquarters, not at all on the job.
-      sfx.music(kind === 'hq' ? 0.42 : kind === 'van' ? 0.16 : 0, kind === 'van' ? 0.75 : 0.25);
+      // The theme: lobby music at headquarters, a radio up front in the van, not at all on the job.
+      sfx.music(kind === 'van' ? 0.16 : 0, kind === 'van' ? 0.75 : 0); if (kind === 'hq') sfx.lobby(0.85);
       wasHunted = hunted; wasNear = fear; last = cur;
       return fear;
     },

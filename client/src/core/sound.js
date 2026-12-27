@@ -2,6 +2,7 @@
 // Every sound goes through here, so ?mute (or M) silences all of it: muted, the sound engine is
 // never even started and nothing is downloaded.
 // Things in the world are placed left, right, near and far; walls muffle them; rooms echo.
+import { createLobby } from './lobby.js';
 import { SOUNDS } from './sounds.js';
 
 const FAR = 26; // m: nothing is heard beyond this
@@ -15,8 +16,8 @@ let shared = null;
 export const getSound = (muted) => (shared ||= createSound(muted));
 
 function createSound(muted) {
-  let ctx = null, master = null, world = null, still = 0, room = null, volume = 0.8, off = muted || localStorage.getItem('paremoval.quiet') === '1', wet = 0;
-  const buffers = {}, loops = new Map(), ear = { x: 0, y: 0, z: 0, yaw: 0 }, last = {}, song = { want: 0, music: 1, muffle: 0 };
+  let ctx = null, master = null, clean = null, world = null, still = 0, room = null, volume = 0.8, off = muted || localStorage.getItem('paremoval.quiet') === '1', wet = 0;
+  const buffers = {}, loops = new Map(), ear = { x: 0, y: 0, z: 0, yaw: 0 }, last = {}, song = { want: 0, music: 1, muffle: 0, lobby: null, room: 0 };
   let voices = 0;
 
   // The files come at once; they are unpacked as soon as the browser allows a sound engine.
@@ -30,7 +31,8 @@ function createSound(muted) {
     const squash = ctx.createDynamicsCompressor();
     squash.threshold.value = -12; squash.ratio.value = 5; squash.attack.value = 0.004; squash.release.value = 0.2;
     master = ctx.createGain();
-    master.gain.value = off ? 0 : volume;
+    clean = ctx.createGain(); clean.connect(ctx.destination); // the song on its own: nothing squeezes it, so full volume is the recording as it is
+    master.gain.value = clean.gain.value = off ? 0 : volume;
     // Nothing gets past this, however loud: a siren is a shock, never a danger to ears.
     const cap = ctx.createDynamicsCompressor();
     cap.threshold.value = -7; cap.knee.value = 0; cap.ratio.value = 20; cap.attack.value = 0.001; cap.release.value = 0.12;
@@ -66,10 +68,11 @@ function createSound(muted) {
       // The file has a little silence either side; the song itself is a whole number of bars.
       src.buffer = buffer; src.loop = true; src.loopStart = 0.05; src.loopEnd = 0.05 + THEME;
       wall.type = 'lowpass'; wall.frequency.value = 18000; gain.gain.value = 0;
-      src.connect(wall).connect(gain).connect(master);
+      src.connect(wall).connect(gain).connect(clean);
       src.start(0, 0.05);
       Object.assign(song, { wall, gain, buffer });
       music(song.want, song.muffle);
+      song.lobby = await createLobby(ctx, src, master);
     } catch (e) { console.warn('the theme did not load', e.message); }
   }
   // level 0 to 1. muffle 0 to 1: as heard from another room, or out of a small radio.
@@ -79,6 +82,11 @@ function createSound(muted) {
     song.gain.gain.setTargetAtTime(jive.src ? 0 : level * song.music, ctx.currentTime, jive.src ? 0.1 : 0.5);
     song.wall.frequency.setTargetAtTime(18000 * (1 - muffle) + 700 * muffle, ctx.currentTime, 0.4);
   }
+
+  // At headquarters the same song, without missing a beat, comes out of a loudspeaker instead (lobby.js).
+  // Ask every frame while you are there.
+  function lobby(level) { song.room = level; }
+  function loud() { for (const g of [master, clean]) g?.gain.setTargetAtTime(off ? 0 : volume, ctx.currentTime, 0.03); }
 
   // Somebody is dancing: the song from where its name is sung, 8 bars round and round, out of where they stand.
   const BAR = THEME / 32, jive = { src: null, gain: null, pan: null, began: 0, asked: 0 };
@@ -119,18 +127,19 @@ function createSound(muted) {
     loaded: () => (ctx ? unpacked / names.length : 1),
     async ready(most) { for (const end = performance.now() + most; ctx && unpacked < names.length && performance.now() < end;) await new Promise((k) => setTimeout(k, 50)); },
     // 0 to 1, from the settings screen.
-    set volume(v) { volume = v; if (master && !off) master.gain.setTargetAtTime(v, ctx.currentTime, 0.03); },
+    set volume(v) { volume = v; if (ctx) loud(); },
     // How big and hard the place is, 0 to 1.
     set echo(v) { wet = v; },
     // Ask every frame while anybody dances. Says how many seconds into its dance the song is, or null if it can't be heard.
     dance,
-    music, set musicVolume(v) { song.music = v; music(song.want, song.muffle); },
-    toggle() { off = !off; localStorage.setItem('paremoval.quiet', off ? '1' : '0'); if (master) master.gain.setTargetAtTime(off ? 0 : volume, ctx.currentTime, 0.03); return off; },
+    lobby, music, set musicVolume(v) { song.music = v; music(song.want, song.muffle); },
+    toggle() { off = !off; localStorage.setItem('paremoval.quiet', off ? '1' : '0'); if (ctx) loud(); return off; },
     // Once a frame, with the camera.
     listen(camera, yaw) {
       Object.assign(ear, { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw });
       if (!ctx) return;
       if (jive.src && --jive.asked < 0) { const { src, gain, pan } = jive; gain.gain.setTargetAtTime(0, ctx.currentTime, 0.08); src.stop(ctx.currentTime + 0.5); src.onended = () => pan.disconnect(); jive.src = null; }
+      song.lobby?.hear(jive.src ? 0 : song.room * song.music, ear); song.room = 0;
       world.gain.setTargetAtTime(1 - still, ctx.currentTime, still ? 0.12 : 0.5); still = 0;
       for (const l of loops.values()) {
         l.level += (l.want - l.level) * 0.18;

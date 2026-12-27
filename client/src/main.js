@@ -12,7 +12,7 @@ import { loadPhysics } from '../../shared/sim/physics.js';
 // The theme plays on the menu, as soon as the browser allows any sound (the first click or key).
 const sound = getSound(config.muted);
 settings.watch((s) => { sound.volume = s.volume / 100; sound.musicVolume = s.music / 100; });
-sound.music(0.8);
+sound.music(1);
 
 const canvas = document.getElementById('view');
 const input = new Input(canvas, { requireLock: !config.test });
