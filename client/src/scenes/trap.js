@@ -23,7 +23,7 @@ export function createTraps(scene) {
   const eyeShape = new THREE.SphereGeometry(0.042, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1), core = new THREE.CylinderGeometry(0.11, 0.11, 1, 20, 1, true).translate(0, 0.5, 0);
   const arcs = new THREE.LineBasicMaterial({ color: new THREE.Color(2.6, 2.1, 1.7), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   const cone = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uLevel: { value: 0 } },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uLevel: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `varying vec2 vUv; uniform float uTime; uniform float uLevel;
       void main() { // ribbons winding down into the can
@@ -34,7 +34,7 @@ export function createTraps(scene) {
   });
   const funnel = new THREE.CylinderGeometry(1, 0.35, 1, 36, 8, true).translate(0, 0.5, 0);
   const sparkle = new THREE.PointsMaterial({ color: 0xffc890, size: 0.035, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  const flash = new THREE.MeshBasicMaterial({ color: 0xffb070, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const flash = new THREE.MeshBasicMaterial({ color: 0xffb070, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true });
   const shared = new Set([...Object.values(shapes), eyeShape, core, funnel]);
 
   function make(t, from) {

@@ -4,6 +4,7 @@
 // One plain mesh of the whole building goes first, depth only: it casts every shadow, and
 // it means the costly surface shading runs once per pixel, never on something hidden.
 import * as THREE from 'three';
+import { LAMP } from '../core/cheaper.js';
 import { seededRandom } from '../../../shared/sim/math.js';
 import { createDoors, leafBoxes } from './doors.js';
 import { buildMarks, dressRoom } from './dressing.js';
@@ -289,24 +290,16 @@ function grimy(material, shared, lampCount, maskLamps, { arm = null, rough = 1, 
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize( mix( normal, nonPerturbedNormal, gDamp * 0.94 ) );')
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= gArm.r; reflectedLight.indirectSpecular *= gArm.r;');
     }
-    // Same light, less work. For a light that can't reach this spot, or is behind the
-    // surface, skip the shadow lookup and the shading: they are the costliest part and the
-    // answer is zero. On Low, which has no lamp shadows, keep each lamp inside its own room.
-    const facing = 'directLight.visible = directLight.visible && dot( geometryNormal, directLight.direction ) > 0.0;';
-    const lamp = 'getPointLightInfo( pointLight, geometryPosition, directLight );', torch = 'getSpotLightInfo( spotLight, geometryPosition, directLight );';
-    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>',
-      THREE.ShaderChunk.lights_fragment_begin
-        .replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? (.*) : 1\.0;/g, 'if ( directLight.visible && receiveShadow ) { directLight.color *= $1; }')
-        .replace(/^(\s*)(RE_Direct\( .*;)$/gm, '$1if ( directLight.visible ) { $2 }')
-        .replace(torch, `${torch}\n${facing}`)
-        .replace(lamp, `${lamp}\n${facing}
-        ${maskLamps ? `#if UNROLLED_LOOP_INDEX < ${lampCount}
+    // On Low, which has no lamp shadows, keep each lamp inside its own room.
+    if (maskLamps) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>',
+      THREE.ShaderChunk.lights_fragment_begin.replace(LAMP, `${LAMP}
+        #if UNROLLED_LOOP_INDEX < ${lampCount}
         {
           vec4 r = uLampRoom[ i ];
           vec2 o = max( r.xy - vGiPos.xz, vGiPos.xz - r.zw );
           directLight.color *= 1.0 - smoothstep( 0.1, 0.5, max( o.x, o.y ) );
         }
-        #endif` : ''}`));
+        #endif`));
   }, { world: true });
 }
 
@@ -548,7 +541,7 @@ export function buildBuildingScene(plan_, preset, leaves) {
       group.add(mesh);
     }
     const stains = buildMarks(level, room, runs); if (stains) group.add(stains);
-    group.userData.room = room.id;
+    group.userData.room = room.id; group.matrixAutoUpdate = false;
     scene.add(group);
     return { id: room.id, group, room };
   });
