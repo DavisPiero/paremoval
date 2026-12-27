@@ -217,7 +217,7 @@ export function surfaceAt(sim, x, z) {
   if (!rooms || !Number.isFinite(x + z)) return null;
   for (let r = 0; r <= 4.8; r += 0.3) for (let a = 0, n = r ? 12 : 1; a < n; a++) {
     const px = x + Math.cos((a / n) * 6.283) * r, pz = z + Math.sin((a / n) * 6.283) * r, room = rooms.find((o) => px > o.x + 0.4 && px < o.x + o.w - 0.4 && pz > o.z + 0.4 && pz < o.z + o.d - 0.4);
-    if (room && !sim.level.noGo?.some((r) => px > r.x0 - 0.4 && px < r.x1 + 0.4 && pz > r.z0 - 0.4 && pz < r.z1 + 0.4) && (room.type !== 'lift' || !sim.gate?.shut) && fits(sim, px, 0.02, pz, PLAYER.halfHeight)) return [px, pz];
+    if (room && !sim.level.noGo?.some((r) => px > r.x0 - 0.4 && px < r.x1 + 0.4 && pz > r.z0 - 0.4 && pz < r.z1 + 0.4) && (room.type !== 'lift' || !sim.gate?.shut) && (room.type !== 'secret' || !sim.locked) && fits(sim, px, 0.02, pz, PLAYER.halfHeight)) return [px, pz];
   }
   return null;
 }

@@ -53,6 +53,7 @@ body.mobile { --u: clamp(44px, 15.4vh, 88px); --u: clamp(44px, 15.4dvh, 88px); -
 .mobile #hud-life { font-size: calc(var(--u) * 0.8); } .mobile #hud-power { font-size: calc(var(--u) * 0.54); margin-top: 0; }
 .mobile #hud-cash { top: var(--t); right: calc(var(--r) + var(--u) * 2.05); } .mobile #hud-money { font-size: calc(var(--u) * 0.72); } .mobile #hud #hud-quota { font-size: calc(var(--u) * 0.44); }
 .mobile #hud-goal { font-size: clamp(19px, calc(var(--u) * 0.38), 32px); margin-top: 1px; } .mobile #hud-strikes { font-size: clamp(18px, calc(var(--u) * 0.34), 28px); } .mobile #hud-crew { margin-top: 5px; font-size: clamp(17px, calc(var(--u) * 0.32), 26px); line-height: 1.05; }
+.mobile #hud-errand { margin: 2px 0 0 auto; max-width: 42vw; font-size: clamp(18px, calc(var(--u) * 0.33), 27px); line-height: 1; }
 .lefty.mobile #hud-cash { right: var(--r); } .lefty.mobile #hud-body { left: calc(var(--l) + var(--u) * 2.05); }
 .mobile #prompt { top: 60%; font-size: clamp(20px, calc(var(--u) * 0.42), 32px); } .mobile #prompt:not(.no) { display: none; } .mobile #prompt.low { bottom: auto; top: 60%; }
 .mobile #reach { top: 22%; font-size: calc(var(--u) * 0.8); } .mobile #note { top: 24%; max-width: 62vw; font-size: clamp(24px, calc(var(--u) * 0.52), 42px); }
@@ -82,6 +83,7 @@ body.mobile { --u: clamp(44px, 15.4vh, 88px); --u: clamp(44px, 15.4dvh, 88px); -
 
 /* ---- The stations at headquarters. ---- */
 .mobile #station { font-size: clamp(18px, 4.7vh, 24px); line-height: 1.08; } .mobile #station-body { padding: var(--t) var(--r) var(--b) var(--l); } .mobile #station button { min-height: 44px; } .mobile #station button > i { display: none; }
+.mobile #station .talk { width: min(860px, 100%); box-sizing: border-box; padding: 8px 14px 10px; } .mobile .talk .words { margin: 3px 0 7px; min-height: 2.3em; font-size: clamp(20px, 5.6vh, 28px); line-height: 1.12; } .mobile #station .answer { padding: 5px 12px; font-size: clamp(19px, 5.2vh, 26px); line-height: 1.02; } .mobile .answers { grid-template-columns: 1fr 1fr; gap: 6px; }
 .mobile .plate { padding: 8px 14px 9px; } .mobile .plate h3 { font-size: clamp(25px, 7vh, 34px); } .mobile .plate p { margin-top: 2px; } .mobile .bar { height: 10px; margin: 3px 0 5px; } .mobile .stat { margin-top: 4px; } .mobile #station .buy { min-height: 42px; margin-top: 6px; padding: 4px; font-size: 25px; }
 .mobile #station :is(.back, .cabinet, .tab) { font: 400 clamp(20px, 5.4vh, 26px)/1 var(--bold); text-align: center; } .mobile .tabs { gap: 8px; } .mobile #station .tab { padding: 6px 16px 8px; }
 .mobile .shop .ware, .mobile .shop .back { align-self: flex-end; width: min(44vw, 520px); } .mobile .shop .tabs { left: var(--l); top: var(--t); } .mobile .wallet { margin-right: 4px; font-size: 24px; } .mobile .wallet b { font-size: 38px; }

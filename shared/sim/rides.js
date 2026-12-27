@@ -1,9 +1,10 @@
 // Things that carry you: the wheel at the fair and the ferry on the Styx. While you ride, p.ride
 // says where on it you are, and every step moves you along, the same in your browser as on the
 // server. Where the thing itself is, for everybody who only looks at it, is worked out here too.
-import { TICK_DT } from '../constants/game.js';
+import { PLAYER, TICK_DT } from '../constants/game.js';
 import { FERRY, STYX } from '../constants/places.js';
 import { WHEEL } from '../levels/key-rooms.js';
+import { fits } from './player-move.js';
 
 const TAU = Math.PI * 2;
 
@@ -51,11 +52,24 @@ export const holdAt = (b, k) => { const u = FERRY.hold + (k % 2) * 0.42, v = (Ma
 // The step ashore at a landing, for whoever sat in this seat.
 export const ashore = (river, stop, seat = 0) => { const a = riverAt(river, river.stops[stop]), u = ((seat % 4) - 1.5) * 0.6, v = river.half + STYX.rail + 0.7; return { x: a.x + a.dx * u - a.dz * v, y: 0.02, z: a.z + a.dz * u + a.dx * v }; };
 
+// ---- A chair at headquarters ---- level.chairs: { pos, seat (m, how high), face }
+// Sitting, your eyes are lower: SUNK. Moving gets you up, once you have let go of the keys you came with.
+const SUNK = 0.27;
+function stepSeat(sim, p, input, r) {
+  const c = sim.level.chairs[r.at], moving = input.forward || input.right || input.crouch;
+  Object.assign(p.pos, { x: c.pos[0], y: -SUNK, z: c.pos[2] });
+  if (!moving) r.free = true; if (!input.jump && !(moving && r.free)) return;
+  p.ride = null; p.sinceJumpPress = 99;
+  const [fx, fz] = c.face;
+  for (const [far, side] of [[0.75, 0], [0.75, 0.35], [0.75, -0.35], [1, 0], [0.75, 0.7], [0.75, -0.7]]) { Object.assign(p.pos, { x: c.pos[0] + fx * far - fz * side, y: 0.02, z: c.pos[2] + fz * far + fx * side }); if (fits(sim, p.pos.x, 0.02, p.pos.z, PLAYER.halfHeight)) return; }
+}
+
 // ---- One step of riding ----
 export function stepRide(sim, p, input) {
   const r = p.ride, { level } = sim;
   Object.assign(p, { mode: 'walk', climb: null, crouched: false, grounded: true, sinceGrounded: 0 });
   p.vel.x = p.vel.y = p.vel.z = 0;
+  if (r.kind === 'seat') { stepSeat(sim, p, input, r); return; }
   if (r.kind === 'wheel') {
     r.a += WHEEL.turn * TICK_DT;
     Object.assign(p.pos, carAt(wheelOf(level), r.a, r.side));

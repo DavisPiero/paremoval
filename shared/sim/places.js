@@ -45,6 +45,7 @@ export function offerGear(sim, view, id, p, held, offer) {
 // And while you are on or in one of them, nothing else counts. undefined: you are not.
 export function offerRide(sim, p, held) {
   if (p.dig) return p.dig.warn ? { id: 'backout', label: 'Something is in here. Turn back!', able: true } : null;
+  if (p.ride?.kind === 'seat') return { id: 'hop', key: 'Space', label: 'Get up', able: true };
   if (p.ride?.kind === 'wheel') return { id: 'hop', key: 'Space', label: p.pos.y > 3.1 ? 'Jump to the second floor' : 'Hop off', able: true };
   if (p.ride && held) return { id: 'boatload', label: 'Put it in the boat', able: true };
   if (p.ride && !p.ride.going) return { id: 'hop', key: 'Space', label: 'Get out here, or stay for the next landing', able: true };

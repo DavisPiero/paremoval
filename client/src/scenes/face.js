@@ -35,7 +35,7 @@ const MOODS = {
   calm: ['calm', 'tall', null], smile: ['calm', 'tall', 'smile'], happy: ['good', 'arc', 'grin'], scared: ['calm', 'wide', 'wobble'],
   hurt: ['bad', 'squeeze', 'frown'], weak: ['bad', 'sad', 'wobble'], out: ['bad', 'cross', 'flat'], dizzy: ['cold', 'swirlA', 'wobble'],
   greedy: ['gold', 'dollar', 'grin'], asleep: ['cold', 'sleep', null], strain: ['calm', 'squeeze', 'puff'], sneaky: ['calm', 'sly', null],
-  angry: ['bad', 'angry', 'flat'], whee: ['good', 'arc', 'oh'], effort: ['calm', 'angry', 'flat'],
+  angry: ['bad', 'angry', 'flat'], whee: ['good', 'arc', 'oh'], chat: ['calm', 'tall', 'oh'], stern: ['gold', 'sly', 'flat'], tut: ['gold', 'sly', 'oh'], gloom: ['cold', 'sad', 'frown'], moan: ['cold', 'sad', 'oh'], effort: ['calm', 'angry', 'flat'],
 };
 export const MOOD_NAMES = Object.keys(MOODS);
 
@@ -94,7 +94,7 @@ export function createFace() {
       if (nextLook < 0) { nextLook = 0.6 + Math.random() * 2; look = Math.random() < 0.45 ? [0, 0] : [Math.round((Math.random() - 0.5) * 6), Math.round((Math.random() - 0.5) * 3)]; }
       const beat = Math.floor(time * 6), [ink, art, mouth] = MOODS[mood];
       let eye = art, [dx, dy] = look, extra = null;
-      if (shut > 0 && ['calm', 'smile', 'scared', 'sneaky', 'weak'].includes(mood)) eye = 'shut';
+      if (shut > 0 && ['calm', 'smile', 'chat', 'gloom', 'scared', 'sneaky', 'weak'].includes(mood)) eye = 'shut';
       if (mood === 'dizzy') { eye = beat % 2 ? 'swirlA' : 'swirlB'; dx = [0, 1, 0, -1][beat % 4]; dy = 0; }
       if (mood === 'scared') { dx = beat % 2; dy = 0; }
       if (mood === 'hurt' || mood === 'strain') { dx = beat % 2 ? 1 : -1; dy = 0; }

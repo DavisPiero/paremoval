@@ -39,6 +39,7 @@ import { createDuct } from './ui/duct.js';
 import { createHud } from './ui/hud.js';
 import { createMap } from './ui/map.js';
 import { PerfPanel } from './ui/perf.js';
+import { createSecret } from './scenes/secret.js';
 import { createStations } from './ui/stations.js';
 import { EMOTES } from '../../shared/constants/emotes.js';
 import { JOB, MATE } from '../../shared/constants/game.js';
@@ -102,7 +103,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
       monsters: createMonsters(scene, preset, expected(), level.doors), goods: createGoods(scene, preset), traps: createTraps(scene), shots: createShots(scene, preset), cart: createCart(scene, preset),
       grab: level.lockers.length ? createGrab(scene, camera) : null,
       hq: level.id === 'hq' ? createHq(level, scene, preset) : null,
-      screens: createScreens(level, scene, preset), omens: createOmens(scene, level.site), gear: createGear(level, scene, preset), cams: level.site === 'arcade' ? camerasOf(level) : [],
+      screens: createScreens(level, scene, preset), omens: createOmens(scene, level.site), gear: createGear(level, scene, preset), secret: createSecret(level, scene), cams: level.site === 'arcade' ? camerasOf(level) : [],
       lift: level.lift ? createLift(level, scene) : null,
       ride: level.id === 'van' ? createRide(level, scene) : null,
     };
@@ -132,6 +133,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   let got = null;            // which pick-up of an artifact we have already put in your hand
   let zoom = 1;              // how much nearer things look down a weapon
   let soil = 0;              // 0..1 under the floor
+  let swivel = 0, sat = false; // sitting down turns you round to where the chair looks
   let near = 0;              // 0..1 how far the camera is over at a station
   let watch = null;          // at the security desk: { i: which camera, yaw, pitch: where your own head points, key }
   let glide = null;          // getting into or out of a locker: { x, y, z, yaw, pitch, time, long }
@@ -220,7 +222,9 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     if (moved) return;
     cur = session.sim.playerState(me);
     if (!!cur.emote !== selfie.on) { if (cur.emote) selfie.start(session.sim, cur, input); else selfie.stop(input); }
-    if ((cur.pushing && !prev.pushing || cur.ride?.kind !== prev.ride?.kind && (cur.ride || prev.ride?.kind === 'boat')) && !session.code) { // step up to the handle instead of appearing at it
+    const seat = cur.ride?.kind === 'seat' && session.sim.level.chairs?.[cur.ride.at]; if (!!seat !== sat) { sat = !!seat; swivel = 45; }
+    if (seat && swivel-- > 0) { const d = Math.atan2(-seat.face[0], -seat.face[1]) - input.yaw; input.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * 0.11; input.pitch *= 0.9; }
+    if ((cur.pushing && !prev.pushing || cur.ride?.kind !== prev.ride?.kind && (cur.ride || ['boat', 'seat'].includes(prev.ride?.kind))) && !session.code) { // step up to the handle instead of appearing at it
       for (const k of ['x', 'y', 'z']) session.shift[k] += prev[k] - cur[k];
       prev = cur;
     }
@@ -392,6 +396,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
       if (what === 'shot') { if (own) { hands.fired(kind); feel.shake(...(BANG[kind] || [0.1, 0])); } else quake(e[4].x, e[4].z, (BANG[kind]?.[0] || 0) * 0.6, 7); place.shots.fire(kind, e[3], e[4], e[5], own ? (hands.hidden ? null : hands.muzzle) : man?.tip, own, sim, e[6]); } else if (what === 'swing') { if (own) hands.fired(kind); else man?.swing(); } else if (what !== 'mask') { place.shots.event(e, list); felt(e, hands); }
     }
     place.shots.update(dt, list, hands.bounce);
+    place.secret?.update(dt, view, seen);
     place.gear?.update(dt, { sim, view, me, cur, others, alpha, yaw: input.yaw, seen, news });
     if (input.cursor || (cur.dig && !cur.dig.vent)) map.update(dt, sim, input.cursor, { you: { x: cur.x, z: cur.z, yaw: input.yaw }, others: others.map((o) => o.state), dig: cur.dig, busy: cur.rest });
     place.goods.update(dt, items, cart);

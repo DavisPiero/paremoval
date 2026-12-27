@@ -65,7 +65,7 @@ box(2, 'hazard', 2.7, 5.1, 0.5, 2.6, 6.35, 10.6); box(2, 'metal', 2.6, 5.2, 0.34
 for (const x of [2.72, 4.78]) for (const z of [7, 9.6]) box(2, 'pole', x, x + 0.3, 0, 0.34, z, z + 0.7);
 spots.push({ id: 'van', pos: [3.9, 1.4, 6.33] });
 // A corner to sit in and something to climb while you wait.
-put(0, 'sofa', 2, -4.6, 5.3); put(0, 'crateStack', 0, 7.1, 5.2); put(0, 'rack', 3, 7.3, -3.6);
+put(0, 'sofa', 2, -4.6, 5.3); put(0, 'sofa', 1, -7.36, 4.62, 0.9); put(0, 'crateStack', 0, 7.1, 5.2); put(0, 'rack', 3, 7.3, -3.6);
 box(0, 'rug', -6.1, -3.1, 0, 0.012, 3.0, 5.9); box(0, 'wood', -5.1, -4.1, 0.36, 0.42, 3.5, 4.05); for (const x of [-5.05, -4.21]) box(0, 'wood', x, x + 0.06, 0, 0.36, 3.55, 4.0);
 box(0, 'metal', -6.52, -6.24, 0, 0.03, 5.36, 5.64); box(0, 'metal', -6.395, -6.365, 0.03, 1.72, 5.485, 5.515); // a standing lamp
 // Somewhere to mend things, and somewhere to lose the paperwork.
@@ -81,8 +81,14 @@ box(0, 'pipe', -7.5, -7.36, 3.98, 4.12, -5.9, 5.9); box(0, 'conduit', -7.24, -7.
 for (const x of [2.05, 5.65]) box(0, 'line', x, x + 0.1, 0, 0.004, 1.2, 5.9); box(0, 'line', 2.05, 5.75, 0, 0.004, 1.1, 1.2);
 for (let i = 0; i < 6; i++) box(0, 'line', 2.45 + i * 0.55, 2.72 + i * 0.55, 0, 0.004, 1.35, 1.75);
 
+// Where you can sit: pos on the floor under you, seat: how high (m), face: which way you look.
+const chairs = [[-4.6, 5.12, 0, -1, 0.48], [-7.16, 4.2, 1, 0, 0.48], [-7.16, 5.04, 1, 0, 0.48], [10.75, 2.42, 0, -1, 0.5], [11.65, 2.42, 0, -1, 0.5]].map(([x, z, fx, fz, seat]) => ({ pos: [x, 0, z], face: [fx, fz], seat }));
+// The two who are always here (constants/errands.js). A post each to stand at: solid, and drawn by scenes/colleagues.js.
+const staff = { hatch: { pos: [6.0, 0, -5.0], yaw: Math.PI }, norm: { pos: [6.95, 0, 2.15], yaw: Math.PI / 2 } };
+for (const [id, { pos: [x, , z] }] of Object.entries(staff)) { box(0, 'hidden', x - 0.27, x + 0.27, 0, 2.7, z - 0.27, z + 0.27); spots.push({ id: `open:${id}`, pos: [x, 1.25, z] }); }
+
 export const HQ = {
-  id: 'hq', seed: 11, site: 'hq', spawn: [0, 0, 2.6], spawnYaw: 0, boxes, rooms, spots, lockers: [],
+  id: 'hq', seed: 11, site: 'hq', spawn: [0, 0, 2.6], spawnYaw: 0, boxes, rooms, spots, chairs, staff, lockers: [],
   you: [12.35, 0, -0.1], keeper: [-6.95, 0, -0.2],
   doors: [{ a: 0, b: 1, pos: [8, 0, 0], axis: 'x', width: 2, height: 2.2, leaves: [] }, { a: 0, b: 2, pos: [3.9, 0, 6], axis: 'z', width: 3.8, height: DOOR, leaves: [] }],
   // Warm over the work, colder in the locker room, sodium orange behind the van.

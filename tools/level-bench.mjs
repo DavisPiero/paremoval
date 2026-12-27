@@ -124,7 +124,7 @@ function styxRound({ river, rooms, pits }) {
 // Every rule for one building. Returns the names of the rules it breaks, with a detail.
 function inspect(level) {
   const bad = [], fail = (rule, detail = '') => bad.push([rule, detail]);
-  const { rooms, doors, boxes, hides, climbs } = level, car = rooms.at(-1);
+  const { rooms, doors, boxes, hides, climbs } = level, car = rooms.find((r) => r.type === 'lift'), { secret } = level, locked = secret && rooms.at(-1), many = rooms.length - (secret ? 2 : 1);
   const room = (id) => rooms.find((r) => r.id === id);
 
   const next = rooms.map(() => []);
@@ -133,14 +133,14 @@ function inspect(level) {
   for (const id of met) for (const n of next[id]) met.add(n);
   if (met.size !== rooms.length) fail('all rooms connected');
   if (doors.length < rooms.length + 2) fail('at least 3 loops', `${doors.length - rooms.length + 1}`);
-  if (rooms.length < 15 || rooms.length > 21 || car.type !== 'lift') fail('14 to 20 rooms', `${rooms.length - 1}`); // and the elevator
+  if (many < 14 || many > 20 || !car) fail('14 to 20 rooms', `${many}`); // and the elevator
   if (boxes.length > 960) fail('at most 960 boxes', `${boxes.length}`);
   if (boxes.some((b) => !KINDS.has(b.kind) || !room(b.room) || b.size.some((v) => !(v > 0)) || b.pos.some((v) => !Number.isFinite(v)))) fail('boxes well formed');
   if (leaks(level)) fail('sealed');
 
   // The entrance: on the outer edge, spawn inside it, uncluttered.
   const e = rooms[0], south = car.z;
-  if (e.type !== 'entrance' || Math.abs(e.z + e.d - south) > 1e-6 || (level.river ? !styxRound(level) : Math.max(...rooms.slice(0, -1).map((r) => r.z + r.d)) > south + 1e-6) || level.spawn[0] < car.x || level.spawn[0] > car.x + car.w || level.spawn[2] < car.z || level.spawn[2] > car.z + car.d) fail('entrance on the edge');
+  if (e.type !== 'entrance' || Math.abs(e.z + e.d - south) > 1e-6 || (level.river ? !styxRound(level) : Math.max(...rooms.filter((r) => r !== car).map((r) => r.z + r.d)) > south + 1e-6) || level.spawn[0] < car.x || level.spawn[0] > car.x + car.w || level.spawn[2] < car.z || level.spawn[2] > car.z + car.d) fail('entrance on the edge');
 
   // Nothing overlaps anything (ceilings and floors are meant to run into the walls).
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
@@ -240,6 +240,17 @@ function inspect(level) {
     }
   }
 
+  // The locked room: shut, everything else can still be reached; you can stand at its door; and what is
+  // in there stands on something, in reach.
+  if (secret) {
+    const shut = { ...level, boxes: [...boxes, { kind: 'metal', room: secret.host, ...secret.solid }] }, g = blockedGrid(shut, PLAYER.radius, STAND), out = flood(g, [g.cell(level.spawn[0], level.spawn[2])]), all = flood(stand, [stand.cell(level.spawn[0], level.spawn[2])]), mid = [locked.x + locked.w / 2, locked.z + locked.d / 2];
+    if (locked.type !== 'secret' || next[secret.room].length !== 1 || near(g, out, ...mid, 1.5)) fail('locked room shuts', `room ${secret.host}`);
+    let lost = 0; for (let c = 0; c < all.length; c++) if (all[c] && !out[c]) { const x = g.x0 + (c % g.w) * G, z = g.z0 + Math.floor(c / g.w) * G; if (!(x > locked.x - 0.4 && x < locked.x + locked.w + 0.4 && z > locked.z - 0.4 && z < locked.z + locked.d + 0.4)) lost++; }
+    if (lost) fail('nothing else is behind it', `${lost} cells`);
+    if (!near(g, out, secret.reader[0], secret.reader[2], 0.7)) fail('its door can be reached');
+    if (secret.loot.length < 5 || secret.loot.some(([x, y, z]) => !boxes.some((b) => b.room === secret.room && Math.abs(hi(b, 1) - y) < 0.002 && planDistance(b, x, z) === 0) || !near(stand, seen, x, z, 1.2))) fail('its loot can be reached');
+  }
+
   const on = level.lamps.filter((l) => l.on).length;
   if (on < 2 || on / level.lamps.length > 0.3) fail('about 1 in 8 lamps on', `${on}/${level.lamps.length}`);
   return { bad, reach: reached / open, deadEnds: next.filter((n) => n.length === 1).length };
@@ -290,15 +301,16 @@ const RULES = ['same seed, same building', 'boxes well formed', 'sealed', 'all r
   'at most 960 boxes', 'no overlapping boxes', 'doors 1.4 to 2 m wide', 'doors clear 1.2 m both sides', '1 m route to every door', 'room floor reachable',
   'hides covered, 0.8 m high', 'hides fit a crouched player', 'hides can be reached', '6 hides in 4 rooms',
   'a key room', 'dens only by crawling', 'second floor all joined up', 'gear can be reached', 'climbs have a top', 'climbs have headroom', 'high ledges have a way up', '6 climbs',
-  ...(SITE === 'underworld' ? ['the Styx runs right round', 'every landing can be reached', 'the parapet is whole'] : []), 'one climbing shaft', 'shaft climbs to the top', 'shaft shelves within reach', 'doors swing freely', 'about 1 in 8 lamps on'];
+  ...(SITE === 'underworld' ? ['the Styx runs right round', 'every landing can be reached', 'the parapet is whole'] : []), 'one climbing shaft', 'shaft climbs to the top', 'shaft shelves within reach', 'doors swing freely', 'about 1 in 8 lamps on',
+  'locked room shuts', 'nothing else is behind it', 'its door can be reached', 'its loot can be reached'];
 const broken = new Map(RULES.map((r) => [r, []]));
 const stats = { 'build time (ms)': [], boxes: [], rooms: [], doors: [], 'dead-end rooms': [], hides: [], climbs: [], 'floor reachable (%)': [] };
-const layouts = new Set(), types = {};
+const layouts = new Set(), types = {}; let secrets = 0;
 generateLevel(999999, SITE); // let Node warm up before timing
 for (let seed = 1; seed <= COUNT; seed++) {
   const t = performance.now(), level = generateLevel(seed, SITE);
   stats['build time (ms)'].push(performance.now() - t);
-  const { bad, reach, deadEnds } = inspect(level);
+  const { bad, reach, deadEnds } = inspect(level); if (level.secret) secrets++;
   if (JSON.stringify(level) !== JSON.stringify(generateLevel(seed, SITE))) bad.push(['same seed, same building', '']);
   for (const [rule, detail] of bad) broken.get(rule).push(`seed ${seed} ${detail}`);
   layouts.add(JSON.stringify(level.rooms.map((r) => [r.x, r.z, r.w, r.d])));
@@ -312,6 +324,7 @@ const results = RULES.map((name) => {
 });
 const sorted = [...stats['build time (ms)']].sort((a, b) => a - b), p95 = sorted[Math.floor(sorted.length * 0.95)];
 results.push({ name: 'builds in under 50 ms (95 in 100)', ok: p95 < 50, value: `${p95.toFixed(1)} ms` });
+results.push({ name: 'a locked room in about half of them', ok: secrets > COUNT * 0.35 && secrets < COUNT * 0.7, value: `${secrets} of ${COUNT}` });
 results.push({ name: 'layouts all different', ok: layouts.size >= COUNT * 0.99, value: `${layouts.size} of ${COUNT}` });
 
 // Real physics: stand in the entrance, then walk a real route through every door of the building.
@@ -338,7 +351,7 @@ for (const seed of PHYSICS) {
   const grid = blockedGrid(level, 0.45, STAND);
   // People push doors away from the hinge, so the route keeps off the hinge side.
   for (const l of level.doors.flatMap((d) => d.leaves)) for (let k = 0; k <= 0.6; k += G / 2) grid.g[grid.cell(l.hinge[0] + l.along[0] * k, l.hinge[1] + l.along[1] * k)] = 1;
-  let ok = true;
+  let ok = true; sim.unlock(); // the locked room too: that it is shut until then is job-bench's business
   for (const d of level.doors.filter((o) => !o.crawl)) {
     const target = grid.cell(d.pos[0], d.pos[2]), dist = new Int32Array(grid.g.length).fill(-1), queue = [target];
     dist[target] = 0;

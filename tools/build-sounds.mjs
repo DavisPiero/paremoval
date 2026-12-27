@@ -95,6 +95,9 @@ const SOUNDS = {
   hurt: [hits([2459, 2460, 2461], 0.5, { hits: 1 }), hits([2465, 2466, 2467], 0.4, { hits: 1, rate: 0.7 })], heal: one([43], 0.8),
   // The things you should be afraid of: a call when it sees you, and what it mutters.
   lodgerCall: [voice({ len: 2.4, f: [[0, 62], [0.3, 170], [1.3, 215], [2.4, 74]], mouth: 'uoaao', size: 0.82, rough: 0.8, air: 0.2 }, { hall: HALL }), wild('growls', 2.2, { rate: 0.72, drive: 2, gain: 0.75, hall: HALL }), made('bones', { len: 1.8, many: 22 }, { gain: 0.35 })],
+  // The two at headquarters talk through a small loudspeaker: she in quick sharp syllables, he in slow low ones.
+  hatchTalk: [voice({ len: 0.95, f: [[0, 330], [0.12, 390], [0.3, 310], [0.5, 420], [0.7, 300], [0.95, 270]], mouth: 'aieoiae', beat: 9, size: 1.3, rough: 0.1, air: 0.12, shake: 0.01 }, { high: 420, low: 3000, drive: 2.5 })],
+  normTalk: [voice({ len: 1.15, f: [[0, 112], [0.3, 124], [0.6, 104], [1.15, 82]], mouth: 'uoaomu', beat: 5, size: 0.9, rough: 0.2, air: 0.2, shake: 0.02 }, { high: 160, low: 2200, drive: 2 })],
   lodgerTalk: [voice({ len: 2.6, f: [[0, 34], [1.4, 27], [2.6, 21]], mouth: 'uou', size: 0.85, rough: 0.5, air: 0.25 }, { hall: 0.8 }), made('bones', { len: 2.4, many: 9, hz: 760 }, { gain: 0.35, hall: 0.6 })],
   lodgerHunt: [voice({ len: 1.1, f: [[0, 90], [0.3, 135], [1.1, 70]], mouth: 'oa', size: 0.82, rough: 0.9, air: 0.4 }, { hall: 0.5 }), made('bones', { len: 1, many: 14 }, { gain: 0.5 })],
   // El Sibone: seven notes, up the scale. The first is at your ear, the second a street away.

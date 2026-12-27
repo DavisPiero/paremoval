@@ -7,6 +7,7 @@
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { generateLevel } from '../shared/levels/generate.js';
 
 const fails = [], errors = [], live = process.argv[2]; let server = null;
 const ok = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) fails.push(msg); };
@@ -121,6 +122,32 @@ try {
   const spot = await p.is(() => !document.getElementById('map').hidden && window.__game.input.cursor); await p.hands.tap([330, 200]); await p.page.waitForTimeout(200); await p.shot('map');
   ok(spot && await p.page.evaluate(() => Math.abs(window.__game.input.cursor.x - 10) < 2), 'the drill opens its map and the cross follows a finger'); await p.hands.tap('.tb.away'); ok(await p.is(() => document.getElementById('map').hidden && !window.__game.input.aiming), 'and it is put away again');
   await p.page.context().close();
+
+  // The two at headquarters, the sofa, and a locked room's door.
+  const aim = async (from, at) => { await p.page.waitForTimeout(250); await p.page.evaluate(([f, a]) => { const g = window.__game; g.teleport(...f); const s = g.state(); g.look(Math.atan2(-(a[0] - f[0]), -(a[2] - f[2])) - s.yaw, Math.atan2(a[1] - f[1] - 1.45, Math.hypot(a[0] - f[0], a[2] - f[2])) - s.pitch); }, [from, at]); };
+  const offers = (id, say) => p.is(([w, t]) => window.__game.target?.id.startsWith(w) && !document.querySelector('.tb.use').hidden && document.querySelector('.tb.use').textContent.includes(t), [id, say]);
+  const sizes = async (name) => { for (const [width, height] of [SMALL, PHONE]) { await p.page.setViewportSize({ width, height }); await p.page.waitForTimeout(500); await p.shot(`${name}-${width}`); } };
+  // Everything that is written in the panel is on the screen, and every answer is big enough for a thumb.
+  const fits = () => p.page.evaluate(() => [document.querySelector('.talk'), ...document.querySelectorAll('.answer')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && (e.className === 'plate talk' || r.height >= 40) && e.scrollWidth <= e.clientWidth + 1; }));
+  const apart = (a, b) => p.page.evaluate(([x, y]) => { const r = document.querySelector(x).getBoundingClientRect(); return [...document.querySelectorAll(y)].filter((e) => e.offsetParent && !e.hidden).every((e) => { const q = e.getBoundingClientRect(); return !q.width || r.right <= q.left || q.right <= r.left || r.bottom <= q.top || q.bottom <= r.top; }); }, [a, b]);
+  p = await phone(PHONE, 'test&play=mobile'); ok(await p.up(), 'headquarters again, to talk');
+  await aim([5.3, 0, -3.1], [6, 1.1, -5]); await offers('open:hatch', ''); await p.hands.tap('.tb.use'); await p.is(() => window.__game.station); await p.page.waitForTimeout(600);
+  for (let i = 0; i < 30 && await p.page.locator('.answer').count() < 2; i++) { await p.hands.tap('.talk .words'); await p.page.waitForTimeout(90); }
+  await p.is(() => !document.querySelector('.talk.waiting')) || await p.hands.tap('.talk .words'); await sizes('talk'); let fit = await fits(); await p.page.setViewportSize({ width: SMALL[0], height: SMALL[1] }); fit &&= await fits();
+  ok(await p.page.locator('.answer').count() > 2 && fit && await p.page.evaluate(() => [...document.querySelectorAll('.talk i')].every((e) => !e.offsetParent)), 'Miss Hatch talks to taps, her answers fit a small phone and name no keys');
+  await p.hands.tap('.answer.good'); await p.is(() => window.__game.view().errands.hatch.state === 'taken'); for (let i = 0; i < 4 && await p.page.evaluate(() => window.__game.station); i++) { await p.hands.tap('.answer'); await p.page.waitForTimeout(150); }
+  ok(await p.is(() => window.__game.view().errands.hatch.state === 'taken' && !window.__game.station), 'a tap takes her errand and the talk ends'); await p.page.evaluate(() => { const j = window.__game.session.job; j.order('me', { do: 'errand', who: 'norm', act: 'meet' }); j.order('me', { do: 'errand', who: 'norm', act: 'take' }); j.view.money = 12480; j.touch(); });
+  await aim([-4.6, 0, 3.9], [-4.6, 0.48, 5.12]); const sofa = await offers('sit', 'Sit down'); await p.page.waitForTimeout(300); await sizes('errand');
+  ok(await apart('#hud-errand', '.tb, #slots, #hud-money, #hud-goal, #hud-body') && await p.page.evaluate(() => document.getElementById('hud-errand').textContent.length > 10), 'the errand line is clear of the buttons and the money');
+  await p.hands.tap('.tb.use'); ok(sofa && await p.is(() => window.__game.state().ride?.kind === 'seat') && await offers('hop', 'Get up'), 'the green button sits you down and offers to get up'); await p.page.waitForTimeout(900); await sizes('sit');
+  await p.hands.tap('.tb.use'); ok(await p.is(() => !window.__game.state().ride), 'and gets you up'); await aim([-4.6, 0, 3.9], [-4.6, 0.48, 5.12]); await offers('sit', 'Sit down'); await p.hands.tap('.tb.use'); await p.is(() => window.__game.state().ride); await p.page.waitForTimeout(800);
+  await p.hands.down('left', [130, 270]); await p.hands.move('left', 130, 200); ok(await p.is(() => !window.__game.state().ride), 'so does the stick'); await p.hands.up('left'); await p.page.context().close();
+  let seed = 1; while (!generateLevel(seed, 'hospital').secret) seed++;
+  p = await phone(PHONE, `test&play=mobile&site=hospital&seed=${seed}`); ok(await p.up(), 'a building with a locked room');
+  const door = await p.page.evaluate(() => { const g = window.__game, j = g.session.job, s = g.level.secret, f = s.face, d = s.door; j.monsters.length = 0; j.view.passes = 0; j.touch(); return { from: [d[0] - f[0] * 1.3 - f[1] * 0.5, 0, d[2] - f[1] * 1.3 - f[0] * 0.5], at: s.reader }; });
+  await aim(door.from, door.at); const no = await p.is(() => { const e = document.getElementById('prompt'); return e.classList.contains('no') && /hall pass/i.test(e.textContent) && document.querySelector('.tb.use').hidden; }); await p.shot('pass-none');
+  await p.page.evaluate(() => { const j = window.__game.session.job; j.view.passes = 2; j.touch(); }); const yes = await offers('', 'pass'); await p.page.waitForTimeout(300); await sizes('pass'); await p.hands.tap('.tb.use');
+  ok(no && yes && await p.is(() => window.__game.view().passes === 1 && window.__game.view().site.secret === 'open'), 'the locked door says what it needs, and the green button spends a hall pass'); await p.page.context().close();
 
   // A tablet, and the watchman's cameras.
   p = await phone(TABLET, 'test&play=mobile&seed=3&site=arcade'); ok(await p.up(), 'a tablet, in the arcade');

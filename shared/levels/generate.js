@@ -9,6 +9,7 @@ import { seededRandom } from '../sim/math.js';
 import { DOOR } from '../constants/game.js';
 import { PIECES, THEMES } from './furniture.js';
 import { KEY_ROOMS, UPSTAIRS } from './key-rooms.js';
+import { addSecret } from './secret.js';
 import { SITES } from './sites.js';
 import { digStyx } from './styx.js';
 
@@ -69,7 +70,7 @@ function attempt(seed, site, rng) {
   if (out.hides.length < MIN.hides || out.climbs.length < MIN.climbs || out.lockers.length < MIN.lockers) return null;
   if (new Set(out.hides.map((h) => h.room)).size < MIN.hideRooms) return null;
   placeLamps(rooms, out, rng);
-  const lift = addLift(rooms, doors, out);
+  const lift = addLift(rooms, doors, out), secret = addSecret(seed, rooms, doors, out, lift); // the room behind the locked door, if there is one
 
   return {
     id: `${site}-${seed}`, seed, site, lift, lockers: out.lockers,
@@ -77,7 +78,7 @@ function attempt(seed, site, rng) {
     boxes: out.boxes,
     rooms: rooms.map(({ id, type, theme, x, z, w, d, h, sky, den, up }) => ({ id, type, theme, x, z, w, d, h, sky, ...(den && { den }), ...(up && { up }) })),
     doors, hides: out.hides, climbs: out.climbs, routes: out.routes, lamps: out.lamps, screens: out.screens, figures: out.figures,
-    gear: out.gear, pits: out.pits, noGo: out.noGo, ups: out.ups, hills: out.hills, river: out.river,
+    gear: out.gear, pits: out.pits, noGo: out.noGo, ups: out.ups, hills: out.hills, river: out.river, secret,
   };
 }
 
@@ -111,6 +112,17 @@ function planRooms(rng, { halls: hallRange = [1, 2], mediums: mediumRange = [4, 
   else layCorridors(rng, int, { W, D, ex, ew, ez, add, shape: shape[0] + rng() * (shape[1] - shape[0]) });
 
   if (moat) for (const r of rooms) if (r.type === 'key') r.moat = true;
+  // Outside the river there is no room for a locked room (secret.js), so a gap for one is kept free
+  // inside: its long side against a corridor.
+  if (moat) {
+    const gaps = [], street = (i, j) => rooms[at(i, j)]?.type === 'corridor';
+    for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) for (const [w, d] of [[3, 2], [2, 3]]) {
+      if (!free(x, z, w, d)) continue;
+      const line = (f) => [0, 1, 2].every(f);
+      if (w === 3 ? line((i) => street(x + i, z - 1)) || line((i) => street(x + i, z + d)) : line((i) => street(x - 1, z + i)) || line((i) => street(x + w, z + i))) gaps.push([x, z, w, d]);
+    }
+    if (gaps.length) { const [x, z, w, d] = gaps[Math.floor(rng() * gaps.length)]; for (let j = z; j < z + d; j++) grid.fill(-2, j * W + x, j * W + x + w); }
+  }
 
   // Pack rooms: try every position and keep the one that touches the most.
   const place = (type, w, d) => {

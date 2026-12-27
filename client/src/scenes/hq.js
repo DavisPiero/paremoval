@@ -7,6 +7,7 @@ import { MONSTERS, SHOP } from '../../../shared/constants/goods.js';
 import { SITES, hostOf, livesIn } from '../../../shared/levels/sites.js';
 import { GUNS } from '../../../shared/constants/weapons.js';
 import { armMaterials, armShapes, makeArm } from './arms.js';
+import { createColleagues } from './colleagues.js';
 import { lit } from './gi.js';
 import { goodsMesh } from './goods.js';
 import { BOLD, FONT, cash, panel, write } from './panel.js';
@@ -114,6 +115,7 @@ export function createHq(level, scene, preset) {
   scene.add(keeper.root);
   const [kx, ky, kz] = level.keeper;
   const pose = (x, y, z, yaw) => ({ x, y, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0, mode: 'walk', grounded: true, crouched: false, landings: 0, landedSpeed: 0, climb: 0 });
+  const staff = createColleagues(level.staff, scene, preset);
   const keeps = pose(kx, ky, kz, -Math.PI / 2);
 
   // ---- The company's name in lights ----
@@ -208,6 +210,7 @@ export function createHq(level, scene, preset) {
     // What a screen wants shown: a station (or null), the shop item, the paper under the mouse.
     show(s, id = item, over = -1, open_ = false) { filing = s === 'board' && open_; if (id !== item || s !== station) spin = -0.35; station = s; item = id; hover = over; }, // a new one is shown side on first
     turn(by) { spin += by; },
+    speak: staff.speak,
     update(dt, view, me, camera) {
       time += dt;
       // One letter's worth of bad wiring.
@@ -234,7 +237,7 @@ export function createHq(level, scene, preset) {
       const dx = camera.position.x - kx, dz = camera.position.z - kz, near = Math.hypot(dx, dz) < 6;
       keeps.yaw = near ? Math.max(-2.7, Math.min(-0.45, Math.atan2(-dx, -dz))) : -Math.PI / 2 + Math.sin(time * 0.4) * 0.5;
       keeps.pitch = Math.sin(time * 0.7) * 0.06;
-      keeper.update(keeps, dt, { bare: true });
+      keeper.update(keeps, dt, { bare: true }); staff.update(dt, view, camera);
 
       const mine = station === 'locker', o = view.crew[me]?.outfit;
       open += ((mine ? 1 : 0) - open) * (1 - Math.exp(-7 * dt));

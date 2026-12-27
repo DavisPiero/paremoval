@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PLAYER } from '../../../shared/constants/game.js';
 import { SUITS } from '../../../shared/constants/goods.js';
+import { HQ } from '../../../shared/levels/hq.js';
 import { EMOTES } from '../../../shared/constants/emotes.js';
 import { FACES, emotePose } from './emotes.js';
 import { createFace } from './face.js';
@@ -103,7 +104,7 @@ const slurping = (shader, suck) => {
       }`);
 };
 
-function skinMaterial(preset, textures) {
+export function skinMaterial(preset, textures) {
   const m = preset.rich === false ? new THREE.MeshLambertMaterial({ vertexColors: true, map: textures.fabric })
     : new THREE.MeshStandardMaterial({ vertexColors: true, map: textures.fabric, roughness: 0.5, metalness: 0.05 });
   const suit = new THREE.Color();
@@ -200,7 +201,7 @@ export function createWorker({ name, outfit }, preset) {
   }
 
   const jig = { up: new Spring(240, 7.5, 0.3), fwd: new Spring(170, 9, 0.36), side: new Spring(170, 9, 0.36), nod: new Spring(120, 8, 0.4), bob: new Spring(190, 4.5, 0.9), sway: new Spring(170, 4, 0.9), flap: new Spring(110, 7, 1.6), gulp: new Spring(260, 11, 0.35) };
-  const go = { crouch: 0, slide: 0, climb: 0, vault: 0, air: 0, fall: 0, walk: 0, run: 0, down: 0, hold: 0, carry: 0, push: 0, scare: 0 }; // each pose, 0 to 1
+  const go = { crouch: 0, slide: 0, climb: 0, vault: 0, air: 0, fall: 0, walk: 0, run: 0, down: 0, hold: 0, carry: 0, push: 0, scare: 0, sit: 0 }; // each pose, 0 to 1
   let heading = null, stride = 0, landings = null, last = null, time = Math.random() * 9, spin = 0, ax = 0, ay = 0, az = 0;
   let flung = false, pleased = 0, dizzy = 0, idle = 0, wasLow = false, straining = 0, flop = 0, fx = 0, fz = -1, headHigh = HEAD;
   dress(outfit || { color: 0, hat: 0 });
@@ -219,7 +220,8 @@ export function createWorker({ name, outfit }, preset) {
       root.visible = !s.hidden;
       let turn = (s.yaw - heading) % (Math.PI * 2);
       if (turn > Math.PI) turn -= Math.PI * 2; else if (turn < -Math.PI) turn += Math.PI * 2;
-      heading += turn * (1 - Math.exp(-9 * dt)); // the belly follows the eyes, late
+      const seated = s.seated || s.ride?.kind === 'seat', chair = seated && HQ.chairs.find((c) => Math.hypot(c.pos[0] - s.x, c.pos[2] - s.z) < 0.5), aside = chair ? Math.atan2(-chair.face[0], -chair.face[1]) - heading : 0;
+      heading += (chair ? Math.atan2(Math.sin(aside), Math.cos(aside)) : turn) * (1 - Math.exp(-9 * dt)); // the belly follows the eyes, late. In a chair it stays put
       const cos = Math.cos(heading), sin = Math.sin(heading);
       const speed = Math.hypot(s.vx, s.vz), ahead = -s.vx * sin - s.vz * cos, across = s.vx * cos - s.vz * sin;
       // How it is being thrown about, smoothed: over the network speed arrives in steps.
@@ -237,7 +239,7 @@ export function createWorker({ name, outfit }, preset) {
       to('crouch', low ? 1 : 0, low ? 8.5 : 13); to('slide', s.mode === 'slide' ? 1 : 0, 12); to('climb', s.mode === 'climb' ? 1 : 0, 16);
       to('vault', s.mode === 'climb' && s.vault ? 1 : 0, 16); to('air', !s.grounded && onFoot ? 1 : 0, 11); to('fall', !s.grounded && onFoot && (s.vy < -3 || s.carried) ? 1 : 0, 6);
       to('walk', s.grounded && onFoot ? Math.min(1, speed / 3) : 0, 11); to('run', s.grounded && onFoot && !low ? Math.max(0, Math.min(1, (speed - 4.4) / 1.8)) : 0, 8);
-      to('down', s.down ? 1 : 0, 7); to('hold', s.zapping || s.aimed ? 1 : beam ? 0.85 : 0, 14); to('carry', beam ? 1 : 0, 8); to('push', s.pushing ? 1 : 0, 10); to('scare', scare, 6);
+      to('down', s.down ? 1 : 0, 7); to('hold', s.zapping || s.aimed ? 1 : beam ? 0.85 : 0, 14); to('carry', beam ? 1 : 0, 8); to('push', s.pushing ? 1 : 0, 10); to('scare', scare, 6); to('sit', seated ? 1 : 0, 9);
       const { slide, climb, vault, air, fall, walk, run, down, hold, carry, push } = go;
       const doing = EMOTES[(s.emote || 0) - 1]?.id || null;
       if (doing && doing !== act) { act = doing; since = 0; }
@@ -247,7 +249,7 @@ export function createWorker({ name, outfit }, preset) {
       if (doing) mood ||= FACES[doing];
       if (speed > 0.4) { fx = ease(fx, across / speed, 12, dt); fz = ease(fz, ahead / speed, 12, dt); } // which way the feet go
       // Quick little steps, quicker when tucked in. Turning on the spot shuffles.
-      const shuffle = speed < 0.4 && s.grounded ? Math.min(1, Math.abs(turn) * 1.6) : 0;
+      const shuffle = speed < 0.4 && s.grounded && !seated ? Math.min(1, Math.abs(turn) * 1.6) : 0;
       stride = (stride + (speed > 0.3 ? 2.1 + speed * (0.46 + crouch * 1.1) : shuffle * 3.4) * Math.PI * dt) % (Math.PI * 200);
       const pace = Math.max(walk, shuffle * 0.35);
 
@@ -288,6 +290,8 @@ export function createWorker({ name, outfit }, preset) {
         body.rotation.set(mixed(body.rotation.x, jig.fwd.x * 0.5 - e.lean), acting > 0.98 ? e.yaw : mixed(body.rotation.y, way), mixed(body.rotation.z, e.roll));
       }
 
+      const { sit } = go; if (sit > 0.01) { body.position.y += sit * 0.41; body.position.z += sit * 0.06; body.rotation.x += sit * (0.1 + breath * 0.012); } // in a chair: up on the seat, leaning back
+
       // The slurp. A hard landing pushes it in a little too.
       suck.value = Math.min(1, crouch + Math.max(0, -squash - 0.06) * 1.1 + climb * 0.12);
       const drop = 0.955 * suck.value;
@@ -315,8 +319,9 @@ export function createWorker({ name, outfit }, preset) {
         -0.42 - Math.abs(jig.flap.x) * (0.9 + fall * 0.5) * free - slide * 1.3 + push * 0.3 - crouch * 0.25 - vault * 0.35 - lying * 1.3 + pull * 0.35 + carry * 0.3 * free, 'YXZ');
       foreL.rotation.set((0.3 + walk * 0.6 + run * 0.4) * free + push * 0.1 + carry * 0.35 * free + crouch * 0.4, 0, 0.18);
       if (e) for (const [part, to] of [[armR, e.armR], [armL, e.armL], [foreR, e.foreR], [foreL, e.foreL]]) part.rotation.set(mixed(part.rotation.x, to[0]), mixed(part.rotation.y, to[1]), mixed(part.rotation.z, to[2]), part.rotation.order);
+      if (sit > 0.01) { armR.rotation.x += sit * 0.45; armL.rotation.x += sit * 0.55; foreL.rotation.x += sit * 0.35; }
       foreR.geometry = act === 'thumbs' && acting > 0.3 ? shared.fist : shared.foreR;
-      gun.visible = !bare && push < 0.5 && climb < 0.5 && !(act && acting > 0.2); take(bare ? null : s.arm || null);
+      gun.visible = !bare && push < 0.5 && climb < 0.5 && sit < 0.5 && !(act && acting > 0.2); take(bare ? null : s.arm || null);
       if ((swung += dt) < 0.45) { const k = Math.sin(Math.min(1, swung / 0.45) * Math.PI); armR.rotation.x += 2.2 * k * (swung < 0.12 ? 1 : 0.75) - swung * 2; armR.rotation.z -= 0.5 * k; }
       arm?.update(dt, s.spin || (s.zapping && s.arm === 'minigun' ? 1 : 0), s.zapping ? 2.4 : 1.15);
 
@@ -327,6 +332,7 @@ export function createWorker({ name, outfit }, preset) {
         g.position.set(side * (0.165 - crouch * 0.01), HIP + up * (0.07 + 0.05 * run) * (1 - crouch * 0.4) + air * 0.1 - lying * 0.02, -crouch * 0.03);
         g.rotation.set(phase * amp * fz + slide * (side > 0 ? 0.4 : 0.1) + air * (side > 0 ? 0.8 : -0.35) * (1 - fall * 0.5) + kick + vault * 0.9 + lying * (side > 0 ? 0.35 : 0.1) + wind * side * 0.3, -side * 0.12, phase * amp * 0.7 * -fx * side * side + side * (0.05 + slide * 0.25 + lying * 0.3) + vault * 0.5);
         if (e) { const lift = side > 0 ? e.stepR : e.stepL; g.position.y += lift * 0.09 * acting; g.rotation.x += lift * 0.55 * acting; g.rotation.z += side * e.wide * acting; }
+        if (sit > 0.01) { g.rotation.x += sit * (1.32 + 0.12 * Math.sin(time * 2.1 + side * 1.4)); g.position.z -= sit * 0.1; g.rotation.z += side * sit * 0.12; } // legs straight out: the seat is too high for them, so they dangle
         thigh.scale.setScalar(Math.max(0.01, 1 - suck.value * 1.05));
       }
       headHigh = (HEAD - drop) * (1 - slide * 0.5) * (1 - down * 0.7);

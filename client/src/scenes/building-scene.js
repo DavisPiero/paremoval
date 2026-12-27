@@ -86,12 +86,15 @@ function roomMap(level) {
   return { texture, rect: new THREE.Vector4(x0, z0, 1 / w, 1 / d) };
 }
 
+// The locked room (levels/secret.js) looks the same wherever it is: like nowhere else in there.
+const SECRET_FINISH = { wall: ['panel', 0x4c8070], floor: ['carpet', 0x6a2f3a], ceiling: ['stucco', 0x6c5c50], trim: ['paintwood', 0xb08a20], skirting: ['wood', 0x4a2c1c] };
 // Every room gets a finish that none of its neighbours has.
 function pickFinishes(level) {
   const choice = FINISHES[level.site], out = new Map();
   if (!choice) return out;
   const rnd = seededRandom((level.seed ?? 0) ^ 0x2f11), index = new Map();
   for (const r of level.rooms || []) {
+    if (r.type === 'secret') continue; // below
     const near = (level.doors || []).flatMap((d) => (d.a === r.id ? [index.get(d.b)] : d.b === r.id ? [index.get(d.a)] : []));
     const fits = choice.map((_, i) => i).filter((i) => !choice[i].only || choice[i].only.includes(r.type) || choice[i].only.includes(r.theme)), fresh = fits.filter((i) => !near.includes(i)), i = (fresh.length ? fresh : fits)[(rnd() * (fresh.length || fits.length)) | 0];
     index.set(r.id, i);
@@ -99,6 +102,7 @@ function pickFinishes(level) {
     for (const kind of ['wall', 'floor', 'ceiling', 'trim', 'skirting']) if (choice[i][kind]) { const [mat, color, extra] = choice[i][kind]; f[kind] = { ...(looks[kind] || KINDS[kind]), mat, color, ...extra }; }
     out.set(r.id, f);
   }
+  if (level.secret) out.set(level.secret.room, Object.fromEntries(Object.entries(SECRET_FINISH).map(([kind, [mat, color]]) => [kind, { ...(looks[kind] || KINDS[kind]), mat, color }])));
   return out;
 }
 
@@ -194,8 +198,9 @@ function splitByRoom(level) {
     if (b.kind === 'sky') continue; // solid, but nothing to see
     if (b.kind !== 'wall' && b.kind !== 'trim') { sets.get(b.room).push(b); continue; }
     for (const r of rooms) {
+      if (level.secret && b.kind === 'wall' && (r.id === level.secret.room) !== (b.room === level.secret.room)) continue; // it has a skin of its own
       const near = Math.abs(b.pos[0] - (r.x + r.w / 2)) < (b.size[0] + r.w) / 2 + 0.15 && Math.abs(b.pos[2] - (r.z + r.d / 2)) < (b.size[2] + r.d) / 2 + 0.15;
-      if (near && b.pos[1] - b.size[1] / 2 < r.h) { sets.get(r.id).push(b); if (b.kind === 'wall') sets.get(r.id).push(...edging(b, r)); }
+      if (near && b.pos[1] - b.size[1] / 2 < r.h) { sets.get(r.id).push(b); if (b.kind === 'wall' && r.type !== 'secret') sets.get(r.id).push(...edging(b, r)); }
     }
   }
   return rooms.map((room) => { const extra = dressRoom(level, room, sets.get(room.id).filter((b) => b.kind === 'wall')); return {
@@ -363,7 +368,7 @@ function buildLamps(level, preset, scene, uniforms, place) {
   const near = new Set();
   let time = 0, check = 0, rest = 0;
 
-  const safe = new Set((level.rooms || []).filter((r) => r.type === 'entrance' || r.type === 'lift').map((r) => r.id));
+  const safe = new Set((level.rooms || []).filter((r) => ['entrance', 'lift', 'secret'].includes(r.type)).map((r) => r.id));
   const out = new Map(), sag = new Set(); let blaze = 0; // sag: they only go dim, all at once.
   // rooms where something has put the lamps out, and until when. blaze: every lamp full on until then
   return { lamps, out(room, secs, brown) { out.set(room, time + secs); if (brown) sag.add(room); else sag.delete(room); }, blaze(secs) { blaze = time + secs; }, update(dt, camera, moving, seen, monsters) {

@@ -214,8 +214,8 @@ let where = '';
 for (let seed = 1; seed <= BUILDINGS; seed++) {
   const level = generateLevel(seed), sim = new Sim(R, level), random = seededRandom(seed * 7919);
   const bots = [0, 1, 2, 3].map((i) => {
-    const room = level.rooms[Math.floor(random() * level.rooms.length)], id = `b${i}`;
-    const at = i ? level.doors.find((d) => d.a === room.id || d.b === room.id).pos : level.spawn;
+    const open = level.rooms.filter((r) => r.type !== 'secret'), room = open[Math.floor(random() * open.length)], id = `b${i}`; // nobody starts in a locked door
+    const at = i ? level.doors.find((d) => !d.secret && (d.a === room.id || d.b === room.id)).pos : level.spawn;
     const p = sim.addPlayer(id, at); if (level.doors.some((d) => d.pos === at && d.crawl)) p.crouched = true; // in a hatch you are down already
     return { id, p, next: masher(random) };
   });

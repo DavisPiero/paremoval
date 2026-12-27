@@ -162,7 +162,7 @@ const ROOMS = {
 };
 
 export function dressRoom(level, room, walls) {
-  const site = level.site, out = []; if (!WALLS[site] || room.type === 'lift') return { boxes: out, runs: walls.map((b) => wallRun(b, room)).filter(Boolean) };
+  const site = level.site, out = []; if (!WALLS[site] || ['lift', 'secret'].includes(room.type)) return { boxes: out, runs: walls.map((b) => wallRun(b, room)).filter(Boolean) };
   const rnd = seededRandom(((level.seed ?? 0) * 7919 + room.id * 101 + 13) >>> 0), runs = walls.map((b) => wallRun(b, room)).filter(Boolean);
   for (const [k, r] of runs.entries()) { WALLS[site](r, rnd, k === 0 && room.id % 6 === 2 ? 'marks' : ''); out.push(...r.out); }
   const lamps = (level.lamps || []).filter((l) => l.room === room.id), long = room.w > room.d;
@@ -217,7 +217,7 @@ const LIKELY = { // on walls, on floors; the more often it is listed the more th
 // Is there floor here to lie on, or a hole or a hill?
 const bare = (level, x, z, s = 0) => ![...(level.pits || []), ...(level.hills || [])].some((p) => x > p.x0 - s && x < p.x1 + s && z > p.z0 - s && z < p.z1 + s);
 export function buildMarks(level, room, runs) {
-  const kinds = LIKELY[level.site]; if (!kinds || room.type === 'lift') return null;
+  const kinds = LIKELY[level.site]; if (!kinds || ['lift', 'secret'].includes(room.type)) return null;
   const rnd = seededRandom(((level.seed ?? 0) * 6037 + room.id * 313 + 5) >>> 0), pos = [], uv = [], list = [], bad = 0.5 + rnd() * 1.1; let words = rnd() < 0.3 ? 1 : 0; // some rooms had it worse
   const quad = (c, a, b, k) => { const u = (k % 4) / 4, v = 1 - Math.floor(k / 4) / 4 - 0.25, f = rnd() < 0.5 && ![NAME, GRAVE, UP].includes(k), i = pos.length / 3; for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(c[0] + a[0] * s + b[0] * t, c[1] + a[1] * s + b[1] * t, c[2] + a[2] * s + b[2] * t); uv.push(u + (0.01 + 0.98 * ((f ? -s : s) + 1) / 2) / 4, v + (0.01 + 0.98 * (t + 1) / 2) / 4); } list.push(i, i + 1, i + 2, i, i + 2, i + 3); };
   for (const r of runs) for (let n = Math.round(r.length * 0.5 * bad * (0.5 + rnd())); n > 0; n--) {

@@ -56,8 +56,8 @@ export class WalkGrid {
       if (hi < 0.35 || lo > 1.7 || this.hills.some((h) => b.pos[0] > h.x0 && b.pos[0] < h.x1 && b.pos[2] > h.z0 && b.pos[2] < h.z1)) continue;
       paint(b.pos[0] - b.size[0] / 2 - 0.36, b.pos[0] + b.size[0] / 2 + 0.36, b.pos[2] - b.size[2] / 2 - 0.36, b.pos[2] + b.size[2] / 2 + 0.36, 1);
     }
-    // The entrance and the elevator. Nothing follows you in.
-    this.safe = rooms.filter((r) => r.type === 'entrance' || r.type === 'lift');
+    // The entrance, the elevator and the locked room. Nothing follows you in.
+    this.safe = rooms.filter((r) => ['entrance', 'lift', 'secret'].includes(r.type));
     for (const e of this.safe) paint(e.x, e.x + e.w, e.z, e.z + e.d, 1);
     this.keepLargest();
     // Rooms you can only crawl into: it waits outside the nearest hole.

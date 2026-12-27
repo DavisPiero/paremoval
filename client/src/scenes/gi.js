@@ -127,7 +127,7 @@ export function bounce(level, { colorOf, lamps, sky = [0, 0, 0], hot = () => nul
     const f = hot(b); if (f) fires.set(solid.length / 9, f);
     solid.push(b.pos[0] - a / 2, b.pos[1] - h / 2, b.pos[2] - c / 2, b.pos[0] + a / 2, b.pos[1] + h / 2, b.pos[2] + c / 2, ...colorOf(b));
   }
-  for (const o of level.doors || []) if (o.leaves?.length) { const thick = 0.05, wide = o.width / 2, x = o.axis === 'x'; solid.push(o.pos[0] - (x ? thick : wide), 0, o.pos[2] - (x ? wide : thick), o.pos[0] + (x ? thick : wide), o.height, o.pos[2] + (x ? wide : thick), 0.2, 0.15, 0.1); }
+  for (const o of level.doors || []) if (o.leaves?.length || o.secret) { const thick = 0.05, wide = o.width / 2, x = o.axis === 'x'; solid.push(o.pos[0] - (x ? thick : wide), 0, o.pos[2] - (x ? wide : thick), o.pos[0] + (x ? thick : wide), o.height, o.pos[2] + (x ? wide : thick), 0.2, 0.15, 0.1); }
   let probes = null, gone = false, fade = 0, finish; const done = new Promise((k) => { finish = k; });
   const worker = new Worker(new URL('./gi-worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => {

@@ -127,7 +127,7 @@ class NetSession {
     return view;
   }
 
-  gate() { if (this.sim.gate) this.sim.gate.shut = ['down', 'up'].includes(this.view.site?.lift?.phase); }
+  gate() { if (this.sim.gate) this.sim.gate.shut = ['down', 'up'].includes(this.view.site?.lift?.phase); if (this.view.site?.secret === 'open') this.sim.unlock(); }
   order(o) { this.socket.emit('do', o); }
 
   setCrew(crew) {

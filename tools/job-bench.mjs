@@ -8,6 +8,7 @@ import { Job } from '../shared/sim/job.js';
 import { SITE_IDS, SITES, hostOf } from '../shared/levels/sites.js';
 import { GOODS, MONSTERS, MONSTER_IDS } from '../shared/constants/goods.js';
 import { AIM, ARMS, GUNS, RELICS } from '../shared/constants/weapons.js';
+import { ERRANDS, ERRAND_IDS, PASSES, SECRET, STAFF } from '../shared/constants/errands.js';
 import { Monster, stun } from '../shared/sim/monsters.js';
 import { WITS } from '../shared/constants/horror.js';
 import { pushHome } from './bots.mjs';
@@ -63,6 +64,70 @@ const use = (job, at, done = () => true) => {
   job.dispose();
 }
 
+// Errands and hall passes: the two at headquarters, what they want, and the locked rooms.
+{
+  const hq = (saved) => { const job = new Job(R, { seed: 9, quick: true, saved }); return { job, v: job.view, p: job.addPlayer('me', {}) }; }, ask = (job, who, act) => job.order('me', { do: 'errand', who, act });
+  const stand = (job, p, at, dx, dz, y = 0.02) => { p.pos = { x: at[0] + dx, y, z: at[2] + dz }; p.vel = { x: 0, y: 0, z: 0 }; p.mode = 'walk'; p.crouched = false; aim(p, at); };
+  const { job, v, p } = hq({ money: 100 }), { staff, chairs, spots } = job.sim.level, seen = (id) => findTarget(job.sim, v, [], 'me', [])?.id === id;
+  check('everybody at headquarters can be talked to', Object.keys(staff).every((who) => { const at = spots.find((s) => s.id === `open:${who}`).pos; return [0, 1, 2, 3].some((k) => { const [dx, dz] = [[1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]][k]; stand(job, p, at, dx, dz); return fits(job.sim, p.pos.x, 0.02, p.pos.z, PLAYER.halfHeight) && seen(`open:${who}`); }); }));
+  check('an old save has no passes and no errands done', v.passes === 0 && v.questsDone === 0 && Object.keys(STAFF).every((who) => v.errands[who].state === 'offer' && !v.errands[who].met));
+  check('what they want is from a place on the board', Object.values(v.errands).every((e) => v.contracts.some((c) => c.site === ERRANDS[e.id].site)));
+  const was = JSON.stringify(v.errands); for (const bad of [{}, { who: '__proto__', act: 'take' }, { who: 'hatch' }, { who: 'hatch', act: 'give' }, { who: 'norm', act: 'drop' }, { who: ['hatch', 1], act: 'take' }, { who: 'constructor', act: 'meet' }]) job.order('me', { do: 'errand', ...bad });
+  check('nonsense errands do nothing', JSON.stringify(v.errands) === was && v.questsDone === 0 && v.passes === 0);
+  ask(job, 'hatch', 'meet'); ask(job, 'hatch', 'meet'); check('Miss Hatch gives you one hall pass, once', v.passes === PASSES.first);
+  ask(job, 'hatch', 'take'); ask(job, 'norm', 'take'); check('saying yes', v.errands.hatch.state === 'taken' && v.errands.norm.state === 'taken');
+  let away = 0; for (let i = 0; i < 40; i++) { v.day++; job.offerContracts(); if (!Object.values(v.errands).every((e) => v.contracts.some((c) => c.site === ERRANDS[e.id].site))) away++; if (new Set(v.contracts.slice(0, 5).map((c) => c.site)).size < 5) away++; }
+  check('and its place stays on the board, day after day', away === 0, away);
+  // Every seat: down, look round, and up again onto free floor.
+  let sat = 0; for (const [k, c] of chairs.entries()) {
+    for (const [dx, dz] of [[c.face[0] * 1.2, c.face[1] * 1.2], [c.face[0] * 1.2 + c.face[1] * 0.5, c.face[1] * 1.2 + c.face[0] * 0.5]]) { stand(job, p, [c.pos[0], c.seat, c.pos[2]], dx, dz); if (seen(`sit:${k}`)) break; }
+    tick(job, { use: true }); const down = p.ride?.kind === 'seat'; for (let i = 0; i < 20; i++) tick(job, { forward: 1 }); const stays = !!p.ride; tick(job); tick(job, { yaw: 1 }); const still = !!p.ride; tick(job, { forward: 1 });
+    if (down && stays && still && !p.ride && fits(job.sim, p.pos.x, p.pos.y, p.pos.z, PLAYER.halfHeight)) sat++;
+  }
+  check('you can sit on every chair and get up again', sat === chairs.length, `${sat} of ${chairs.length}`);
+  const c = chairs[1]; job.addPlayer('you', {}); Object.assign(job.sim.players.get('you'), { ride: { kind: 'seat', at: 1, free: false } }); job.sim.players.get('you').pos = { x: c.pos[0], y: -0.27, z: c.pos[2] };
+  stand(job, p, [c.pos[0], c.seat, c.pos[2]], 1.2, 0); const t = findTarget(job.sim, v, [], 'me', [{ x: c.pos[0], y: -0.27, z: c.pos[2], id: 'you' }]); tick(job, { use: true }); check('one to a chair', !(t?.id === 'sit:1' && t.able) && !p.ride, t?.label); job.dispose();
+
+  // Every errand: found where it should be, brought home, handed over.
+  let same = 0, found = 0, home = 0, paid = 0, sums = 0, places = ''; const runs = ERRAND_IDS.length;
+  for (const id of ERRAND_IDS) {
+    const { who, site, pay } = ERRANDS[id], saved = { money: 0, passes: 2, questsDone: 4, errands: { [who]: { id, state: 'taken', met: true } } }, start = { kind: 'site', site, seed: 77, danger: 1 };
+    const at = [0, 1].map(() => { const j = new Job(R, { seed: 9, quick: true, saved, start }), i = j.view.items.find((o) => o.quest); j.dispose(); return JSON.stringify(i); }); if (at[0] && at[0] === at[1]) same++;
+    const job = new Job(R, { seed: 9, quick: true, saved, start }), v = job.view, p = job.addPlayer('me', {}), i = v.items.find((o) => o.quest); for (let k = 0; k < 40; k++) tick(job); job.monsters.length = 0;
+    if (use(job, [i.x, i.y + 0.15, i.z], () => i.by === 'me')) found++; else places += ` ${id}`;
+    const { lift } = job.sim.level; job.letGo('me'); Object.assign(i, { x: lift.spawn[0], y: 0.02, z: lift.spawn[2] }); if (i.value === 0) sums++;
+    p.pos = { x: lift.spawn[0], y: 0.02, z: lift.spawn[2] }; job.finish(true); if (v.errands[who].state === 'got') home++;
+    for (let k = 0; k < 400 && v.stage.kind !== 'hq'; k++) tick(job); job.order('me', { do: 'errand', who, act: 'give' }); job.order('me', { do: 'errand', who, act: 'give' });
+    if (v.questsDone === 5 && v.passes === 2 + (pay.passes || 0) && v.errands[who].state === 'rest' && v.done.includes(id)) paid++; job.dispose();
+  }
+  check('every errand is in its building, the same for everybody', same === runs, same); check('and can be picked up', found === runs, `${found}${places}`); check('it is not worth money', sums === runs);
+  check('in the elevator it comes home', home === runs, home); check('handing it over pays, and counts, exactly once', paid === runs, paid);
+  const left = new Job(R, { seed: 9, quick: true, saved: { errands: { hatch: { id: 'xray', state: 'taken' } } }, start: { kind: 'site', site: 'hospital', seed: 77 } }); left.addPlayer('me', {}); left.finish(true); check('left behind, it can be looked for again', left.view.errands.hatch.state === 'taken'); left.dispose();
+  // Saved and loaded.
+  const a = hq({ passes: 3, questsDone: 7, done: ['duck', 'nope', 'duck'], errands: { norm: { id: 'teeth', state: 'got', met: true }, hatch: { id: 'teeth', state: 'taken' } } }), kept = JSON.parse(JSON.stringify(a.job.save)), b = hq(kept);
+  check('passes, errands and the count are saved', b.v.passes === 3 && b.v.questsDone === 7 && b.v.done.join() === 'duck' && b.v.errands.norm.state === 'got' && b.v.errands.norm.id === 'teeth' && b.v.errands.hatch.id !== 'teeth'); a.job.dispose(); b.job.dispose();
+  const c2 = hq({ passes: 1e9, questsDone: 'x', done: 5, errands: [1] }); check('and a broken save is mended', c2.v.passes === PASSES.most && c2.v.questsDone === 0 && c2.v.errands.hatch.state === 'offer'); c2.job.dispose();
+
+  // The locked room, in every kind of place.
+  let rooms = 0, shut = 0, asks = 0, opens = 0, spent = 0, out = 0, inside = 0, grid = 0, quota = 0, relics = 0, worst = '';
+  for (const site of SITE_IDS) for (let seed = 1, n = 0; n < 3 && seed < 60; seed++) {
+    const job = new Job(R, { seed, quick: true, saved: { passes: 1 }, start: { kind: 'site', site, seed } }), { level } = job.sim, s = level.secret, v = job.view, p = job.addPlayer('me', {}); if (!s) { job.dispose(); continue; }
+    n++; rooms++; for (let k = 0; k < 40; k++) tick(job); job.monsters.length = 0;
+    const room = level.rooms[s.room], within = (i) => i.x > room.x && i.x < room.x + room.w && i.z > room.z && i.z < room.z + room.d, good = v.items.filter(within);
+    if (good.some((i) => RELICS[i.kind])) relics++;
+    if (good.length === SECRET.loot || good.length === SECRET.loot + 1) inside++; if (v.items.filter((i) => !within(i)).reduce((t, i) => t + i.value, 0) >= v.site.quota * 1.3) quota++;
+    if (job.cells.every((c) => { const [x, z] = job.grid.at(c); return !within({ x, z }); })) grid++;
+    const past = [s.door[0] + s.face[0] * 0.9, 1.1, s.door[2] + s.face[1] * 0.9], before = { x: s.door[0] - s.face[0] * 0.9, y: 1.1, z: s.door[2] - s.face[1] * 0.9 }, to = { x: past[0], y: 1.1, z: past[2] };
+    if (v.site.secret === 'shut' && !clearLine(job.sim, before, to, 0)) shut++;
+    const face = () => { p.pos = { x: before.x, y: 0.02, z: before.z }; p.vel = { x: 0, y: 0, z: 0 }; p.mode = 'walk'; p.crouched = false; aim(p, s.reader); };
+    v.passes = 0; face(); const no = findTarget(job.sim, v, [], 'me', []); tick(job, { use: true }); if (no?.id === 'secret:out' && !no.able && v.site.secret === 'shut') asks++; else worst ||= `${site} ${seed}: ${no?.label}`;
+    p.pos = { x: past[0], y: 0.02, z: past[2] }; aim(p, s.inner); const free = findTarget(job.sim, v, [], 'me', []); if (free?.id === 'secret:in' && free.able) out++; else worst ||= `${site} ${seed} inside: ${free?.label}`;
+    v.passes = 2; face(); tick(job, { use: true }); if (v.passes === 1) spent++; if (v.site.secret === 'open' && clearLine(job.sim, before, to, 0)) opens++; job.dispose();
+  }
+  check('locked rooms are locked', shut === rooms, `${shut} of ${rooms}`); check('without a hall pass the door says so', asks === rooms, `${asks} ${worst}`); check('a hall pass opens it', opens === rooms, opens); check('and is spent', spent === rooms, spent);
+  check('from inside it opens for nothing', out === rooms, out); check('something good is in there', inside === rooms, `${inside}, an artifact in ${relics}`); check('which the quota does not count on', quota === rooms, quota); check('and nothing that hunts gets in', grid === rooms, grid);
+}
+
 for (const site of SITE_IDS) {
   let reached = 0, items = 0, met = 0, hid = 0, chased = 0, caughtYou = 0, cost = 0, steps = 0, outside = 0, runs = 0, quota = 0, total = 0, early = 0, dollars = 0;
   for (let seed = 1; seed <= 6; seed++) {
@@ -88,7 +153,7 @@ for (const site of SITE_IDS) {
     m.yaw = Math.atan2(-(p.pos.x - m.x), -(p.pos.z - m.z));
     if (m.is.airs) { const s = (m.is.airs === 'lockers' ? job.sim.level.lockers : job.sim.level.screens.filter((o) => o.set)).find((o) => !job.grid.inSafe(o.front[0], o.front[2])), c = job.grid.at(job.cells.reduce((b, c) => { const [x, z] = job.grid.at(c), d = Math.abs(Math.hypot(x - s.front[0], z - s.front[2]) - 3) + (job.grid.inSafe(x, z) || job.grid.rise(x, z) > 0.1 ? 90 : 0); return d < b[1] ? [c, d] : b; }, [0, 1e9])[0]); p.pos = { x: c[0], y: 0.02, z: c[1] }; m.be('aired'); m.wait = 0; }
     let hunted = false; const full = p.health, home = { ...p.pos };
-    for (let t = 0; t < (m.is.airs ? 1500 : 600) && p.health === full; t++) { const [bx] = [Math.sin(t / 8)]; tick(job, { forward: bx > 0 ? 1 : -1, sprint: true, yaw: Math.atan2(m.x - p.pos.x, m.z - p.pos.z) }); /* back turned: the Grub fears the lamp */ if (Math.hypot(p.pos.x - home.x, p.pos.z - home.z) > 4) p.pos = { ...home }; hunted ||= m.state === 'hunt'; }
+    for (let t = 0; t < (m.is.airs ? 1500 : 600) && p.health === full; t++) { const [bx] = [Math.sin(t / 8)]; tick(job, { forward: bx > 0 ? 1 : -1, sprint: true, yaw: Math.atan2(m.x - p.pos.x, m.z - p.pos.z) }); /* back turned: the Grub fears the lamp */ if (Math.hypot(p.pos.x - home.x, p.pos.z - home.z) > 4) p.pos = { ...home }; hunted ||= job.monsters.some((o) => o.state === 'hunt'); /* or the other one, while this one waits its turn */ }
     if (process.env.WHY && (!hunted || p.health === full)) console.log('hunt', site, seed, m.kind, m.state, m.x, m.z, p.pos, job.sim.level.rooms.filter((r) => p.pos.x > r.x && p.pos.x < r.x + r.w && p.pos.z > r.z && p.pos.z < r.z + r.d).map((r) => r.type)); if (hunted) chased++; if (p.health < full) caughtYou++;
     // Hiding unseen: it forgets you.
     job.monsters.length = 0;
@@ -361,7 +426,7 @@ for (const site of SITE_IDS) {
   check('the drill comes up in any room', came === digs && !bad, `${came} of ${digs}, ${bad} bad`);
   // Rarity, and that one can be reached, picked up, and is gone afterwards.
   let had = 0, seen = new Set(), got = 0; const N = 60;
-  for (let seed = 1; seed <= N; seed++) { const job = new Job(R, { seed, quick: true, start: { kind: 'site', site: SITE_IDS[seed % 5], seed } }), p = job.addPlayer('me', {}), i = job.view.items.find((o) => RELICS[o.kind]); for (let k = 0; k < 40; k++) tick(job); if (i) { had++; seen.add(i.kind); const told = /Ancient energy/.test(job.view.note.text); job.monsters.length = 0; if (use(job, [i.x, i.y + 0.15, i.z], () => job.view.crew.me.bag.includes(i.kind)) && told && job.view.ancient === 'found') got++; job.finish(true); if (job.view.crew.me.bag.some((b) => RELICS[b])) got--; } job.dispose(); }
+  for (let seed = 1; seed <= N; seed++) { const job = new Job(R, { seed, quick: true, start: { kind: 'site', site: SITE_IDS[seed % 5], seed } }), p = job.addPlayer('me', {}), away = job.sim.level.rooms.find((r) => r.type === 'secret'), i = job.view.items.find((o) => RELICS[o.kind] && !(away && o.x > away.x && o.x < away.x + away.w && o.z > away.z && o.z < away.z + away.d)); for (let k = 0; k < 40; k++) tick(job); if (i) { had++; seen.add(i.kind); const told = /Ancient energy/.test(job.view.note.text); job.monsters.length = 0; if (use(job, [i.x, i.y + 0.15, i.z], () => job.view.crew.me.bag.includes(i.kind)) && told && job.view.ancient === 'found') got++; job.finish(true); if (job.view.crew.me.bag.some((b) => RELICS[b])) got--; } job.dispose(); }
   check('most quiet buildings have no artifact', had > N * 0.15 && had < N * 0.45, `${had} of ${N}, ${seen.size} kinds`); check('the ones that do say so, let you take it, and keep it', got === had, `${got} of ${had}`);
 }
 // Buying and packing guns.

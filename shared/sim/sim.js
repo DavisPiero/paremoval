@@ -36,8 +36,14 @@ export class Sim {
     this.probeCollider = this.world.createCollider(R.ColliderDesc.capsule(PLAYER.halfHeight, PLAYER.radius), this.probe);
     this.standShape = new R.Capsule(PLAYER.halfHeight, PLAYER.radius - 0.03);
     this.crouchShape = new R.Capsule(PLAYER.crouchHalfHeight, PLAYER.radius - 0.03);
+    if (level.secret) this.locks = this.world.createCollider(R.ColliderDesc.cuboid(...level.secret.solid.size.map((v) => v / 2)).setTranslation(...level.secret.solid.pos)); // the locked room's door
     this.world.step(); // the level never moves, so its search tree is built once, here
   }
+
+  // The locked room (levels/secret.js): shut until somebody opens it, and then open for good.
+  get locked() { return !!this.locks?.isEnabled(); }
+  lock() { if (this.locks && !this.locked) { this.locks.setEnabled(true); this.world.step(); } }
+  unlock() { if (this.locked) { this.locks.setEnabled(false); this.world.step(); } }
 
   addPlayer(id, spawn = this.level.spawn) {
     const p = createPlayer(spawn, this.level.spawnYaw);
