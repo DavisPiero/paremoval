@@ -3,6 +3,7 @@
 import { SUITS } from '../../../shared/constants/goods.js';
 import { CODE_LENGTH, COLORS, cleanCode, cleanName, NAME_LENGTH } from '../../../shared/net/protocol.js';
 
+import { SCOLDS, isRude } from '../../../shared/schemas/manners.js';
 import { cleanOutfit } from '../../../shared/sim/job.js';
 import { createSettings } from './settings.js';
 
@@ -18,6 +19,18 @@ export function createMenu({ hasServer, join, solo, crew, onLock, scene = true }
 
   $('name').maxLength = NAME_LENGTH;
   $('name').value = localStorage.getItem('paremoval.name') || '';
+  // A rude name is taken away, with a word about it. The click that left the box doesn't start the game.
+  let strikes = 0, scoldedAt = -1e9;
+  function scold() {
+    if (!isRude($('name').value)) return performance.now() - scoldedAt < 1000;
+    $('name').value = ''; $('name').placeholder = 'A nicer name'; localStorage.removeItem('paremoval.name');
+    say(SCOLDS[strikes++ % SCOLDS.length], true); scoldedAt = performance.now();
+    $('name').classList.remove('scold'); void $('name').offsetWidth; $('name').classList.add('scold');
+    front?.feel('scared');
+    return true;
+  }
+  $('name').addEventListener('change', scold);
+  if (isRude($('name').value)) { $('name').value = ''; localStorage.removeItem('paremoval.name'); } // from before this rule
   COLORS.forEach((c, i) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -52,7 +65,7 @@ export function createMenu({ hasServer, join, solo, crew, onLock, scene = true }
   }
 
   async function start(how) {
-    if (busy) return;
+    if (busy || scold()) return;
     const code = how === 'join' ? cleanCode($('code').value) : null;
     if (how === 'join' && code.length !== CODE_LENGTH) { say(`Type the ${CODE_LENGTH}-letter code your friend sees.`, true); $('code').focus(); return; }
     localStorage.setItem('paremoval.name', $('name').value);

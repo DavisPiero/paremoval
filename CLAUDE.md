@@ -84,7 +84,7 @@ technical plan.
 - `shared/constants/game.js`: every movement and job number. `emotes.js`: the list. `horror.js`: every number about fear, how clever and how tough they are. `places.js`: numbers of each place's own rule. `weapons.js`: guns and artifacts. `goods.js`: loot, shop, monsters, outfits. `shared/schemas/input.js`: input command.
 - `shared/levels/`: `generate.js` (rooms, doors), `furniture.js` (what goes where), `sites.js` (kinds of
   place), `key-rooms.js` (the one special room of each), `site-pieces.js`, `far-pieces.js` and `gear-pieces.js` (their furniture), `hq.js`, `van.js`, `test-yard.js`.
-- `shared/net/protocol.js`: every message; raise `PROTOCOL` when it changes.
+- `shared/net/protocol.js`: every message; raise `PROTOCOL` when it changes. `shared/schemas/manners.js`: rude names (checked by `tools/manners-bench.mjs`).
 - `server/`: `index.js` (sockets, codes, clock), `room.js` (one crew's job). `render.yaml` hosts it.
 - `art/`: the monsters, made in Blender by script, one file each in `art/creatures/` (docs/MONSTERS.md). `client/src/scenes/monster-files.js` loads them.
 - `tools/`: `build-sounds.mjs`, `voices.mjs` (sounds we make ourselves), `build-theme.mjs`, `build-textures.mjs`, `pack-monsters.mjs` (used by `art/`), `monster-shot.mjs`, `monster-game.mjs`, `monster-cost.mjs` (these make what is in `client/public/`; sources go in CREDITS.md), `film.mjs`, `bots.mjs`, `net-bench.mjs`, `crew-shot.mjs`, `perf-bench.mjs`, `move-bench.mjs`, `level-bench.mjs`, `job-bench.mjs`, `sound-bench.mjs`, `model-shot.mjs`, `tour.mjs`, `smoke.mjs`, `shot.mjs`.

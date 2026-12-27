@@ -3,6 +3,7 @@
 import { SUITS } from '../constants/goods.js';
 import { ARM_IDS } from '../constants/weapons.js';
 import { sanitizeInput } from '../schemas/input.js';
+import { isRude } from '../schemas/manners.js';
 
 export const PROTOCOL = 13;
 export const MAX_PLAYERS = 4;
@@ -15,7 +16,8 @@ export const CODE_LENGTH = 4;
 // Suit colours.
 export const COLORS = SUITS.map(([, c]) => c);
 
-export const cleanName = (v) => String(v ?? '').replace(/[^\p{L}\p{N} '._-]/gu, '').trim().slice(0, NAME_LENGTH) || 'Employee';
+const tidy = (v) => String(v ?? '').replace(/[^\p{L}\p{N} '._-]/gu, '').trim().slice(0, NAME_LENGTH);
+export const cleanName = (v) => { const name = tidy(v); return !name || isRude(name) ? 'Employee' : name; };
 export const cleanColor = (v) => (Number.isInteger(v) && v >= 0 && v < COLORS.length ? v : 0);
 export const cleanCode = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, CODE_LENGTH);
 
