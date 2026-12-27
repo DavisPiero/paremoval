@@ -31,7 +31,8 @@
 @keyframes ringfull { 0% { transform: rotate(-90deg) scale(1.22); } 55% { transform: rotate(-90deg) scale(0.95); } 100% { transform: rotate(-90deg) scale(1); } }
 
 /* What it is and what it is worth, tidy underneath. */
-#prompt { top: calc(50% + 48px); font-size: 32px; } #prompt.ware { font-size: 29px; }
+/* a soft dark patch behind it, so it reads on a wall your lamp shines on */
+#prompt { top: calc(50% + 48px); font-size: 32px; } #prompt::before { content: ''; position: absolute; inset: -6px -22px -8px; z-index: -1; border-radius: 99px; background: rgba(4, 9, 6, 0.62); filter: blur(7px); } #prompt.ware { font-size: 29px; }
 #prompt-worth { font-weight: 400; margin-left: 0.4em; color: #f0cf5a; } #prompt-weight { display: inline-flex; gap: 3px; margin-left: 0.5em; vertical-align: 0.08em; } #prompt-weight i { width: 9px; height: 9px; background: #aab59d; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.8); }
 
 /* The door you look out of (gaps.js). */
