@@ -43,6 +43,9 @@ const GLIDE = { in: 0.6, out: 0.36 };   // s to get into a locker, and out
 const clamp01 = (v) => Math.max(0, Math.min(1, v)), smooth = (t) => t * t * (3 - 2 * t);
 const turn = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k; // the short way round
 
+// What each weapon does to your head: how hard it shakes, and how far it knocks the view wide.
+const BANG = { pistol: [0.12, 22], smg: [0.07, 8], rifle: [0.1, 12], minigun: [0.075, 6], shotgun: [0.5, 95], deagle: [0.36, 70], sniper: [0.62, 120], staff: [0.3, 40], nail: [0.22, 25], launcher: [0.45, 70] };
+
 export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUnlocked }) {
   const { me } = session;
   const { renderer, preset } = createRenderer(canvas, settings.all); renderer.debug.checkShaderErrors = config.debug || config.test; // asking after errors makes the page wait for the graphics chip
@@ -221,7 +224,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     // Down through the floor with the drill, in the dark, and out again.
     if (cur.dig) p.y -= smooth(clamp01(cur.dig.time / 0.4)) * 1.75;
     soil = cur.dig ? clamp01((cur.dig.time - 0.2) / 0.22) : Math.max(0, soil - dt * 5); under.style.opacity = soil; under.hidden = !soil;
-    a.x += place.hands.jolt; a.z += place.hands.jolt * 0.25 * Math.sin(time * 40);
+    a.x += place.hands.heave * 0.1; a.x += place.hands.jolt; a.z += place.hands.jolt * 0.25 * Math.sin(time * 40);
     const scope = GUNS[cur.arm]?.zoom, on = scope && input.aiming && !input.cursor && !hidden && cur.mode !== 'climb' && !(cur.out > 0);
     zoom += ((on ? 1 : 0) - zoom) * (1 - Math.exp(-(on ? 16 : 24) * dt)); if (zoom < 0.01) zoom = 0;
     input.zoom = 1 + zoom * ((scope || 1) - 1); if (zoom) { camera.fov /= input.zoom; camera.updateProjectionMatrix(); }
@@ -253,6 +256,13 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     near = clamp01(near + (v ? dt : -dt) / (v ? 0.5 : 0.32));
     if (near) { const k = smooth(near); p.lerp(over.pos, k); a.y = turn(a.y, over.yaw, k); a.x += (over.pitch - a.x) * k; a.z *= 1 - k; camera.fov += (over.fov - camera.fov) * k; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
+  }
+
+  // Blows and blasts are felt through the floor, less the further off they are.
+  const quake = (x, z, much, reach) => { const d = Math.hypot(x - cur.x, z - cur.z); if (d < reach) feel.shake(much * (1 - d / reach) ** 1.3); };
+  function felt([what, kind, x, y, z], hands) {
+    if (what === 'thump') { const horn = kind === 'horn', d = Math.hypot(x - cur.x, z - cur.z); if (cur.arm === kind && d < 3.2) { hands.struck(kind); feel.nod.v -= horn ? 1.7 : 0.5; feel.shake(horn ? 1 : 0.4, horn ? 90 : 25); } else quake(x, z, horn ? 1 : 0.2, horn ? 22 : 5); }
+    else if (what === 'boom') quake(x, z, 0.95, 16); else if (what === 'slam') quake(x, z, 0.7, 14); else if (what === 'nail') quake(y, z, 0.3, 12); else if (what === 'land') quake(x, z, 0.35, 9); else if (what === 'dig' || what === 'rise') quake(x, z, 0.4, 9);
   }
 
   function render(alpha, dt) {
@@ -326,7 +336,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
         if (kind === 'boo' && own) { face = { id: e[6], time: 0, long: 0.95, close: 14 }; scare = 1.4; }
         continue;
       }
-      if (what === 'shot') { if (own) hands.fired(kind); place.shots.fire(kind, e[3], e[4], e[5], own ? (hands.hidden ? null : hands.muzzle) : man?.tip, own, sim); } else if (what === 'swing') { if (own) hands.fired(kind); else man?.swing(); } else if (what !== 'mask') place.shots.event(e, list);
+      if (what === 'shot') { if (own) { hands.fired(kind); feel.shake(...(BANG[kind] || [0.1, 0])); } else quake(e[4].x, e[4].z, (BANG[kind]?.[0] || 0) * 0.6, 7); place.shots.fire(kind, e[3], e[4], e[5], own ? (hands.hidden ? null : hands.muzzle) : man?.tip, own, sim); } else if (what === 'swing') { if (own) hands.fired(kind); else man?.swing(); } else if (what !== 'mask') { place.shots.event(e, list); felt(e, hands); }
     }
     place.shots.update(dt, list, hands.bounce);
     if (input.cursor || cur.dig) map.update(dt, sim, input.cursor, { you: { x: cur.x, z: cur.z, yaw: input.yaw }, others: others.map((o) => o.state), dig: cur.dig, busy: cur.rest });
@@ -336,7 +346,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     place.hq?.update(dt, view, me, camera);
     seen = place.update(dt, camera, list); place.screens?.update(dt, seen || new Set(), all);
 
-    const fear = foley.update(dt, { sim, view, me, cur, feel, camera, yaw: camera.rotation.y, monsters: list, inside: all.find((m) => m.state === 'tune'), others, cartSpeed: Math.abs(place.cart.speed || 0), cartAt: cart, liftScene: place.lift, ride: place.ride, arm: view.crew[me]?.bag?.[input.slot], calm: view.site && !view.site.awake, traps: place.traps, items, ground: place.ground, news });
+    const fear = foley.update(dt, { sim, view, me, cur, feel, camera, yaw: camera.rotation.y, monsters: list, inside: all.find((m) => m.state === 'tune'), others, cartSpeed: Math.abs(place.cart.speed || 0), cartAt: cart, liftScene: place.lift, ride: place.ride, arm: view.crew[me]?.bag?.[input.slot], calm: view.site && !view.site.awake, traps: place.traps, items, ground: place.ground, news, shots: place.shots });
     const hunted = list.some((m) => ['hunt', 'notice', 'reach', 'windup', 'charge', 'emerge'].includes(m.state));
     scare += (Math.max(fear * (hunted ? 1 : 0.4), grabbed >= 0 ? 1 : 0) - scare) * (1 - Math.exp(-5 * dt));
     target = findTarget(sim, view, list, me, others.map((o) => ({ id: o.id, name: o.name, x: o.state.x, y: o.state.y, z: o.state.z, free: !['hidden', 'down', 'pushing', 'carried', 'carrying'].some((k) => o.state[k]) && o.state.mode !== 'climb' })));

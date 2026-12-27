@@ -13,17 +13,18 @@ const ECHO = { house: 0.07, hospital: 0.22, construction: 0.16, tunnel: 0.34, gr
 const STEP = { boards: 'stepWood', parquet: 'stepWood', wood: 'stepWood', carpet: 'stepWood', earth: 'stepGravel', soil: 'stepGravel', rock: 'stepGravel', snow: 'stepSnow' };
 const TRAP = { throw: ['jump', 0.4, 1.3], land: ['trapSet', 0.75, 1], snap: ['trapSnap', 1, 1], morph: ['trapMorph', 0.9, 1], close: ['trapMorph', 0.7, 1.35], pull: ['trapSuck', 0.9, 1], shut: ['trapShut', 1, 1] };
 // Each weapon as it goes off: sound, how loud in your own hands, how far friends hear it (m).
-const SHOT = { pistol: ['gunPistol', 0.42, 34], smg: ['gunSmg', 0.3, 34], rifle: ['gunRifle', 0.36, 42], minigun: ['gunMinigun', 0.27, 44], shotgun: ['gunShotgun', 0.62, 48], deagle: ['gunDeagle', 0.6, 48], sniper: ['gunSniper', 0.65, 70], staff: ['staffShot', 0.5, 30], nail: ['nailShot', 0.5, 26], launcher: ['launch', 0.6, 40] };
-const HEARD = { hit: ['boltHit', 0.4, 26], thump: ['boneHit', 0.7, 26], boom: ['staffBoom', 0.8, 48], nail: ['nailIn', 0.7, 32], slam: ['slam', 1, 45] };
+const SHOT = { pistol: ['gunPistol', 0.85, 44], smg: ['gunSmg', 0.62, 44], rifle: ['gunRifle', 0.72, 52], minigun: ['gunMinigun', 0.56, 54], shotgun: ['gunShotgun', 1.25, 62], deagle: ['gunDeagle', 1.2, 62], sniper: ['gunSniper', 1.35, 90], staff: ['staffShot', 0.95, 40], nail: ['nailShot', 0.95, 34], launcher: ['launch', 1.1, 50] };
+const DUCK = { shotgun: 0.7, deagle: 0.65, sniper: 0.85, launcher: 0.6, pistol: 0.25, rifle: 0.2 }; // how much a bang drowns out everything else for a moment
+const HEARD = { hit: ['boltHit', 0.8, 30], thump: ['boneHit', 1.1, 32], boom: ['staffBoom', 1.5, 70], nail: ['nailIn', 1.1, 40], slam: ['slam', 1, 45] };
 const any = (list) => list[Math.floor(Math.random() * list.length)], vary = (r = 0.08) => 1 + (Math.random() - 0.5) * 2 * r;
 
 export function createFoley(sfx) {
   const beasts = new Map(), friends = new Map(), falls = new Map();
-  let last = null, stride = 0, near = 0, beat = 0, ambient = 9, held = null, items = null, puff = 0, awake = null, ear = 0, lift = '', alarm = 0, squeak = 3, inHand = null, flat = false, chimed = false, swings = new Map(), quiet = 0, shock = 0, tuned = false, silence = 0, shadow = 0, echo = [], strolling = false, clock = 0;
+  let last = null, stride = 0, near = 0, beat = 0, ambient = 9, held = null, items = null, puff = 0, awake = null, ear = 0, lift = '', alarm = 0, squeak = 3, inHand = null, flat = false, chimed = false, swings = new Map(), quiet = 0, shock = 0, tuned = false, silence = 0, shadow = 0, echo = [], strolling = false, clock = 0, duck = 0;
   return {
     reset() { beasts.clear(); friends.clear(); falls.clear(); last = null; held = null; items = null; awake = null; lift = ''; alarm = null; chimed = false; inHand = null; swings.clear(); quiet = shock = silence = shadow = 0; echo = []; tuned = false; },
     // One frame. Everything is as drawn, so sound and picture agree.
-    update(dt, { sim, view, me, cur, feel, camera, yaw, monsters, inside, others, cartSpeed, cartAt, liftScene, ride, calm, traps, items: thrown = [], news = [], arm, ground = () => '' }) {
+    update(dt, { sim, view, me, cur, feel, camera, yaw, monsters, inside, others, cartSpeed, cartAt, liftScene, ride, calm, traps, items: thrown = [], news = [], shots, arm, ground = () => '' }) {
       sfx.listen(camera, yaw);
       const hidden = cur.hide >= 0, speed = Math.hypot(cur.vx, cur.vz), kind = view.stage.kind, soft = (x, z) => (kind === 'site' && view.stage.site === 'graveyard' ? 'stepGrass' : STEP[ground(x, z)]);
       sfx.echo = ECHO[kind === 'site' ? view.stage.site : kind] || 0.1;
@@ -76,10 +77,12 @@ export function createFoley(sfx) {
       if (cur.dig) sfx.loop('drill', 0.4, { rate: 0.8 });
       for (const [what, ...e] of news) {
         const own = e[0] === me, who = own ? null : others.find((o) => o.id === e[0])?.state, at = who ? [who.x, who.y + 1.2, who.z] : null;
-        if (what === 'shot') { const s = SHOT[e[1]], eye = e[3]; if (s) sfx.play(s[0], { at: own ? null : [eye.x, eye.y, eye.z], gain: own ? s[1] : s[1] * 1.6, rate: vary(0.05), reach: s[2] }); }
-        else if (own || who) { if (what === 'swing') sfx.play('swing', { at, gain: 0.5, rate: e[1] === 'horn' ? 0.7 : vary() }); else if (what === 'mask') sfx.play('maskOn', { at, gain: 0.6 }); else if (what === 'dig' || what === 'rise') sfx.play('scrape', { at, gain: 0.6, rate: 0.7 }); }
-        else if (HEARD[what]) { const [name, gain, reach] = HEARD[what], horn = what === 'thump' && e[0] === 'horn'; sfx.play(horn ? 'hornHit' : name, { at: e.slice(1, 4), gain: horn ? 0.95 : gain, rate: vary(), reach: horn ? 60 : reach }); }
+        if (what === 'shot') { const s = SHOT[e[1]], eye = e[3]; if (s) sfx.play(s[0], { at: own ? null : [eye.x, eye.y, eye.z], gain: own ? s[1] : s[1] * 1.4, rate: vary(0.05), reach: s[2], over: own }); if (own && DUCK[e[1]]) duck = Math.max(duck, DUCK[e[1]]); }
+        else if (own || who) { if (what === 'swing') sfx.play(e[1] === 'horn' ? 'hornSwing' : 'swing', { at, gain: e[1] === 'horn' ? 1 : 0.7, rate: vary() }); else if (what === 'mask') sfx.play('maskOn', { at, gain: 0.6 }); else if (what === 'dig' || what === 'rise') sfx.play('scrape', { at, gain: 0.6, rate: 0.7 }); }
+        else if (HEARD[what]) { const [name, gain, reach] = HEARD[what], horn = what === 'thump' && e[0] === 'horn'; sfx.play(horn ? 'hornHit' : name, { at: e.slice(1, 4), gain: horn ? 2 : gain, rate: vary(horn ? 0.04 : 0.08), reach: horn ? 120 : reach, over: horn }); if (horn && Math.hypot(e[1] - cur.x, e[3] - cur.z) < 12) duck = 1; if (what === 'boom' && Math.hypot(e[1] - cur.x, e[3] - cur.z) < 9) duck = Math.max(duck, 0.8); }
       }
+      for (const [name, gain, at] of shots?.heard || []) sfx.play(name, { at, gain, rate: vary(0.15), reach: name === 'casing' ? 9 : 24 });
+      if (duck > 0.02) { sfx.hush(1 - duck * 0.8); duck *= Math.exp(-4.5 * dt); } else duck = 0;
       if (!chimed && view.ancient === 'hidden' && view.site?.lift.phase === 'open') { chimed = true; sfx.play('ancient', { gain: 0.7 }); }
       puff += ((speed > 5.5 ? 1 : 0) - puff) * dt * (speed > 5.5 ? 0.22 : 0.3);
 

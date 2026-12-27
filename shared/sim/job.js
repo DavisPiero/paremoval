@@ -92,7 +92,7 @@ export class Job {
     view.stage = { kind: stage.kind, site: stage.site, seed: stage.seed, danger: stage.danger || 1, quota: stage.quota };
     view.items = []; view.traps = []; view.alarm = null; view.ancient = ''; view.hiding = []; view.site = null; view.cart = null;
     view.ride = stage.kind === 'van' ? { left: this.time(stage.home ? RIDE.home : RIDE.van), home: !!stage.home, ready: [] } : null;
-    this.next = stage.next; this.wanted = stage.relic; this.arsenal.flying = [];
+    this.next = stage.next; this.wanted = stage.relic; this.arsenal.flying = []; this.arsenal.blows = [];
     this.monsters = []; this.grid = null; this.mood = null; this.bodies.clear();
     this.sim = new Sim(this.R, levelFor(view.stage));
     if (old) for (const [id, was] of old.players) this.seat(id, was);

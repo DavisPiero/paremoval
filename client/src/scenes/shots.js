@@ -9,9 +9,11 @@ import { spread } from '../../../shared/sim/weapons.js';
 import { armMaterials, HOT, makeArm, VIOLET } from './arms.js';
 import { closed } from './trap-parts.js';
 
-const MOST = 160, DOTS = 420, PUFFS = 48;
+const MOST = 160, DOTS = 640, PUFFS = 64, SHELLS = 40, MARKS = 70;
 // How a bolt looks: [thick, long, sparks where it lands].
-const LOOK = { pistol: [0.03, 2.4, 9], smg: [0.02, 1.8, 5], shotgun: [0.022, 1.5, 5], deagle: [0.046, 3.2, 18], rifle: [0.023, 3.2, 7], sniper: [0.042, 11, 26], minigun: [0.02, 2.4, 4] };
+const LOOK = { pistol: [0.034, 2.6, 14], smg: [0.024, 2, 8], shotgun: [0.026, 1.7, 8], deagle: [0.054, 3.6, 30], rifle: [0.028, 3.6, 11], sniper: [0.05, 13, 44], minigun: [0.024, 2.6, 6] };
+// What comes out of the side: [size, smoke at the muzzle]. And how big a burn it leaves.
+const SPENT = { pistol: [1, 1], smg: [0.8, 1], shotgun: [1.9, 4], deagle: [1.4, 3], rifle: [1.1, 1], sniper: [1.9, 5], minigun: [0.9, 1] }, BURN = { pistol: 0.05, smg: 0.035, shotgun: 0.045, deagle: 0.1, rifle: 0.045, sniper: 0.15, minigun: 0.035 };
 const rnd = (k = 1) => (Math.random() - 0.5) * 2 * k, Z = new THREE.Vector3(0, 0, 1);
 
 const trapShell = () => mergeGeometries(closed().map((g) => { g.setIndex(null); return g; })).translate(0, -0.22, 0);
@@ -21,6 +23,8 @@ export function createShots(scene, preset) {
   const add = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false };
   const rod = new THREE.CapsuleGeometry(0.5, 1, 3, 7).rotateX(Math.PI / 2).scale(1, 1, 0.5); // 1 thick, 1 long
   const cores = many(rod, new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 3.4, 1.7), ...add }), MOST), halos = many(rod, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.42, 0.07), opacity: 0.5, ...add }), MOST);
+  const cells = many(new THREE.CylinderGeometry(0.0085, 0.0085, 0.032, 8), new THREE.MeshBasicMaterial({ color: 0xb8823a }), SHELLS), spent = Array.from({ length: SHELLS }, () => ({ left: 0 }));
+  const marks = many(new THREE.CircleGeometry(1, 9), new THREE.MeshBasicMaterial({ color: 0x070504, transparent: true, opacity: 0.82, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), MARKS);
   const puffs = many(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x0c0812 }), PUFFS);
   const at = new Float32Array(DOTS * 3).fill(-99), col = new Float32Array(DOTS * 3), dots = Array.from({ length: DOTS }, () => ({ left: 0 }));
   const cloud = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(at, 3)).setAttribute('color', new THREE.BufferAttribute(col, 3)), new THREE.PointsMaterial({ size: 0.045, vertexColors: true, ...add }));
@@ -36,6 +40,13 @@ export function createShots(scene, preset) {
   const mats = armMaterials(preset), orb = new THREE.SphereGeometry(0.1, 16, 12), hot = new THREE.MeshBasicMaterial({ color: VIOLET }), pale = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.2, 4), ...add });
   let shell = null; // a trap in flight
   const flying = [], stuck = [], holes = [], M = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), size = new THREE.Vector3(), glow = new THREE.Vector3();
+  let nextCell = 0, nextMark = 0, marked = 0, tapped = 0; const N = new THREE.Vector3();
+  // The burn a bolt leaves in a wall. Doors swing, so they keep none.
+  function burn(b, sim) {
+    const hit = sim.world.castRayAndGetNormal(new sim.R.Ray(b.eye, b.dir), b.far + 0.05, true, sim.R.QueryFilterFlags.ONLY_FIXED); if (!hit || Math.abs(hit.timeOfImpact - b.far) > 0.04) return;
+    N.set(hit.normal.x, hit.normal.y, hit.normal.z); const r = BURN[b.kind] * (0.8 + Math.random() * 0.5); q.setFromUnitVectors(Z, N);
+    marks.setMatrixAt(nextMark, M.compose(v.copy(b.eye).addScaledVector(b.dir, hit.timeOfImpact).addScaledVector(N, 0.006), q, size.set(r, r * (0.75 + Math.random() * 0.5), 1))); nextMark = (nextMark + 1) % MARKS; marked = Math.min(MARKS, marked + 1); marks.count = marked; marks.instanceMatrix.needsUpdate = true;
+  }
   let nextDot = 0, nextPuff = 0, bright = 0, tint = HOT; const smoke = Array.from({ length: PUFFS }, () => ({ left: 0 }));
   const light = (much, p, c) => { if (much > bright) { bright = much; glow.copy(p); tint = c; } };
 
@@ -56,12 +67,13 @@ export function createShots(scene, preset) {
   const end = (b) => { b.mesh?.removeFromParent(); b.over = true; };
 
   return {
+    heard: [], // what landed this frame, for foley.js: [sound, how loud, where]
     hits: 0, // counts up when a bolt of yours lands on a monster, for the crosshair
     get flying() { return flying; },
     // Draws one of everything, too small to see, so that the graphics chip has met it all before
     // the first shot: otherwise that shot stops the game for half a second. Returns how to undo it.
     warm(camera) {
-      const all = new THREE.Group(), some = [cores, halos, puffs]; shell ||= trapShell();
+      const all = new THREE.Group(), some = [cores, halos, puffs, cells, marks]; shell ||= trapShell();
       all.add(new THREE.Mesh(orb, hot), new THREE.Mesh(orb, pale), new THREE.Mesh(shell, mats.solid), makeArm('nail', mats).root, makeArm('staff', mats).root);
       hole(0, 0, 0.6); all.add(holes.pop().g);
       all.position.set(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position); all.scale.setScalar(0.002); scene.add(all);
@@ -73,10 +85,14 @@ export function createShots(scene, preset) {
     },
     // A shot leaves. eye, gaze: where the rules fly it from. muzzle: where it seems to come from.
     fire(kind, n, eye, gaze, muzzle, mine, sim) {
-      const from = new THREE.Vector3(eye.x, eye.y, eye.z), arm = ARMS[kind];
+      const from = new THREE.Vector3(eye.x, eye.y, eye.z), arm = ARMS[kind], out = SPENT[kind];
+      if (muzzle) { // smoke at the end of it, sparks out of it, and the empty cell out of its side
+        puff(muzzle, out ? out[1] : 3, out ? 0.16 + out[1] * 0.05 : 0.5, 0.55, 0.35); sparks(muzzle, out ? 3 + out[1] * 3 : 12, out ? HOT : VIOLET, { fast: 2.4, up: 0.4, long: 0.2, back: { x: -gaze.x, y: -gaze.y, z: -gaze.z } });
+        if (out) { const l = Math.hypot(gaze.x, gaze.z) || 1, rx = -gaze.z / l, rz = gaze.x / l, k = 1.7 + Math.random() * 0.8; Object.assign(spent[nextCell = (nextCell + 1) % SHELLS], { x: muzzle.x - gaze.x * 0.3, y: muzzle.y + 0.02, z: muzzle.z - gaze.z * 0.3, vx: rx * k - gaze.x * 0.5, vy: 1.9 + Math.random() * 0.8, vz: rz * k - gaze.z * 0.5, turn: Math.random() * 6, spin: 14 + Math.random() * 12, floor: eye.y - 1.6, left: 2.4, fat: out[0], rang: false }); }
+      }
       for (const d of spread(kind, gaze, n)) {
         const dir = new THREE.Vector3(d.x, d.y, d.z), b = { kind, n, mine, dir, eye: from, off: muzzle ? muzzle.clone().sub(from) : new THREE.Vector3(), gone: 0, far: Math.min(arm.far, sim.ray(from, dir, arm.far)), pos: new THREE.Vector3() };
-        b.wall = b.far < arm.far - 0.01;
+        b.wall = b.far < arm.far - 0.01; b.sim = sim;
         if (kind === 'staff') { b.mesh = new THREE.Group(); b.mesh.add(new THREE.Mesh(orb, hot), new THREE.Mesh(orb, pale)); b.mesh.children[1].scale.setScalar(0.55); }
         if (kind === 'nail') b.mesh = makeArm('nail', mats).root;
         if (kind === 'launcher') { shell ||= trapShell(); b.mesh = new THREE.Mesh(shell, mats.solid); }
@@ -90,7 +106,7 @@ export function createShots(scene, preset) {
       if (what === 'boom') {
         const p = near(e[1], e[2], e[3]), m = blasts.reduce((a, b) => (a.age > b.age ? a : b)); m.age = 0; m.position.copy(p); m.visible = true;
         for (const b of flying) if (b.kind === 'staff' && (b.n === e[0] || b.pos.distanceTo(p) < 3)) end(b);
-        sparks(p, 46, VIOLET, { fast: 6, up: 2, long: 0.6, drop: 5 }); puff(p, 14, 1.3, 0.9, 1);
+        sparks(p, 90, VIOLET, { fast: 9, up: 3, long: 0.8, drop: 6 }); puff(p, 20, 1.8, 1.1, 1.2);
       } else if (what === 'nail') {
         const p = near(e[1], e[2], e[3]); let dir = null;
         for (const b of flying) if (b.kind === 'nail') { dir = b.dir; end(b); }
@@ -99,12 +115,12 @@ export function createShots(scene, preset) {
         if (m) { const { root } = makeArm('nail', mats); if (dir) root.quaternion.setFromUnitVectors(v.set(0, 0, -1), dir); root.scale.setScalar(1.3); scene.add(root); stuck.push({ root, id: m.id, x: (p.x - m.x) * 0.3, y: Math.min(p.y - m.y, 1.5), z: (p.z - m.z) * 0.3, age: 0 }); puff(p, 4, 0.5); }
       } else if (what === 'slam') { const p = near(e[1], e[2], e[3]); sparks(p, 18, HOT, { fast: 4 }); puff(p, 16, 1.5, 1.1, 1.4);
       } else if (what === 'land') { const p = near(e[1], e[2], e[3]); for (const b of flying) if (b.kind === 'launcher') end(b); sparks(p, 14, HOT, { fast: 3 }); puff(p, 4, 0.7); } else if (what === 'thump') {
-        const p = near(e[1], e[2], e[3]); sparks(p, e[0] === 'horn' ? 34 : 14, VIOLET, { fast: e[0] === 'horn' ? 5 : 3 }); if (e[0] === 'horn') { const m = blasts.reduce((a, b) => (a.age > b.age ? a : b)); m.age = 0.12; m.position.copy(p); m.visible = true; puff(p, 5, 0.9); }
+        const p = near(e[1], e[2], e[3]); const horn = e[0] === 'horn'; sparks(p, horn ? 120 : 34, VIOLET, { fast: horn ? 9 : 4.5, up: horn ? 2.5 : 1, long: horn ? 0.7 : 0.4 }); if (horn) { for (const age of [0.1]) { const m = blasts.reduce((a, b) => (a.age > b.age ? a : b)); m.age = age; m.position.copy(p); m.visible = true; } for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.283; puff(v.set(p.x + Math.cos(a) * 0.5, Math.max(0.12, p.y - 0.5), p.z + Math.sin(a) * 0.5), 1, 0.7, 0.8, 0.5); const s = smoke[nextPuff]; s.vx = Math.cos(a) * 6; s.vz = Math.sin(a) * 6; } } else puff(p, 4, 0.6, 0.5);
       } else if (what === 'dig' || what === 'rise') { const p = near(e[1], 0.15, e[3]); hole(e[1], e[3], what === 'dig' ? 0.62 : 0.7); sparks(p, 40, VIOLET, { fast: 3.4, up: 4, long: 0.7 }); puff(p, 14, 1.3, 1, 1.7); }
     },
     // monsters: as they are drawn, so a bolt ends on the thing you see. borrow: the lamp's bounce light.
     update(dt, monsters, borrow) {
-      bright = 0;
+      bright = 0; this.heard.length = 0; tapped -= dt;
       let n = 0;
       for (const b of flying) {
         if (b.over) continue;
@@ -127,7 +143,7 @@ export function createShots(scene, preset) {
           }
           if (hit || b.gone >= b.far) {
             b.over = true;
-            if (hit || b.wall) { sparks(b.pos, hit ? bits * 1.6 : bits, HOT, { fast: hit ? 3.4 : 2.6, back: b.dir }); if (bits > 8) light(2.5, b.pos, HOT); }
+            if (hit || b.wall) { sparks(b.pos, hit ? bits * 1.6 : bits, HOT, { fast: hit ? 3.4 : 2.6, back: b.dir }); if (bits > 8) light(bits > 25 ? 7 : 4, b.pos, HOT); if (hit) puff(b.pos, 1, 0.4, 0.35, 0.3); else { burn(b, b.sim); puff(b.pos, bits > 25 ? 4 : 1, bits > 25 ? 0.6 : 0.28, 0.5, 0.3); if (tapped <= 0) { tapped = 0.035; this.heard.push(['boltWall', bits > 25 ? 1 : 0.55, [b.pos.x, b.pos.y, b.pos.z]]); } } }
             if (hit && b.mine) this.hits++;
           }
         } else {
@@ -149,6 +165,12 @@ export function createShots(scene, preset) {
       }
       cloud.visible = live; if (live) cloud.geometry.attributes.position.needsUpdate = cloud.geometry.attributes.color.needsUpdate = true;
       let c = 0;
+      for (const s of spent) {
+        if (s.left <= 0) continue; s.left -= dt; s.vy -= 11 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.turn += s.spin * dt;
+        if (s.y < s.floor && s.vy < 0) { if (!s.rang) { s.rang = true; this.heard.push(['casing', 0.3, [s.x, s.y, s.z]]); } s.y = s.floor; s.vy *= -0.38; s.vx *= 0.55; s.vz *= 0.55; s.spin *= 0.5; }
+        cells.setMatrixAt(c++, M.compose(v.set(s.x, s.y, s.z), q.setFromAxisAngle(size.set(0.8, 0.2, 0.56).normalize(), s.turn), size.setScalar(s.fat * Math.min(1, s.left * 4))));
+      }
+      cells.count = c; if (c) cells.instanceMatrix.needsUpdate = true; c = 0;
       for (const s of smoke) { if (s.left <= 0) continue; s.left -= dt; s.vx *= 1 - 2.5 * dt; s.vz *= 1 - 2.5 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.turn += dt * 2; const t = 1 - s.left / s.long, k = Math.max(0, s.r * Math.sin(Math.min(1, t * 1.15 + 0.12) * Math.PI)); q.setFromAxisAngle(size.set(0.6, 0.7, 0.4).normalize(), s.turn); puffs.setMatrixAt(c++, M.compose(v.set(s.x, s.y, s.z), q, size.set(k, k, k))); }
       puffs.count = c; if (c) puffs.instanceMatrix.needsUpdate = true;
       for (const m of blasts) { if (m.age > 0.5) { m.visible = false; continue; } m.age += dt; const t = Math.min(1, m.age / 0.5); m.scale.setScalar(0.3 + 2.5 * (1 - (1 - t) ** 3)); m.material.uniforms.uFade.value = (1 - t) ** 1.4; light(9 * (1 - t) ** 2, m.position, VIOLET); }
