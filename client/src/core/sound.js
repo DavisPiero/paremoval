@@ -1,7 +1,9 @@
-// Plays the recordings listed in sounds.js (made by tools/build-sounds.mjs) and the theme song.
+// Plays the recordings listed in sounds.js (made by tools/build-sounds.mjs), the theme song and the
+// songs people dance to (songs.js).
 // Every sound goes through here, so ?mute (or M) silences all of it: muted, the sound engine is
 // never even started and nothing is downloaded.
 // Things in the world are placed left, right, near and far; walls muffle them; rooms echo.
+import { PAD, SONGS, beatOf } from './songs.js';
 import { SOUNDS } from './sounds.js';
 
 const FAR = 26; // m: nothing is heard beyond this
@@ -64,10 +66,10 @@ function createSound(muted) {
       const buffer = await ctx.decodeAudioData(await (await fetch(url('theme'))).arrayBuffer());
       const src = ctx.createBufferSource(), wall = ctx.createBiquadFilter(), gain = ctx.createGain();
       // The file has a little silence either side; the song itself is a whole number of bars.
-      src.buffer = buffer; src.loop = true; src.loopStart = 0.05; src.loopEnd = 0.05 + THEME;
+      src.buffer = buffer; src.loop = true; src.loopStart = PAD; src.loopEnd = PAD + THEME;
       wall.type = 'lowpass'; wall.frequency.value = 18000; gain.gain.value = 0;
       src.connect(wall).connect(gain).connect(master);
-      src.start(0, 0.05);
+      src.start(0, PAD);
       Object.assign(song, { wall, gain, buffer });
       music(song.want, song.muffle);
     } catch (e) { console.warn('the theme did not load', e.message); }
@@ -80,15 +82,39 @@ function createSound(muted) {
     song.wall.frequency.setTargetAtTime(18000 * (1 - muffle) + 700 * muffle, ctx.currentTime, 0.4);
   }
 
-  // Somebody is dancing: the song from where its name is sung, 8 bars round and round, out of where they stand.
-  const BAR = THEME / 32, jive = { src: null, gain: null, pan: null, began: 0, asked: 0 };
-  function dance(at) {
-    if (!ctx || !song.buffer || ctx.state !== 'running') return null;
-    const p = place(at, 24), now = ctx.currentTime;
+  // The songs of the emotes. They come when somebody wants them; the two latest stay unpacked (one is 25 MB).
+  const tapes = new Map();
+  function tape(id) {
+    let t = tapes.get(id);
+    if (!t) { tapes.set(id, t = { buffer: null, busy: false, retry: 0, raw: fetch(url(SONGS[id].file)).then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.arrayBuffer(); }) }); t.raw.catch(() => {}); }
+    return t;
+  }
+  // Get one ready to play. Safe to ask every frame.
+  async function cue(id) {
+    if (!ctx || !SONGS[id] || id === 'dance') return;
+    const old = tapes.get(id); if (old?.buffer || old?.busy || old?.retry > performance.now()) return;
+    if (old?.retry) tapes.delete(id);
+    const t = tape(id); t.busy = true;
+    try {
+      t.buffer = await ctx.decodeAudioData((await t.raw).slice(0)); // (unpacking eats what it is given)
+      tapes.delete(id); tapes.set(id, t); // the latest is last
+      const full = [...tapes].filter(([k, o]) => o.buffer && k !== id && !(jive.src && jive.id === k)); for (const [, o] of full.slice(0, -1)) o.buffer = null;
+    } catch (e) { console.warn(`the song ${id} did not load`, e.message); t.retry = performance.now() + 8000; }
+    t.busy = false;
+  }
+
+  // Somebody is dancing: their song, round and round, out of where they stand (null: in your head).
+  const jive = { id: null, src: null, gain: null, pan: null, began: 0, asked: 0 };
+  function stopDance() { const { src, gain, pan } = jive; gain.gain.setTargetAtTime(0, ctx.currentTime, 0.08); src.stop(ctx.currentTime + 0.5); src.onended = () => pan.disconnect(); jive.src = null; }
+  function dance(at, id) {
+    if (!ctx || ctx.state !== 'running') return null;
+    if (jive.src && jive.id !== id) stopDance();
+    const buffer = id === 'dance' ? song.buffer : tapes.get(id)?.buffer; if (!buffer && !jive.src) { cue(id); return null; }
+    const p = place(at, 24), now = ctx.currentTime, { from, bars } = SONGS[id], bar = beatOf(id) * 4;
     if (!jive.src) {
-      Object.assign(jive, { src: ctx.createBufferSource(), gain: ctx.createGain(), pan: ctx.createStereoPanner(), began: now });
-      const from = 0.05 + BAR * 8; Object.assign(jive.src, { buffer: song.buffer, loop: true, loopStart: from, loopEnd: from + BAR * 8 });
-      jive.gain.gain.value = 0; jive.src.connect(jive.gain).connect(jive.pan).connect(world); jive.src.start(0, from);
+      Object.assign(jive, { id, src: ctx.createBufferSource(), gain: ctx.createGain(), pan: ctx.createStereoPanner(), began: now });
+      const start = PAD + bar * from; Object.assign(jive.src, { buffer, loop: true, loopStart: start, loopEnd: start + bar * bars });
+      jive.gain.gain.value = 0; jive.src.connect(jive.gain).connect(jive.pan).connect(world); jive.src.start(0, start);
     }
     jive.asked = 2; jive.gain.gain.setTargetAtTime(0.6 * p.gain * song.music, now, 0.04); jive.pan.pan.setTargetAtTime(p.pan, now, 0.05);
     return now - jive.began - (ctx.outputLatency || 0);
@@ -122,17 +148,20 @@ function createSound(muted) {
     set volume(v) { volume = v; if (master && !off && !hushed) master.gain.setTargetAtTime(v, ctx.currentTime, 0.03); },
     // How big and hard the place is, 0 to 1.
     set echo(v) { wet = v; },
-    // Ask every frame while anybody dances. Says how many seconds into its dance the song is, or null if it can't be heard.
-    dance,
+    // Ask every frame while anybody dances: dance(where, which). Says how many seconds into it the song is, or null if it can't be heard.
+    dance, cue,
+    // Songs somebody is likely to want: fetched now, unpacked when they are.
+    stock(ids) { if (ctx && unpacked >= names.length) for (const id of ids) if (SONGS[id] && id !== 'dance') tape(id); },
+    get song() { return jive.src && jive.id; },
     music, set musicVolume(v) { song.music = v; music(song.want, song.muffle); },
     toggle() { off = !off; localStorage.setItem('paremoval.quiet', off ? '1' : '0'); if (master) master.gain.setTargetAtTime(off || hushed ? 0 : volume, ctx.currentTime, 0.03); return off; },
     // Everything quiet for as long as something else is playing: the trailer.
-    hush(on) { hushed = on; if (master) master.gain.setTargetAtTime(off || hushed ? 0 : volume, ctx.currentTime, 0.1); },
+    silence(on) { hushed = on; if (master) master.gain.setTargetAtTime(off || hushed ? 0 : volume, ctx.currentTime, 0.1); },
     // Once a frame, with the camera.
     listen(camera, yaw) {
       Object.assign(ear, { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw });
       if (!ctx) return;
-      if (jive.src && --jive.asked < 0) { const { src, gain, pan } = jive; gain.gain.setTargetAtTime(0, ctx.currentTime, 0.08); src.stop(ctx.currentTime + 0.5); src.onended = () => pan.disconnect(); jive.src = null; }
+      if (jive.src && --jive.asked < 0) stopDance();
       world.gain.setTargetAtTime(1 - still, ctx.currentTime, still ? 0.12 : 0.5); still = 0;
       for (const l of loops.values()) {
         l.level += (l.want - l.level) * 0.18;

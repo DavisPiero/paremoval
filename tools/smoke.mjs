@@ -192,6 +192,9 @@ try {
   const was = await packed(); await job.locator('#station .tile', { hasText: 'SMG' }).click(); await job.waitForTimeout(300);
   ok(was !== await packed(), 'and packs or leaves a weapon');
   if (!await packed()) { await job.locator('#station .tile', { hasText: 'SMG' }).click(); await job.waitForTimeout(300); }
+  await job.locator('#station .tab', { hasText: 'Emotes' }).click(); await is(() => document.querySelectorAll('#station .tile.shut').length === 4);
+  await job.locator('#station .tile', { hasText: 'Wave' }).click(); await job.locator('#station .tile', { hasText: 'Payday' }).click();
+  ok(await is(() => window.__game.place.hq.emote === 9 && !JSON.parse(localStorage.getItem('paremoval.career')).wheel.includes('wave') && !JSON.parse(localStorage.getItem('paremoval.career')).wheel.includes('payday')), 'and takes an emote off the wheel; one you have not earned is only shown');
   await job.locator('#station .back').click();
   ok(await closed(), 'the back button closes it');
 

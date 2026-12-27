@@ -140,3 +140,6 @@ One line each: date, decision, reason.
 - 2026-12-27: Loot and monsters in rooms out of view aren't drawn, nor put into your lamp's shadow. Same rule as the rooms themselves (`visibility.js`).
 - 2026-12-27: The textures stay as they are. Leaving out each part of the wall look in turn (stains, bumps, worn edges, hatching) saved nothing that could be measured, so plainer walls would have been a loss for no gain.
 - 2026-12-27: The 3D picture is kept in a format of half the size (11 bits a colour). Old and new pictures look the same; if bands ever show in the dark, this is the first thing to put back (`post.js`).
+- 2026-12-27: Emotes are earned by playing, not bought (David asked for unlockable ones; how was my choice): money already has the shop, and a dance that says "I trapped two" is worth showing.
+- 2026-12-27: Emotes earned and the wheel are kept by each player's own browser, not by the server: without accounts there is nowhere else, and cheating at a dance hurts nobody.
+- 2026-12-27: Every dance is written against its song, eight beats at a time (`dances.js`): the hook, the quiet part and the big finish each have their own move. One song plays at a time, the nearest dancer's.

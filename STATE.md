@@ -1,10 +1,12 @@
 # PAREMOVAL: state
 
-_Updated 2026-12-27 (the trailer; version 0.17.0, merged and pushed at David's request)._
+_Updated 2026-12-27 (emotes and their songs; version 0.18.0, merged and pushed at David's request)._
 
 ## Where we are
 Live at https://davispiero.github.io/paremoval/ (published from main). **The live site has no multiplayer until the server is online.**
-New in 0.17.0: **a trailer** (49 s) and a **Gameplay** tab in the settings: view width, footstep sway, and Watch the trailer at the bottom.
+New in 0.18.0: **six more emotes and four new songs**. Night shift (disco), Error (electro), Shuffle (hot jazz), Payday (mambo), a shrug and a bow.
+Your locker has an Emotes tab: six fit on the wheel, and you see each one done there. Four are earned by playing.
+In 0.17.0: **a trailer** (49 s) and a **Gameplay** tab in the settings: view width, footstep sway, and Watch the trailer at the bottom.
 The full-quality film is `trailer/paremoval-trailer.mp4` on David's computer, not in git.
 In 0.16.1: **smoother**. Medium and High draw a frame some 15 to 35% faster with the same look; rooms behind two-storey doorways no longer go black.
 In 0.16.0: **emotes**. Hold B, point, let go: a dance to the theme song, a wave, a thumbs up. You see yourself from outside while you do it.
@@ -25,6 +27,8 @@ Earlier: four far places and being toyed with (0.12.0), arcade, theatre, museum 
 7. Van ride with something to do.
 
 ## Open with David
+- The four new songs: **nobody has heard them**, only measured (as loud as the theme, same balance, no wrong notes against the chords). Which is good, which has to go again?
+- Are the four things you do for an emote right, or too easy or too hard?
 - The trailer: does the music work (**nobody has heard it**, only measured)? Are the words right? Which shot would you swap?
 - Where does it stutter for you: a place, a moment, or everywhere? The benches could not tell the game's freezes from a busy computer.
 0. The new monsters: which face or walk is not right yet? Can you use El Sibone's whistle, or is it only confusing?
@@ -37,6 +41,8 @@ Earlier: four far places and being toyed with (0.12.0), arcade, theatre, museum 
 7. Do the two rules I made up work: looking at the Dweller brings it, and the Wendigo smells blood?
 
 ## Guesses (until David confirms)
+- 0.18.0: every name, style and step; what earns what (1 job, 2 monsters, 5 jobs, $10,000); a monster counts when trapped, even if the job is lost; everybody starts counting from zero;
+  six on the wheel; a new emote puts itself there if there is room; clicking a tile both shows it and puts it on or takes it off.
 - 0.17.0: every word in the trailer, its joke at the end, the place names; view width (65 to 95) and footstep sway in the Gameplay tab. The film has its own lights and brightness, and staged monsters and crew.
 - 0.16.1: "Keep it fast" goes down two steps at once under about 32 frames a second.
 - 0.16.0: the steps of the dance; the camera swinging outside; you must stand still; anything you do or a hit ends it; the dance's song is heard to 24 m by friends, and monsters ignore it.
@@ -71,7 +77,7 @@ Earlier: four far places and being toyed with (0.12.0), arcade, theatre, museum 
 - Nobody new has played it. Gun balance is worked out on paper and by bots, not felt. Monster difficulty is tested by bots only.
 - Speed is measured on an M1 Max only, never on a weak computer.
 - Rebuilding a place still leaves about one small picture in memory. The new structure is drawn, not solid: rooms still have the same shapes underneath.
-- The whole game is a 43 MB download now, behind the loading screen. The trailer (13 MB) only comes when somebody plays it.
+- The whole game is a 43 MB download now, behind the loading screen. The emotes' songs (5 MB) come after it, only those on your wheel. The trailer (13 MB) only comes when somebody plays it.
 - A single late frame still happens now and then; other programs on the computer make the measurements jump.
 - Multiplayer is tested on one computer, not over the internet. Setting traps and using artifacts other than the staff online have no check of their own.
 

@@ -39,6 +39,8 @@ import { createMap } from './ui/map.js';
 import { PerfPanel } from './ui/perf.js';
 import { createStations } from './ui/stations.js';
 import { EMOTES } from '../../shared/constants/emotes.js';
+import { career } from './core/career.js';
+import { SONGS, beatOf } from './core/songs.js';
 import { JOB, MATE } from '../../shared/constants/game.js';
 import { MONSTERS } from '../../shared/constants/goods.js';
 import { BREAKER } from '../../shared/constants/places.js';
@@ -67,8 +69,8 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     order: (o) => session.order(o), sfx,
     onClose() { input.still = !!fading; input.forget(); if (!config.test) canvas.requestPointerLock()?.catch?.(() => onUnlocked()); },
   });
-  const selfie = createSelfie(), wheel = createEmotes(document.getElementById('emotes')), DANCE = 1 + EMOTES.findIndex((e) => e.id === 'dance');
-  let dancing = 0; // s since somebody began
+  const selfie = createSelfie(), wheel = createEmotes(document.getElementById('emotes')), songOf = (n) => { const id = EMOTES[n - 1]?.id; return SONGS[id] ? id : null; };
+  let dancing = 0, playing = null; // s since somebody began, and to which song
   const film = config.test ? { cam: null, cast: null, lamp: true, hands: true, exposure: 1 } : null; // tools/trailer.mjs puts its own camera and actors in here
   const map = createMap(document.getElementById('map')), under = document.getElementById('under'), duct = createDuct(document.getElementById('duct')), camsUi = { all: document.getElementById('cams'), name: document.getElementById('cams-name'), what: document.getElementById('cams-what') }, closeMap = () => { input.cursor = null; input.clicked = false; map.close(); };
   addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && (input.active || stations.kind)) say(sfx.toggle() ? 'Sound off' : 'Sound on'); });
@@ -345,7 +347,8 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
       input.yaw, input.pitch,
     );
     moveCamera(dt, alpha);
-    wheel.update(input.active ? input.wheel : (input.wheel = null)); document.body.classList.toggle('posing', selfie.k > 0);
+    wheel.update(input.active ? input.wheel : (input.wheel = null), career.all.wheel); if (input.wheel?.pick) sfx.cue(songOf(input.wheel.pick)); sfx.stock(career.all.wheel);
+    const won = career.watch(view.last); if (won.length) say(`New emote${won.length > 1 ? 's' : ''}: ${won.map((e) => e.name).join(', ')}. ${won.every((e) => career.all.wheel.includes(e.id)) ? 'Hold B.' : 'Put it on your wheel at the locker.'}`); document.body.classList.toggle('posing', selfie.k > 0);
     stations.update(view, me, camera);
 
     if (film?.cast) place.crew ||= createCrew(place.scene, { ...preset, shadows: false }); // (more lamps with shadows than the chip has room for)
@@ -370,9 +373,11 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     if (selfie.k) ahead = Math.max(0.4, selfie.far * 0.7);
     hands.update(dt, camera, feel, { ahead, s: cur, wall, held, cart: ownCart, lob: place.traps.lob(me), paint: place.paint, arm: view.crew[me]?.bag?.[input.slot] || null, full: cur.battery / (JOB.battery * (1 + 0.5 * view.up.battery)), work: cur.dig ? (cur.dig.vent ? 0 : 1) : input.cursor ? 0.25 : 0 });
     for (const o of others) { o.state.masked = o.state.masked && !o.state.hidden; if (o.state.dig || o.state.masked) o.state.hidden = true; }
-    // One song for everybody who dances, out of the nearest of them, and all in step with it.
-    const stars = [{ state: cur }, ...others].filter((o) => o.state.emote === DANCE).sort((a, b) => near_(a) - near_(b)); dancing = stars.length ? dancing + dt : 0;
-    const beat = stars.length ? (sfx.dance([stars[0].state.x, stars[0].state.y + 1, stars[0].state.z]) ?? dancing) / (60 / 115) : null;
+    // One song at a time: that of the nearest dancer, and everybody with the same dance is in step with it.
+    // What is playing gets three metres' start, or two people side by side would fight over it. Your locker comes first.
+    const shown = place.hq?.emote, stars = (shown ? [{ state: { emote: shown }, d: 0 }] : [{ state: cur }, ...others].map((o) => ({ state: o.state, d: near_(o) - (songOf(o.state.emote) === playing ? 3 : 0) }))).filter((o) => songOf(o.state.emote)).sort((a, b) => a.d - b.d);
+    const star = stars[0]?.state, tune = star ? songOf(star.emote) : null; dancing = tune && tune === playing ? dancing + dt : 0; playing = tune;
+    const beat = tune && { id: tune, at: (sfx.dance(shown ? null : [star.x, star.y + 1, star.z], tune) ?? dancing) / beatOf(tune) };
     place.double.update(dt, { ...cur, x: prev.x + (cur.x - prev.x) * alpha, y: prev.y + (cur.y - prev.y) * alpha, z: prev.z + (cur.z - prev.z) * alpha, arm: view.crew[me]?.bag?.[input.slot] || null }, beat);
     place.crew?.update(dt, others, camera, (s, max) => sim.reach(s, max), items, list, { x: cur.x, y: cur.y, z: cur.z, carried: cur.carried }, beat);
     place.traps.update(dt, view.traps, (id) => { // out of your left hand, or theirs
@@ -401,7 +406,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     place.goods.update(dt, items, cart);
     place.cart.update(dt, cart);
     place.grab?.update(grabbed);
-    place.hq?.update(dt, view, me, camera);
+    place.hq?.update(dt, view, me, camera, beat);
     seen = place.update(dt, camera, list); unseen(seen); place.screens?.update(dt, seen || new Set(), all); place.omens?.update(dt);
 
     const fear = foley.update(dt, { sim, view, me, cur: still, feel, camera: ears, yaw: ears.rotation.y, gear: place.gear, monsters: list, inside: all.find((m) => m.state === 'tune'), others, cartSpeed: Math.abs(place.cart.speed || 0), cartAt: cart, liftScene: place.lift, ride: place.ride, arm: view.crew[me]?.bag?.[input.slot], calm: view.site && !view.site.awake, traps: place.traps, items, ground: place.ground, news, shots: place.shots });

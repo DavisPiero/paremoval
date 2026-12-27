@@ -1,7 +1,9 @@
-# Hand-off (2026-12-27, trailer)
+# Hand-off (2026-12-27, emotes and songs)
 
-Done and merged: the trailer and the Gameplay tab (0.17.0), emotes (0.16.0).
+Done and merged: six new emotes, four songs, the locker's Emotes tab, emotes you earn (0.18.0). The trailer (0.17.0) and the first emotes (0.16.0) before that.
 
+- The songs: `node tools/build-songs.mjs [nightshift error shuffle payday]` (8 s each). Tempo and bars must match `client/src/core/songs.js`; `sound-bench.mjs` checks that and the loudness.
+- To have everything unlocked while testing: in the browser console `localStorage.setItem('paremoval.career', '{"jobs":9,"caught":9,"earned":99999}')`, then reload.
 - To change the trailer: words, sounds and flashes in `tools/trailer-cut.mjs`, then `cut`. A shot: `tools/trailer-shots.mjs`, `draft` it, `film` it, then `cut`. The filmed shots are in `trailer/shots/`.
 - `window.__game.film` (with `?test` only) moves the camera, adds actors and lifts the brightness. The game itself never uses it.
 - The headless test browser plays no mp4. To see the player work, use the real Chrome, headless (`channel: 'chrome'`).
@@ -12,7 +14,7 @@ Speed (0.16.1): `core/cheaper.js` rewrites three.js's light and shadow shader an
 - A new scare: one line in `SCARES` (`shared/sim/scares.js`), its sound in `unease.js`. `sound-bench.mjs` fails if nobody would hear it, `horror-bench.mjs` checks the rhythm.
 - A new monster also needs `<kind>Hunt`. Rebuild sounds by name only (`node tools/build-sounds.mjs 'clown*'`): some old recordings are no longer in the cache and may not be downloaded by a program.
 
-- A new emote needs: a line in `shared/constants/emotes.js`, a pose and face in `client/src/scenes/emotes.js`, a picture in `client/src/ui/emotes.js`, and `PROTOCOL` raised. See them: `node tools/emote-shot.mjs [site]`, or `node tools/model-shot.mjs moves dance1,dance2,dance3,dance4,wave,thumbs`.
+- A new emote needs: a line at the END of `shared/constants/emotes.js` (the order goes over the network), a pose in `client/src/scenes/emotes.js` or moves in `dances.js`, a face in FACES, a picture in `client/src/ui/emotes.js`, `PROTOCOL` raised, and for a dance a line in `core/songs.js`. At most 15 fit in the message. See them: `node tools/emote-shot.mjs [site]`, or `node tools/model-shot.mjs moves payday1,payday2,shrug` (name plus move).
 - Several sessions share this repository. Work in your own `git worktree`, not in this folder: branches got mixed once.
 - A new place needs: SITES with `key`, `gear` and `trick` (`shared/levels/sites.js`), a key room (`shared/levels/key-rooms.js`), looks and dressing. A new rule: `shared/sim/places.js`, its numbers in `shared/constants/places.js`, how it looks in `client/src/scenes/gear.js`, how it sounds in the GEAR table in `foley.js`.
 - `level.gear` lists everything usable, `pits`, `hills`, `river`, `noGo` (monsters stay out) and `ups` (steps to the second floor). Floor dressing must stay off pits and hills: `bare()` in `dressing.js`.

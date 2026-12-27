@@ -426,6 +426,7 @@ export class Job {
     view.traps = view.traps.filter((t) => t.who !== m.id);
     this.monsters = this.monsters.filter((o) => o !== m);
     view.items.push({ id: Math.max(0, ...view.items.map((i) => i.id)) + 1, kind: 'caught', name: `${m.is.name}, trapped`, x, y, z, by: 0, slot: -1, value: Math.round((m.is.value * DANGER[view.stage.danger - 1]) / 10) * 10 });
+    view.site.caught = (view.site.caught || 0) + 1;
     this.say(`Got it. ${m.is.name} is in the trap. Get it to the elevator.`);
   }
 
@@ -560,7 +561,7 @@ export class Job {
     }
     view.money = Math.max(0, view.money + (paid ? sum + bonus - left * JOB.outFee : 0));
     view.day++;
-    view.last = { paid, goods: sum, bonus: paid ? bonus : 0, left, bill: left * JOB.outFee, quota: s.quota, site: view.stage.site };
+    view.last = { paid, goods: sum, bonus: paid ? bonus : 0, left, bill: left * JOB.outFee, quota: s.quota, site: view.stage.site, caught: s.caught || 0, day: view.day }; // (caught and day: for the emotes you earn)
     this.rng = seededRandom((this.seed + view.day * 7919) >>> 0);
     this.offerContracts();
     this.open({ kind: 'van', home: true, next: { kind: 'hq' } });
