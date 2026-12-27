@@ -26,7 +26,20 @@ if (!existsSync(`${DIR}/theme.mp3`)) fail('no theme'); else bytes += statSync(`$
 const files = (d) => readdirSync(d).flatMap((f) => (statSync(`${d}/${f}`).isDirectory() ? files(`${d}/${f}`) : f.endsWith('.js') ? [`${d}/${f}`] : []));
 const used = new Set();
 for (const f of files('client/src')) if (!f.endsWith('/sounds.js')) { const text = readFileSync(f, 'utf8'); for (const [, name] of text.matchAll(/(?:sfx|sound)\.(?:play|loop)\('(\w+)'/g)) { used.add(name); if (!SOUNDS[name]) fail(`${f} asks for "${name}", which does not exist`); } for (const name of Object.keys(SOUNDS)) if (new RegExp(`['"]${name}['"]`).test(text)) used.add(name); }
-for (const kind of MONSTER_IDS) for (const what of ['Call', 'Talk']) { used.add(kind + what); if (!SOUNDS[kind + what]) fail(`no ${kind}${what}`); }
+for (const kind of MONSTER_IDS) for (const what of ['Call', 'Talk', 'Hunt']) { used.add(kind + what); if (!SOUNDS[kind + what]) fail(`no ${kind}${what}`); }
+// Everything the building can do to you makes a sound that exists, in a mood that exists (core/unease.js).
+{
+  const { createUnease } = await import('../client/src/core/unease.js'), { SCARES } = await import('../shared/sim/scares.js'), { MOODS } = await import('../shared/constants/horror.js'), { SITE_IDS } = await import('../shared/levels/sites.js');
+  let made = 0; const ask = (name) => { made++; used.add(name); if (!SOUNDS[name]) fail(`unease asks for "${name}", which does not exist`); };
+  const unease = createUnease({ play: ask, loop: ask, hush() {} }, { lodger: ['bare', 0.85, 0.8] }), sim = { level: { rooms: [[0, 0], [10, 0], [0, 12], [-12, 0], [0, -22], [24, 0]].map(([x, z], id) => ({ id, x, z, w: 8, d: 8 })) } }, cur = { x: 4, z: 4, out: 0 }, now = { sim, me: 'me', cur, yaw: 0 };
+  const more = { cry: 'lodger', spared: 'lodger', pace: [5, 1, 'lodger'], drag: [5, 1], overhead: [5, 1], vents: [5, 1], chains: [5, 1], rail: [5, 1], train: [5, 1], steps: 4, hush: 3, game: [0, 5], set: [0, 5], prints: [5, 1] }, quiet = ['ajar', 'moved', 'prints', 'door', 'lamps', 'watch', 'cross', 'hush']; // seen, not heard (or heard elsewhere)
+  for (const { id } of [...SCARES, ...['howl', 'boo', 'spared', 'ear', 'handle'].map((id) => ({ id }))]) {
+    unease.reset(); made = 0; unease.hear([['trick', id === 'howl' ? 0 : 'me', id, 1, 1, 1, more[id] ?? 0]], now);
+    for (let i = 0; i < 60; i++) { if (i % 20 === 0) unease.stepped(); unease.update(0.1, { ...now, site: null, walking: i < 30, fear: 0, step: 'step' }); }
+    if (!made && !quiet.includes(id)) fail(`"${id}" happens and nobody hears it`);
+  }
+  for (const site of SITE_IDS) for (const mood of MOODS) { unease.reset(); unease.hear([['trick', 'me', 'mood', 0, 0, 0, [MOODS.indexOf(mood), 50, '']]], now); for (let i = 0; i < 6000; i++) unease.update(0.1, { ...now, site, walking: false, fear: 0, step: 'step', airs: 'airHouse' }); }
+}
 const idle = Object.keys(SOUNDS).filter((n) => !used.has(n));
 if (idle.length) console.log(`never used: ${idle.join(', ')}`);
 console.log(`${Object.keys(SOUNDS).length} sounds, ${(bytes / 1e6).toFixed(1)} MB with the theme`);
