@@ -23,7 +23,7 @@ const SCENES = [
 const HELP = () => {
   const g = window.__game, j = g.session.job, id = [...j.sim.players.keys()][0], h = { id };
   h.look = (x, y, z) => { const s = j.sim.players.get(id).pos, i = g.state(); g.look(Math.atan2(-(x - s.x), -(z - s.z)) - i.yaw, Math.atan2(y - s.y - 1.6, Math.hypot(x - s.x, z - s.z)) - i.pitch); };
-  h.reset = () => { j.monsters.length = 1; const m = j.monsters[0]; h.keep = null; Object.assign(m, { frozen: false, zapped: 0, speed: 0, y: 0, sees: false, target: null, goal: null }); j.mood.calm = 0; const v = j.view.crew[id]; if (v) { v.health = 100; v.state = 'ok'; } j.sim.players.get(id).health = 100; return m; };
+  h.reset = () => { j.clear(1); const m = j.monsters[0]; h.keep = null; Object.assign(m, { frozen: false, zapped: 0, speed: 0, y: 0, sees: false, target: null, goal: null }); j.mood.calm = 0; const v = j.view.crew[id]; if (v) { v.health = 100; v.state = 'ok'; } j.sim.players.get(id).health = 100; return m; };
   h.free = (x, z) => !j.grid.g[j.grid.cell(x, z)];
   h.room = (far) => { // the longest clear line in the building
     const m = h.reset(); let best = null;

@@ -39,7 +39,7 @@ try {
   }
   {
     let seed = 1; while (!generateLevel(seed, 'hospital').secret) seed++;
-    const { a, b, job } = await crew(`seed=${seed}&site=hospital&relic=none`), s = job.sim.level.secret, [x, , z] = s.door, [fx, fz] = s.face; job.monsters.length = 0; await a.waitForFunction(() => window.__game.view().site.lift.phase === 'open', null, { timeout: 20000 });
+    const { a, b, job } = await crew(`seed=${seed}&site=hospital&relic=none`), s = job.sim.level.secret, [x, , z] = s.door, [fx, fz] = s.face; job.clear(); await a.waitForFunction(() => window.__game.view().site.lift.phase === 'open', null, { timeout: 20000 });
     ok(await b.evaluate(() => window.__game.session.sim.locked), 'the door is shut for Arlo');
     await put(job, a, x - fx * 1.3, z - fz * 1.3, s.reader); await a.keyboard.press('KeyE'); await a.waitForTimeout(300); ok(job.view.site.secret === 'shut', 'no pass, no entry'); await a.screenshot({ path: 'review/crewhq-locked.png' });
     job.view.passes = 1; job.touch(); await a.waitForTimeout(300); await a.keyboard.press('KeyE'); await a.waitForTimeout(1500); ok(job.view.site.secret === 'open' && job.view.passes === 0, 'a pass opens it'); ok(await b.evaluate(() => !window.__game.session.sim.locked), 'for Arlo too');

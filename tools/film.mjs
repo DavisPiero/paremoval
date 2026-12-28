@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 
-const ROOM = 'const r = [...g.level.rooms].filter((r) => r.type !== "entrance" && r.type !== "lift").sort((a, b) => b.w * b.d - a.w * a.d)[0], x = r.x + r.w / 2, z = r.z + r.d / 2; j.mood.calm = 0; j.monsters.length = 1; const m = j.monsters[0];';
+const ROOM = 'const r = [...g.level.rooms].filter((r) => r.type !== "entrance" && r.type !== "lift").sort((a, b) => b.w * b.d - a.w * a.d)[0], x = r.x + r.w / 2, z = r.z + r.d / 2; j.mood.calm = 0; j.clear(1); const m = j.monsters[0];';
 // address, set up in the page, keys held, [frames before the first picture, frames between, pictures], a key to press n frames in
 const FILMS = {
   mantle: ['level=yard', 'g.teleport(3, 0, 9.6); g.look(Math.PI - g.state().yaw, 0.12 - g.state().pitch)', ['KeyW'], [16, 2, 15], [14, 'Space']],

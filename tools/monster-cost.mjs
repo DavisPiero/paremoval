@@ -11,7 +11,7 @@ for (const [i, root] of [here, old].entries()) {
     for (const [site, kind] of [['house', 'lodger'], ['hospital', 'matron'], ['snow', 'yeti'], ['ship', 'stowaway'], ['underworld', 'landlord']]) {
       const p = await b.newPage({ viewport: { width: 1920, height: 1080 } }); await p.goto(`${s.resolvedUrls.local[0]}?test&mute&fixedres&relic=none&seed=7&site=${site}&graphics=${level}`); await p.waitForFunction(() => window.__game && !window.__game.busy, null, { timeout: 60000 }); await p.waitForTimeout(2500);
       const r = await p.evaluate((kind) => { window.kind = kind;
-        const g = window.__game, j = g.session.job, r = [...g.level.rooms].sort((a, b) => b.w * b.d - a.w * a.d)[0], c = g.camera, x = r.x + r.w / 2, z = r.z + r.d / 2 + 3, best = [1e9, 1e9, 1e9, 1e9]; j.monsters.length = 0;
+        const g = window.__game, j = g.session.job, r = [...g.level.rooms].sort((a, b) => b.w * b.d - a.w * a.d)[0], c = g.camera, x = r.x + r.w / 2, z = r.z + r.d / 2 + 3, best = [1e9, 1e9, 1e9, 1e9]; j.clear();
         c.position.set(x, 1.6, z); c.lookAt(x, 1.3, z - 5); c.updateMatrixWorld(); const four = [0, 1, 2, 3].map((k) => ({ id: 900 + k, kind: window.kind, x: x - 1.5 + k, y: 0, z: z - 3 - k, yaw: Math.PI, state: 'hunt', speed: 5, frozen: false, zapped: 0 }));
         const eye = c.position; for (let n = 0; n < 6; n++) for (const k of [0, 1]) { const list = k ? four : []; for (let q = 0; q < 6; q++) g.place.monsters.update(1 / 60, list, () => null, eye); g.measure(3); best[k] = Math.min(best[k], g.measure(12)); const t = performance.now(); for (let q = 0; q < 200; q++) g.place.monsters.update(1 / 60, list, () => null, eye); best[2 + k] = Math.min(best[2 + k], (performance.now() - t) / 200); }
         return best;

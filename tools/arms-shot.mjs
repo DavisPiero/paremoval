@@ -25,7 +25,7 @@ try {
     const g = window.__game, j = g.session.job, r = [...g.level.rooms].filter((o) => o.type !== 'entrance' && o.type !== 'lift').sort((a, b) => b.w * b.d - a.w * a.d)[0];
     window.scene = (kind, monster = true) => {
       const p = j.sim.players.get('me'); Object.assign(p, { battery: 100, health: 100, wait: 0, rest: 0, masked: 0, out: 0 }); j.view.crew.me.bag = [kind, 'pistol', null, null, null]; j.view.crew.me.traps = 5; j.touch(); g.input.slot = 0; g.input.firing = g.input.aiming = false; g.input.cursor = null;
-      g.teleport(r.x + r.w / 2, 0.02, r.z + r.d - 1.1); g.input.yaw = 0; g.input.pitch = -0.04; j.mood.calm = 0; j.monsters.length = 1; clearInterval(window.pin);
+      g.teleport(r.x + r.w / 2, 0.02, r.z + r.d - 1.1); g.input.yaw = 0; g.input.pitch = -0.04; j.mood.calm = 0; j.clear(1); clearInterval(window.pin);
       const m = j.monsters[0]; Object.assign(m, { strength: m.most, pin: 0, deaf: 0, shoveX: 0, shoveZ: 0 }); const put = () => { Object.assign(m, { x: r.x + r.w / 2 + 0.25, y: 0, z: r.z + (monster === true ? Math.max(0.8, r.d - 5) : monster || -40) }); }; put(); m.be('notice'); window.pin = setInterval(() => { put(); if (['hunt', 'roam', 'search'].includes(m.state)) m.be('notice'); }, 16); window.m = m;
     };
   });

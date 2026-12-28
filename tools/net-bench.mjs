@@ -1,6 +1,7 @@
 // Multiplayer bench: starts the real server, connects real clients with a slow connection,
 // lets bots run about, and measures whether everyone agrees. No browser, about 25 s.
 //   node tools/net-bench.mjs [one-way delay in ms, default 60]
+import { Monster, fall } from '../shared/sim/monsters.js';
 import { startServer } from '../server/index.js';
 import { connect } from '../client/src/net/net-session.js';
 import { loadPhysics } from '../shared/sim/physics.js';
@@ -39,6 +40,7 @@ const minds = crew.map((_, i) => masher(seededRandom(100 + i))), cost = [];
 let mode = 'play', ticks = 0;
 const keys = crew.map(() => ({})); // extra keys held by one player, for the checks on friends
 const room = server.rooms.get(host.code), step = room.step.bind(room);
+room.job.mood.left = 1e9; room.job.mood.ghosts.next = 1e9; // it comes when we ask for it, further down
 room.step = () => { const t = performance.now(); step(); cost.push(performance.now() - t); };
 let next = performance.now();
 const clock = setInterval(() => {
@@ -129,6 +131,17 @@ check('everyone sees the same cart', crew.every((c) => Math.hypot(c.view.cart.x 
   check('friends see you dance', sees() === 1 && a.sim.players.get('me').emote === 1, `${sees()}`);
   keys[0] = { forward: 1 }; await wait(200); keys[0] = {}; await wait(500);
   check('walking ends the dance for everybody', sees() === 0 && a.sim.players.get('me').emote === 0 && a.corrections.count === before, `${sees()}, ${a.corrections.count - before} corrections`);
+}
+
+// Monsters: nobody there at first, then the same one for everybody, lying there as if it were dead, and what it says.
+{
+  const jobs = room.job, [a, b] = crew, before = crew.every((c) => !c.monsters.length), near = (c, m) => c.monsters.some((o) => o.id === m.id && o.kind === m.kind && o.state === m.state && Math.hypot(o.x - m.x, o.z - m.z) < 0.3);
+  a.news(); b.news(); jobs.mood.calm = 0; const m = jobs.monsters[0]; check('nobody has a monster until it comes', before && !!m);
+  for (const p of room.sim.players.values()) p.hide = -2; m.bored = null; fall(m); m.lies = 1e9; const heard = [0, 0], count = () => [a, b].forEach((c, i) => { heard[i] += c.news().filter((e) => e[0] === 'say' && e[2] === m.kind && e[3] === 'risen' && Number.isInteger(e[4]) || (e[0] === 'roar' && e[2] === m.kind)).length; });
+  await wait(700); check('everybody sees it play dead', m.state === 'fake' && crew.every((c) => near(c, m)), crew.map((c) => c.monsters[0]?.state).join(', '));
+  m.unseen = 9; m.time = 9; for (let t = 0; t < 8; t++) { await wait(100); count(); } check('and hears it get up', heard[0] >= 2 && heard[0] === heard[1], heard.join(', '));
+  jobs.mood.calm = 1e9; const g = Object.assign(new Monster(50, m.kind, m.x, m.z, () => 0.5), { ghost: true, state: 'stalk', mode: 'stand', seen: 0, bold: 1e9, age: 0, look: 1e9, looked: true, exit: [m.x, m.z], by: [m.x, 0, m.z] }); jobs.ghosts = [g]; await wait(600);
+  check('a glimpse is one for everybody, and marked as one', crew.every((c) => c.monsters.length === 1 && c.monsters[0].ghost), crew.map((c) => c.monsters.length).join(', ')); jobs.clear(); for (const p of room.sim.players.values()) p.hide = -1; await wait(500);
 }
 
 // Weapons: what you fire is what the server fires, and everybody hears of it.

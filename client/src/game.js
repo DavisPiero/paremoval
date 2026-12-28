@@ -94,7 +94,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   resize();
 
   // Who might be in there. (Online the first news of them comes a moment later.)
-  function expected() { const { stage } = session.view; return stage.kind !== 'site' ? [] : session.monsters.length ? session.monsters.map((m) => m.kind) : livesIn(stage.site, stage.seed); }
+  function expected() { const { stage } = session.view; return stage.kind !== 'site' ? [] : [...new Set([...livesIn(stage.site, stage.seed), ...session.monsters.map((m) => m.kind)])]; } // it is not in the building yet: warmed all the same
   // Everything that belongs to one place.
   function build() {
     const { sim } = session, { level } = sim;
@@ -251,7 +251,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
       wasHid = cur.hide;
     }
     if (cur.health < health - 1) { // (online it changes between steps, so compare with the last one we saw)
-      const by = session.monsters.filter((m) => Math.hypot(m.x - cur.x, m.z - cur.z) < 3.5).sort((a, b) => Math.hypot(a.x - cur.x, a.z - cur.z) - Math.hypot(b.x - cur.x, b.z - cur.z))[0];
+      const by = session.monsters.filter((m) => !m.ghost && Math.hypot(m.x - cur.x, m.z - cur.z) < 3.5).sort((a, b) => Math.hypot(a.x - cur.x, a.z - cur.z) - Math.hypot(b.x - cur.x, b.z - cur.z))[0];
       if (by) face = { id: by.id, time: 0, long: cur.out > 0 ? 1.4 : 0.7 };
     }
     health = cur.health;
@@ -345,7 +345,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     shift.x *= fade; shift.y *= fade; shift.z *= fade;
     // Position is blended between the last two steps; looking is never delayed.
     const speed = Math.hypot(cur.vx, cur.vz), hidden = cur.hide >= 0, out = cur.out > 0, { hands } = place;
-    const all = session.monsters.map((m) => between(m, `m${m.id}`, alpha)); list = all.filter((m) => m.y > -10); // not the one who is still inside a television
+    const all = session.monsters.map((m) => between(m, `m${m.id}`, alpha)); list = all.filter((m) => m.y > -10 && !m.ghost); // not the one who is still inside a television, nor a glimpse: that is only drawn
     const news = session.news();
     const items = view.items.map((i) => (i.slot < 0 ? between(i, i.id, alpha) : i)), cart = view.cart && between(view.cart, 'cart', alpha);
     const still = cur.ride ? { ...cur, vx: 0, vy: 0, vz: 0 } : cur; // carried along, not walking
@@ -402,6 +402,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     place.monsters.update(dt, seenAs, (id) => place.traps.pull(id), camera.position);
     for (const i of items) if (i.aboard !== undefined && place.gear) { const to = place.gear.aboard(i.aboard); if (to) [i.x, i.y, i.z] = to; }
     for (const e of news) {
+      if (e[0] === 'say' || e[0] === 'roar') continue; // only to hear (foley.js)
       if (e[0] === 'gear') { if (e[1] === 'breaker') place.blaze?.(BREAKER.on); if (e[1] === 'glass') place.shots.spray(e[2], 1.1, e[4], 'glass'); if (e[1] === 'burn') { place.shots.spray(e[2], -0.4, e[4], 'burn'); quake(e[2], e[4], 0.5, 12); } if (e[1] === 'bell') quake(e[2], e[4], 0.25, 9); continue; }
       const [what, id, kind] = e, own = id === me, man = !own && place.crew?.men.get(id);
       if (what === 'trick') { // they are only playing (shared/sim/toy.js)
@@ -423,7 +424,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     place.hq?.update(dt, view, me, camera, beat);
     seen = place.update(dt, camera, list); unseen(seen); place.screens?.update(dt, seen || new Set(), all); place.omens?.update(dt);
 
-    const fear = foley.update(dt, { sim, view, me, cur: still, feel, camera: ears, yaw: ears.rotation.y, gear: place.gear, monsters: list, inside: all.find((m) => m.state === 'tune'), others, cartSpeed: Math.abs(place.cart.speed || 0), cartAt: cart, liftScene: place.lift, ride: place.ride, arm: view.crew[me]?.bag?.[input.slot], calm: view.site && !view.site.awake, traps: place.traps, items, ground: place.ground, news, shots: place.shots });
+    const fear = foley.update(dt, { sim, view, me, cur: still, feel, camera: ears, yaw: ears.rotation.y, gear: place.gear, monsters: list, inside: all.find((m) => m.state === 'tune' && !m.ghost), others, cartSpeed: Math.abs(place.cart.speed || 0), cartAt: cart, liftScene: place.lift, ride: place.ride, arm: view.crew[me]?.bag?.[input.slot], calm: view.site && !view.site.awake, traps: place.traps, items, ground: place.ground, news, shots: place.shots });
     if (foley.unease.shake > 0.02) feel.shake(foley.unease.shake * dt * 2.2);
     const hunted = list.some((m) => ['hunt', 'notice', 'reach', 'windup', 'charge', 'emerge'].includes(m.state));
     scare += (Math.max(fear * (hunted ? 1 : 0.4), grabbed >= 0 ? 1 : 0) - scare) * (1 - Math.exp(-5 * dt));

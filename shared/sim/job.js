@@ -205,7 +205,10 @@ export class Job {
   // One of them has come in (or all are out again): the building sounds different.
   stir(here) { this.view.site.awake = here; this.touch(); }
   // Nobody lives here after all (tests, pictures).
-  clear() { this.monsters = []; this.ghosts = []; if (this.mood) { this.mood.out = []; this.mood.here = false; } }
+  clear(keep = 0) { // keep 1: only the first one, and it is here now
+    if (keep) { this.mood.calm = 0; this.monsters.length = 1; this.ghosts = []; this.mood.out = []; return; }
+    this.monsters = []; this.ghosts = []; if (this.mood) { this.mood.out = []; this.mood.here = false; }
+  }
   // Something made a sound that carries this many metres. All of them go through here. by: the player who made it, or 0.
   noise(x, y, z, metres, by = 0) { if (metres > 0) for (const m of this.monsters) if (!OUT.includes(m.state)) hear(m, this, x, z, metres * (Math.abs(y - m.y) > 2.6 && m.y > -5 ? 0.8 : 1), by); }
   // What people do by walking, running, landing, pushing and shooting.
@@ -448,6 +451,7 @@ export class Job {
     const { view } = this;
     for (const t of view.traps) {
       if (t.state === 'sprung' && !this.monsters.some((m) => m.id === t.who && m.state === 'snared')) { view.traps = view.traps.filter((o) => o !== t); this.touch(); continue; }
+      if (t.state === 'sprung') { const m = this.monsters.find((o) => o.id === t.who), left = Math.max(0, Math.ceil(t.holds - m.time)); if (left !== t.left) { t.left = left; this.touch(); } } // for the countdown on the screen
       if (t.state !== 'set') continue;
       const m = this.monsters.find((o) => !['trapped', 'snared', 'aired', 'tune', 'emerge', 'gone'].includes(o.state) && Math.abs(o.y - t.y) < 1 && Math.hypot(o.x - t.x, o.z - t.z) < JOB.trapBite + (o.is.heavy || o.is.shy ? 0.2 : 0));
       if (!m) continue;

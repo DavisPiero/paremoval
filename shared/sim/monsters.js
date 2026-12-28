@@ -514,10 +514,11 @@ export function loose(m, job, moment) {
 }
 // Shot down, it lies there like the dead. It gets up when nobody is looking, or when it has had enough of being looked at.
 function faking(m, job) {
+  if (m.time <= TICK_DT * 1.5) job.say(`${m.is.name} is down. Put a trap on it, quick!`);
   m.speed = 0; m.shoveX = m.shoveZ = 0; if ((m.look = (m.look || 0) - TICK_DT) <= 0) { m.look = 0.1; m.unseen = [...job.sim.players.values()].some((p) => looksAt(p, m, job.sim, 0.5)) ? 0 : (m.unseen || 0) + 0.1; }
   if (m.time > m.lies || (m.time > FAKE.sure + 0.5 && m.unseen > 0.7)) rise(m, job);
 }
-function rise(m, job) { m.strength = m.most * FAKE.back; loose(m, job, 'risen'); }
+function rise(m, job) { job.say(`${m.is.name} was only playing dead.`); m.strength = m.most * FAKE.back; loose(m, job, 'risen'); }
 
 // Can a bolt do it any harm? Only while it is held fast, or off its balance.
 export const exposed = (m) => ['snared', 'reel', 'gloat', 'dazed'].includes(m.state);

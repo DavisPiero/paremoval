@@ -3,12 +3,12 @@
 import { TALKS } from '../constants/horror.js';
 import { VOICES } from '../constants/voices.js';
 
-const NEWS = ['spot', 'locker', 'loose', 'risen', 'hit'];
+const NEWS = ['spot', 'hit'], MUST = ['locker', 'loose', 'risen']; // MUST: you need to hear these, whatever it was saying
 
 // Says something that suits the moment, unless it has only just spoken. Every line of a list comes round before one is heard twice.
 export function say(m, job, moment) {
   const lines = VOICES[m.kind]?.[moment], t = job.mood?.talk, now = job.sim.tick / 60; if (!lines || !t) return false;
-  if (now - t.at < (NEWS.includes(moment) ? TALKS.news : TALKS.chat)) return false;
+  if (!MUST.includes(moment) && now - t.at < (NEWS.includes(moment) ? TALKS.news : TALKS.chat)) return false;
   const key = `${m.kind} ${moment}`, bag = t.bags[key]?.length ? t.bags[key] : (t.bags[key] = lines.map((_, i) => i));
   let k = Math.floor(job.rng() * bag.length); if (bag.length > 1 && bag[k] === t.last[key]) k = (k + 1) % bag.length;
   const [n] = bag.splice(k, 1); t.last[key] = n; t.at = now;
