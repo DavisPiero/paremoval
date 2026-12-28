@@ -1,4 +1,4 @@
-// The theme at headquarters: it comes out of a loudspeaker under the garage roof, and what you hear is
+// Music at headquarters: it comes out of a loudspeaker under the garage roof, and what you hear is
 // mostly the garage. How that room answers is worked out here from its size and what it is made of
 // (no recording): the first echoes one by one, off each wall, floor and roof, then the tail, which dies
 // away as fast in each band as the room lets it. Pure numbers, so tools/sound-bench.mjs can check them.
@@ -62,7 +62,7 @@ function pass(x, hz, rate, high) { // Butterworth, 12 dB an octave
 }
 
 // The loudspeaker, in the sound engine: small, so no bass and no sparkle, and one box, so not wide.
-// src: the song as it is playing. It is only connected while you are at headquarters.
+// src: whatever is playing. It is only connected while you are at headquarters.
 export async function createLobby(ctx, src, out) {
   const filter = (type, hz) => { const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = hz; return f; };
   const mono = ctx.createGain(), floor = filter('highpass', 170), body = filter('peaking', 1700), top = filter('lowpass', 7200), wall = filter('lowpass', 16000), near = ctx.createGain(), pan = ctx.createStereoPanner(), far = ctx.createGain(), room = ctx.createConvolver(), level = ctx.createGain();

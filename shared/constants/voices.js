@@ -5,7 +5,7 @@
 //   noise: it heard something. lost: you got away, for now. loose: out of a trap, or out of the can.
 //   risen: it was never dead. hit: it has just got you. dark: said to nobody in particular, from far off.
 export const VOICES = {
-  lodger: { // El Sibone: old, dry, patient, amused. Whistles first.
+  lodger: { // El Sibone: old, dry, patient, amused. Hums first.
     spot: ['There you are.', 'I have been counting your steps.', 'Run. I like it when they run.'],
     hunt: ['You are getting tired. I am not.', 'I can hear your heart from here.', 'Every door leads back to me.'],
     locker: ['You thought you could hide from me?', 'Do you think I am a fool?', 'I can smell you through the door.', 'Knock, knock.', 'That is my locker you are standing in.', 'Shall I open it? Or will you?'],
