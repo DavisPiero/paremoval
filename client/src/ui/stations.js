@@ -14,6 +14,7 @@ import { createTalk } from './talk.js';
 import { EMOTES, WHEEL, isOpen } from '../../../shared/constants/emotes.js';
 import { career } from '../core/career.js';
 import { emoteIcon } from './emotes.js';
+import { frame } from '../core/frame.js';
 
 const $ = (id) => document.getElementById(id), css = (n) => `#${n.toString(16).padStart(6, '0')}`;
 const cash = (n) => `$${n.toLocaleString('en-US')}`;
@@ -47,7 +48,7 @@ export function createStations({ order, sfx, unlocks, onClose }) {
 
   // A finger has no hover: it points at a paper by touching it, and the button on the plate takes the job.
   if (device.mobile) root.addEventListener('pointerdown', (e) => { if (!e.target.closest('button, .plate')) mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); });
-  else root.addEventListener('pointermove', (e) => { mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); });
+  else root.addEventListener('pointermove', (e) => { mouse.set(((e.clientX - frame.x) / frame.w) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); });
   root.addEventListener('click', (e) => { if (kind === 'board' && !e.target.closest('button')) { if (hover === CABINET) { mouse.set(9, 9); drawer(!files); } else if (hover >= 0 && !device.mobile) take(hover); } });
   let drag = null;
   root.addEventListener('pointerdown', (e) => { drag = e.target.closest('button') ? null : e.clientX; });

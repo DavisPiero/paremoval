@@ -10,6 +10,7 @@ import { SITES, livesIn } from '../../../shared/levels/sites.js';
 import { haul } from '../../../shared/sim/interact.js';
 import { errandLines, vaultLine } from './errand.js';
 import { createReticle } from './reticle.js';
+import { frame } from '../core/frame.js';
 
 const $ = (id) => document.getElementById(id);
 const cash = (n) => `$${n.toLocaleString('en-US')}`;
@@ -50,7 +51,7 @@ export function createHud() {
     const t = !off && camera && view.traps.find((o) => o.state === 'sprung');
     const far = t ? Math.hypot(t.x - camera.position.x, t.z - camera.position.z) : 0;
     show('alarm', far > 4); if (far <= 4) return;
-    const w = innerWidth, h = innerHeight;
+    const w = frame.w, h = frame.h;
     spot.set(t.x, t.y + 1.4, t.z).applyMatrix4(camera.matrixWorldInverse); const behind = spot.z > -0.1;
     let x, y; if (behind) { x = spot.x > 0 ? 1 : -1; y = -0.2; } else { spot.applyMatrix4(camera.projectionMatrix); ({ x, y } = spot); }
     x = Math.max(-0.92, Math.min(0.92, x)); y = Math.max(-0.45, Math.min(0.55, y));

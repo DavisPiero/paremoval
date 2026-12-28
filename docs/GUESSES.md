@@ -14,6 +14,7 @@ Moved out of STATE.md on 2026-12-28 to keep that under a page. Strike one when h
 - The van's green and cream, its box with eyes, the plate "2 LATE". Norm's bow tie, Miss Hatch's red hair and teal sweater, all their lines.
 - The arcade: the picture is grey; the code is three marks; the battery drains 0.85 a second watching and 1.2 per room with shutters down; the fuse box gives back 70, then 55, then 45%.
   In the vault: a grand prize cup and a box of gold tokens. Barnaby freezes while watched, and only comes when he gets restless.
+- The camcorder mod: 4:3 and not a true square; one glitch about every 10 s; how hard it shakes (it follows the footstep sway setting). On phones no 4:3.
 - The index shows everything from the start, also what you have not met yet. The first two papers on the board are always the easy ones.
 - Which six monsters are cardboard, and the 4 s they lie down. The contract paper lost its property number.
 - Every monster line (`shared/constants/voices.js`). Foghorn keeps his siren. Everybody in a crew hears their own order of records.

@@ -8,6 +8,7 @@ import { EYES } from '../../../shared/constants/places.js';
 import { CODE, inPicture, nameOfRoom } from '../../../shared/levels/cameras.js';
 import { clearLine } from '../../../shared/sim/interact.js';
 import { drawMark } from './marks.js';
+import { frame } from '../core/frame.js';
 
 export const PICTURE = [660, 440], RATE = 12; // dots of the camera's picture; times a second it is drawn
 const LINE = '#5f7f70', DIM = '#2f4038', BONE = '#c9c2a4', HOT = '#e0a040', RED = '#d8503a', HE = 'mascot';
@@ -110,7 +111,7 @@ export function createDesk({ order, sfx, input }) {
       const shut = d.shut.includes(eyes.desks[cur.ride.at].room); text('button[data-do="shut"] span', shut ? 'Raise' : 'Shutters'); flag(button.shut, 'on', shut, 'shut');
       flag(button.lure, 'off', blind || d.bad.sound || d.wait, 'lure'); flag(button.lure, 'on', d.lure >= 0, 'lure'); flag(button.shut, 'off', d.out, 'shut'); flag(button.boot, 'off', d.out || !!d.boot, 'boot'); flag(button.boot, 'call', !d.boot && !d.out && (d.bad.cams || d.bad.sound), 'boot');
       flag(root, 'hurt', hurt > 0.25, 'root');
-      if (input.cursor) { const p = input.cursor; p.x = Math.max(-innerWidth / 2 + 4, Math.min(innerWidth / 2 - 14, p.x)); p.y = Math.max(-innerHeight / 2 + 4, Math.min(innerHeight / 2 - 14, p.y)); cursor.hidden = device.mobile; cursor.style.transform = `translate(${innerWidth / 2 + p.x}px, ${innerHeight / 2 + p.y}px)`; const now = device.mobile ? null : what(innerWidth / 2 + p.x, innerHeight / 2 + p.y); if (now !== hot) { for (const [id, el] of Object.entries(button)) el.classList.toggle('over', id === now); hot = now; } }
+      if (input.cursor) { const p = input.cursor; p.x = Math.max(-frame.w / 2 + 4, Math.min(frame.w / 2 - 14, p.x)); p.y = Math.max(-innerHeight / 2 + 4, Math.min(innerHeight / 2 - 14, p.y)); cursor.hidden = device.mobile; cursor.style.transform = `translate(${frame.w / 2 + p.x}px, ${innerHeight / 2 + p.y}px)`; const now = device.mobile ? null : what(innerWidth / 2 + p.x, innerHeight / 2 + p.y); if (now !== hot) { for (const [id, el] of Object.entries(button)) el.classList.toggle('over', id === now); hot = now; } }
       // Snow: all of it when there is no picture, a burst when you switch, a crackle while a loudspeaker plays in there.
       const thick = d.out ? 0.16 : blind ? 1 : cut > 0 ? 0.55 + cut : d.lure === cam ? 0.28 : 0.07; if ((flake -= dt) < 0) { flake = 1 / 14; const { data } = grit, band = Math.floor(time * 31) % snow.height; for (let i = 0; i < data.length; i += 4) { const y = (i >> 2) / snow.width | 0, v = Math.random() * (Math.abs(y - band) < 5 ? 130 : 96); data[i] = v; data[i + 1] = v; data[i + 2] = v * 0.92; data[i + 3] = 255; } noise.putImageData(grit, 0, 0); }
       if (was.thick !== thick) { was.thick = thick; snow.style.opacity = thick; } flag(root, 'blind', blind, 'root');

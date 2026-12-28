@@ -11,10 +11,11 @@ import { createTouch } from './input/touch.js';
 import { soloSession } from './net/solo-session.js';
 import { createMenu } from './ui/menu.js';
 import { loadPhysics } from '../../shared/sim/physics.js';
+import { frame } from './core/frame.js';
 
 // The theme plays on the menu, as soon as the browser allows any sound (the first click or key).
 const sound = getSound(config.muted);
-settings.watch((s) => { document.body.classList.toggle('tape', !!s.mods.tape); sound.volume = s.volume / 100; sound.musicVolume = s.music / 100; });
+settings.watch((s) => { frame.set(!!s.mods.tape); sound.volume = s.volume / 100; sound.musicVolume = s.music / 100; });
 sound.music(1);
 
 const canvas = document.getElementById('view');

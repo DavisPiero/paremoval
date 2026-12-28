@@ -1,6 +1,6 @@
 /* The monitors in the arcade's security room (desk.js). The camera's picture is the game's own canvas,
    put behind a hole in this screen; everything round it is one old, dark console. */
-body { --ph: min(calc(62vw / 1.5), calc(100vh - 150px)); --pw: calc(var(--ph) * 1.5); --pl: max(26px, calc((100vw - var(--pw) - 30vw - 24px) / 2)); --pt: calc((100vh - var(--ph) - 74px) / 2); }
+body { --ph: min(calc(calc(62 * var(--vw)) / 1.5), calc(100vh - 150px)); --pw: calc(var(--ph) * 1.5); --pl: max(26px, calc((calc(100 * var(--vw)) - var(--pw) - calc(30 * var(--vw)) - 24px) / 2)); --pt: calc((100vh - var(--ph) - 74px) / 2); }
 body.desk #view { position: fixed; left: var(--pl); top: var(--pt); width: var(--pw); height: var(--ph); }
 body.desk :is(#hud, #crosshair, #reticle, #touch) { visibility: hidden; }
 #desk { position: fixed; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; font: 400 30px/1 var(--bold); color: #c9c2a4; user-select: none; -webkit-user-select: none; } #desk[hidden] { display: none; } #desk :is(p, h2) { margin: 0; }
@@ -26,3 +26,5 @@ body.mobile { --ph: min(calc(56vw / 1.5), calc(100vh - 62px)); --pl: calc(var(--
 .mobile #desk { pointer-events: auto; touch-action: none; font-size: 20px; } .mobile #desk .pic { box-shadow: 0 0 0 5px #1b211f, 0 0 0 7px #0a0d0c, 0 0 0 200vmax #0a0d0c; } .mobile #desk .hint { top: calc(var(--pt) + var(--ph) + 14px); font-size: clamp(17px, 2.4vw, 24px); }
 .mobile #desk .console { left: calc(var(--pl) + var(--pw) + 16px); right: var(--r); height: calc(100vh - var(--pt) - var(--b)); height: calc(100dvh - var(--pt) - var(--b)); gap: 7px; } .mobile #desk .meter { grid-template-columns: auto 1fr; column-gap: 10px; } .mobile #desk .meter b { text-align: right; } .mobile #desk .meter i { height: 9px; padding: 2px; }
 .mobile #desk .pic h2 { left: 16px; bottom: 12px; font-size: 22px; } .mobile #desk .flag { right: 16px; top: 12px; font-size: 21px; } .mobile #desk .say { font-size: 20px; } .mobile #desk .code canvas { height: 30px; } .mobile #desk button { height: 46px; } .mobile #desk .pads { gap: 7px; }
+/* In the camcorder's 4:3 there is less room beside the picture. */
+.frame #desk .hint { font-size: 25px; } .frame #desk button { font-size: 25px; gap: 7px; }

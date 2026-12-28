@@ -21,6 +21,7 @@ export class CameraFeel {
     this.eye = PLAYER.eyeHeight;
     this.wide = 75;        // degrees seen when standing still, and how much footsteps move the head (0 to 1): the player's own choice
     this.sway = 1;
+    this.held = 0;         // 1: somebody is holding this camera (the camcorder mod)
     this.fov = this.wide;
     this.lean = 0;         // roll from strafing and sliding
     this.knees = new Kick(150, 17);  // bending on landing
@@ -141,6 +142,11 @@ export class CameraFeel {
       const k = this.quake ** 1.6;
       camera.position.x += Math.sin(time * 53) * 0.035 * k; camera.position.y += Math.sin(time * 61 + 1) * 0.05 * k;
       camera.rotation.x += Math.sin(time * 47 + 2) * 0.028 * k; camera.rotation.y += Math.sin(time * 39) * 0.02 * k; camera.rotation.z += Math.sin(time * 43 + 4) * 0.045 * k;
+    }
+    if (this.held) { // a hand that is never still: slow drift, a small tremble, and more of both the faster you go. Mostly a tilt, so aiming stays honest.
+      const k = this.held * this.sway * (1 + this.walk * 0.9 + this.run * 1.3), slow = (a, b, c) => Math.sin(time * a + c) * 0.6 + Math.sin(time * b + c * 2.3) * 0.4, fine = (a, c) => Math.sin(time * a + c) * Math.sin(time * a * 0.37 + c);
+      camera.rotation.x += (slow(1.1, 2.7, 0) * 0.0055 + fine(17, 1) * 0.0022) * k; camera.rotation.y += (slow(0.8, 2.1, 2) * 0.006 + fine(14, 3) * 0.0022) * k; camera.rotation.z += (slow(0.7, 1.9, 4) * 0.013 + fine(12, 5) * 0.003) * k;
+      camera.position.y += slow(1.6, 3.7, 1) * 0.008 * k;
     }
     const wide = this.fov + clamp(this.punch.x, -6, 9);
     if (Math.abs(camera.fov - wide) > 0.01) {

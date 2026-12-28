@@ -23,7 +23,7 @@ async function phone([width, height], query, dpr = 2) {
   await page.goto(`${url}?mute&${query}`);
   const cdp = await context.newCDPSession(page), now = new Map(); let n = 0;
   const send = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...now.values()] });
-  const middle = async (css) => { const one = page.locator(css).first(); await one.waitFor({ timeout: 8000 }).catch(() => {}); const b = await one.boundingBox(); if (!b) throw new Error(`${css} is not on the screen`); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const middle = async (css) => { const one = page.locator(css).first(); await one.waitFor({ timeout: 8000 }).catch(() => {}); let b = null; for (let i = 0; i < 10 && !(b = await one.boundingBox()); i++) await page.waitForTimeout(100); /* a panel that has just been drawn again */ if (!b) throw new Error(`${css} is not on the screen`); return [b.x + b.width / 2, b.y + b.height / 2]; };
   const hands = {
     async down(name, at) { const [x, y] = typeof at === 'string' ? await middle(at) : at; now.set(name, { id: n++, x, y }); await send('touchStart'); },
     async move(name, x, y, steps = 8) { const f = now.get(name), { x: a, y: b } = f; for (let i = 1; i <= steps; i++) { f.x = a + ((x - a) * i) / steps; f.y = b + ((y - b) * i) / steps; await send('touchMove'); await page.waitForTimeout(12); } },

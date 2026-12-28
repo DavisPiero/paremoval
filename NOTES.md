@@ -41,3 +41,9 @@ Speed (0.16.1): `core/cheaper.js` rewrites three.js's light and shadow shader an
 - Pictures: `npm run tour -- monster door emerge --site=theatre`, `node tools/model-shot.mjs monster wendigo act`.
 - David's reference pictures (bear, wendigo, dweller) are for the feeling. Don't copy or publish them.
 - A `vite --open` process on this machine is David's own game: leave it.
+
+## Added at the end of the round
+- The arcade camera game is in. Its rooms are numbered; the shutters got cheaper but are still only a panic button.
+- Index, four contracts, set pay, uneven artifact odds, the device question asked once, and the camcorder mod (`core/frame.js`, `core/post.js`, end of `style.css`).
+- `bench:net` failed now and then on "E picks up a friend": loose loot near their feet was taken instead. The test clears the floor first now.
+- Do not edit files while a smoke test runs: it loads them live, and fails for the wrong reasons.

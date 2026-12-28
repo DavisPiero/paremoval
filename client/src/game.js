@@ -56,6 +56,7 @@ import { rayLeaves } from '../../shared/sim/doors.js';
 import { facing } from '../../shared/sim/hideout.js';
 import { findTarget } from '../../shared/sim/interact.js';
 import { eyeOf, gazeOf } from '../../shared/sim/math.js';
+import { frame } from './core/frame.js';
 
 const FADE = config.test ? 0.05 : 0.32; // s to black, and from black, when the place changes
 const SCREEN = 2.2;                      // how bright a security camera sees
@@ -90,7 +91,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
 
   const desk = createDesk({ order: (o) => session.order(o), sfx, input }), noteLine = document.getElementById('note'); let seated = false; // seated: the screen shows a camera's picture, not your own eyes
   function resize() {
-    const [w, h] = seated ? PICTURE : [innerWidth, innerHeight];
+    const [w, h] = seated ? PICTURE : [frame.w, frame.h];
     renderer.setPixelRatio(seated ? 1 : ratioOf(preset)); renderer.setSize(w, h, false);
     post.setSize(w, h);
     camera.aspect = w / h;
@@ -186,7 +187,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   arrive();
 
   // How wide the player likes to see, and how much footsteps may move the view.
-  function suit(s) { feel.wide = s.wide; feel.sway = s.sway / 100; }
+  function suit(s) { feel.wide = s.wide; feel.sway = s.sway / 100; feel.held = s.mods.tape ? 1 : 0; }
   // The settings screen. Most things change at once; some need the place built again.
   settings.watch((s) => {
     const next = presetFor(s), was = structureOf(preset);
