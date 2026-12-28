@@ -15,7 +15,7 @@ export function soloSession(R, { seed, start, outfit, keep, quick, horror, mood 
     me: 'me', code: null, crew: [], shift: { x: 0, y: 0, z: 0 }, jump: null, onStage: () => {}, job,
     get sim() { return job.sim; },
     get view() { return job.view; },
-    get monsters() { return job.monsters.map((m) => unpackMonster(packMonster(m))).map((m, i) => Object.assign(m, { x: job.monsters[i].x, y: job.monsters[i].y, z: job.monsters[i].z, yaw: job.monsters[i].yaw })); },
+    get monsters() { return [...job.monsters, ...job.ghosts].map((o) => Object.assign(unpackMonster(packMonster(o)), { x: o.x, y: o.y, z: o.z, yaw: o.yaw })); }, // ghosts too: { ghost: true }
     step(cmd) {
       job.play('me', sanitizeInput(cmd));
       job.step();

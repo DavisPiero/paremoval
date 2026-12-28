@@ -2,8 +2,7 @@
 //   when: the moods it belongs to. weight: how likely, against the others. rest: s before the same one again.
 //   size: how much of a fright it is (see mood.js). hide: may happen in a locker. sites: only there. most: times in one building.
 //   do(toy, id, p): makes it happen. Returns false if it can't be done here; then something else is tried.
-// Nothing in here hurts anybody or blocks the way. Clients hear of it as ['trick', who, what, x, y, z, more].
-import { WATCH } from '../constants/horror.js';
+// Nothing in here hurts anybody or blocks the way. Seeing one of them, far off, is not on it: that is ghosts.js. Clients hear of it as ['trick', who, what, x, y, z, more].
 import { RELICS } from '../constants/weapons.js';
 import { clearLine } from './interact.js';
 import { eyeOf, gazeOf } from './math.js';
@@ -34,7 +33,7 @@ const elsewhere = (what, { y = 1, far = 1, more = 0 } = {}) => (toy, id, p) => {
 const across = (what, y = 0) => (toy, id, p) => {
   const { rng } = toy.job, r = pick(beside(toy, p), rng); if (!r) return false;
   const long = r.w > r.d, u = 0.2 + rng() * 0.6, way = rng() < 0.5, a = way ? 0.8 : -0.8, from = long ? [way ? r.x + a : r.x + r.w + a, r.z + r.d * u] : [r.x + r.w * u, way ? r.z + a : r.z + r.d + a], span = Math.min(7, (long ? r.w : r.d) - 1.6) * (way ? 1 : -1);
-  toy.tell(id, what, from[0], y, from[1], [from[0] + (long ? span : 0), from[1] + (long ? 0 : span), toy.job.monsters[0].kind]); return true;
+  toy.tell(id, what, from[0], y, from[1], [from[0] + (long ? span : 0), from[1] + (long ? 0 : span), toy.job.kinds[0]]); return true;
 };
 // On the ceiling over your head, or in the walls.
 const above = (what) => (toy, id, p) => { const r = toy.roomAt(p.pos.x, p.pos.z), { rng } = toy.job; if (!r || r.sky || r.h > 5.5) return false; const a = rng() * 6.283; toy.tell(id, what, p.pos.x + Math.cos(a) * 3, r.h + 0.2, p.pos.z + Math.sin(a) * 3, [p.pos.x - Math.cos(a) * 3, p.pos.z - Math.sin(a) * 3]); return true; };
@@ -88,53 +87,19 @@ function moved(toy, id, p) { // something valuable is not where it was. Still in
   return false;
 }
 
-// ---- Seeing one ----
-// The one that can show itself: on its feet, free, and nobody looking at it now.
-const actor = (toy) => toy.job.monsters.filter((m) => ['roam', 'search'].includes(m.state) && !m.is.still && !m.is.airs && !m.pin && !all(toy).some((q) => flat(m, q.pos) < 7) && !seen(toy, m.x, m.z, 0))[0];
-// At the end of what you can see, standing. Look again and it is gone.
-export function watch(toy, id, p) {
-  const { job } = toy, { sim, grid, rng } = job, m = actor(toy); if (!m || p.hide >= 0) return false;
-  const eye = eyeOf(p), g = gazeOf(p), way = Math.hypot(g.x, g.z) || 1; let best = null, most = 0;
-  for (let i = 0; i < 70; i++) {
-    const [x, z] = job.somewhere(), dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz); if (d < WATCH.far[0] || d > WATCH.far[1]) continue;
-    const ahead = (dx * g.x + dz * g.z) / d / way; if (ahead > 0.55 && ahead < 1.01 && d < 14) continue; // it must not pop up in the middle of your picture
-    if (all(toy).some((q) => Math.hypot(q.pos.x - x, q.pos.z - z) < WATCH.far[0]) || !clearLine(sim, eye, { x, y: 1.5, z }) || seen(toy, x, z, 0.5)) continue;
-    // Best of all in a doorway or at the end of a corridor, a long way off.
-    const score = d / WATCH.far[1] + (sim.level.doors.some((o) => Math.hypot(o.pos[0] - x, o.pos[2] - z) < 1.6) ? 0.6 : 0) + rng() * 0.3; if (score > most) { most = score; best = [x, z]; }
-  }
-  if (!best || grid.inSafe(...best)) return false;
-  Object.assign(m, { target: id, put: best, then: 'stalk', game: 'watch', wait: 0.25, seen: 0, limit: WATCH.looked[0] + rng() * (WATCH.looked[1] - WATCH.looked[0]), goal: best, field: null, plan: null, sees: false, curious: false }); m.be('gone'); return true;
-}
-// It crosses an opening, far off, and is gone again.
-export function cross(toy, id, p) {
-  const { job } = toy, { sim, grid, rng } = job, m = actor(toy); if (!m || p.hide >= 0) return false;
-  const hidden = (x, z) => !grid.inSafe(x, z) && !seen(toy, x, z, -0.2);
-  for (const d of sim.level.doors.filter((o) => { const far = Math.hypot(o.pos[0] - p.pos.x, o.pos[2] - p.pos.z); return far > 5 && far < 17 && inView(p, o.pos[0], o.pos[2], sim, 0.75); }).sort(() => rng() - 0.5).slice(0, 4)) {
-    const nx = d.axis === 'x' ? Math.sign(d.pos[0] - p.pos.x) : 0, nz = d.axis === 'x' ? 0 : Math.sign(d.pos[2] - p.pos.z); // straight on through it
-    for (const deep of [1.3, 2.2, 3.2]) for (const span of [1.9, 2.8]) {
-      const x = d.pos[0] + nx * deep, z = d.pos[2] + nz * deep, s = rng() < 0.5 ? 1 : -1, a = [x + nz * span * s, z + nx * span * s], b = [x - nz * span * s, z - nx * span * s];
-      if (!grid.open(...a, ...b) || grid.g[grid.cell(...a)] || !hidden(...a) || !hidden(...b) || !inView(p, x, z, sim, 0.6)) continue;
-      Object.assign(m, { target: id, put: a, then: 'stalk', game: 'cross', wait: 0.25, goal: b, field: null, plan: null, sees: false, curious: false, yaw: Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])) }); m.be('gone'); return true;
-    }
-  }
-  return false;
-}
-
 const LOW = ['calm', 'uneasy'], MID = ['uneasy', 'tension'], ANY = ['calm', 'uneasy', 'tension'], HIGH = ['tension'];
 export const SCARES = [
   // Hardly anything. Is that the building, or not?
   { id: 'drop', when: ANY, weight: 3, rest: 90, size: 0.2, do: elsewhere('drop', { far: 2, y: 0.4 }) },
   { id: 'ajar', when: ANY, weight: 3, rest: 120, size: 0.1, do: ajar },
   { id: 'moved', when: ANY, weight: 3, rest: 150, size: 0.1, do: moved },
-  { id: 'cry', when: ANY, weight: 2, rest: 160, size: 0.3, do: (toy, id) => { const m = toy.job.monsters.find((o) => o.y > -10 && !['dazed', 'trapped', 'snared'].includes(o.state)); if (!m) return false; toy.tell(id, 'cry', m.x, 1.5, m.z, m.kind); return true; } }, // where it really is
+  { id: 'cry', when: ANY, weight: 2, rest: 160, size: 0.3, do: (toy, id) => { const m = toy.job.monsters.find((o) => o.y > -10 && !['dazed', 'fake', 'trapped', 'snared'].includes(o.state)); if (!m) return false; toy.tell(id, 'cry', m.x, 1.5, m.z, m.kind); return true; } }, // where it really is
   // Somebody is here.
   { id: 'pace', when: MID, weight: 4, rest: 110, size: 0.4, do: across('pace') },
   { id: 'drag', when: MID, weight: 3, rest: 160, size: 0.4, do: across('drag', 0.2) },
   { id: 'door', when: MID, weight: 2.5, rest: 120, size: 0.4, do: door },
   { id: 'knock', when: MID, weight: 2, rest: 140, size: 0.4, hide: true, do: knock },
   { id: 'steps', when: MID, weight: 3, rest: 150, size: 0.4, do: (toy, id) => { toy.tell(id, 'steps', 0, 0, 0, 5 + toy.job.rng() * 5); return true; } }, // somebody walks when you walk
-  { id: 'watch', when: ANY, weight: 4, rest: 130, size: 0.6, do: watch },
-  { id: 'cross', when: MID, weight: 5, rest: 140, size: 0.6, do: cross },
   // Right here.
   { id: 'lungs', when: HIGH, weight: 3, rest: 180, size: 0.5, hide: true, do: (toy, id, p) => { const d = toy.job.sim.level.doors.map((o) => [Math.hypot(o.pos[0] - p.pos.x, o.pos[2] - p.pos.z), o]).filter(([far]) => far > 1.5 && far < 9).sort((a, b) => a[0] - b[0])[0]; if (!d) return false; toy.tell(id, 'lungs', d[1].pos[0], 1.5, d[1].pos[2], 3.5 + toy.job.rng() * 3); return true; } },
   { id: 'ear', when: HIGH, weight: 1.5, rest: 300, size: 0.7, most: 2, do: (toy, id) => { toy.tell(id, 'ear'); return true; } },

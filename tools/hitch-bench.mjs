@@ -25,7 +25,7 @@ try {
   const phase = (p) => page.evaluate((n) => { window.phase = n; }, p);
   await phase('elevator'); await page.waitForFunction(() => window.__game.view().site.lift.phase === 'open', null, { timeout: 60000 }); await page.waitForTimeout(1200);
   // Through eight doors at a run.
-  await page.evaluate(() => { const g = window.__game, j = g.session.job; for (const m of j.monsters) { m.be('dazed'); m.pin = 0; m.time = -1e4; } }); await phase('doors');
+  await page.evaluate(() => { const g = window.__game, j = g.session.job; j.mood.calm = 0; j.mood.left = 1e9; for (const m of j.monsters) { m.be('dazed'); m.pin = 0; m.time = -1e4; } }); await phase('doors');
   const doors = await page.evaluate(() => window.__game.level.doors.map((d, i) => [i, d.leaves?.length]).filter(([i, n]) => n).map(([i]) => i).filter((_, k, a) => k % Math.max(1, Math.floor(a.length / 8)) === 0).slice(0, 8));
   for (const lap of ['doors', 'doors 2']) for (const i of doors) {
     await phase('-'); await page.evaluate((k) => { const g = window.__game, d = g.level.doors[k], x = d.axis === 'x'; g.teleport(d.pos[0] - (x ? 1.9 : 0), 0, d.pos[2] - (x ? 0 : 1.9)); const want = x ? -Math.PI / 2 : Math.PI; g.look(want - g.state().yaw, -g.state().pitch); }, i);

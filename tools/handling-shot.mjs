@@ -20,7 +20,7 @@ try {
   const open = async (site, seed = 7) => {
     await page.goto(`${server.resolvedUrls.local[0]}?mute&test${small ? '&play=mobile' : ''}&fixedres&graphics=high&relic=bone&site=${site}&seed=${seed}`); await page.waitForFunction(() => window.__game && !window.__game.busy, null, { timeout: 60000 }); await page.waitForTimeout(2500);
     await page.evaluate(() => {
-      const g = window.__game, j = g.session.job, r = [...g.level.rooms].filter((o) => !['entrance', 'lift'].includes(o.type)).sort((a, b) => b.w * b.d - a.w * a.d)[0]; j.mood.calm = 1e9; j.mood.toy.next = 1e9; window.kept = j.monsters[0]; j.monsters.length = 0;
+      const g = window.__game, j = g.session.job, r = [...g.level.rooms].filter((o) => !['entrance', 'lift'].includes(o.type)).sort((a, b) => b.w * b.d - a.w * a.d)[0]; j.mood.calm = 1e9; j.mood.toy.next = 1e9; window.kept = j.monsters[0]; j.clear();
       window.g = g; window.j = j; window.r = r; window.p = () => j.sim.players.get('me'); window.spot = [r.x + r.w / 2, r.z + r.d / 2];
       window.look = (x, y, z) => { const e = p().pos; g.input.yaw = Math.atan2(-(x - e.x), -(z - e.z)); g.input.pitch = Math.atan2(y - e.y - 1.45, Math.hypot(x - e.x, z - e.z)); };
     });
@@ -35,7 +35,7 @@ try {
       await at('const [x, z] = spot, i = j.view.items[0]; Object.assign(i, { x, y: 0.02, z }); j.touch(); look(x, 0.15, z)'); await wait(600); await snap('mark-take');
       await at('const [x, z] = spot, i = j.view.items[0]; i.x += 90; j.view.items.push({ id: 900, kind: "bone", x, y: 0.02, z, by: 0, slot: -1, value: 0 }); j.touch()'); await wait(600); await snap('mark-old');
       await at('const [x, z] = spot; j.view.items.pop(); Object.assign(kept, { x, z: z + 0.1, y: 0 }); j.monsters.push(kept); kept.be("dazed"); j.touch(); look(x, 0.4, z)'); await wait(600); await snap('mark-trap');
-      await at('j.monsters.length = 0; const l = g.level.lockers[0]; g.teleport(l.front[0], 0.02, l.front[2]); look(l.pos[0], 1.3, l.pos[2])'); await wait(600); await snap('mark-locker');
+      await at('j.clear(); const l = g.level.lockers[0]; g.teleport(l.front[0], 0.02, l.front[2]); look(l.pos[0], 1.3, l.pos[2])'); await wait(600); await snap('mark-locker');
       await at('const c = j.view.cart; Object.assign(c, { x: spot[0], z: spot[1], yaw: 0 }); j.touch(); g.teleport(spot[0], 0.02, spot[1] + 1.3); look(spot[0], 0.9, spot[1])'); await wait(600); await snap('mark-cart');
       await at('j.view.cart.x += 90; const l = j.sim.leaves[0]; l.angle = l.vel = 0; const x = l.hx + l.ux * l.len / 2, z = l.hz + l.uz * l.len / 2; g.teleport(x + l.uz * 1.1, 0.02, z - l.ux * 1.1); look(x, 1.45, z)'); await wait(600); await snap('mark-door');
       await at('const s = j.sim.level.lift.lever; g.teleport(s[0] - 1, 0.02, s[2] + 0.1); look(s[0], s[1], s[2])'); await wait(600); await snap('mark-no');

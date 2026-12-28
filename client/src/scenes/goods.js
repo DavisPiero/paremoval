@@ -278,8 +278,9 @@ export function createGoods(scene, preset) {
         const k = Math.min(1, dt * 8), far = i.by ? 0.9 : 0;
         o.tip += (Math.max(-far, Math.min(far, dz * 7)) - o.tip) * k; o.roll += (Math.max(-far, Math.min(far, -dx * 7)) - o.roll) * k;
         if (i.by) o.spin += dt * 0.35;
-        const shiver = i.kind === 'caught' && Math.sin(time * 1.7 + i.id) > 0.2 ? Math.sin(time * 23) * 0.05 : 0;
-        mesh.position.copy(o.at);
+        const wild = i.kind === 'caught' && i.left !== undefined ? Math.max(0, 1 - i.left / 45) : 0; // a can that is not in the elevator: how close it is to bursting
+        const shiver = i.kind === 'caught' && Math.sin(time * (1.7 + wild * 6) + i.id) > 0.2 - wild * 1.3 ? Math.sin(time * (23 + wild * 30)) * (0.05 + wild * 0.16) : 0;
+        mesh.position.copy(o.at); if (wild > 0.5 && !i.by) mesh.position.y += Math.abs(Math.sin(time * 19)) * (wild - 0.5) * 0.09; // it hops
         mesh.rotation.set(o.tip, inCart ? cart.yaw + ((i.id * 1.57) % 0.6) : o.spin, o.roll + shiver);
         if (mesh.userData.relic) { const rest = i.by ? 0 : 1; mesh.position.y += (0.12 + Math.sin(time * 1.6) * 0.05) * rest; if (rest) o.spin += dt * 0.7; mesh.userData.relic.update(dt, 0.25, 1.5 + Math.sin(time * 2.3) * 0.7); }
         mesh.scale.setScalar(inCart ? [1, 0.75, 0.62][weight - 1] : 1);

@@ -85,7 +85,7 @@ export class Errands {
     if (view.site?.secret !== 'shut' || (!inside && view.passes < 1)) return;
     if (!inside) view.passes--;
     view.site.secret = 'open'; sim.unlock();
-    job.arsenal.tell('gear', 'secret', ...secret.door); job.places.lure(secret.door[0], secret.door[2], SECRET.loud, 2); job.touch();
+    job.arsenal.tell('gear', 'secret', ...secret.door); job.places.lure(secret.door[0], secret.door[2], SECRET.loud); job.touch();
   }
   // Going up: what came along? held: is it inside?
   home(aboard) {

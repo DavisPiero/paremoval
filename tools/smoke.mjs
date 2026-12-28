@@ -142,7 +142,7 @@ try {
     p.on('pageerror', (e) => errors.push(`${site}: ${e.message}`));
     p.on('console', (m) => { if (m.type() === 'error') errors.push(`${site}: ${m.text()}`); });
     await p.goto(`${url}?test&mute&graphics=low&seed=3&site=${site}`);
-    const up = await p.waitForFunction(() => window.__game && !window.__game.busy && window.__game.draws() > 10 && window.__game.monsters().length > 0, null, { timeout: 90000 }).then(() => true, () => false);
+    const up = await p.waitForFunction(() => window.__game && !window.__game.busy && window.__game.draws() > 10 && (() => { const m = window.__game.session.job.mood; if (m && m.calm > 0) m.calm = 0; return window.__game.monsters().length > 0; })(), null, { timeout: 90000 }).then(() => true, () => false);
     ok(up, `${site} loads, with a monster in it`);
     await p.close();
   }
@@ -219,7 +219,7 @@ try {
   await job.mouse.up({ button: 'right' }); ok(await is(() => !window.__game.state().aimed), 'and letting go lowers it');
   const plan = await job.evaluate(() => {
     const g = window.__game, j = g.session.job, l = g.level.lockers[0], [it, two] = j.view.items.filter((i) => i.value);
-    j.monsters.length = 1;
+    j.clear(1);
     Object.assign(it, { x: l.front[0], y: 0, z: l.front[2] }); // something in front of a locker
     const c = j.view.cart, s = g.level.spawn;
     Object.assign(two, { x: s[0], y: 0, z: s[2], value: 99999 }); j.touch(); // and something precious by the cart

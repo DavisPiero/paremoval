@@ -4,7 +4,6 @@
 import { Vector3 } from 'three';
 import { words, wordsIn } from '../core/words.js';
 import { JOB } from '../../../shared/constants/game.js';
-import { WITS } from '../../../shared/constants/horror.js';
 import { GOODS, MONSTERS } from '../../../shared/constants/goods.js';
 import { ARMS, GUNS, RELICS, SLOTS } from '../../../shared/constants/weapons.js';
 import { SITES, livesIn } from '../../../shared/levels/sites.js';
@@ -45,7 +44,7 @@ export function createHud() {
     return null;
   }
 
-  const spot = new Vector3(), sprung = { id: 0, at: 0 };
+  const spot = new Vector3();
   // A sprung trap is marked through the walls, or at the edge of the picture on the side it is.
   function mark(view, camera, off) {
     const t = !off && camera && view.traps.find((o) => o.state === 'sprung');
@@ -55,8 +54,7 @@ export function createHud() {
     spot.set(t.x, t.y + 1.4, t.z).applyMatrix4(camera.matrixWorldInverse); const behind = spot.z > -0.1;
     let x, y; if (behind) { x = spot.x > 0 ? 1 : -1; y = -0.2; } else { spot.applyMatrix4(camera.projectionMatrix); ({ x, y } = spot); }
     x = Math.max(-0.92, Math.min(0.92, x)); y = Math.max(-0.45, Math.min(0.55, y));
-    if (sprung.id !== t.id) { sprung.id = t.id; sprung.at = clock; }
-    put('alarm-text', `${Math.round(far)} m, ${Math.max(0, Math.ceil(WITS.snare[(view.stage.danger || 1) - 1] - clock + sprung.at))} s`);
+    put('alarm-text', `${Math.round(far)} m, ${t.left ?? t.holds} s`);
     $('alarm').style.transform = `translate(${((x + 1) / 2) * w}px, ${((1 - y) / 2) * h}px) translate(-50%, -50%)`;
   }
 

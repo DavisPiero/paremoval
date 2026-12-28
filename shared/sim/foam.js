@@ -49,11 +49,13 @@ export class Foam {
   add(f, left) {
     const { job } = this; if (this.list.length >= FOAM.most) this.drop(this.list[0]);
     f.id = ++this.n; f.stage = 4; this.list.push(f); this.of.set(f.id, { hp: 1, left });
-    if (!f.low && f.y < 1) { const [hx, hz] = half(f); job.grid?.block?.(f.id, { x0: f.x - hx, x1: f.x + hx, z0: f.z - hz, z1: f.z + hz }); }
+    for (const g of Object.values(job.grids || {})) this.onto(g, [f]);
     job.arsenal.tell('foamSet', 'foam', f.x, f.y + f.h * 0.5, f.z); job.touch();
   }
+  // Every size of monster has a floor of its own: a plug is in the way on each.
+  onto(grid, list = this.list) { for (const f of list) if (!f.low && f.y < 1) { const [hx, hz] = half(f); grid.block(f.id, { x0: f.x - hx, x1: f.x + hx, z0: f.z - hz, z1: f.z + hz }); } }
   drop(f, how = 'foamRip') {
-    const { job } = this; this.list.splice(this.list.indexOf(f), 1); this.of.delete(f.id); job.grid?.unblock?.(f.id);
+    const { job } = this; this.list.splice(this.list.indexOf(f), 1); this.of.delete(f.id); for (const g of Object.values(job.grids || {})) g.unblock(f.id);
     if (how) job.arsenal.tell(how, 'foam', f.x, f.y + f.h * 0.5, f.z); job.touch();
   }
   // much: share of a whole plug.
@@ -71,7 +73,7 @@ export class Foam {
     m.foamed = Math.max(0, (m.foamed || 0) - TICK_DT);
     if (Math.hypot(m.x - fx, m.z - fz) > 1) return; // not walking: it came out of somewhere
     const f = this.list.length && foamAt(this.list, m.x, m.y, m.z, 0.3); let keep = m.foamed ? (m.is.heavy ? FOAM.coatHeavy : FOAM.coat) : 1;
-    if (f) { keep = Math.min(keep, f.low ? FOAM.coat : 0.07); if (!f.low && m.state !== 'reel') this.wear(f, m.state === 'charge' ? 0.5 : TICK_DT / (m.is.heavy || m.is.charges ? FOAM.tears[2] : m.is.tall < 1.65 ? FOAM.tears[0] : FOAM.tears[1])); }
+    if (f) { keep = Math.min(keep, f.low ? FOAM.coat : 0.07); if (!f.low && !['reel', 'dazed', 'fake', 'snared', 'trapped'].includes(m.state)) this.wear(f, m.state === 'charge' ? 0.5 : TICK_DT / (m.is.heavy || m.is.charges ? FOAM.tears[2] : m.is.tall < 1.65 ? FOAM.tears[0] : FOAM.tears[1])); }
     if (keep < 1) { m.x = fx + (m.x - fx) * keep; m.z = fz + (m.z - fz) * keep; m.speed *= 1 - (1 - keep) * 0.12; }
   }
 }

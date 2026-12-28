@@ -13,6 +13,7 @@ import { CHARON, TALK, firstOf } from '../constants/charon.js';
 import { sizeOf } from './carry.js';
 import { ashore, boatAt, holdAt, lowest, nextStop, overBoat, riverAt, riverNear } from './rides.js';
 import { eyeOf, gazeOf } from './math.js';
+import { OUT, hear } from './monsters.js';
 
 const flat = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const within = (r, x, z, more = 0) => x > r.x0 - more && x < r.x1 + more && z > r.z0 - more && z < r.z1 + more;
@@ -65,12 +66,8 @@ export class Places {
   after(secs, what) { this.clocks.push({ left: secs, what }); }
   rest(id, secs) { this.gear(id).rest = true; this.after(secs, () => { this.gear(id).rest = false; this.job.touch(); }); }
 
-  // A noise: whoever hears it comes to look.
-  lure(x, z, far, off = 1) {
-    const { job } = this; let any = false;
-    for (const m of job.monsters) if (['roam', 'search', 'stalk'].includes(m.state) && Math.hypot(m.x - x, m.z - z) < far) { m.be('roam'); m.goal = [x + (job.rng() - 0.5) * 2 * off, z + (job.rng() - 0.5) * 2 * off]; m.field = null; m.rest = 0; m.curious = true; any = true; }
-    if (any) job.mood?.wake();
-  }
+  // A noise from something of the place's own.
+  lure(x, z, far, by = 0) { this.job.noise(x, 0.6, z, far, by); }
   put(kind, value, x, y, z, more) { const i = this.job.leave(kind, x, y, z); return Object.assign(i, { value: Math.max(10, Math.round(value / 10) * 10) }, more); }
 
   // E. Returns true if it was one of ours.
@@ -92,9 +89,9 @@ export class Places {
       this.blaze = BREAKER.on;
     } else if (what === 'desk') {
       this.rest(g.id, DESK.rests); tell('gear', 'desk', ...g.pos); job.say('Off the air. She has nowhere to come out.');
-      for (const m of job.monsters) if (m.is.airs === true) { if (['aired', 'tune'].includes(m.state)) { m.be('aired'); m.wait = DESK.off; } else if (!['trapped', 'dazed', 'snared'].includes(m.state)) { m.be('flee'); m.goal = null; m.target = null; } }
+      for (const m of job.monsters) if (m.is.airs === true) { if (['aired', 'tune'].includes(m.state)) { m.be('aired'); m.wait = DESK.off; } else if (!OUT.includes(m.state)) { m.be('flee'); m.goal = null; m.target = null; } }
     } else if (what === 'board') this.ask(g, p);
-    else if (what === 'bell') { this.rest(g.id, BELL.rests); tell('gear', 'bell', ...g.pos); this.lure(...[g.front[0], g.front[2]], 999, 2); job.say('Everything out there heard that.'); }
+    else if (what === 'bell') { this.rest(g.id, BELL.rests); tell('gear', 'bell', ...g.pos); job.mood?.wake(); this.lure(g.front[0], g.front[2], 999); job.say('Everything out there heard that.'); }
     job.touch(); return true;
   }
 
@@ -111,17 +108,17 @@ export class Places {
     const { job } = this, to = ventTo(job.sim.level, g.id), far = Math.hypot(to.front[0] - p.pos.x, to.front[2] - p.pos.z), long = Math.max(VENT.least, far / VENT.speed) + 0.6;
     p.dig = { x: p.pos.x, z: p.pos.z, tx: to.front[0], tz: to.front[2], time: 0, long, vent: true, warn: false, foe: 0, face: [...to.face], home: [...g.face] };
     const m = job.monsters.find((o) => o.kind === 'stowaway' && ['roam', 'search', 'hunt', 'prowl', 'creep'].includes(o.state));
-    if (m && !(job.mood?.calm > 0) && job.rng() < VENT.chance) p.dig.foe = Math.min(long * 0.75, Math.max(0.5 + VENT.warn, long * 0.6));
-    job.arsenal.tell('gear', 'vent', ...g.pos);
+    if (m && job.rng() < VENT.chance) p.dig.foe = Math.min(long * 0.75, Math.max(0.5 + VENT.warn, long * 0.6));
+    job.arsenal.tell('gear', 'vent', ...g.pos); this.lure(g.pos[0], g.pos[2], 8, id);
   }
   inVent(id, p) {
     const { job } = this, d = p.dig; if (!d.foe) return;
     if (!d.warn && d.time > d.foe - VENT.warn) { d.warn = true; job.arsenal.tell('gear', 'skitter', p.pos.x, 0.5, p.pos.z); }
     if (d.time < d.foe) return;
     d.foe = 0; d.warn = false;
-    const m = job.monsters.find((o) => o.kind === 'stowaway'); if (!m || ['trapped', 'dazed', 'snared'].includes(m.state)) return;
+    const m = job.monsters.find((o) => o.kind === 'stowaway'); if (!m || OUT.includes(m.state)) return;
     const c = job.grid.near(d.tx, d.tz); if (c >= 0) [m.x, m.z] = job.grid.at(c);
-    m.be('gloat'); m.target = id; m.field = null; job.harm(id, VENT.hit, m.is.name, { mark: m });
+    m.be('gloat'); m.target = id; job.harm(id, VENT.hit, m.is.name, { mark: m });
   }
 
   // The needle on the board slides. Whoever is on the other side now knows a little about you, too.
@@ -131,7 +128,7 @@ export class Places {
     if (!m) return job.say('The pointer slides to GOODBYE.');
     const dx = m.x - p.pos.x, dz = m.z - p.pos.z, d = Math.hypot(dx, dz);
     job.say(`The pointer spells it out: ${WINDS[(Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) + 8) % 8].toUpperCase()}, ${Math.round(d)} METRES. IT ASKED ABOUT YOU.`);
-    if (job.mood?.calm <= 0 && ['roam', 'search'].includes(m.state)) { m.be('roam'); m.goal = job.mood.around(p.pos.x, p.pos.z, 4, BOARD.off); m.field = null; m.rest = 0; m.curious = true; }
+    if (['roam', 'search'].includes(m.state)) { m.be('roam'); m.goal = job.mood.around(p.pos.x, p.pos.z, 4, BOARD.off); m.rest = 0; m.curious = true; }
   }
 
   // ---- The ferry ----
@@ -214,7 +211,7 @@ export class Places {
       const v = Math.hypot(b.vx, b.vy, b.vz), dir = { x: b.vx / v, y: b.vy / v, z: b.vz / v }, far = v * dt; b.age += dt;
       const near = (x, y, z, tall, fat) => Math.hypot(b.x - x, b.z - z) < fat && b.y > y - 0.1 && b.y < y + tall + 0.1;
       const m = job.monsters.find((o) => o.state !== 'trapped' && !o.ghost && near(o.x, o.y, o.z, o.is.tall, 0.7)), f = !m && [...sim.players].find(([k, q]) => k !== b.by && q.hide < 0 && !q.dig && near(q.pos.x, q.pos.y, q.pos.z, 1.6, 0.5));
-      if (m) { if (!['dazed', 'snared'].includes(m.state)) { m.zapped = Math.max(m.zapped, SNOWBALL.slows); m.shoveX = (m.shoveX || 0) + dir.x * 2; m.shoveZ = (m.shoveZ || 0) + dir.z * 2; } job.mood?.wake(); if (['roam', 'search'].includes(m.state)) { const p = sim.players.get(b.by); if (p) { m.goal = [p.pos.x, p.pos.z]; m.field = null; m.rest = 0; m.curious = true; } } }
+      if (m) { if (!OUT.includes(m.state)) { m.zapped = Math.max(m.zapped, SNOWBALL.slows); m.shoveX = (m.shoveX || 0) + dir.x * 2; m.shoveZ = (m.shoveZ || 0) + dir.z * 2; } job.mood?.wake(); const p = sim.players.get(b.by); if (p) hear(m, job, p.pos.x, p.pos.z, 99, b.by); }
       if (f) job.arsenal.fling(f[1], dir.x * SNOWBALL.shove * 2, 1.2, dir.z * SNOWBALL.shove * 2);
       b.done = !!m || !!f || b.age > 4 || sim.ray(b, dir, far + 0.06) < far + 0.05;
       if (b.done) { job.arsenal.tell('gear', 'splat', b.x, b.y, b.z, m ? 1 : f ? 2 : 0); continue; }
@@ -247,7 +244,7 @@ export class Places {
       const n = Math.min(DRIP.rate * dt, s.left, most - p.health); s.left -= n; p.health += n; if (crew) crew.wound = Math.max(0, (crew.wound || 0) - n);
     }
     if (this.balls.length) this.stepBalls(dt);
-    if (this.blaze > 0) { this.blaze -= dt; for (const m of job.monsters) if (!['trapped', 'dazed', 'snared', 'flee', 'reach'].includes(m.state)) { m.be('flee'); m.goal = null; m.target = null; m.sees = false; m.bare = true; } }
+    if (this.blaze > 0) { this.blaze -= dt; for (const m of job.monsters) if (![...OUT, 'flee', 'reach'].includes(m.state)) { m.be('flee'); m.goal = null; m.target = null; m.sees = false; m.bare = true; } }
     if (level.pits?.length) this.stepPits(dt);
     if (view.boat) this.ferry(dt);
     for (const [id, p] of sim.players) {

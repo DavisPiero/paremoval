@@ -7,8 +7,8 @@
 import { FERRY } from '../constants/places.js';
 import { BEAM, CART, HUNT, JOB, MATE, PLAYER, RIDE, THROW, TICK_DT } from '../constants/game.js';
 import { GOODS, HATS, LOOT, MONSTERS, MONSTER_IDS, SHOP, SUITS, ownedOf, priceOf } from '../constants/goods.js';
-import { HORROR } from '../constants/horror.js';
-import { GUNS, RELICS, RELIC_CHANCE, SLOTS } from '../constants/weapons.js';
+import { CAN, FAKE, HORROR, NOISE } from '../constants/horror.js';
+import { ARMS, GUNS, RELICS, RELIC_CHANCE, SLOTS } from '../constants/weapons.js';
 import { generateLevel } from '../levels/generate.js';
 import { HQ } from '../levels/hq.js';
 import { SITES, SITE_IDS, livesIn } from '../levels/sites.js';
@@ -20,7 +20,9 @@ import { Director } from './director.js';
 import { Errands, isAboard } from './errands.js';
 import { clearLine, eyeOf, findTarget, gazeOf, haul, heldBy, inLift } from './interact.js';
 import { seededRandom } from './math.js';
-import { Monster, WalkGrid, stepMonster } from './monsters.js';
+import { Monster, OUT, hear, holds, loose, noiseOf, stepMonster } from './monsters.js';
+import { say } from './talk.js';
+import { WalkGrid, bodyOf } from './walk.js';
 import { Places } from './places.js';
 import { fits } from './player-move.js';
 import { riverAt } from './rides.js';
@@ -58,7 +60,8 @@ export class Job {
     for (const id of Object.keys(SHOP)) if (!SHOP[id].kit) this.view.up[id] = Math.min(SHOP[id].most, n(saved?.up?.[id] ?? (id === 'beam' ? saved?.up?.pockets : 0), 9)); // the beam used to be deeper pockets
     this.load = this.cleanLoad(saved?.load); // what a newcomer carries
     this.arsenal = new Arsenal(this); this.errands = new Errands(this, saved); this.kitsMost = JOB.kitsMost;
-    this.monsters = [];
+    this.monsters = [];      // the ones that are really here. Who is out of the building: mood.out
+    this.ghosts = [];        // seen, and never there (ghosts.js)
     this.bodies = new Map(); // things in the air: item id -> body
     this.changed = 1;        // goes up whenever the view changes
     this.onStage = () => {};
@@ -98,7 +101,7 @@ export class Job {
     view.items = []; view.traps = []; view.alarm = null; view.ancient = ''; view.hiding = []; view.site = null; view.cart = null;
     view.ride = stage.kind === 'van' ? { left: this.time(stage.home ? RIDE.home : RIDE.van), home: !!stage.home, ready: [] } : null;
     this.next = stage.next; this.wanted = stage.relic; this.arsenal.flying = []; this.arsenal.blows = [];
-    view.laid = []; this.roll = null; this.monsters = []; this.spots = []; this.grid = null; this.mood = null; this.warned = false; this.bodies.clear();
+    view.laid = []; this.roll = null; this.monsters = []; this.ghosts = []; this.kinds = []; this.grids = {}; this.cans = new Map(); this.steps = new Map(); this.flung = new Set(); this.spots = []; this.arsenal.told = false; this.grid = null; this.mood = null; this.warned = false; this.bodies.clear();
     this.sim = new Sim(this.R, levelFor(view.stage)); this.places = new Places(this);
     this.arsenal.foam.clear();
     if (old) for (const [id, was] of old.players) this.seat(id, was);
@@ -125,8 +128,7 @@ export class Job {
 
   stock({ site, seed, danger, quota = QUOTA[danger - 1] }) {
     const { level } = this.sim, rng = this.rng = seededRandom((seed ^ 0x10e7) >>> 0), worth = DANGER[danger - 1], { lift } = level;
-    this.grid = new WalkGrid(level);
-    this.mood = new Director(this, danger);
+    this.grid = this.grids.usual = new WalkGrid(level);
     // Loot stands on tables and shelves, and lies under things. Never by the elevator.
     const spots = [...level.climbs.map((c) => c.pos), ...level.hides.map((h) => h.pos)].filter((p, i, all) => {
       const room = i < level.climbs.length ? level.climbs[i].room : level.hides[i - level.climbs.length].room;
@@ -153,18 +155,17 @@ export class Job {
     this.view.cart = { x: lift.cart[0], z: lift.cart[1], yaw: 0, by: 0 };
     this.view.site = { quota, strikes: 0, lift: null };
     this.lift('down', RIDE.down);
-    // Monsters start as far from the elevator as they can. The place decides the first one.
+    // Everywhere they can walk to, nearest to the elevator first.
     const door = level.doors.find((d) => (d.a === 0 || d.b === 0) && d.b !== lift.room);
     const field = this.grid.field(this.grid.near(door.pos[0], door.pos[2] - 1.5));
     this.cells = [];
     for (let c = 0; c < field.length; c++) if (field[c] >= 0) this.cells.push(c);
     this.cells.sort((a, b) => field[a] - field[b]);
-    // One in a building (David), except where two belong together: the Grub and the Tunnel Dweller.
-    const kinds = livesIn(site, seed);
-    kinds.forEach((kind, i) => {
-      const [x, z] = this.grid.at(this.cells[Math.floor(this.cells.length * (0.62 + 0.36 * rng()))]);
-      this.monsters.push(new Monster(i + 1, kind, x, z, rng));
-    });
+    // One in a building (David), except where two belong together: the Grub and the Tunnel Dweller. The place decides
+    // who. Nobody is in yet: the director lets them in.
+    this.kinds = livesIn(site, seed);
+    for (const kind of this.kinds) this.gridOf({ is: MONSTERS[kind] }); // worked out now, not when it walks in
+    this.mood = new Director(this, danger, this.kinds.map((kind, i) => new Monster(i + 1, kind, 0, 0, rng)));
     this.errands.stock(this.spots, worth * fit);
   }
   // Now and then something very old is in the building, a long way in. Its own dice, so that the
@@ -199,7 +200,30 @@ export class Job {
     return false;
   }
   somewhere() { return this.grid.at(this.cells[Math.floor(this.rng() * this.cells.length)]); }
-  woke() { this.view.site.awake = true; this.touch(); }
+  // The floor as somebody this size can walk on it. this.grid is the usual one.
+  gridOf(m) { const b = bodyOf(m.is); if (!this.grids[b]) { this.grids[b] = new WalkGrid(this.sim.level, b); this.arsenal.foam.onto(this.grids[b]); } return this.grids[b]; }
+  roomAt(x, z) { return this.sim.level.rooms?.find((r) => x > r.x && x < r.x + r.w && z > r.z && z < r.z + r.d); }
+  // One of them has come in (or all are out again): the building sounds different.
+  stir(here) { this.view.site.awake = here; this.touch(); }
+  // Nobody lives here after all (tests, pictures).
+  clear(keep = 0) { // keep 1: only the first one, and it is here now
+    if (keep) { this.mood.calm = 0; this.monsters.length = 1; this.ghosts = []; this.mood.out = []; return; }
+    this.monsters = []; this.ghosts = []; if (this.mood) { this.mood.out = []; this.mood.here = false; }
+  }
+  // Something made a sound that carries this many metres. All of them go through here. by: the player who made it, or 0.
+  noise(x, y, z, metres, by = 0) { if (metres > 0) for (const m of this.monsters) if (!OUT.includes(m.state)) hear(m, this, x, z, metres * (Math.abs(y - m.y) > 2.6 && m.y > -5 ? 0.8 : 1), by); }
+  // What people do by walking, running, landing, pushing and shooting.
+  listen() {
+    const { sim } = this;
+    for (const [id, p] of sim.players) {
+      const n = noiseOf(p), s = this.steps.get(id) || { wait: 0, n: 0 }; this.steps.set(id, s); s.wait -= TICK_DT;
+      if (n && (s.wait <= 0 || n > s.n * 1.3)) { this.noise(p.pos.x, p.pos.y, p.pos.z, n, id); s.wait = NOISE.gap; s.n = n; } else if (s.wait <= 0) s.n = 0;
+    }
+    sim.leaves.forEach((l, i) => { // a door thrown open. Walking through one makes none
+      if (Math.abs(l.vel) < 5) { if (Math.abs(l.vel) < 1) this.flung.delete(i); return; } if (this.flung.has(i)) return; this.flung.add(i);
+      const [id, p] = [...sim.players].find(([, o]) => Math.hypot(o.pos.x - l.hx, o.pos.z - l.hz) < l.len + 0.9) || []; if (p) this.noise(l.hx, 1, l.hz, NOISE.door, id);
+    });
+  }
 
   // The elevator: down (arriving) -> open -> leaving (doors about to shut) -> up.
   lift(phase, seconds = 0) {
@@ -241,7 +265,7 @@ export class Job {
     const hops = p.hops; sim.stepOne(id, input);
     if (p.hops !== hops) { this.arsenal.tell('wallkick', 'wall', p.pos.x, p.pos.y + 0.6, p.pos.z, id); this.arsenal.loud(p.pos.x, p.pos.y, p.pos.z, 8, id); }
     const { bag } = view.crew[id], shot = trigger(p, input, bag, this.batteryMost(), JOB.zapFill, view.stage.kind !== 'van');
-    if (shot) this.arsenal.fire(id, p, shot);
+    if (shot) { this.arsenal.fire(id, p, shot); if (ARMS[shot].loud > 8) this.mood?.wake(); } // heard as well: p.noise, see listen()
     if (under && !p.dig && !under.vent) this.surface(id, p);
     if (p.push && view.cart) { view.cart.x = p.push.x; view.cart.z = p.push.z; view.cart.yaw = p.push.yaw; }
     if (p.shove && view.cart) { this.roll = { ...p.shove, by: id, hit: new Set(), told: 0 }; Object.assign(view.cart, { by: 0, roll: 1 }); this.arsenal.tell('gear', 'shove', p.shove.x, 0.5, p.shove.z); this.touch(); }
@@ -304,7 +328,7 @@ export class Job {
     if (what === 'ready') { view.ride.ready.push(id); return this.touch(); }
     if (what === 'unhide') {
       // Bursting out while something is reaching for you knocks it over backwards.
-      for (const m of this.monsters) if (m.state === 'reach' && m.locker === p.hide) { m.be('reel'); m.target = id; }
+      for (const m of this.monsters) if (m.state === 'reach' && m.locker === p.hide) { m.be('reel'); m.target = id; m.reelFor = 0; }
       this.unhide(p);
     } else if (what === 'hide') {
       this.letGo(id);
@@ -312,9 +336,10 @@ export class Job {
       p.hide = Number(arg); p.hidAt = sim.tick; p.crouched = false;
       p.pos = { x: l.pos[0], y: 0, z: l.pos[2] };
       p.vel.x = p.vel.y = p.vel.z = 0;
-      view.hiding.push(p.hide);
+      view.hiding.push(p.hide); this.noise(p.pos.x, 0, p.pos.z, NOISE.locker, id);
     } else if (what === 'item') {
       const i = view.items.find((o) => o.id === Number(arg)), at = i.slot >= 0 ? slotAt(view.cart, i.slot) : [i.x, i.y, i.z];
+      this.noise(p.pos.x, p.pos.y, p.pos.z, NOISE.take[GOODS[i.kind] ? GOODS[i.kind].weight - 1 : 0], id);
       if (i.kind === 'medkit') {
         if (view.kits >= JOB.kitsMost) return this.say('The bag is full of first aid kits.');
         view.items.splice(view.items.indexOf(i), 1); view.kits++;
@@ -336,7 +361,7 @@ export class Job {
       p.carries = mid; f.carriedBy = id; p.wind = 0;
       p.tow = { x: f.pos.x, y: f.pos.y + MATE.middle, z: f.pos.z, vx: 0, vy: 0, vz: 0, loose: false, still: 0 };
       this.pace(id);
-    } else if (what === 'load') this.stow(heldBy(view, id));
+    } else if (what === 'load') { this.stow(heldBy(view, id)); this.noise(p.pos.x, p.pos.y, p.pos.z, NOISE.stow, id); }
     else if (what === 'letgo' || what === 'leavecart') this.letGo(id);
     else if (what === 'cart') {
       const push = grabCart(p, view.cart, (x, z) => fits(sim, x, 0.02, z, PLAYER.halfHeight));
@@ -380,19 +405,19 @@ export class Job {
     this.arsenal.tell('dig', id, p.pos.x, 0, p.pos.z);
   }
   surface(id, p) { // anything standing there goes over backwards
-    this.arsenal.tell('rise', id, p.pos.x, 0, p.pos.z); p.noise = 16;
-    for (const m of this.monsters) if (!['dazed', 'trapped', 'snared'].includes(m.state) && Math.hypot(m.x - p.pos.x, m.z - p.pos.z) < 2) { m.be('reel'); m.target = id; m.reelFor = 0; }
+    this.arsenal.tell('rise', id, p.pos.x, 0, p.pos.z); this.noise(p.pos.x, 0, p.pos.z, 16, id);
+    for (const m of this.monsters) if (!OUT.includes(m.state) && Math.hypot(m.x - p.pos.x, m.z - p.pos.z) < 2) { m.be('reel'); m.target = id; m.reelFor = 0; }
   }
 
   // T: one of yours goes down on whatever is in front of you.
   set(id, p) {
     const { view } = this, me = view.crew[id];
     if (view.stage.kind !== 'site' || p.hide >= 0 || p.carriedBy || p.mode === 'climb') return;
-    const down = this.monsters.find((m) => m.state === 'dazed' && Math.hypot(m.x - p.pos.x, m.z - p.pos.z) < JOB.trapReach);
+    const down = this.monsters.find((m) => ['dazed', 'fake'].includes(m.state) && Math.hypot(m.x - p.pos.x, m.z - p.pos.z) < JOB.trapReach);
     if (!me.traps) return this.say('No traps left. Pick one up.');
     if (down) return this.trap(id, p, down.id);
     const at = this.spotAhead(p); if (!at) return this.say('No room for a trap here.');
-    me.traps--; this.addTrap({ ...at, yaw: p.yaw, by: id, state: 'set' });
+    me.traps--; this.noise(at.x, at.y, at.z, NOISE.trap, id); this.addTrap({ ...at, yaw: p.yaw, by: id, state: 'set' });
   }
   // Free floor in front of you, for a trap or a mine: { x, y, z } or null.
   spotAhead(p) {
@@ -413,8 +438,18 @@ export class Job {
     const { view } = this, m = this.monsters.find((o) => o.id === which);
     view.crew[id].traps--;
     const cell = this.grid.near(m.x, m.z), [x, z] = cell < 0 ? [p.pos.x, p.pos.z] : this.grid.at(cell);
-    this.addTrap({ x, z, by: id, state: 'catch', who: m.id });
-    this.seize(m);
+    this.shut({ x, z, by: id }, m);
+  }
+  // A trap closes on one that is lying there. Beaten, or only just down: it is caught. One that has been playing dead for a
+  // while wakes up in it, weak: stun it once more before it tears loose.
+  shut(t, m) {
+    if (m.state !== 'fake' || m.time < FAKE.sure) { if (t.id) Object.assign(t, { state: 'catch', who: m.id }); else this.addTrap({ ...t, state: 'catch', who: m.id }); return this.seize(m); }
+    m.strength = m.most * FAKE.weak; if (!t.id) { this.addTrap(t); t = this.view.traps.at(-1); } this.snap(t, m); this.say(`${m.is.name} was only playing dead! It is in the trap, and weak. Shoot it!`);
+  }
+  // On its feet: stuck, and everybody hears about it.
+  snap(t, m) {
+    const { view } = this; Object.assign(t, { state: 'sprung', who: m.id, holds: holds(m, this) }); m.be('snared'); m.x = t.x; m.z = t.z; m.speed = 0; m.swipe = 0.8; m.target = null; m.sees = false; m.frozen = false;
+    view.alarm = { n: (view.alarm?.n || 0) + 1, x: t.x, y: t.y, z: t.z, who: m.id }; this.noise(t.x, t.y, t.z, NOISE.snap); this.touch();
   }
   // It is in the trap. A nail that held it falls out.
   seize(m) { m.be('trapped'); if (m.pin) { m.pin = 0; this.leave('nail', m.x + 0.6, 0.02, m.z); } }
@@ -425,15 +460,11 @@ export class Job {
     const { view } = this;
     for (const t of view.traps) {
       if (t.state === 'sprung' && !this.monsters.some((m) => m.id === t.who && m.state === 'snared')) { view.traps = view.traps.filter((o) => o !== t); this.touch(); continue; }
+      if (t.state === 'sprung') { const m = this.monsters.find((o) => o.id === t.who), left = Math.max(0, Math.ceil(t.holds - m.time)); if (left !== t.left) { t.left = left; this.touch(); } } // for the countdown on the screen
       if (t.state !== 'set') continue;
       const m = this.monsters.find((o) => !o.ghost && !['trapped', 'snared', 'aired', 'tune', 'emerge', 'gone'].includes(o.state) && Math.abs(o.y - t.y) < 1 && Math.hypot(o.x - t.x, o.z - t.z) < JOB.trapBite + (o.is.heavy || o.is.shy ? 0.2 : 0));
       if (!m) continue;
-      t.who = m.id;
-      if (m.state === 'dazed') { t.state = 'catch'; this.seize(m); } else { // on its feet: stuck, and everybody hears about it
-        t.state = 'sprung'; m.be('snared'); m.x = t.x; m.z = t.z; m.speed = 0; m.swipe = 0.8; m.target = null; m.sees = false; m.frozen = false;
-        view.alarm = { n: (view.alarm?.n || 0) + 1, x: t.x, y: t.y, z: t.z, who: m.id };
-        this.say(`${m.is.name} is stuck in a trap! Stun it before it tears loose.`);
-      }
+      if (['dazed', 'fake'].includes(m.state)) this.shut(t, m); else { this.snap(t, m); this.say(`${m.is.name} is stuck in a trap! Stun it before it tears loose. You have ${t.holds} seconds.`); }
       this.touch();
     }
   }
@@ -442,9 +473,27 @@ export class Job {
     const { view } = this, { x, y, z } = view.traps.find((t) => t.who === m.id && t.state === 'catch');
     view.traps = view.traps.filter((t) => t.who !== m.id);
     this.monsters = this.monsters.filter((o) => o !== m);
-    view.items.push({ id: Math.max(0, ...view.items.map((i) => i.id)) + 1, kind: 'caught', name: `${m.is.name}, trapped`, x, y, z, by: 0, slot: -1, value: Math.round((m.is.value * DANGER[view.stage.danger - 1]) / 10) * 10 });
+    const i = { id: Math.max(0, ...view.items.map((i) => i.id)) + 1, kind: 'caught', who: m.kind, name: `${m.is.name}, trapped`, x, y, z, by: 0, slot: -1, value: Math.round((m.is.value * DANGER[view.stage.danger - 1]) / 10) * 10, left: CAN.holds };
+    view.items.push(i); this.cans.set(i.id, { m, left: CAN.holds });
     view.site.caught = (view.site.caught || 0) + 1;
-    this.say(`Got it. ${m.is.name} is in the trap. Get it to the elevator.`);
+    this.say(`Got ${m.is.name}. The can only holds for ${CAN.holds} seconds. Get it into the elevator: there it is safe.`);
+  }
+  // Cans that are not in the elevator give way. What everybody can see of it: item.left, the seconds it still holds
+  // (told every five, and every one of the last ten). No left: it is safe.
+  stepCans() {
+    const { view, sim } = this, { lift } = sim.level;
+    for (const [id, c] of this.cans) {
+      const i = view.items.find((o) => o.id === id); if (!i) { this.cans.delete(id); continue; }
+      const at = i.slot >= 0 ? [view.cart.x, 0.8, view.cart.z] : [i.x, i.y, i.z]; if (inLift(lift, at[0], at[2])) { if (i.left !== undefined) { delete i.left; this.touch(); } continue; }
+      const was = c.left; c.left -= TICK_DT; const told = c.left > 10 ? Math.ceil(c.left / 5) * 5 : Math.max(1, Math.ceil(c.left)); if (told !== i.left) { i.left = told; this.touch(); }
+      if (was > CAN.show[2] && c.left <= CAN.show[2]) this.say(`The can is giving way! ${CAN.show[2]} seconds.`);
+      if (CAN.show.some((s) => was > s && c.left <= s)) this.noise(at[0], at[1], at[2], NOISE.trap);
+      if (c.left > 0) continue;
+      if (i.by) this.letGo(i.by); this.cans.delete(id); this.bodies.delete(id); view.items.splice(view.items.indexOf(i), 1); view.site.caught--; this.paceAll();
+      const { m } = c, grid = this.gridOf(m), cell = grid.near(at[0], at[2], 16), [x, z] = cell < 0 ? this.somewhere() : grid.at(cell);
+      Object.assign(m, { x, z, y: 0, strength: m.most * FAKE.back, set: undefined, field: null }); m.aware.clear(); if (m.is.airs) m.set = 0; this.monsters.push(m); this.mood.here = true; this.mood.left = Math.max(this.mood.left < 1e6 ? this.mood.left : 0, 60); this.mood.parting = false; this.stir(true);
+      this.arsenal.tell('gear', 'burst', at[0], at[1], at[2]); loose(m, this, 'loose'); this.say(`The can burst. ${m.is.name} is loose again!`);
+    }
   }
 
   // Into the first free place in the cart.
@@ -465,14 +514,14 @@ export class Job {
     if (still) return this.stopCart();
     if (c.bump > 1.6) {
       arsenal.tell('gear', c.bump > 4.2 ? 'crash' : 'bonk', c.x, 0.5, c.z);
-      if (this.places) this.places.lure(c.x, c.z, CART.loud + c.bump * 1.8, 1.5);
+      this.noise(c.x, 0.5, c.z, CART.loud + c.bump * 1.8, c.by);
       if (c.bump > CART.spills) this.spill(c, c.bump > CART.spills * 1.45 ? 2 : 1);
-    } else if ((c.told -= TICK_DT) < 0 && v > 1) { c.told = 0.8; this.places.lure(c.x, c.z, CART.loud, 2); }
+    } else if ((c.told -= TICK_DT) < 0 && v > 1) { c.told = 0.8; this.noise(c.x, 0.5, c.z, CART.loud, c.by); }
     if (v < CART.hits) return;
     const sin = Math.sin(c.yaw), cos = Math.cos(c.yaw);
     for (const m of this.monsters) { // over it goes, for a moment. No harm done
       const x = m.x - c.x, z = m.z - c.z; if (c.hit.has(m.id) || m.ghost || m.y > 0.9 || m.y < -1 || Math.abs(x * cos - z * sin) > CART.width / 2 + 0.38 || Math.abs(x * sin + z * cos) > CART.length / 2 + 0.38) continue;
-      if (['trapped', 'snared', 'dazed', 'aired', 'tune', 'emerge', 'gone', 'boo', 'reel'].includes(m.state)) continue;
+      if ([...OUT, 'aired', 'tune', 'emerge', 'gone', 'reel'].includes(m.state)) continue;
       c.hit.add(m.id); const k = Math.min(1, v / 7);
       arsenal.hurt(m, 0, c.by, c.vx * 0.55, c.vz * 0.55); m.be('reel'); m.target = c.by; m.reelFor = 0.5 + (CART.daze - 0.5) * k;
       c.vx *= m.is.heavy ? 0.12 : 0.35; c.vz *= m.is.heavy ? 0.12 : 0.35; arsenal.tell('gear', 'ram', c.x, 0.6, c.z);
@@ -508,7 +557,7 @@ export class Job {
     if (!item) return false;
     const b = this.bodies.get(item.id), r = sizeOf(GOODS[item.kind].weight);
     Object.assign(item, { by: 0, x: b.x, y: b.y - r, z: b.z });
-    b.loose = true; b.still = 0;
+    b.loose = true; b.still = 0; b.from = id;
     if (toss) { const v = throwSpeed(p, toss, THROW.loot, GOODS[item.kind].weight); b.vx = v.x; b.vy = v.y; b.vz = v.z; p.toss = 0; }
     this.pace(id);
     this.touch();
@@ -533,10 +582,11 @@ export class Job {
         if (m) {
           const v = Math.hypot(b.vx, b.vz) || 1;
           this.arsenal.hurt(m, RELICS.bone.thrown, b.hits, (b.vx / v) * 4, (b.vz / v) * 4); this.arsenal.tell('thump', 'bone', b.x, b.y, b.z);
-          if (!['dazed', 'snared', 'trapped'].includes(m.state)) { m.be('reel'); m.target = b.hits; m.reelFor = 1.3; }
+          if (!OUT.includes(m.state)) { m.be('reel'); m.target = b.hits; m.reelFor = 1.3; }
           b.vx *= -0.3; b.vz *= -0.3; b.vy = 2.5; b.hits = 0;
         }
-        const still = stepLoose(sim, b, weight);
+        const fast = Math.hypot(b.vx, b.vy, b.vz), still = stepLoose(sim, b, weight), knock = fast - Math.hypot(b.vx, b.vy, b.vz); b.hush = (b.hush || 0) - TICK_DT;
+        if (knock > 1.4 && b.hush <= 0) { b.hush = 0.4; this.noise(b.x, b.y, b.z, Math.min(NOISE.most, NOISE.lands[0] + fast * NOISE.lands[1]) * (0.8 + weight * 0.1), b.from || 0); } // it hits something
         if (view.cart && b.vy <= 0 && b.y - r < 0.95 && b.y > 0.4 && overCart(view.cart, b.x, b.z) && view.items.filter((i) => i.slot >= 0).length < CART.slots) { this.stow(item); continue; }
         if (still) {
           if (b.y < -1) { [b.x, , b.z] = sim.level.spawn; b.y = r; } // should never happen: back to the elevator
@@ -577,6 +627,7 @@ export class Job {
     this.letGo(id);
     p.vel.x = (dx / d) * 6; p.vel.z = (dz / d) * 6; p.vel.y = 3.5;
     p.mode = 'walk'; p.climb = null; p.grounded = false; p.sinceGrounded = 99;
+    if (m.kind) say(m, this, 'hit');
     if (p.health > 0) return this.touch();
     this.floor(id, p, m.is.name);
   }
@@ -643,7 +694,7 @@ export class Job {
     if (view.site.lift.phase !== 'down') this.mood.step();
     this.arsenal.step();
     if (view.traps.length) this.stepTraps();
-    this.places.step();
+    this.places.step(); this.listen(); if (this.cans.size) this.stepCans();
     for (const m of [...this.monsters]) { const { x, z } = m; stepMonster(m, this); this.arsenal.foam.hold(m, x, z); if (m.volts) m.volts = Math.max(0, m.volts - TICK_DT); if (this.grid.hills.length && m.y > -5) m.y = this.grid.rise(m.x, m.z); if (m.state === 'trapped' && m.time > JOB.trapTime) this.trapped(m); }
   }
 
@@ -654,8 +705,7 @@ export class Job {
     if (lift.phase === 'leaving' && (this.loud -= TICK_DT) <= 0) { // the whole building hears it
       this.loud = 3;
       const door = this.sim.level.doors.find((d) => d.a === 0), [x, z] = [door.pos[0], door.pos[2] - 1.5];
-      this.mood.wake();
-      for (const m of this.monsters) if (m.state === 'roam' || m.state === 'search') { m.be('roam'); m.goal = [x, z]; m.field = null; m.rest = 0; m.curious = true; }
+      this.mood.wake(); this.noise(x, 1, z, 400);
     }
     if (lift.left > 0) return;
     if (lift.phase === 'down') { this.lift('open'); const door = this.view.site.secret && this.view.passes > 0; if (this.view.ancient === 'hidden') this.say(`Ancient energy detected.${door ? ' And a door for your hall pass.' : ''}`); else if (door) this.say('There is a door in here that takes a hall pass.'); }
@@ -668,7 +718,7 @@ export class Job {
   dispose() { this.sim.dispose(); }
 }
 
-const STATES = ['roam', 'notice', 'hunt', 'gloat', 'flee', 'dazed', 'search', 'lurk', 'reach', 'stalk', 'reel', 'trapped', 'follow', 'creep', 'prowl', 'windup', 'charge', 'aired', 'tune', 'emerge', 'return', 'boo', 'scare', 'gone', 'taunt', 'snared'];
+const STATES = ['roam', 'notice', 'hunt', 'gloat', 'flee', 'dazed', 'search', 'lurk', 'reach', 'stalk', 'reel', 'trapped', 'follow', 'creep', 'prowl', 'windup', 'charge', 'aired', 'tune', 'emerge', 'return', 'boo', 'scare', 'gone', 'taunt', 'snared', 'fake', 'wait']; // new ones at the end
 const r2 = (v) => Math.round(v * 100) / 100;
-export const packMonster = (m) => [m.id, MONSTER_IDS.indexOf(m.kind), r2(m.x), r2(m.y), r2(m.z), r2(m.yaw), STATES.indexOf(m.state), r2(m.strength / m.most), (m.zapped > 0 ? 1 : 0) | (m.pin > 0 ? 2 : 0) | (m.deaf > 0 ? 4 : 0) | (m.frozen ? 8 : 0) | (m.volts > 0 ? 16 : 0) | (m.foamed > 0 ? 32 : 0), r2(m.speed)];
-export const unpackMonster = ([id, kind, x, y, z, yaw, state, left, zapped, speed]) => ({ id, kind: MONSTER_IDS[kind], x, y, z, yaw, state: STATES[state], left, zapped: !!(zapped & 1), pin: !!(zapped & 2), deaf: !!(zapped & 4), frozen: !!(zapped & 8), volts: !!(zapped & 16), foamed: !!(zapped & 32), speed });
+export const packMonster = (m) => [m.id, MONSTER_IDS.indexOf(m.kind), r2(m.x), r2(m.y), r2(m.z), r2(m.yaw), STATES.indexOf(m.state), r2(m.strength / m.most), (m.zapped > 0 ? 1 : 0) | (m.pin > 0 ? 2 : 0) | (m.deaf > 0 ? 4 : 0) | (m.frozen ? 8 : 0) | (m.ghost ? 16 : 0) | (m.fury > 0 ? 32 : 0) | (m.volts > 0 ? 64 : 0) | (m.foamed > 0 ? 128 : 0), r2(m.speed)];
+export const unpackMonster = ([id, kind, x, y, z, yaw, state, left, zapped, speed]) => ({ id, kind: MONSTER_IDS[kind], x, y, z, yaw, state: STATES[state], left, zapped: !!(zapped & 1), pin: !!(zapped & 2), deaf: !!(zapped & 4), frozen: !!(zapped & 8), ghost: !!(zapped & 16), fury: !!(zapped & 32), volts: !!(zapped & 64), foamed: !!(zapped & 128), speed });

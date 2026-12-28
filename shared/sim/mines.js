@@ -26,7 +26,7 @@ export class Mines {
     view.laid = view.laid.filter((o) => o !== t); job.touch(); arsenal.tell('mineBang', 'mine', x, y, z, by); arsenal.loud(x, y, z, MINE.loud, by);
     for (const m of job.monsters) {
       const dx = m.x - x, dz = m.z - z, d = Math.hypot(dx, dz) || 1e-3, k = 1 - (d / wide) ** 2;
-      if (k <= 0 || m.ghost || Math.abs(m.y - y) > 2.5 || ['trapped', 'dazed', 'aired', 'tune', 'gone'].includes(m.state) || !clearLine(sim, from, { x: m.x, y: m.y + m.is.tall * 0.5, z: m.z }, 0.3)) continue;
+      if (k <= 0 || m.ghost || Math.abs(m.y - y) > 2.5 || ['trapped', 'dazed', 'fake', 'aired', 'tune', 'gone'].includes(m.state) || !clearLine(sim, from, { x: m.x, y: m.y + m.is.tall * 0.5, z: m.z }, 0.3)) continue;
       const least = Math.min(m.strength, m.most * MINE.leaves), much = Math.min(m.strength - least, m.most * MINE.takes * (0.35 + 0.65 * k)); // badly hurt, never finished
       job.mood?.wake(); arsenal.hurt(m, 0, by, (dx / d) * MINE.throws * k, (dz / d) * MINE.throws * k); m.strength -= much; m.zapped = 0.25; hurting(m, much);
       if (m.state !== 'snared') { m.be('reel'); m.target = by; m.reelFor = MINE.reels * (m.is.heavy ? 0.7 : 1); }
