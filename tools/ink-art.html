@@ -1,0 +1,69 @@
+<!DOCTYPE html><body style="margin:0;background:#c8a860"><script type="module">
+// For tools/ink-art.mjs: puts one of our own monsters in a pose, lights it hard from one side, and
+// draws it over again in ink: engraved lines that follow its shape and swell where it is dark, a
+// heavy outline, and a flat wash of its own colours underneath. Clear round the edges.
+import * as THREE from 'three';
+import { PRESETS } from '../client/src/core/graphics.js';
+import { createMonster } from '../client/src/scenes/monsters.js';
+import { loadMonster } from '../client/src/scenes/monster-files.js';
+import { GI } from '../client/src/scenes/gi.js';
+const W = 640, H = 896, S = 2; // picture, and how much bigger it is worked out
+// state, speed, steps into it, how it is turned, height of the eye (m), key light from the left (-1) or right
+const POSES = {
+  lodger: ['boo', 0, 150, 0.5, 0.7, -1], matron: ['notice', 0, 48, -0.35, 0.8, 1], nun: ['notice', 0, 40, 0.4, 0.7, -1], foghorn: ['notice', 0, 50, -0.45, 0.6, 1], grub: ['notice', 0, 40, 0.75, 0.5, -1],
+  mascot: ['boo', 0, 150, 0.3, 0.6, -1], rerun: ['hunt', 4, 90, -0.5, 0.8, 1], exhibit: ['hunt', 5, 84, 0.95, 0.7, -1], dweller: ['hunt', 5, 80, 0.7, 0.5, -1], wendigo: ['boo', 0, 150, -0.6, 0.6, 1],
+  clown: ['gloat', 0, 30, 0.35, 0.7, -1], yeti: ['notice', 0, 50, 0.35, 0.6, 1], stowaway: ['hunt', 6, 84, -0.85, 0.5, 1], landlord: ['notice', 0, 50, 0.3, 0.6, -1],
+};
+const q = new URLSearchParams(location.search), kind = q.get('kind'), pose = [...POSES[kind]]; (q.get('pose') || '').split(',').forEach((v, i) => { if (v) pose[i] = i ? +v : v; });
+const [state, speed, steps, turn, up, side] = pose, w = W * S, h = H * S;
+const r = new THREE.WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true }); r.setSize(w, h, false); r.setClearColor(0, 0); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.5; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.localClippingEnabled = true;
+const s = new THREE.Scene(), key = new THREE.DirectionalLight(0xffffff, 5.2), rim = new THREE.DirectionalLight(0xffffff, 1.5); s.add(new THREE.HemisphereLight(0xffffff, 0x202020, 0.55), key, rim); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.002; key.shadow.normalBias = 0.02; Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 });
+const sleep = (t) => new Promise((d) => setTimeout(d, t)), m = createMonster(kind, PRESETS.high), run = (n, o) => { for (let i = 0; i < n; i++) m.update({ x: 0, y: 0, z: 0, yaw: 0, state: 'roam', speed: 0, ...o }, 1 / 60, null); };
+s.add(m.root); await loadMonster(kind); await sleep(1500); GI.uHatch.value.set(0, 0, 0); run(80, {}); run(steps, { state, speed }); m.root.position.set(0, 0, 0); m.root.updateMatrixWorld(true);
+s.traverse((o) => { if (o.isLOD) { o.autoUpdate = false; o.levels.forEach((l, i) => { l.object.visible = i === 0; }); } if (o.isSprite) o.visible = false; });
+const cam = new THREE.PerspectiveCamera(34, W / H, 0.1, 40), box = new THREE.Box3(), v = new THREE.Vector3(), c = Math.sin(turn), z = -Math.cos(turn);
+s.traverseVisible((o) => { if (o.isSkinnedMesh) { const p = o.geometry.attributes.position, idx = o.geometry.index; for (let i = 0; i < idx.count; i += 7) { o.getVertexPosition(idx.getX(i), v); o.localToWorld(v); box.expandByPoint(v); } } });
+const mid = box.getCenter(new THREE.Vector3()); let d = 3;
+key.position.set(side * -3.2 * Math.cos(turn) + c * 3, 4.6, side * -3.2 * Math.sin(turn) + z * 3); rim.position.set(side * 4 * Math.cos(turn) - c * 3, 2.5, side * 4 * Math.sin(turn) - z * 3);
+// Back off until it fits, then slide the picture so that it sits in the middle.
+const px = new Uint8Array(w * h * 4), gl = r.getContext(), aim = mid.clone();
+const take = (mat, tone) => { s.overrideMaterial = mat; r.toneMapping = tone ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; r.render(s, cam); const out = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out); return out; };
+const solid = new THREE.MeshBasicMaterial({ color: 0xffffff });
+for (let i = 0; i < 9; i++) {
+  cam.position.set(aim.x + c * d, up, aim.z + z * d); cam.lookAt(aim); cam.updateMatrixWorld(); const a = take(solid); let x0 = w, x1 = 0, y0 = h, y1 = 0; for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) if (a[(y * w + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const need = Math.max((x1 - x0) / w, (y1 - y0) / h) / 0.94, wide = 2 * d * Math.tan(cam.fov * Math.PI / 360) / h; aim.y += ((y0 + y1) / 2 - h / 2) * wide; const across = ((x0 + x1) / 2 - w / 2) * wide; aim.x += across * z; aim.z -= across * c; d *= x0 < 5 || y0 < 5 || x1 > w - 8 || y1 > h - 8 ? Math.max(1.25, need) : need;
+}
+cam.position.set(aim.x + c * d, up, aim.z + z * d); cam.lookAt(aim);
+const color = take(null, true), normal = take(new THREE.MeshNormalMaterial()), depthMat = new THREE.MeshDepthMaterial(); cam.near = Math.max(0.1, d - 1.8); cam.far = d + 1.8; cam.updateProjectionMatrix(); const depth = take(depthMat);
+// ---- The drawing ----
+const at = (x, y) => (Math.max(0, Math.min(h - 1, y)) * w + Math.max(0, Math.min(w - 1, x))) * 4, L = new Float32Array(w * h), T = new Float32Array(w * h);
+for (let i = 0; i < w * h; i++) L[i] = color[i * 4 + 3] > 100 ? (color[i * 4] * 0.35 + color[i * 4 + 1] * 0.5 + color[i * 4 + 2] * 0.15) / 255 : 0;
+// Every monster is dark: stretch its own range out over the whole scale.
+const all = []; for (let i = 0; i < w * h; i += 5) if (color[i * 4 + 3] > 100) all.push(L[i]); all.sort((a, b) => a - b); const lo = all[Math.floor(all.length * 0.05)], hi = all[Math.floor(all.length * 0.95)];
+const blur = (src, n) => { const out = new Float32Array(src.length), tmp = new Float32Array(src.length); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let t = 0, k = 0; for (let i = -n; i <= n; i++) { const X = x + i; if (X < 0 || X >= w || !color[(y * w + X) * 4 + 3]) continue; t += src[y * w + X]; k++; } tmp[y * w + x] = k ? t / k : 0; } for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let t = 0, k = 0; for (let i = -n; i <= n; i++) { const Y = y + i; if (Y < 0 || Y >= h || !color[(Y * w + x) * 4 + 3]) continue; t += tmp[Y * w + x]; k++; } out[y * w + x] = k ? t / k : 0; } return out; };
+for (let i = 0; i < w * h; i++) T[i] = Math.max(0, Math.min(1, (L[i] - lo) / (hi - lo))) ** 0.72;
+const soft = blur(T, 3), wide = blur(T, 16);
+const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'), out = g.createImageData(w, h), rnd = (x, y) => { const k = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return k - Math.floor(k); }, noise = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), a = x - X, b = y - Y, u = a * a * (3 - 2 * a), t = b * b * (3 - 2 * b); return (rnd(X, Y) * (1 - u) + rnd(X + 1, Y) * u) * (1 - t) + (rnd(X, Y + 1) * (1 - u) + rnd(X + 1, Y + 1) * u) * t; };
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+  const i = at(x, y), o = ((h - 1 - y) * w + x) * 4, k = i / 4, inside = color[i + 3] > 100;
+  // Outlines: where the surface jumps in depth, or folds sharply. Heavier on the dark side and at the rim.
+  const heavy = 2 + Math.round((1 - (wide[k] || 0.4)) * 2.4 + noise(x * 0.02, y * 0.02) * 1.5); let line = 0, rimmed = 0;
+  for (const [a, b] of [[heavy, 0], [-heavy, 0], [0, heavy], [0, -heavy]]) { const j = at(x + a, y + b); if ((color[j + 3] > 100) !== inside) rimmed = 1; else if (inside) { const jump = Math.abs(depth[i] - depth[j]) / 255, bend = 1 - ((normal[i] - 128) * (normal[j] - 128) + (normal[i + 1] - 128) * (normal[j + 1] - 128) + (normal[i + 2] - 128) * (normal[j + 2] - 128)) / 16000; line = Math.max(line, smooth(0.022, 0.05, jump), smooth(0.42, 0.95, bend) * 0.9); } }
+  if (!inside && !rimmed) continue;
+  if (!inside) { out.data[o] = 20; out.data[o + 1] = 14; out.data[o + 2] = 12; out.data[o + 3] = 255; continue; }
+  const nx = (normal[i] - 128) / 127, ny = (normal[i + 1] - 128) / 127, t = Math.max(0, Math.min(1, soft[k] * 1.25 - wide[k] * 0.25 + (T[k] - soft[k]) * 0.9)), dark = 1 - t;
+  // Engraving: lines bent round the form, thick where it is dark; a second set crosses in the shade.
+  const wob = (noise(x * 0.012, y * 0.012) - 0.5) * 26, cut = (a, p, bow) => { const u = x * Math.cos(a) + y * Math.sin(a) + wob + (nx * Math.cos(a) + ny * Math.sin(a)) * bow; return Math.abs(((((u / p) % 1) + 1) % 1) - 0.5) * 2; };
+  const one = smooth(0.1, -0.1, cut(1.05, 11, 60) - (dark - 0.24) * 1.12), two = dark > 0.55 ? smooth(0.1, -0.1, cut(-0.6, 12.5, 46) - (dark - 0.55) * 1.5) : 0, black = smooth(0.8, 0.94, dark + (noise(x * 0.09, y * 0.09) - 0.5) * 0.1), ink = Math.max(one, two, black, line, rimmed);
+  // The wash: its own colour, cleaned up into four flat steps.
+  const step = t > 0.8 ? 1 : t > 0.52 ? 0.8 : t > 0.25 ? 0.58 : 0.4, R = color[i], G = color[i + 1], B = color[i + 2], most = Math.max(R, G, B, 1), paper = [236, 222, 188];
+  for (let a = 0; a < 3; a++) { const own = ([R, G, B][a] / most) ** 1.25, wash = paper[a] * step * (0.32 + 0.68 * own); out.data[o + a] = wash * (1 - ink) + [20, 14, 12][a] * ink; }
+  out.data[o + 3] = 255;
+}
+g.putImageData(out, 0, 0);
+const small = document.createElement('canvas'); small.width = W; small.height = H; const sg = small.getContext('2d'); sg.imageSmoothingQuality = 'high'; sg.drawImage(cv, 0, 0, W, H);
+const a = sg.getImageData(0, 0, W, H).data; let l = W, R1 = 0, t0 = H, b0 = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (a[(y * W + x) * 4 + 3] > 30) { l = Math.min(l, x); R1 = Math.max(R1, x + 1); t0 = Math.min(t0, y); b0 = Math.max(b0, y + 1); } // only the figure
+const trim = document.createElement('canvas'); trim.width = R1 - l; trim.height = b0 - t0; trim.getContext('2d').drawImage(small, -l, -t0);
+r.domElement.remove(); document.body.append(trim); window.art = trim.toDataURL('image/png'); window.size = [trim.width, trim.height]; document.title = 'ready';
+</script>

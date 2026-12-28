@@ -5,7 +5,7 @@ import { ERRANDS, STAFF } from '../../../shared/constants/errands.js';
 import { SITES } from '../../../shared/levels/sites.js';
 import { AFTER, CHAT, DONE, DROP, FIRST, HELLO, NO, PASSES, WAITING, YES } from './talk-lines.js';
 
-const SPEED = 46; // letters a second
+const SPEED = { hatch: 62, norm: 46 }; // letters a second
 const VOICE = { hatch: 'hatchTalk', norm: 'normTalk' };
 const el = (tag, cls, text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
 const plural = (n, what) => `${n} ${what}${n > 1 ? 's' : ''}`;
@@ -19,7 +19,7 @@ export function createTalk({ order, sfx, close }) {
   const say = (text, how = null, more) => ({ text, how, ...more });
   const go = (list) => { pages = list; turn(); };
   function turn() { page = pages.shift(); if (!page) { close(); return; } step++; began = performance.now(); voiced = 0; page.act?.(); }
-  const shown = () => Math.min(page.text.length, Math.floor(((performance.now() - began) / 1000) * SPEED));
+  const shown = () => Math.min(page.text.length, Math.floor(((performance.now() - began) / 1000) * SPEED[who]));
   const send = (act) => order({ do: 'errand', who, act });
 
   // ---- What there is to say ----
@@ -33,15 +33,15 @@ export function createTalk({ order, sfx, close }) {
   function choices() {
     const { state, q } = errand();
     if (state === 'got') return [{ label: `Hand over: ${q.name}`, good: true, then: () => { send('give'); sfx.play('buy', { gain: 0.6 }); go([say(q.done, 'happy'), say(`You get ${payOf(q.pay)}.`, 'happy', { plain: true }), say(next(`${who}done`, DONE[who]))]); } }, ...more(), bye];
-    if (state === 'offer') return [{ label: `Yes (${payOf(q.pay)})`, good: true, then: () => { send('take'); sfx.play('paper', { gain: 0.7 }); go([say(YES[who][0], 'smile')]); } }, { label: 'Not today', then: () => go([say(NO[who][0], who === 'hatch' ? 'stern' : 'gloom')]) }, ...more()];
-    if (state === 'taken') return [{ label: 'We are still looking', good: true, then: () => close() }, ...more(), { label: 'We give up on it', then: () => { send('drop'); go([say(DROP[who][0], who === 'hatch' ? 'stern' : 'gloom')]); } }];
+    if (state === 'offer') return [{ label: `Yes (${payOf(q.pay)})`, good: true, then: () => { send('take'); sfx.play('paper', { gain: 0.7 }); go([say(YES[who][0], 'smile')]); } }, { label: 'Not today', then: () => go([say(NO[who][0], 'smile')]) }, ...more()];
+    if (state === 'taken') return [{ label: 'We are still looking', good: true, then: () => close() }, ...more(), { label: 'We give up on it', then: () => { send('drop'); go([say(DROP[who][0], 'smile')]); } }];
     return [...more(), bye];
   }
   function greeting() {
     const l = view.last, how = !l ? 'none' : !l.paid ? 'lost' : l.left ? 'left' : 'good', { state, q } = errand(), out = [], met = view.errands[who].met;
     if (!met) out.push(...HELLO[who].map((t) => say(t)), ...FIRST[who].map((t, i) => say(t, null, i === 1 && who === 'hatch' ? { act: () => { send('meet'); sfx.play('buy', { gain: 0.5 }); } } : who === 'norm' && !i ? { act: () => send('meet') } : {})));
-    else out.push(say(next(`${who}${how}`, AFTER[who][how]), how === 'lost' ? (who === 'hatch' ? 'stern' : 'gloom') : null));
-    if (state === 'got') out.push(say(who === 'hatch' ? 'Wait. What is that you have there? Is that what I think it is?' : 'Hang on. Is that... is that mine?', 'happy'));
+    else out.push(say(next(`${who}${how}`, AFTER[who][how]), 'smile'));
+    if (state === 'got') out.push(say(who === 'hatch' ? 'Oh! Oh! Is that it? You found it! Show me, show me!' : 'Well, bless my bucket. Is that... is that mine?', 'happy'));
     if (state === 'offer') out.push(say(q.ask));
     if (state === 'taken') out.push(say(`${next(`${who}wait`, WAITING[who])} It was ${q.name.replace(/^(The|An|A) /, (m) => m.toLowerCase())}, from a place on the board: ${SITES[q.site].name}.`));
     if (state === 'rest' && met) out.push(say(next(`${who}done`, DONE[who])));
@@ -77,7 +77,7 @@ export function createTalk({ order, sfx, close }) {
       view = v; if (!page || !words) return;
       const n = shown(), now = performance.now(), busy = n < page.text.length; if (words.textContent.length !== n) { words.textContent = page.text.slice(0, n); rest.textContent = page.text.slice(n); }
       words.closest('.talk').classList.toggle('waiting', busy);
-      if (busy && !page.plain && now > voiced) { voiced = now + 900 + Math.random() * 350; sfx.play(VOICE[who], { gain: 0.5, rate: 0.94 + Math.random() * 0.12 }); }
+      if (busy && !page.plain && now > voiced) { voiced = now + 900 + Math.random() * 350; sfx.play(VOICE[who], { gain: 0.5, rate: (who === 'hatch' ? 1.2 : 1.06) + Math.random() * 0.12 }); }
       hq?.speak(who, page.plain ? 'happy' : busy ? null : page.how, busy && !page.plain);
     },
   };

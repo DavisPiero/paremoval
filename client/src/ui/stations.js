@@ -19,7 +19,7 @@ const $ = (id) => document.getElementById(id), css = (n) => `#${n.toString(16).p
 const cash = (n) => `$${n.toLocaleString('en-US')}`;
 const el = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; };
 // Where the camera goes: position, yaw, pitch, view width.
-const VIEWS = { board: [[0.45, 1.5, -1.85], 0, 0.02, 60], files: [[3.565, 2.0, -3.72], 0, -0.57, 50], shop: [[-4.25, 1.72, -0.2], Math.PI / 2, -0.42, 56], locker: [[10.25, 1.16, 0.05], -Math.PI / 2 - 0.27, -0.02, 54], hatch: [[5.7, 1.32, -3.2], -0.16, -0.24, 48], stage: [[9.35, 1.2, 0.3], -Math.PI / 2 - 0.27, -0.06, 54], norm: [[4.95, 1.62, 2.35], -Math.PI / 2 - 0.1, -0.05, 48] };
+const VIEWS = { board: [[0.45, 1.5, -1.85], 0, 0.02, 60], files: [[3.565, 2.0, -3.72], 0, -0.57, 50], shop: [[-4.25, 1.72, -0.2], Math.PI / 2, -0.42, 56], locker: [[10.25, 1.16, 0.05], -Math.PI / 2 - 0.27, -0.02, 54], hatch: [[5.7, 1.4, -3.05], -0.16, -0.16, 48], stage: [[9.35, 1.2, 0.3], -Math.PI / 2 - 0.27, -0.06, 54], norm: [[4.95, 1.62, 2.35], -Math.PI / 2 - 0.1, -0.05, 48] };
 // A phone is low and wide: there the plates stand beside the ware and under the papers, not over them.
 if (device.mobile) { VIEWS.shop[0][2] -= 0.42; VIEWS.board[2] -= 0.09; }
 const CABINET = 99; // what the mouse is over when it is over the filing cabinet

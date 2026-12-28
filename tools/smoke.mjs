@@ -208,6 +208,11 @@ try {
   ok(await is(() => window.__game.state().ride?.kind === 'seat'), 'E sits you down'); await job.keyboard.press('Space');
   ok(await is(() => !window.__game.state().ride), 'and Space gets you up');
 
+  // The training room: the cardboard. (The loop is run by tools/training-run.mjs, on the real graphics chip: here a step takes too long.)
+  await job.keyboard.press('Digit1'); await job.waitForTimeout(300);
+  await press([-11.3, 0, -0.5], [-17.4, 1.2, -0.5], '', 'KeyZ'); await job.mouse.down(); ok(await is(() => window.__game.view().range[0] === -1), 'a shot knocks a cardboard monster over'); await job.mouse.up();
+  ok(await is(() => window.__game.view().range[0] === 0, null, 15000), 'and it stands up again');
+
   await press([3.9, 0, 4.7], [3.9, 1.4, 6.33], 'go');
   ok(await is(() => window.__game.view().stage.kind === 'site' && !window.__game.busy, null, 30000), 'the van drives to the job');
   ok(await is(() => window.__game.view().site.lift.phase === 'open'), 'the elevator comes down and opens');
