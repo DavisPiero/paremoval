@@ -18,7 +18,7 @@ beating a monster and trapping it.
 6. **Every building is new.** Unlimited, generated, never learned by heart.
 
 ## A mission
-1. **Headquarters:** a training room (a loop to run, cardboard monsters to shoot with your own pistol), and three stations, each with its own screen: contract board (with the special files cabinet beside it), shop, and your
+1. **Headquarters:** a training room (a loop to run, cardboard monsters to shoot with your own pistol), and three stations, each with its own screen: contract board (four jobs, with the special files cabinet beside it), shop, and your
    locker in a side room (suits, hats, and which guns you pack). The van waits behind the garage door.
 2. **Van ride:** you stand in the back while it bumps along. Skip it with E when everyone is ready.
 3. **The elevator** takes you down, and is the only way out. The first room is safe.
@@ -101,7 +101,7 @@ beating a monster and trapping it.
 | Hospital | Operating theatre | IV drips: few, and the only thing that heals what a monster did to you |
 | Building site | Scaffolding | A second floor |
 | Tunnels | Lost station | The breaker lights every lamp for 11 s, and every monster comes running |
-| Arcade | Barnaby's Burrow, ball pit | Security rooms: look through the cameras. Your body stays in the chair |
+| Arcade | Barnaby's Burrow, ball pit | Security rooms: the cameras calm Barnaby and show the vault's code. Lure, shutters and cameras share one battery; when it is empty, run to the fuse box |
 | Theatre | Auditorium | Take the transmitter off the air and the Rerun can't come out for 45 s |
 | Museum | Insect hall | Smash the glass for bones worth a lot. Everything within 30 m hears it |
 | Graveyard | Chapel | Ring the bell and everything goes there |

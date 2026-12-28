@@ -9,7 +9,9 @@ export const LENS = { tall: 0.727, wide: 1.09 }; // half the picture at 1 m: 72 
 export const SIZE = 0.84; const EDGE = 0.1;      // m: a mark; half a wall
 const r4 = (v) => Math.round(v * 1e4) / 1e4 + 0;
 const NAMES = { aGames: 'The games', aParty: 'Party room', aFloor: 'The main floor', aShow: 'The show stage', aStaff: 'Staff only', aPrizes: 'Prizes', aRepair: 'Repairs', aCorridor: 'Long corridor', aSecurity: 'Security', aFoyer: 'Foyer', kArcade: "Barnaby's Burrow", passage: 'Passage', shaft: 'The shaft' };
-export const nameOfRoom = (level, id) => { const r = level.rooms.find((o) => o.id === id); return NAMES[r?.theme] || 'Store room'; };
+const plain = (r) => NAMES[r?.theme] || 'Store room';
+// What a room is called. Two of a kind get a number, so "the fuse box is in Party room 2" is one place.
+export const nameOfRoom = (level, id) => { const r = level.rooms.find((o) => o.id === id), name = plain(r), same = level.rooms.filter((o) => plain(o) === name); return same.length > 1 && r ? `${name} ${same.indexOf(r) + 1}` : name; };
 
 // Where a point lands in a camera's picture: [across, up] from -1 to 1, or null if it is outside. slack: 1 is the whole picture.
 export function inPicture(c, x, y, z, slack = 1) {

@@ -8,7 +8,8 @@ Live at https://davispiero.github.io/paremoval/ (published from main). **The liv
 New in 0.20.0: monsters that notice, hear, think, talk and pretend to be dead; nobody in the building for the first 45 seconds, only glimpses;
 new roars, steps and voices; taser, foam gun and landmines; dearer and weaker guns; cans that burst; the wall hop; snow piles; the Styx through the middle and
 Charon catching you; new insides for lockers and vents; a training room, posters, a new van, a happy Norm and Miss Hatch the intern; readable writing; a playlist at headquarters.
-ARCADE_LINE
+The arcade is a camera game: sit at the monitors, keep an eye on Barnaby, read the vault's code, spend one battery on it all. An index in the menu, four contracts on the board,
+no more bonuses (set pay plus what is above the quota), rarer artifacts, and the computer-or-phone question asked once.
 Earlier versions are in the git log; the reasons are in DECISIONS.md.
 
 ## Next
@@ -30,6 +31,7 @@ Earlier versions are in the git log; the reasons are in DECISIONS.md.
 - Pretending to be dead uses the kneeling pose, not a body lying flat.
 - Speed is measured on an M1 Max only. Multiplayer is tested on one computer, not over the internet.
 - The trailer still has the old sounds.
+- The arcade's shutters are a panic button: a test player hardly gains by them. If nobody looks at Barnaby he takes 80 to 190 seconds to come.
 
 ## Unfinished (not faked anywhere)
 Voice, stamina, fog and light beams, and everything under Next.

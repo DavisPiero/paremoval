@@ -14,7 +14,7 @@ export const BOARD = { rests: 40, off: 12 };                     // m: how wrong
 export const BELL = { rests: 25 };
 // The arcade's cameras (shared/sim/cameras.js). One battery feeds everything at the desks.
 export const EYES = {
-  sit: 0.85, down: 2, sound: 6, bang: 4,         // power (of 100): per s watching, per s for a room with its shutters down, for one lure, for every blow on a shutter
+  sit: 0.85, down: 1.2, sound: 6, bang: 4,         // power (of 100): per s watching, per s for a room with its shutters down, for one lure, for every blow on a shutter
   back: [70, 55, 45],                            // what the fuse box gives back, the first time, the second, and after that
   restless: [95, 85, 75], hurry: 0.07, calms: 5, // s nobody has seen him until he comes, by danger; how much quicker with every minute; s of seeing him to calm him down
   after: 0.55, wrath: 9, first: 40,              // how restless he still is when he has come; s he walks straight at you; never before so many s

@@ -173,3 +173,6 @@ One line each: date, decision, reason.
 - 2026-12-28: Four contracts on the board instead of five (David).
 - 2026-12-28: The computer-or-phone question is asked once and remembered; the settings change it (David).
 - 2026-12-28: An index of weapons, monsters and valuables, from the menu and from pause (David). It reads the game's own lists, so it cannot go out of date.
+- 2026-12-28: The arcade is a camera game (David): from FNAF the limited power, the sound lure and systems that fail. A camera freezes and calms Barnaby, and only cameras can read the vault's code, so sitting down is worth the risk.
+- 2026-12-28: Rooms of the same kind are numbered on the cameras: "the fuse box is in the party room" could mean two places.
+- 2026-12-28: The arcade's shutters use less power (1.2 a second instead of 2): a test player gained nothing by them.

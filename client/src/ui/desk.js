@@ -21,7 +21,7 @@ export function createDesk({ order, sfx, input }) {
     <p class="code"><span>Vault</span><canvas></canvas></p>
     <div class="pads">${BUTTONS.map(([id, key, text]) => `<button type="button" tabindex="-1" data-do="${id}"><kbd>${key}</kbd><span>${text}</span></button>`).join('')}</div></div><i class="cursor"></i>`;
   const $ = (q) => root.querySelector(q), snow = $('.snow'), noise = snow.getContext('2d'), grit = noise.createImageData(snow.width, snow.height), plan = $('.plan'), strip = $('.code canvas'), cursor = $('.cursor'), button = Object.fromEntries(BUTTONS.map(([id]) => [id, $(`button[data-do="${id}"]`)])), wide = {};
-  let on = false, time = 0, sat = 0, was = {}, way = 0, cams = [], cam = 0, cut = 0, flake = 0, last = null, spots = [], hot = null, slot = 0, due = 0;
+  let on = false, time = 0, sat = 0, was = {}, way = 0, cams = [], cam = 0, cut = 0, flake = 0, last = null, spots = [], hot = null, slot = 0, due = 0, stale = null, fresh = false; // stale: what the game had said before you sat down, which is not news here
   const text = (q, v) => { if (was[q] !== v) { was[q] = v; $(q).textContent = words(v); } }, flag = (el, k, v, id) => { if (was[id + k] !== v) { was[id + k] = v; el.classList.toggle(k, v); } };
 
   function what(x, y) { // under a finger, or under the arrow
@@ -87,7 +87,7 @@ export function createDesk({ order, sfx, input }) {
     // One step. cmd: your input; nothing of it but getting up goes on to the game.
     step(cmd, cur, boot) {
       const at = cur.ride?.kind === 'desk'; if (!at) { sat = 0; this.close(); return false; }
-      sat += 1; if (!on && !cur.ride.up && sat > 24) { on = true; root.hidden = false; document.body.classList.add('desk'); was = {}; cut = 0.5; due = 1; slot = input.slot; input.cursor = { x: 0, y: innerHeight * 0.2 }; input.clicked = false; } // a moment to turn to the screens first
+      sat += 1; if (!on && !cur.ride.up && sat > 24) { on = true; stale = null; fresh = true; root.hidden = false; document.body.classList.add('desk'); was = {}; cut = 0.5; due = 1; slot = input.slot; input.cursor = { x: 0, y: innerHeight * 0.2 }; input.clicked = false; } // a moment to turn to the screens first
       if (on && (cur.ride.up || cur.out > 0)) this.close();
       if (on) {
         if (cmd.right && !way) act(cmd.right > 0 ? 'next' : 'prev'); way = Math.sign(cmd.right); if (cmd.throw && !wide.q) act('lure'); wide.q = cmd.throw; if (cmd.set) act('shut'); if (boot) act('boot');
@@ -105,7 +105,7 @@ export function createDesk({ order, sfx, input }) {
       let moves = false, seen = false; if (!blind) { for (const m of monsters) if (m.y > -10 && (shows(m.x, 1.7, m.z) || shows(m.x, 0.9, m.z))) { moves = true; if (m.kind === HE) { seen = true; last = { x: m.x, z: m.z, time }; } } if (others.some((o) => o.x > room.x && o.x < room.x + room.w && o.z > room.z && o.z < room.z + room.d)) moves = true; }
       const mark = !blind && eyes.marks.find((m) => m.cam === cam && code[m.no] === null);
       const [hint, mood] = advice(level, d, code, seen, mark); text('.hint', hint); if (was.mood !== mood) { was.mood = mood; $('.hint').className = `hint ${mood}`; }
-      text('.pic h2', d.out ? 'No signal' : `Camera ${cam + 1}  ${nameOfRoom(level, c.room)}`); text('.flag', d.out ? '' : d.boot ? 'Restarting' : d.bad.cams ? 'Camera fault' : d.lure === cam ? 'Playing' : moves ? 'Motion' : ''); flag($('.flag'), 'bad', d.boot > 0 || d.bad.cams, 'flag'); text('.say', note || '');
+      text('.pic h2', d.out ? 'No signal' : `Camera ${cam + 1}  ${nameOfRoom(level, c.room)}`); text('.flag', d.out ? '' : d.boot ? 'Restarting' : d.bad.cams ? 'Camera fault' : d.lure === cam ? 'Playing' : moves ? 'Motion' : ''); flag($('.flag'), 'bad', d.boot > 0 || d.bad.cams, 'flag'); if (fresh) { fresh = false; stale = note; } else if (note !== stale) stale = null; text('.say', stale === null ? note || '' : '');
       text('.power b', `${d.power}%`); $('.power u').style.width = `${d.power}%`; flag($('.power'), 'low', d.power < 25, 'power'); const r = Math.round(d.rest * 100); text('.rest b', d.rest >= 0.75 ? 'Restless' : d.rest >= 0.4 ? 'Stirring' : 'Calm'); $('.rest u').style.width = `${r}%`; flag($('.rest'), 'low', d.rest >= 0.75, 'rest');
       const shut = d.shut.includes(eyes.desks[cur.ride.at].room); text('button[data-do="shut"] span', shut ? 'Raise' : 'Shutters'); flag(button.shut, 'on', shut, 'shut');
       flag(button.lure, 'off', blind || d.bad.sound || d.wait, 'lure'); flag(button.lure, 'on', d.lure >= 0, 'lure'); flag(button.shut, 'off', d.out, 'shut'); flag(button.boot, 'off', d.out || !!d.boot, 'boot'); flag(button.boot, 'call', !d.boot && !d.out && (d.bad.cams || d.bad.sound), 'boot');
