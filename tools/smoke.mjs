@@ -86,7 +86,7 @@ try {
     await page.waitForTimeout(200);
     await page.keyboard.press('Space');
     if (twice) { await page.waitForTimeout(220); await page.keyboard.press('Space'); }
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(900); await page.waitForFunction(() => { const s = window.__game.session; return s.sim.players.get(s.me).grounded; }, null, { timeout: 5000 }).catch(() => {}); // a busy computer is still in the air
     return page.evaluate(() => window.__game.state().y);
   };
   const [once, two] = [await climb(false), await climb(true)];
