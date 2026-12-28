@@ -5,7 +5,7 @@ import { LOOK } from '../../../shared/constants/game.js';
 import { easeLook } from '../../../shared/sim/hideout.js';
 import { SLOTS } from '../../../shared/constants/weapons.js';
 
-const ONCE = ['jump', 'use', 'throw', 'heal', 'set', 'lay', 'blow']; // count once per press
+const ONCE = ['jump', 'use', 'throw', 'heal', 'set', 'lay', 'blow', 'boot']; // count once per press
 const BINDS = {
   forward: ['KeyW', 'ArrowUp'],
   back: ['KeyS', 'ArrowDown'],
@@ -21,6 +21,7 @@ const BINDS = {
   lay: ['KeyG'],
   blow: ['KeyX'],
   emote: ['KeyB'],
+  boot: ['KeyR'],        // only at the arcade's monitors (ui/desk.js): it is no part of a command
 };
 
 export class Input {
@@ -47,7 +48,7 @@ export class Input {
     this.seq = 0;
 
     addEventListener('keydown', (e) => {
-      if (!this.active) return;
+      if (!this.active || (e.code === 'KeyR' && (e.metaKey || e.ctrlKey))) return; // loading the page again stays possible
       if (!e.repeat) for (const once of ONCE) if (BINDS[once].includes(e.code)) this.queued[once] = true;
       const n = /^Digit([1-9])$/.exec(e.code); if (n && n[1] <= SLOTS) this.slot = n[1] - 1;
       this.down.add(e.code);
@@ -91,7 +92,7 @@ export class Input {
     const cmd = {
       seq: ++this.seq,
       forward: this.axis('forward', 'forward', 'back'),
-      right: this.queued.side || this.axis('right', 'right', 'left'), // side: one step to the next camera
+      right: this.axis('right', 'right', 'left'),
       yaw: this.yaw,
       pitch: this.pitch,
       jump: !!this.queued.jump,

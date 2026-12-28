@@ -1,5 +1,6 @@
 // The line under the money: what the crew has promised to fetch, and how many hall passes it has.
 import { ERRANDS, STAFF, STAFF_IDS } from '../../../shared/constants/errands.js';
+import { MARKS } from '../../../shared/levels/cameras.js';
 import { SITES } from '../../../shared/levels/sites.js';
 
 const NOTHING = { errands: null };
@@ -12,3 +13,5 @@ export function errandLines(view) {
   if (view.passes && (stage.kind === 'hq' || site?.secret === 'shut')) out.push(`${view.passes} hall pass${view.passes > 1 ? 'es' : ''}`);
   return out;
 }
+// In the arcade: what you have read of the vault's code so far, until it is open.
+export const vaultLine = (view, me) => { const code = view.crew[me]?.code; return !code || !view.desk || view.desk.open || code.every((c) => c === null) ? [] : [`Vault: ${code.map((c) => (c === null ? '?' : MARKS[c])).join(', ')}`]; };

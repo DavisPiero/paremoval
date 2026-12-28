@@ -1,0 +1,28 @@
+/* The monitors in the arcade's security room (desk.js). The camera's picture is the game's own canvas,
+   put behind a hole in this screen; everything round it is one old, dark console. */
+body { --ph: min(calc(62vw / 1.5), calc(100vh - 150px)); --pw: calc(var(--ph) * 1.5); --pl: max(26px, calc((100vw - var(--pw) - 30vw - 24px) / 2)); --pt: calc((100vh - var(--ph) - 74px) / 2); }
+body.desk #view { position: fixed; left: var(--pl); top: var(--pt); width: var(--pw); height: var(--ph); }
+body.desk :is(#hud, #crosshair, #reticle, #touch) { visibility: hidden; }
+#desk { position: fixed; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; font: 400 30px/1 var(--bold); color: #c9c2a4; user-select: none; -webkit-user-select: none; } #desk[hidden] { display: none; } #desk :is(p, h2) { margin: 0; }
+#desk .pic { position: absolute; left: var(--pl); top: var(--pt); width: var(--pw); height: var(--ph); border-radius: 22px; box-shadow: 0 0 0 10px #1b211f, 0 0 0 13px #0a0d0c, 0 0 0 200vmax #0a0d0c; }
+#desk .pic::after { content: ''; position: absolute; inset: 0; border-radius: 22px; box-shadow: inset 0 0 70px 16px rgba(0, 0, 0, 0.75); background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.2) 0 1px, transparent 1px 4px); pointer-events: none; }
+#desk .snow { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 22px; image-rendering: pixelated; opacity: 0.07; }
+#desk.blind .pic { background: #050706; } #desk.hurt .pic::after { box-shadow: inset 0 0 90px 40px rgba(170, 20, 10, 0.75); }
+#desk .pic h2 { position: absolute; z-index: 1; left: 26px; bottom: 20px; font: inherit; font-size: 34px; color: #d8d0b0; text-shadow: 0 2px 0 #000, 0 0 8px #000; }
+#desk .flag { position: absolute; z-index: 1; right: 26px; top: 20px; font-size: 32px; color: #e0a040; text-shadow: 0 2px 0 #000, 0 0 8px #000; } #desk .flag.bad { color: #d8503a; animation: blink 0.9s steps(1) infinite; }
+#desk .say { position: absolute; z-index: 1; left: 12%; right: 12%; top: 20px; text-align: center; font-size: 30px; color: var(--yellow); text-shadow: 0 2px 0 #000, 0 0 8px #000; }
+#desk .pic b { position: absolute; z-index: 1; top: 50%; width: 56px; height: 90px; margin-top: -45px; display: grid; place-items: center; font: 400 84px/0.5 var(--bold); color: #c9c2a4; opacity: 0.55; text-shadow: 0 2px 0 #000; } #desk .pic b[data-do="prev"] { left: 6px; } #desk .pic b[data-do="next"] { right: 6px; }
+#desk .hint { position: absolute; left: var(--pl); width: var(--pw); top: calc(var(--pt) + var(--ph) + 28px); font-size: 32px; text-align: center; white-space: nowrap; color: #a9b8a4; } #desk .hint.bad { color: #e8604a; } #desk .hint.warn { color: #e0a040; } #desk .hint.good { color: #a8c870; }
+#desk .side { position: absolute; left: calc(var(--pl) + var(--pw) + 30px); right: max(20px, calc(var(--pl) - 10px)); top: var(--pt); height: calc(var(--ph) + 62px); display: flex; flex-direction: column; gap: 14px; }
+#desk .plan { flex: 1; min-height: 0; width: 100%; background: #060908; border-radius: 8px; box-shadow: inset 0 0 0 2px #24302b; }
+#desk .meter { display: grid; grid-template-columns: 1fr auto; gap: 5px; } #desk .meter b { font-weight: 400; color: #a9b8a4; } #desk .meter i { grid-column: 1 / 3; height: 14px; padding: 3px; background: #060908; box-shadow: inset 0 0 0 2px #24302b; }
+#desk .meter u { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--c) 0 12px, transparent 12px 15px); transition: width 0.25s linear; } #desk .power { --c: #c8a040; } #desk .rest { --c: #7f9a60; } #desk .meter.low { --c: #d8503a; } #desk .meter.low b { color: #e8604a; }
+#desk .code { display: flex; align-items: center; gap: 16px; } #desk .code canvas { height: 46px; flex: 1; min-width: 0; }
+#desk .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } #desk button { display: flex; align-items: center; justify-content: center; gap: 10px; height: 54px; padding: 0 6px; font: inherit; color: #c9c2a4; background: #151c19; box-shadow: inset 0 0 0 2px #35443d; border-radius: 6px; }
+#desk button kbd { font-size: 0.8em; } #desk button.over { background: #26332c; box-shadow: inset 0 0 0 3px #e0a040; } #desk button.on { background: #6a4a18; color: #f0d090; } #desk button.off { opacity: 0.35; } #desk button.call { background: #6a2418; animation: blink 0.9s steps(1) infinite; }
+#desk .cursor { position: absolute; left: 0; top: 0; width: 20px; height: 28px; background: #d8d0b0; clip-path: polygon(0 0, 100% 62%, 58% 66%, 78% 96%, 56% 100%, 38% 72%, 0 100%); filter: drop-shadow(0 2px 0 #000); } #desk .cursor[hidden] { display: none; }
+/* On a phone: the same console, drawn tighter. Everything to press is at least 44 px. */
+body.mobile { --ph: min(calc(56vw / 1.5), calc(100vh - 62px)); --pl: calc(var(--l) + 8px); --pt: calc(var(--t) + 6px); }
+.mobile #desk { pointer-events: auto; touch-action: none; font-size: 20px; } .mobile #desk .pic { box-shadow: 0 0 0 5px #1b211f, 0 0 0 7px #0a0d0c, 0 0 0 200vmax #0a0d0c; } .mobile #desk .hint { top: calc(var(--pt) + var(--ph) + 14px); font-size: clamp(17px, 2.4vw, 24px); }
+.mobile #desk .side { left: calc(var(--pl) + var(--pw) + 16px); right: var(--r); height: calc(100vh - var(--pt) - var(--b)); height: calc(100dvh - var(--pt) - var(--b)); gap: 7px; } .mobile #desk .meter { grid-template-columns: auto 1fr; column-gap: 10px; } .mobile #desk .meter b { text-align: right; } .mobile #desk .meter i { height: 9px; padding: 2px; }
+.mobile #desk .pic h2 { left: 16px; bottom: 12px; font-size: 22px; } .mobile #desk .flag { right: 16px; top: 12px; font-size: 21px; } .mobile #desk .say { font-size: 20px; } .mobile #desk .code canvas { height: 30px; } .mobile #desk button { height: 46px; } .mobile #desk .keys { gap: 7px; }
