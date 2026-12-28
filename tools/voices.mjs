@@ -102,3 +102,45 @@ export function stutter(x, seed = 1) {
   while (i < x.length) { const n = Math.round((0.03 + r() * 0.13) * RATE), again = r() < 0.45 ? 1 + Math.floor(r() * 3) : 0, hole = r() < 0.16; const from = i; for (let k = 0; k <= again && i < x.length; k++) for (let j = 0; j < n && i < x.length; j++, i++) out[i] = hole ? 0 : x[Math.min(x.length - 1, from + j)] * Math.min(1, j / 60, (n - j) / 60); }
   return out;
 }
+// A roar: air driven through a windpipe as long as the animal is big. long: cm from the cords to the lips (a man 17, a lion 45).
+// f: how the pitch runs, loud: how the strength runs. jaw: [[s, how far open 0..1, where the tongue sits 0..1], ...]. tear 0..1: the cords
+// stop agreeing (every other beat fails, two pitches at once). growl: a second pair of cords, lower down, at a part of the pitch: [share of
+// the pitch, 0..1]. air: breath. ha: beats a second that it comes in, for one who laughs. sub 0..1: what you feel in the floor.
+export function roar({ len = 3, long = 40, f, loud, jaw = [[0, 0.3, 0.5], [0.3, 1, 0.35], [2, 0.8, 0.4], [3, 0.2, 0.6]], tear = 0.6, growl = [0.34, 0.6], air = 0.25, ha = 0, sub = 0.5 }, seed = 1) {
+  const r = dice(seed), n = Math.round(len * RATE), out = new Float32Array(n), N = Math.max(8, Math.round((long * (0.96 + r() * 0.08)) / 0.79)), A = new Float64Array(N), k = new Float64Array(N), R = new Float64Array(N + 1), L = new Float64Array(N + 1), pitch = 0.95 + r() * 0.1, soft = 1 - Math.exp((-TAU * Math.min(3200, 950 * Math.sqrt(40 / long))) / RATE);
+  const at = (list, t, j) => run(list.map((p) => [p[0], p[j]]), t);
+  let p = 0, p2 = 0, q = 0, s = 0, off = 0, even = 0, gain = 1, wander = 0, lipO = 0, dc = 0, dull = 0, choke = Math.round(N * 0.5);
+  for (let i = 0; i < n; i++) {
+    const t = i / RATE;
+    if (i % 48 === 0) { // the shape of the tube: narrow at the cords, a tongue somewhere, a jaw at the end
+      wander += (r() - 0.5) * 0.12 - wander * 0.04; const open = at(jaw, t, 1) * (1 + 0.15 * wander), tongue = at(jaw, t, 2); let least = 9;
+      for (let j = 0; j < N; j++) { const u = j / (N - 1), hump = Math.exp(-(((u - tongue) / 0.13) ** 2)); A[j] = 0.35 + 1.5 * Math.min(1, u * 4) + Math.max(0, u - 0.45) * 7 * open - hump * (1.35 - open * 0.5); A[j] = Math.max(0.14, A[j]); if (u > 0.2 && u < 0.95 && A[j] < least) { least = A[j]; choke = j; } }
+      A[N - 1] = Math.max(0.1, A[N - 1] * (0.25 + open)); for (let j = 1; j < N; j++) k[j] = (A[j - 1] - A[j]) / (A[j - 1] + A[j]);
+    }
+    const beat = ha ? Math.max(0, Math.sin(Math.PI * ((t * ha) % 1) ** 0.7)) ** 0.8 : 1, force = run(loud, t) * beat, hz = run(f, t) * pitch * (1 + wander * 0.35 * (0.3 + tear) + off + (ha ? 0.18 * (beat - 0.5) : 0.02 * Math.sin(t * 33)));
+    p += hz / RATE; if (p >= 1) { p -= 1; even ^= 1; off = (r() - 0.5) * 0.16 * tear; gain = (even ? 1 : 1 - tear * 0.65) * (1 - r() * 0.45 * tear); }
+    p2 = (p2 + (hz * (1.41 + 0.05 * wander)) / RATE) % 1; q = (q + (hz * growl[0]) / RATE) % 1; s = (s + Math.min(62, Math.max(31, hz * 0.5)) / RATE) % 1;
+    const pulse = (x) => (x < 0.55 ? Math.sin((Math.PI * x) / 0.55) ** 2 * (1 - x) : x < 0.6 ? -0.9 * (1 - (x - 0.55) / 0.05) : 0), shut = 1 - growl[1] * (q < 0.5 ? 0.5 - 0.5 * Math.cos(TAU * q * 2) : 0) ** 0.7;
+    const flow = (pulse(p) * gain + pulse(p2) * tear * 0.45) * shut * force, noise = (r() * 2 - 1) * air * force * (0.35 + 0.65 * Math.abs(pulse(p))) * shut;
+    // One step of the wave up the tube and down again.
+    const inn = Math.tanh((flow * (1 - air * 0.5) + noise * 0.6) * 1.6) + L[0] * 0.72; let keep = inn;
+    for (let j = 1; j < N; j++) { const a = R[j - 1], b = L[j], w = k[j] * (a + b); L[j - 1] = (b + w) * 0.9985; R[j - 1] = keep; keep = (a - w) * 0.9985; }
+    const lip = R[N - 1]; R[N - 1] = keep; L[N - 1] = -lip * 0.82; R[choke] += noise * 0.8;
+    const y = lip - lipO * 0.86; lipO = lip; dc += (y - dc) * 0.002; dull += (y - dc - dull) * soft; // flesh swallows the top, the more of it there is
+    out[i] = Math.tanh((dull * 3 + (y - dc) * 0.12) * 2.6) + Math.sin(TAU * s) * sub * force * 0.24;
+  }
+  return out;
+}
+// Something heavy comes down: the floor gives (hz), then the knock of what it stands on, then grit. drag: s of it being pulled along after.
+export function foot({ len = 0.5, hz = 55, weight = 1, knock = 600, hard = 0.4, grit = 0.2, drag = 0 }, seed = 1) {
+  const r = dice(seed), out = new Float32Array(Math.round((len + drag) * RATE)), v = 0.9 + r() * 0.2; let p = 0, a = 0, b = 0, c = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / RATE, x = r() * 2 - 1; p += (hz * v * (1 + 1.6 * Math.exp(-t / 0.018))) / RATE; a += (x - a) * 0.05; b += (a - b) * 0.05; c += (x - c) * 0.35;
+    out[i] = Math.tanh(Math.sin(TAU * p) * weight * Math.exp(-t / 0.085) * 1.5) + b * 5 * weight * Math.exp(-t / 0.05) + (x - c) * grit * (Math.exp(-t / 0.03) * 0.6 + (r() < 0.004 ? r() * 2 : 0) * Math.exp(-t / 0.16)) + (drag ? c * 0.5 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.09) / drag))) * (0.55 + 0.45 * Math.sin(t * 173 + Math.sin(t * 41) * 3)) : 0);
+  }
+  strike(out, 8, [[knock * v, 0.012, hard], [knock * 2.31 * v, 0.006, hard * 0.7], [knock * 4.7, 0.003, hard * 0.4]], 1); return out;
+}
+// A joint that has been bent the wrong way for years: a run of dry pops, quicker and then slower.
+export function joint({ len = 0.4, many = 14, hz = 1100 }, seed = 1) { const r = dice(seed), out = new Float32Array(Math.round(len * RATE)); let t = 0.01; for (let i = 0; i < many && t < len - 0.03; i++) { const at = Math.round(t * RATE), g = 0.35 + r() * 0.65; burst(out, at, 50 + r() * 60, g, r, 0.8); strike(out, at, [[hz * (0.7 + r() * 0.6), 0.004, g], [hz * 0.45, 0.007, g * 0.6]], 0.7); t += (0.012 + 0.05 * r()) * (len / 0.4); } return out; }
+// Sparks.
+export function sparks({ len = 1, rate = 90, hum = 100 }, seed = 1) { const r = dice(seed), out = new Float32Array(Math.round(len * RATE)); let e = 0; for (let i = 0; i < out.length; i++) { const t = i / RATE, on = Math.sin(TAU * hum * t) ** 2; if (r() < (rate * (0.2 + 1.6 * on)) / RATE) e = 0.4 + r() * 0.6; out[i] = (r() * 2 - 1) * e + 0.12 * Math.tanh(4 * Math.sin(TAU * hum * t)) * Math.min(1, e * 3); e *= 0.9935; } return out; }

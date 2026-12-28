@@ -154,7 +154,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   }
   function arrive() {
     if (place) clear(place);
-    place = build(); prepare(); sfx.hold(place.level.site === 'underworld' ? ['charon'] : []); // he never waits for his voice
+    place = build(); sfx.cast(session.view.stage.kind === 'site' ? livesIn(session.view.stage.site, session.view.stage.seed) : []); prepare(); sfx.hold(place.level.site === 'underworld' ? ['charon'] : []); // he never waits for his voice
     cur = prev = session.sim.playerState(me);
     input.yaw = session.sim.level.spawnYaw || 0; input.pitch = 0;
     feel = new CameraFeel(cur); suit(settings.all); feel.fov = feel.wide; input.limit = null; zoom = 1;

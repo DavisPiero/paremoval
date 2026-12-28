@@ -2,16 +2,20 @@
 // songs people dance to (songs.js).
 // Every sound goes through here, so ?mute (or M) silences all of it: muted, the sound engine is
 // never even started and nothing is downloaded.
+// What belongs to one kind of monster (its voice, roar, steps and lines) only comes along when that kind is in the building: cast().
 // Things in the world are placed left, right, near and far; walls muffle them; rooms echo.
+import { MONSTER_IDS } from '../../../shared/constants/goods.js';
 import { device } from './device.js';
 import { createLobby } from './lobby.js';
-import { PAD, SONGS, beatOf } from './songs.js';
+import { SAID } from './said.js';
+import { PAD, SONGS, beatOf, shuffled } from './songs.js';
 import { SOUNDS } from './sounds.js';
 import { unlocked } from './unlock.js';
 
 const FAR = 26; // m: nothing is heard beyond this
 const THEME = 66.7826; // s: see tools/build-theme.mjs
-const url = (name) => `${import.meta.env.BASE_URL}sounds/${name}.mp3`;
+const url = (name) => `${import.meta.env.BASE_URL}sounds/${name in SAID ? 'say/' : ''}${name}.mp3`;
+const OWN = new RegExp(`^(${MONSTER_IDS.join('|')})(Call|Talk|Hunt|Roar|Step|Say)`), whose = (n) => OWN.exec(n)?.[1]; // whose sound it is
 // Wanted first: whatever would be missed most if it came a moment late.
 const FIRST = ['step', 'stepHard', 'jump', 'thud', 'airHq', 'tick', 'door'];
 
@@ -22,20 +26,29 @@ export const getSound = (muted) => (shared ||= createSound(muted));
 function createSound(muted) {
   let ctx = null, master = null, clean = null, world = null, still = 0, room = null, volume = 0.8, off = muted || localStorage.getItem('paremoval.quiet') === '1', wet = 0, hushed = false;
   const buffers = {}, loops = new Map(), ear = { x: 0, y: 0, z: 0, yaw: 0 }, last = {}, song = { want: 0, music: 1, muffle: 0, lobby: null, room: 0 };
+  const mouths = new Map(); // who is saying something
   let voices = 0;
 
   // The files come at once; they are unpacked as soon as the browser allows a sound engine.
-  const files = {}, names = [...FIRST, ...Object.keys(SOUNDS).filter((n) => !FIRST.includes(n))]; let unpacked = 0;
+  const files = {}, names = [...FIRST, ...Object.keys(SOUNDS).filter((n) => !FIRST.includes(n) && !whose(n))]; let unpacked = 0;
   // Unpacked, all of them are 240 MB: a phone closes the page over that. There only the short ones are ready
   // beforehand; a long one is fetched when it is first asked for, and the longest unused makes room.
   const length = (n) => Math.max(...SOUNDS[n].at.map(([from, len]) => from + len)), lazy = device.mobile, KEEP = 240; // s of sound kept unpacked
   const wanted = lazy ? names.filter((n) => FIRST.includes(n) || length(n) < 3) : names, coming = {}, used = {}; let kept = 0, held = [];
   function need(n) {
-    used[n] = performance.now(); if (!lazy || !ctx) return null;
+    used[n] = performance.now(); if (!ctx || (!lazy && !whose(n))) return null;
     return (coming[n] ||= fetch(url(n)).then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.arrayBuffer(); }).then((f) => ctx.decodeAudioData(f)).then((b) => {
-      for (kept += length(n); kept > KEEP;) { const old = Object.keys(buffers).filter((k) => !wanted.includes(k) && !held.includes(k)).sort((a, z) => used[a] - used[z])[0]; if (!old) break; kept -= length(old); delete buffers[old]; delete coming[old]; }
+      if (!whose(n)) for (kept += length(n); kept > KEEP;) { const old = Object.keys(buffers).filter((k) => !wanted.includes(k) && !held.includes(k) && !whose(k)).sort((a, z) => used[a] - used[z])[0]; if (!old) break; kept -= length(old); delete buffers[old]; delete coming[old]; }
       buffers[n] = b;
     }).catch(() => { setTimeout(() => { delete coming[n]; }, 5000); })); // no connection: asked again in a while
+  }
+  // The monsters of this building. Their noises come before the doors open, what they say a little later; whoever was in the last building is forgotten.
+  let crowd = [], due = 0, come = 0;
+  function cast(kinds, more = false) {
+    const list = [...new Set(more ? [...crowd, ...kinds] : kinds)].filter((k) => MONSTER_IDS.includes(k)); if (list.join() === crowd.join() && due) return; crowd = list; due = come = 0; if (!ctx) return;
+    for (const n of Object.keys(coming)) if (whose(n) && !crowd.includes(whose(n))) { delete buffers[n]; delete coming[n]; }
+    const now = Object.keys(SOUNDS).filter((n) => crowd.includes(whose(n))), later = Object.keys(SAID).filter((n) => crowd.includes(whose(n))); due = now.length;
+    const mine = crowd; Promise.all(now.map((n) => need(n).then(() => { if (mine === crowd) come++; }))).then(async () => { for (const n of later) { if (mine !== crowd) return; await need(n); } });
   }
   // Into the browser's own store, so a first scream is never late. Not over a phone bill.
   let stocked = false;
@@ -65,6 +78,7 @@ function createSound(muted) {
     room.connect(world);
     fetchAll();
     tune();
+    if (crowd.length) { const list = crowd; crowd = []; cast(list); }
   }
   for (const e of ['pointerdown', 'keydown']) addEventListener(e, start, { once: true });
   if (unlocked()) queueMicrotask(start); // the tap on the first screen was enough
@@ -95,7 +109,7 @@ function createSound(muted) {
       src.start(0, PAD);
       Object.assign(song, { wall, gain, buffer });
       music(song.want, song.muffle);
-      song.lobby = await createLobby(ctx, src, master);
+      song.lobby = await createLobby(ctx, jukebox.out = ctx.createGain(), master);
     } catch (e) { console.warn('the theme did not load', e.message); }
   }
   // level 0 to 1. muffle 0 to 1: as heard from another room, or out of a small radio.
@@ -106,9 +120,29 @@ function createSound(muted) {
     song.wall.frequency.setTargetAtTime(18000 * (1 - muffle) + 700 * muffle, ctx.currentTime, 0.4);
   }
 
-  // At headquarters the same song, without missing a beat, comes out of a loudspeaker instead (lobby.js).
-  // Ask every frame while you are there.
+  // At headquarters a loudspeaker plays the company's records instead (lobby.js), all of them in an order that is different every time
+  // (songs.js), with the needle going up and down in between. Everybody in a crew has their own. Ask every frame while you are there.
+  const jukebox = { out: null, next: shuffled(undefined, 'theme'), src: null, id: '', busy: false, idle: 0, box: null };
+  const record = (id) => fetch(url(id)).then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.arrayBuffer(); });
   function lobby(level) { song.room = level; }
+  function needle() { // a scratch, a crackle, and the hand of whoever is changing it
+    const n = Math.round(ctx.sampleRate * 1.7), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); let hiss = 0, tick = 0;
+    for (let i = 0; i < n; i++) { const t = i / ctx.sampleRate, x = Math.random() * 2 - 1; hiss += (x - hiss) * 0.3; if (Math.random() < 14 / ctx.sampleRate) tick = 0.3 + Math.random() * 0.4; d[i] = hiss * 0.03 * Math.min(1, (1.7 - t) * 4) + x * tick + (t < 0.16 ? hiss * 0.5 * Math.sin(Math.PI * (t / 0.16)) : 0) + (Math.sin(t * 380) * Math.exp(-Math.abs(t - 1.15) * 60)) * 0.5; tick *= 0.9; }
+    return b;
+  }
+  function put(buffer, done) {
+    const s = ctx.createBufferSource(), hand = ctx.createGain(), long = buffer.duration, whole = long > 5; s.buffer = buffer; s.connect(hand).connect(jukebox.out);
+    if (whole) { hand.gain.setValueAtTime(1, ctx.currentTime + long - 2.2); hand.gain.linearRampToValueAtTime(0, ctx.currentTime + long - PAD * 2); } // most of them never meant to end
+    s.start(0, whole ? PAD : 0); s.onended = () => { hand.disconnect(); if (jukebox.src === s) { jukebox.src = null; done?.(); } }; jukebox.src = s;
+  }
+  function spin() { // every frame: something is on, or it is being changed
+    const j = jukebox; if (!j.out) return;
+    if (song.room <= 0) { if (j.src && ++j.idle > 240) { const s = j.src; j.src = null; s.stop(); } return; } // you have left: next time, another
+    j.idle = 0; if (j.src || j.busy || ctx.state !== 'running') return;
+    j.busy = true; const id = j.id = j.next();
+    // Each one is fetched while the needle is between them, and unpacked one at a time: a song is 25 MB.
+    (id === 'theme' ? Promise.resolve(song.buffer) : record(id).then((f) => ctx.decodeAudioData(f))).then((b) => new Promise((k) => setTimeout(() => k(b), 700))).then((b) => { j.busy = false; put(b, () => put(j.box ||= needle())); }).catch((e) => { console.warn(`the record ${id} did not load`, e.message); setTimeout(() => { j.busy = false; }, 4000); });
+  }
   function loud() { for (const g of [master, clean]) g?.gain.setTargetAtTime(off || hushed ? 0 : volume, ctx.currentTime, 0.03); }
 
   // The songs of the emotes. They come when somebody wants them; the two latest stay unpacked (one is 25 MB).
@@ -158,7 +192,7 @@ function createSound(muted) {
   function chain(name, loop, over, take) {
     const src = ctx.createBufferSource(), wall = ctx.createBiquadFilter(), gain = ctx.createGain(), pan = ctx.createStereoPanner();
     // One of its takes, never the same twice running.
-    const { at } = SOUNDS[name]; let k = Math.floor(Math.random() * at.length); if (at.length > 1 && k === last[name]) k = (k + 1) % at.length; if (take >= 0) k = take % at.length; last[name] = k;
+    const { at } = SOUNDS[name] || { at: [[0, buffers[name].duration]] }; let k = Math.floor(Math.random() * at.length); if (at.length > 1 && k === last[name]) k = (k + 1) % at.length; if (take >= 0) k = take % at.length; last[name] = k;
     const [from, len] = at[k];
     src.buffer = buffers[name]; src.loop = loop;
     if (loop) { src.loopStart = from; src.loopEnd = from + len; }
@@ -171,10 +205,12 @@ function createSound(muted) {
   return {
     get off() { return off; },
     // How many are ready to play, 0..1. Without an engine (muted) there is nothing to wait for.
-    loaded: () => (ctx ? unpacked / wanted.length : 1),
-    async ready(most) { for (const end = performance.now() + most; ctx && unpacked < wanted.length && performance.now() < end;) await new Promise((k) => setTimeout(k, 50)); stock(); },
+    loaded: () => (ctx ? (unpacked + come) / (wanted.length + due) : 1),
+    async ready(most) { for (const end = performance.now() + most; ctx && (unpacked < wanted.length || come < due) && performance.now() < end;) await new Promise((k) => setTimeout(k, 50)); stock(); },
     // Long ones this place cannot do without: fetched now, and kept until the next place.
     hold(list) { held = list; if (ctx) for (const n of list) if (!buffers[n]) need(n); },
+    // Which kinds of monster are in this building. more: and these too.
+    cast,
     // 0 to 1, from the settings screen.
     set volume(v) { volume = v; if (ctx) loud(); },
     // How big and hard the place is, 0 to 1.
@@ -193,7 +229,8 @@ function createSound(muted) {
       Object.assign(ear, { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw });
       if (!ctx) return;
       if (jive.src && --jive.asked < 0) stopDance();
-      song.lobby?.hear(jive.src ? 0 : song.room * song.music, ear); song.room = 0;
+      spin(); song.lobby?.hear(jive.src ? 0 : song.room * song.music, ear); song.room = 0;
+      for (const [id, m] of mouths) if (m.done) mouths.delete(id);
       world.gain.setTargetAtTime(1 - still, ctx.currentTime, still ? 0.12 : 0.5); still = 0;
       for (const l of loops.values()) {
         l.level += (l.want - l.level) * 0.18;
@@ -217,8 +254,22 @@ function createSound(muted) {
       c.src.playbackRate.value = rate; c.gain.gain.value = gain * p.gain * (1 - wall * 0.35); c.pan.pan.value = p.pan;
       if (wall) c.wall.frequency.value = 16000 * (1 - wall) + 520 * wall;
       voices++;
-      c.src.onended = () => { voices--; c.pan.disconnect(); c.send.disconnect(); };
+      c.src.onended = () => { voices--; c.done = true; c.pan.disconnect(); c.send.disconnect(); };
       c.src.start(0, c.from, c.len);
+      return c;
+    },
+    // Out of somebody's mouth: one thing at a time each (id), and it goes where they go: tell where they are every frame with mouth().
+    // die: whatever it was saying is left to die away by itself, not broken off.
+    speak(id, name, { at, gain = 1, rate = 1, wall = 0, reach = FAR, over = true, die = false } = {}) {
+      if (die) mouths.delete(id); else this.shut(id);
+      const c = this.play(name, { at, gain, rate, wall, reach, over }); if (c) mouths.set(id, Object.assign(c, { loud: gain, reach, name })); return !!c;
+    },
+    shut(id) { const c = mouths.get(id); if (!c) return; mouths.delete(id); if (c.done) return; c.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03); c.src.stop(ctx.currentTime + 0.15); },
+    // Is anything coming out of it? Says how loud that is to you, 0..1.
+    mouth(id, at, wall = 0) {
+      const c = mouths.get(id); if (!c || c.done) return 0;
+      const p = place(at, c.reach), now = ctx.currentTime; c.gain.gain.setTargetAtTime(c.loud * p.gain * (1 - wall * 0.35), now, 0.05); c.pan.pan.setTargetAtTime(p.pan, now, 0.05); c.wall.frequency.setTargetAtTime(wall ? 16000 * (1 - wall) + 520 * wall : 16000, now, 0.08);
+      return Math.min(1, c.loud * p.gain);
     },
     // A sound that goes on for as long as you keep asking for it.
     loop(name, gain, { at = null, rate = 1, reach = FAR, key = name, over = false } = {}) {
