@@ -124,7 +124,7 @@ export class WalkGrid {
 export function go(m, grid, goal, speed, sim) {
   const dt = TICK_DT, { g } = grid, heavy = m.is.heavy;
   m.speed += (speed - m.speed) * Math.min(1, dt * (heavy ? 1.6 : 7)); m.route = (m.route || 0) - dt;
-  let here = grid.cell(m.x, m.z); const off = !!g[here]; if (off) here = grid.near(m.x, m.z);
+  let here = grid.cell(m.x, m.z); const off = !!g[here]; if (off) { here = grid.near(m.x, m.z); if (here < 0) here = grid.near(m.x, m.z, 24); }
   const [gx, gz] = grid.outside(goal), aim = grid.cell(gx, gz);
   if (m.aim !== aim || m.on !== grid) { m.aim = aim; m.on = grid; m.end = g[aim] ? grid.near(gx, gz) : aim; } // the nearest it can stand to where it wants to be
   if (here < 0 || m.end < 0) { m.speed = 0; m.jam = (m.jam || 0) + dt; return 'no'; }

@@ -90,12 +90,13 @@ function sight(m, p, job, chasing) {
 // It looks about, a few times a second. Seeing somebody takes a moment, and being nearly seen wears off.
 function lookAbout(m, job) {
   if ((m.peek -= TICK_DT) > 0) return; m.peek += SENSES.look;
+  if (!m.is.see && job.sim.tick - (m.ears || -99) < 24) return; // it has just heard somebody, as sure as seeing
   for (const [id, p] of job.sim.players) { const s = sight(m, p, job, m.target === id && BUSY.includes(m.state)), was = m.aware.get(id) || 0; m.aware.set(id, s < Infinity ? Math.min(1.3, was + SENSES.look / s) : Math.max(0, was - SENSES.look * 1.5)); if (s === Infinity) m.aware.set(id, Math.min(0.9, m.aware.get(id))); }
 }
 // Where it cannot follow: the elevator, a hole it is too big for, up on something. '' if it can get there.
 function refuge(m, p, job) {
   const grid = job.gridOf(m), { x, y, z } = p.pos;
-  return inSafe(grid, p.pos) ? 'safe' : y - grid.rise(x, z) > aloft(m.is) ? 'high' : grid.den(x, z) ? 'hole' : '';
+  return inSafe(grid, p.pos) ? 'safe' : y - grid.rise(x, z) > aloft(m.is) ? 'high' : grid.den(x, z) || grid.near(x, z, 9) < 0 ? 'hole' : '';
 }
 // Something made a noise. It gives a place, and not quite the exact one. by: the player who made it, or 0.
 export function hear(m, job, x, z, far, by = 0) {

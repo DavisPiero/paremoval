@@ -67,7 +67,8 @@ export const SENSES = {
 export const NOISE = {
   take: [9, 11, 14],     // by weight: into the beam
   lands: [3.5, 1.5], most: 20,       // thrown or dropped: this, and this much more for every m/s it lands with
-  stow: 8, door: 11, trap: 7, snap: 18, locker: 6, cart: 7, buy: 14, dance: 8,
+  stow: 8, door: 11, trap: 7, snap: 18, locker: 6, cart: 7, dance: 8,
+  buy: 14,               // the elevator's shop, when there is one
   gap: 0.35,             // s between two footsteps they may hear
   off: 0.12,             // it goes to the place, give or take this share of how far it was
 };

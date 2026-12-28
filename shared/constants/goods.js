@@ -37,11 +37,11 @@ export const ownedOf = (view, id) => (SHOP[id].kit ? view.kits : view.up[id] || 
 // What a monster is. Behaviour is in shared/sim/monsters.js, looks in client/src/scenes/monsters.js.
 //   run is a full chase (you sprint at 6.6, slide at about 9). strength: how long to wear down.
 export const MONSTERS = {
-  lodger: { name: 'El Sibone', tip: 'Whistles. Loud means far. Faint means run. Reaches into lockers: if the door creaks, burst out.', mind: true, walk: 1.9, run: 6.1, see: 16, hear: 1, hit: 22, tall: 2.3, strength: 100, value: 600, reaches: true },
+  lodger: { name: 'El Sibone', tip: 'Whistles. Loud means far. Faint means run. He always knows who is in a locker: when he speaks, burst out.', mind: true, walk: 1.9, run: 6.1, see: 16, hear: 1, hit: 22, tall: 2.3, strength: 100, value: 600, reaches: true },
   matron: { name: 'The Matron', tip: 'Her wounds do not heal. No first aid kit will bring that health back.', mind: true, walk: 1.7, run: 6.4, see: 18, hear: 0.8, hit: 30, tall: 2.1, strength: 110, value: 760, wounds: true },
   nun: { name: 'The Sister', tip: 'Under the veil she can barely see. Once it is off, she does not lose you.', walk: 1.6, run: 6.2, see: 7, bareSee: 24, keeps: 3.2, hear: 1.3, hit: 28, tall: 2.1, strength: 110, value: 800 },
   foghorn: { name: 'Foghorn', tip: 'Deaf, but he sees a long way. When the siren goes, be somewhere else.', walk: 2.1, run: 7.3, see: 24, hear: 0, hit: 32, tall: 2.45, strength: 140, value: 840, heavy: true, loud: true },
-  grub: { name: 'The Grub', tip: 'Hates your light. Never turn your back on it.', walk: 2.6, run: 7.2, see: 14, hear: 1.2, hit: 19, tall: 0.78, strength: 90, value: 500, shy: true },
+  grub: { name: 'The Grub', tip: 'Hates your light. Crawls through every hole you do.', walk: 2.6, run: 7.2, see: 14, hear: 1.2, hit: 19, tall: 0.78, strength: 90, value: 500, shy: true },
   mascot: { name: 'Uncle Barnaby', tip: 'He only moves when nobody looks at him. He does not like being stared at for long.', mind: true, walk: 2.2, run: 8, see: 18, hear: 1, hit: 34, tall: 2.35, strength: 130, value: 920, still: true },
   rerun: { name: 'The Rerun', tip: 'She comes out of the televisions. When one starts to hiss, get away from it.', walk: 2, run: 5.7, see: 15, hear: 1, hit: 28, tall: 1.8, strength: 100, value: 860, airs: true },
   exhibit: { name: 'The Exhibit', tip: 'Charges in a straight line and turns badly. Step aside and let it hit the wall.', mind: true, walk: 2, run: 5, see: 17, hear: 0.9, hit: 34, tall: 2, strength: 130, value: 960, charges: true },
