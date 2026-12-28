@@ -8,7 +8,7 @@ import { clearLine } from './interact.js';
 import { eyeOf, gazeOf, seededRandom } from './math.js';
 import { fits } from './player-move.js';
 import { TOUGH } from '../constants/horror.js';
-import { exposed, hurting, stun } from './monsters.js';
+import { exposed, fall, hurting, stun } from './monsters.js';
 
 export const holding = (bag, slot) => bag?.[slot] || null;
 
@@ -97,7 +97,7 @@ export class Arsenal {
       if (!inFront(m.x, y, m.z)) continue;
       hit = [m.x, y, m.z];
       this.hurt(m, arm.hurt, id, g.x * arm.shove, g.z * arm.shove);
-      if (arm.deaf && m.state !== 'trapped') { m.deaf = arm.deaf; if (!['dazed', 'snared'].includes(m.state)) { m.be('reel'); m.target = id; m.reelFor = 2.6; } }
+      if (arm.deaf && m.state !== 'trapped') { m.deaf = arm.deaf; if (!['dazed', 'fake', 'snared'].includes(m.state)) { m.be('reel'); m.target = id; m.reelFor = 2.6; } }
     }
     for (const [k, f] of sim.players) if (k !== id && inFront(f.pos.x, f.pos.y + 0.8, f.pos.z)) { this.fling(f, g.x * arm.shove * 1.3, 3.4, g.z * arm.shove * 1.3); hit ||= [f.pos.x, f.pos.y + 1, f.pos.z]; }
     if (!hit) { // nothing alive: the wall, the floor, the furniture
@@ -127,11 +127,11 @@ export class Arsenal {
     if (m.state === 'trapped') return;
     this.job.mood?.wake();
     const k = m.is.heavy ? 0.5 : 1; if (m.state !== 'snared') { m.shoveX = (m.shoveX || 0) + sx * k; m.shoveZ = (m.shoveZ || 0) + sz * k; }
-    if (m.state === 'dazed') return;
+    if (m.state === 'dazed' || m.state === 'fake') return;
     const through = exposed(m); if (!through) much *= share;
     if (!through && share === TOUGH.hide && !this.told) { this.told = true; this.job.say('It hardly feels that. Get it stuck in a trap first.'); }
     m.strength -= much; m.zapped = 0.25; hurting(m, much);
-    if (m.strength <= 0) { m.strength = 0; const held = m.state === 'snared'; stun(m); if (held) this.job.contain(m); }
+    if (m.strength <= 0) { m.strength = 0; const held = m.state === 'snared'; (held ? stun : fall)(m); if (held) this.job.contain(m); }
   }
 
   boom(b, x, y, z) {

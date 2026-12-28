@@ -50,7 +50,7 @@ export function findTarget(sim, view, monsters, id, mates = []) {
   if (p.hide >= 0) return { id: 'unhide', label: 'Climb out', able: true };
   if (p.carriedBy) return { id: 'wriggle', key: 'Space', label: 'Wriggle free', able: true };
   // A stunned monster close by comes before anything else: there isn't long.
-  const down = monsters.find((m) => m.state === 'dazed' && Math.hypot(m.x - p.pos.x, m.z - p.pos.z) < JOB.trapReach);
+  const down = monsters.find((m) => (m.state === 'dazed' || m.state === 'fake') && Math.hypot(m.x - p.pos.x, m.z - p.pos.z) < JOB.trapReach);
   if (down && view.crew[id]?.traps) return { id: `trap:${down.id}`, label: 'Trap it!', able: true };
   { const on = offerRide(sim, p, heldBy(view, id)); if (p.dig || on?.id === 'boatload') return on; }
   if (p.push) return { id: 'leavecart', label: 'Let go of the cart', able: true };
@@ -70,7 +70,7 @@ export function findTarget(sim, view, monsters, id, mates = []) {
     for (const i of view.items) {
       if (i.by) continue;
       const at = i.slot >= 0 ? slotAt(cart, i.slot) : [i.x, i.y, i.z];
-      offer([at[0], at[1] + 0.15, at[2]], 0.35, () => ({ id: `item:${i.id}`, label: `${i.name || GOODS[i.kind].name}${i.value ? ` ${money(i.value)}` : i.quest ? ` (for ${STAFF[i.quest].name})` : ''}`, able: true, name: `${i.name || GOODS[i.kind].name}${i.quest ? ` (for ${STAFF[i.quest].name})` : ''}`, value: i.value, weight: GOODS[i.kind].weight, kind: i.kind }));
+      offer([at[0], at[1] + 0.15, at[2]], 0.35, () => ({ id: `item:${i.id}`, label: `${i.name || GOODS[i.kind].name}${i.left ? ` (holds ${i.left} s)` : ''}${i.value ? ` ${money(i.value)}` : i.quest ? ` (for ${STAFF[i.quest].name})` : ''}`, able: true, name: `${i.name || GOODS[i.kind].name}${i.quest ? ` (for ${STAFF[i.quest].name})` : ''}`, value: i.value, weight: GOODS[i.kind].weight, kind: i.kind }));
     }
     for (const t of view.traps) if (t.state === 'set') offer([t.x, t.y + 0.1, t.z], 0.3, () => ({ id: `lift:${t.id}`, label: 'Pick up the trap', able: true }));
     for (const m of mates) if (m.free) offer([m.x, m.y + 0.8, m.z], 0.3, () => ({ id: `mate:${m.id}`, label: `Pick up ${m.name || 'your friend'}`, able: true }), MATE.reach);

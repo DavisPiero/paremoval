@@ -95,7 +95,7 @@ export class Room {
 
   snapshot() {
     if (this.sentView !== this.job.changed) { this.sentView = this.job.changed; this.tell('job', this.job.view); }
-    const monsters = this.job.monsters.map(packMonster);
+    const monsters = [...this.job.monsters, ...this.job.ghosts].map(packMonster);
     const doors = [];
     this.sim.leaves.forEach((l, i) => {
       const was = this.sentDoors[i];

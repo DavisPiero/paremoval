@@ -81,7 +81,7 @@ export const JOB = {
   strikes: 3,            // this many knock-outs and the contract is lost
   battery: 100,
   zapFill: 9,            // battery a second while not firing
-  dazeTime: 9,           // s a beaten monster lies still
+  dazeTime: 9,           // s a monster beaten in a trap lies still, if the trap is gone
   traps: 3,              // each person takes this many on a job
   trapReach: 3.6,        // m: how close to a stunned monster E works
   trapTime: 2.1,         // s from throwing a trap at a stunned monster to the lid slamming shut
@@ -138,24 +138,23 @@ export const CART = {
 
 // How monsters behave as a whole. See shared/sim/director.js. How clever, how tough and how often: horror.js.
 export const HUNT = {
-  calm: [80, 62, 48],     // s they leave you alone, by danger; up to 1.7 times that, never the same twice
-  keepAway: 9,           // m they keep from you until then
-  tension: 38,           // s of being hunted before they back off
-  relief: 20,            // s they then stay away
-  reach: 1.7,            // s from El Sibone touching your locker to its hand closing
+  reach: 2,              // s from El Sibone saying so at your locker to its hand closing
   baitNear: 2.4,         // m: loot this close to a set trap is bait
   baitSmell: 24,         // m from which bait draws a wandering monster; an empty trap only gets a sniff
   baitEvery: 0.55,       // chance that its next walk goes to bait in range
   turn: 11,              // s one of two hunts you before the other takes over
   apart: [8.5, 13.5],    // m the one that waits its turn keeps from you
-  creep: 0.5,            // chance that one you have not seen follows you quietly first
+  creep: 0.35,           // chance that one you have not seen, far off, follows you quietly first
   patience: 6.5,         // s you can stare at the mascot before he comes anyway
   stared: 1.3,           // s of being looked at before the Dweller comes
   smell: 26,             // m from which the Wendigo smells somebody who is nearly dead
   prints: 14,            // s your footprints last, for the Yeti
   greed: 0.32,           // how much faster a full cart makes the Landlord
-  out: 17,               // s she can stand being outside
+  out: 22,               // s she can stand being outside
   reel: 1.8,             // s it staggers if you burst out in its face
+  gloat: 2.8,            // s it stands over you after a hit
+  holds: [7, 12],        // s it stands at a hole or a doorway it cannot follow you through
+  bored: 14,             // s it then leaves you be up there, unless you come down
 };
 
 export const LOOK = {

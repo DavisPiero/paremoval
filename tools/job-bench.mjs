@@ -9,8 +9,8 @@ import { SITE_IDS, SITES, hostOf } from '../shared/levels/sites.js';
 import { GOODS, MONSTERS, MONSTER_IDS } from '../shared/constants/goods.js';
 import { AIM, ARMS, GUNS, RELICS } from '../shared/constants/weapons.js';
 import { ERRANDS, ERRAND_IDS, PASSES, SECRET, STAFF } from '../shared/constants/errands.js';
-import { Monster, stun } from '../shared/sim/monsters.js';
-import { WITS } from '../shared/constants/horror.js';
+import { Monster, fall, holds, stun } from '../shared/sim/monsters.js';
+import { CAN } from '../shared/constants/horror.js';
 import { pushHome } from './bots.mjs';
 import { EMOTES, WHEEL, afterJob, cleanCareer, isOpen } from '../shared/constants/emotes.js';
 import { JOB } from '../shared/constants/game.js';
@@ -104,7 +104,7 @@ const use = (job, at, done = () => true) => {
   for (const id of ERRAND_IDS) {
     const { who, site, pay } = ERRANDS[id], saved = { money: 0, passes: 2, questsDone: 4, errands: { [who]: { id, state: 'taken', met: true } } }, start = { kind: 'site', site, seed: 77, danger: 1 };
     const at = [0, 1].map(() => { const j = new Job(R, { seed: 9, quick: true, saved, start }), i = j.view.items.find((o) => o.quest); j.dispose(); return JSON.stringify(i); }); if (at[0] && at[0] === at[1]) same++;
-    const job = new Job(R, { seed: 9, quick: true, saved, start }), v = job.view, p = job.addPlayer('me', {}), i = v.items.find((o) => o.quest); for (let k = 0; k < 40; k++) tick(job); job.monsters.length = 0;
+    const job = new Job(R, { seed: 9, quick: true, saved, start }), v = job.view, p = job.addPlayer('me', {}), i = v.items.find((o) => o.quest); for (let k = 0; k < 40; k++) tick(job); job.clear();
     if (use(job, [i.x, i.y + 0.15, i.z], () => i.by === 'me')) found++; else places += ` ${id}`;
     const { lift } = job.sim.level; job.letGo('me'); Object.assign(i, { x: lift.spawn[0], y: 0.02, z: lift.spawn[2] }); if (i.value === 0) sums++;
     p.pos = { x: lift.spawn[0], y: 0.02, z: lift.spawn[2] }; job.finish(true); if (v.errands[who].state === 'got') home++;
@@ -123,7 +123,7 @@ const use = (job, at, done = () => true) => {
   let rooms = 0, shut = 0, asks = 0, opens = 0, spent = 0, out = 0, inside = 0, grid = 0, quota = 0, relics = 0, worst = '';
   for (const site of SITE_IDS) for (let seed = 1, n = 0; n < 3 && seed < 60; seed++) {
     const job = new Job(R, { seed, quick: true, saved: { passes: 1 }, start: { kind: 'site', site, seed } }), { level } = job.sim, s = level.secret, v = job.view, p = job.addPlayer('me', {}); if (!s) { job.dispose(); continue; }
-    n++; rooms++; for (let k = 0; k < 40; k++) tick(job); job.monsters.length = 0;
+    n++; rooms++; for (let k = 0; k < 40; k++) tick(job); job.clear();
     const room = level.rooms[s.room], within = (i) => i.x > room.x && i.x < room.x + room.w && i.z > room.z && i.z < room.z + room.d, good = v.items.filter(within);
     if (good.some((i) => RELICS[i.kind])) relics++;
     if (good.length === SECRET.loot || good.length === SECRET.loot + 1) inside++; if (v.items.filter((i) => !within(i)).reduce((t, i) => t + i.value, 0) >= v.site.quota * 1.3) quota++;
@@ -153,12 +153,13 @@ for (const site of SITE_IDS) {
     for (let t = 0; t < 3600; t++) { tick(job); steps++; for (const m of job.monsters) if (!Number.isFinite(m.x + m.z) || !(job.sim.level.rooms.some((r) => m.x > r.x && m.x < r.x + r.w && m.z > r.z && m.z < r.z + r.d))) outside++; }
     cost += performance.now() - t0;
     p.hide = -1;
-    // In the first minutes, standing right next to one gets you nothing worse than a fright.
+    // In the first forty seconds nobody is there at all (how it goes on: brain-bench.mjs).
     const dry = job.cells.filter((c) => { const [x, z] = job.grid.at(c); return !job.sim.level.noGo?.some((o) => x > o.x0 - 3 && x < o.x1 + 3 && z > o.z0 - 3 && z < o.z1 + 3); }), beside = job.grid.at(dry[Math.floor(dry.length / 2)]);
-    p.pos = { x: beside[0], y: 0.02, z: beside[1] }; { const m = job.monsters[0]; m.x = p.pos.x + 1; m.z = p.pos.z; const full = p.health; for (let t = 0; t < 600; t++) tick(job, { forward: Math.sin(t / 9) > 0 ? 1 : -1 }); if (p.health < full) { early++; if (process.env.WHY) console.log('early', site, seed, p.pos, m.state, m.x, m.z, job.view.note); } }
-    job.mood.calm = 0; job.mood.toy.feint = () => false; // no chase only for show, this time
+    p.pos = { x: beside[0], y: 0.02, z: beside[1] };
+    { const fresh = new Job(R, { seed: seed, quick: true, start: job.start || { kind: 'site', site, seed } }), q = fresh.addPlayer('me', {}); for (let t = 0; t < 39 * 60; t++) { tick(fresh); if (fresh.monsters.length || q.health < 100) { early++; break; } } fresh.dispose(); }
+    job.mood.calm = 0;
     // Standing in the open near it: it notices, chases, and gets you.
-    const m = job.monsters[0]; m.be('roam'); m.goal = null; m.rest = 5; m.lit = 0;
+    const m = job.monsters[0]; m.be('roam'); m.goal = null; m.rest = 5; m.lit = 0; m.aware.clear(); m.target = null;
     const spot = job.grid.at(job.cells.reduce((b, c) => { const [x, z] = job.grid.at(c), d = Math.abs(Math.hypot(x - m.x, z - m.z) - 4) + (job.grid.open(m.x, m.z, x, z) && clearLine(job.sim, { x: m.x, y: 1.2, z: m.z }, { x, y: 1.2, z }) ? 0 : 50) + (job.grid.inSafe(x, z) || job.grid.rise(x, z) > 0.1 ? 90 : 0); return d < b[1] ? [c, d] : b; }, [0, 1e9])[0]);
     p.pos = { x: spot[0], y: 0.02, z: spot[1] };
     m.yaw = Math.atan2(-(p.pos.x - m.x), -(p.pos.z - m.z));
@@ -167,7 +168,7 @@ for (const site of SITE_IDS) {
     for (let t = 0; t < (m.is.airs ? 1500 : 600) && p.health === full; t++) { const [bx] = [Math.sin(t / 8)]; tick(job, { forward: bx > 0 ? 1 : -1, sprint: true, yaw: Math.atan2(m.x - p.pos.x, m.z - p.pos.z) }); /* back turned: the Grub fears the lamp */ if (Math.hypot(p.pos.x - home.x, p.pos.z - home.z) > 4) p.pos = { ...home }; hunted ||= job.monsters.some((o) => o.state === 'hunt'); /* or the other one, while this one waits its turn */ }
     if (process.env.WHY && (!hunted || p.health === full)) console.log('hunt', site, seed, m.kind, m.state, m.x, m.z, p.pos, job.sim.level.rooms.filter((r) => p.pos.x > r.x && p.pos.x < r.x + r.w && p.pos.z > r.z && p.pos.z < r.z + r.d).map((r) => r.type)); if (hunted) chased++; if (p.health < full) caughtYou++;
     // Hiding unseen: it forgets you.
-    job.monsters.length = 0;
+    job.clear();
     const l = job.sim.level.lockers[0];
     if (use(job, [l.pos[0] + l.face[0] * 0.3, 1.3, l.pos[2] + l.face[1] * 0.3]) && p.hide >= 0) { tick(job, { forward: 1 }); tick(job, { use: true }); if (p.hide < 0 && fits(job.sim, p.pos.x, p.pos.y + 0.02, p.pos.z, PLAYER.halfHeight)) hid++; }
     if (process.env.WHY && hid < runs) console.log('locker', site, seed, p.hide, p.pos, l);
@@ -182,7 +183,7 @@ for (const site of SITE_IDS) {
   const n = SITES[site].name;
   check(`${n}: loot can be picked up`, reached === items, `${reached} of ${items}`);
   check(`${n}: quota met, drives home paid`, met === runs, `${met} of ${runs}, quota ${Math.round((quota / total) * 100)}% of the loot, about $${Math.round(dollars / runs)}`);
-  check(`${n}: left alone in the first minutes`, early === 0, early);
+  check(`${n}: nobody there in the first 39 s`, early === 0, early);
   check(`${n}: lockers let you in and out`, hid === runs, `${hid} of ${runs}`);
   check(`${n}: ${SITES[site].monsters.map((k) => MONSTERS[k].name).join(' or ')} hunts and hits`, chased === runs && caughtYou === runs, `${chased}, ${caughtYou} of ${runs}`);
   check(`${n}: monsters stay inside`, outside === 0, outside);
@@ -193,13 +194,12 @@ for (const site of SITE_IDS) {
 {
   const job = new Job(R, { seed: 3, quick: true, start: { kind: 'site', site: 'house', seed: 3 } }), v = job.view, p = job.addPlayer('me', {});
   for (let i = 0; i < 40; i++) tick(job);
-  const m = job.monsters[0], c = job.grid.at(job.cells.find((k) => { const [x, z] = job.grid.at(k), d = Math.hypot(x - m.x, z - m.z); return d > 2 && d < 3 && job.grid.open(m.x, m.z, x, z); }));
+  job.mood.calm = 0; const m = job.monsters[0], c = job.grid.at(job.cells.find((k) => { const [x, z] = job.grid.at(k), d = Math.hypot(x - m.x, z - m.z); return d > 2 && d < 3 && job.grid.open(m.x, m.z, x, z); }));
   const hold = () => { p.health = 100; p.battery = 100; p.pos = { x: c[0], y: 0.02, z: c[1] }; };
   hold();
   let t = 0; const x = m.x, z = m.z;
-  for (; t < 60 * 30 && m.state !== 'dazed'; t++) { m.x = x; m.z = z; hold(); aim(p, [m.x, m.y + 1.2, m.z]); tick(job, { fire: true }); }
-  check('the pistol hardly bothers one on its feet', t / 60 > 12, `${(t / 60).toFixed(1)} s with a battery that never runs out`); stun(m);
-  check('shooting one ends the quiet start', job.mood.calm <= 0);
+  for (; t < 60 * 30 && m.state !== 'fake'; t++) { m.x = x; m.z = z; hold(); aim(p, [m.x, m.y + 1.2, m.z]); tick(job, { fire: true }); }
+  check('the pistol hardly bothers one on its feet', t / 60 > 12, `${(t / 60).toFixed(1)} s with a battery that never runs out`); check('and beaten on its feet it only pretends', m.state === 'fake'); stun(m);
   p.pos = { x: m.x + 1.2, y: 0.02, z: m.z }; tick(job, { use: true });
   const pulling = m.state === 'trapped' && v.traps.length === 1; for (let i = 0; i < 60 * JOB.trapTime + 2; i++) { tick(job); p.health = 100; }
   const can = v.items.find((i) => i.kind === 'caught');
@@ -227,7 +227,7 @@ for (const site of SITE_IDS) {
 {
   const job = new Job(R, { seed: 3, quick: true, start: { kind: 'site', site: 'house', seed: 3 } }), v = job.view, p = job.addPlayer('me', {});
   for (let i = 0; i < 40; i++) tick(job);
-  const m = job.monsters[0], c = job.grid.at(job.cells.find((k) => { const [x, z] = job.grid.at(k); return Math.hypot(x - m.x, z - m.z) > 14 && [0, 1, 2, 3].every((q) => job.grid.open(x, z, x + Math.cos(q * 1.57) * 1.6, z + Math.sin(q * 1.57) * 1.6)); }));
+  job.mood.calm = 0; const m = job.monsters[0], c = job.grid.at(job.cells.find((k) => { const [x, z] = job.grid.at(k); return Math.hypot(x - m.x, z - m.z) > 14 && [0, 1, 2, 3].every((q) => job.grid.open(x, z, x + Math.cos(q * 1.57) * 1.6, z + Math.sin(q * 1.57) * 1.6)) && !job.sim.level.boxes.some((b) => b.pos[1] + b.size[1] / 2 > 0.05 && b.pos[1] - b.size[1] / 2 < 0.4 && Math.abs(b.pos[0] - x) < b.size[0] / 2 + 0.3 && Math.abs(b.pos[2] - z + 1.25) < b.size[2] / 2 + 0.3); })); // nothing lying where the trap goes
   p.pos = { x: c[0], y: 0.02, z: c[1] }; tick(job, { yaw: 0 }); tick(job, { yaw: 0, set: true });
   const t = v.traps[0]; check('T sets a trap on the floor', t?.state === 'set' && v.crew.me.traps === 2 && Math.abs(t.y) < 0.1, t && Math.hypot(t.x - c[0], t.z - c[1]).toFixed(2));
   use(job, [t.x, t.y + 0.1, t.z], () => v.traps.length === 0); check('E picks it up again', !v.traps.length && v.crew.me.traps === 3);
@@ -235,9 +235,9 @@ for (const site of SITE_IDS) {
   const u = v.traps[0]; p.pos = { x: c[0], y: 0.02, z: c[1] + 0.6 };
   Object.assign(m, { x: u.x, z: u.z }); tick(job, { yaw: 0 });
   check('a monster on its feet gets stuck, not stunned, and the crew hears', m.state === 'snared' && m.strength === m.most && u.state === 'sprung' && v.alarm?.n === 1 && /stuck in a trap/.test(v.note.text));
-  p.pos = { x: u.x, y: 0.02, z: u.z + 3 }; for (let i = 0; i < 60 * (JOB.dazeTime + 3); i++) tick(job, { yaw: 0 });
+  p.pos = { x: u.x, y: 0.02, z: u.z + 3 }; for (let i = 0; i < 60 * (holds(m, job) - 1); i++) tick(job, { yaw: 0 });
   check('it stays stuck and cannot reach you', m.state === 'snared' && p.health === 100 && Math.hypot(m.x - u.x, m.z - u.z) < 0.01);
-  const was = p.health; p.pos = { x: u.x + 1, y: 0.02, z: u.z }; for (let i = 0; i < 60 && p.health === was; i++) tick(job, { yaw: 0 }); check('but too close, it hits', p.health < was);
+  m.time = 0; const was = p.health; p.pos = { x: u.x + 1, y: 0.02, z: u.z }; for (let i = 0; i < 60 && p.health === was; i++) tick(job, { yaw: 0 }); check('but too close, it hits', p.health < was);
   p.health = 100; p.pos = { x: u.x, y: 0.02, z: u.z + 3 }; m.time = 0;
   for (let i = 0; i < 60 * 15 && m.state === 'snared'; i++) { p.battery = 100; p.pos = { x: c[0], y: 0.02, z: c[1] + 0.6 }; p.vel = { x: 0, y: 0, z: 0 }; aim(p, [m.x, m.y + 1.2, m.z]); tick(job, { fire: true }); }
   check('stun it in there and the same trap takes it', m.state === 'trapped' && u.state === 'catch' && v.crew.me.traps === 2);
@@ -245,17 +245,18 @@ for (const site of SITE_IDS) {
   job.dispose();
 }
 {
-  const job = new Job(R, { seed: 4, quick: true, start: { kind: 'site', site: 'house', seed: 4 } }), v = job.view, p = job.addPlayer('me', {}), m = job.monsters[0];
+  const job = new Job(R, { seed: 4, quick: true, start: { kind: 'site', site: 'house', seed: 4 } }), v = job.view, p = job.addPlayer('me', {}), none = 0;
   for (let i = 0; i < 40; i++) tick(job);
-  job.addTrap({ x: m.x, z: m.z, by: 'me', state: 'set' }); tick(job); const held = m.state === 'snared'; for (let i = 0; i < 60 * (WITS.snare[0] + 0.2); i++) tick(job); check('left alone it tears itself loose, and the trap is spent', held && m.state !== 'snared' && !v.traps.length, m.state);
+  job.mood.calm = 0; const m = job.monsters[0]; p.hide = -2; void none;
+  job.addTrap({ x: m.x, z: m.z, by: 'me', state: 'set' }); tick(job); const held = m.state === 'snared'; for (let i = 0; i < 60 * (holds(m, job) + 0.2); i++) tick(job); check('left alone it tears itself loose, and the trap is spent', held && m.state !== 'snared' && !v.traps.length, m.state);
   m.be('dazed'); job.addTrap({ x: m.x + 0.4, z: m.z, by: 'me', state: 'set' }); tick(job);
   check('a set trap closes by itself on a stunned monster', m.state === 'trapped' && v.traps[0].state === 'catch');
   job.dispose();
   let walked = 0, plain = 0; const RUNS = 8;
   for (const bait of [true, false]) for (let k = 0; k < RUNS; k++) { // a monster left alone with a trap 6 to 18 m away, for two minutes
-    const j = new Job(R, { seed: 20 + k, quick: true, start: { kind: 'site', site: 'hospital', seed: 20 + k } }), n = j.monsters[0]; j.addPlayer('me', {});
+    const j = new Job(R, { seed: 20 + k, quick: true, start: { kind: 'site', site: 'hospital', seed: 20 + k } }), q = j.addPlayer('me', {});
     for (let i = 0; i < 30; i++) tick(j);
-    j.mood.calm = 0; j.mood.hint = 1e9;
+    j.mood.calm = 0; j.mood.hint = j.mood.left = 1e9; q.hide = -2; const n = j.monsters[0]; n.be('roam'); n.goal = null; n.curious = false;
     const cell = j.cells.filter((q) => { const [x, z] = j.grid.at(q), d = Math.hypot(x - n.x, z - n.z); return d > 6 && d < 18; }), [x, z] = j.grid.at(cell[Math.floor(cell.length / 2)]);
     j.addTrap({ x, z, by: 'me', state: 'set' }); if (bait) Object.assign(j.view.items[0], { x: x + 0.8, y: 0, z, value: 50 }); else for (const i of j.view.items) if (Math.hypot(i.x - x, i.z - z) < 3) i.x += 500;
     for (let i = 0; i < 60 * 120 && j.view.traps[0]?.state === 'set'; i++) tick(j);
@@ -332,11 +333,11 @@ for (const site of SITE_IDS) {
     for (const a of spots.filter((_, i) => i % 23 === 0)) { for (const b of spots.filter((_, i) => i % 17 === 0)) { const d = Math.hypot(a[0] - b[0], a[1] - b[1]), clear = clearLine(job.sim, { x: a[0], y: 1.5, z: a[1] }, { x: b[0], y: 1.2, z: b[1] }) && clearLine(job.sim, { x: a[0], y: 1.5, z: a[1] }, { x: b[0], y: 0.6, z: b[1] }); if (d > 8.5 && d < 12 && clear === dark) { pick = [a, b]; break; } } if (pick) break; }
     const [[x, z], [mx, mz]] = pick, hold = (n, input) => { for (let i = 0; i < n; i++) { if (m.state === 'roam' && !m.curious) { Object.assign(m, { x: mx, z: mz, rest: 9, goal: null }); if (!dark) m.yaw = Math.atan2(x - mx, z - mz); } tick(job, input); if (p.health < 40) p.health = 40; } };
     p.pos = { x, y: 0.02, z }; p.vel = { x: 0, y: 0, z: 0 }; const at = Math.atan2(-(mx - x), -(mz - z));
-    if (dark) { hold(180, { yaw: at + Math.PI, pitch: 0 }); if (m.state === 'roam') tries.calm++; hold(150, { yaw: at, pitch: 0 }); if (['notice', 'hunt', 'gloat'].includes(m.state)) tries.came++; }
+    if (dark) { hold(100, { yaw: at + Math.PI, pitch: 0 }); if (['roam', 'creep'].includes(m.state)) tries.calm++; hold(150, { yaw: at, pitch: 0 }); if (['notice', 'hunt', 'gloat'].includes(m.state)) tries.came++; }
     else { hold(120, {}); if (m.state === 'roam' && !m.curious) tries.clean++; p.health = 30; hold(60, {}); if (m.curious || m.state !== 'roam') tries.smelled++; }
     job.dispose();
   }
-  check('Tunnel Dweller: leaves you be if you look away', tries.calm === 4, `${tries.calm} of 4`); check('Tunnel Dweller: comes when you look', tries.came === 4, `${tries.came} of 4`);
+  check('Tunnel Dweller: comes no faster than a creep if you look away', tries.calm === 4, `${tries.calm} of 4`); check('Tunnel Dweller: comes when you look', tries.came === 4, `${tries.came} of 4`);
   check('Wendigo: does not smell you unhurt', tries.clean === 4, `${tries.clean} of 4`); check('Wendigo: smells you hurt, through walls', tries.smelled === 4, `${tries.smelled} of 4`);
 }
 
@@ -346,7 +347,7 @@ for (const site of SITE_IDS) {
   const near = (p, x, z, y = 0.02) => { p.pos = { x, y, z }; p.vel = { x: 0, y: 0, z: 0 }; };
   // The wheel: on at the bottom, off at the top, and you stand on the second floor.
   { let rode = 0, high = 0, up = 0; const N = 8;
-    for (let seed = 1; seed <= N; seed++) { const { job, p, of } = open('fair', seed), g = of('wheel')[0]; job.monsters.length = 0;
+    for (let seed = 1; seed <= N; seed++) { const { job, p, of } = open('fair', seed), g = of('wheel')[0]; job.clear();
       const [fx, fz] = g.face; near(p, g.pos[0] + fx * 2.2, g.pos[2] + fz * 2.2); aim(p, [g.pos[0], 1, g.pos[2]]); for (let i = 0; i < 200 && !p.ride; i++) tick(job, { use: i % 2 === 0 });
       if (p.ride) rode++; let top = 0, best = null;
       const pads = job.sim.level.boxes.filter((b) => Math.abs(b.pos[1] + b.size[1] / 2 - 3.8) < 0.05 && b.size[0] > 1 && b.size[2] > 1);
@@ -358,7 +359,7 @@ for (const site of SITE_IDS) {
     Object.assign(m, { x: far[0], z: far[1], y: 0 }); m.be('roam'); m.rest = 30; m.goal = null; const n = v.items.length; use(job, [g.pos[0], 1.15, g.pos[2]], () => v.gear[g.id]?.broken); const bone = v.items.find((i) => i.kind === 'beetle');
     check('museum: the glass breaks, and there are bones worth money', v.gear[g.id]?.broken && bone?.value >= 130 && v.items.length === n + 1, bone?.value); check('museum: and it comes to look', m.curious && Math.hypot(m.goal[0] - g.pos[0], m.goal[1] - g.pos[2]) < 4); near(p, 0, 1.9); job.dispose(); void level; }
   // Only a drip mends what a monster did.
-  { const { job, p, v, of } = open('hospital'), g = of('drip')[0]; job.monsters.length = 0; job.harm('me', 40, 'Test', { mark: { x: 0, z: 0 } }); const low = p.health; for (let i = 0; i < 60 * 30; i++) tick(job); const still = p.health; use(job, g.pos, () => v.gear[g.id].by === 'me'); near(p, g.front[0], g.front[2]); for (let i = 0; i < 60 * 5; i++) tick(job);
+  { const { job, p, v, of } = open('hospital'), g = of('drip')[0]; job.clear(); job.harm('me', 40, 'Test', { mark: { x: 0, z: 0 } }); const low = p.health; for (let i = 0; i < 60 * 30; i++) tick(job); const still = p.health; use(job, g.pos, () => v.gear[g.id].by === 'me'); near(p, g.front[0], g.front[2]); for (let i = 0; i < 60 * 5; i++) tick(job);
     check('hospital: a wound stays', still <= low + 0.5, `${low.toFixed(0)}, later ${still.toFixed(0)}`); check('hospital: the drip closes it', p.health > 95 && v.gear[g.id].left < 110, `${p.health.toFixed(0)}, ${v.gear[g.id].left.toFixed(0)} left`); check('hospital: no first aid lying about', !v.items.some((i) => i.kind === 'medkit')); job.dispose(); }
   check('arcade: more than one security room', new Job(R, { seed: 2, quick: true, start: { kind: 'site', site: 'arcade', seed: 2 } }).sim.level.gear.filter((g) => g.kind === 'cams').length >= 2);
   // Vents: through, now and then with company.
@@ -366,13 +367,13 @@ for (const site of SITE_IDS) {
     job.mood.calm = 0; let met = 0, back = 0, bitten = 0; for (let k = 0; k < 60; k++) { for (const m of job.monsters) { m.be('roam'); m.x = -999; m.goal = null; } p.health = 100; p.out = 0; near(p, g.front[0], g.front[2]); for (let i = 0; i < 3; i++) tick(job); job.places.crawl('me', p, g); if (p.dig.foe) met++; const flee = k % 2; for (let i = 0; i < 900 && p.dig; i++) tick(job, { use: flee && p.dig.warn && i % 2 === 0 }); if (p.health < 95) bitten++; else if (Math.hypot(p.pos.x - g.front[0], p.pos.z - g.front[2]) < 0.6) back++; }
     check('spaceship: sometimes something is in there', met > 6 && met < 32, `${met} of 60`); check('spaceship: turn back in time and it has nothing', back > 0 && bitten > 0 && back + bitten === met, `${back} back, ${bitten} bitten`); job.dispose(); }
   // Snow: a sled is quicker than your legs, and a snowball is something.
-  { const { job, p, of, level } = open('snow'), g = of('sled')[0], m = job.monsters[0]; job.monsters.length = 0; use(job, [g.pos[0], g.pos[1] + 0.35, g.pos[2]], () => p.sled > 0); check('snow: the sled is yours', p.sled > 0);
+  { const { job, p, of, level } = open('snow'), g = of('sled')[0], m = job.monsters[0]; job.clear(); use(job, [g.pos[0], g.pos[1] + 0.35, g.pos[2]], () => p.sled > 0); check('snow: the sled is yours', p.sled > 0);
     const h = level.hills[0]; near(p, h.top[0], h.top[1], h.rise + 0.1); const yaw = Math.atan2(-(h.foot[0] - h.top[0]), -(h.foot[1] - h.top[1])); let top = 0; for (let i = 0; i < 200; i++) { tick(job, { yaw, forward: 1, sprint: true, crouch: i > 25, slide: i > 25 }); top = Math.max(top, Math.hypot(p.vel.x, p.vel.z)); } check('snow: down the hill faster than anything runs', top > 10, `${top.toFixed(1)} m/s`);
     job.monsters = [m]; m.be('roam'); const c = job.cells.map((k) => job.grid.at(k)).find(([x, z]) => !job.grid.inSafe(x, z) && job.grid.rise(x, z) === 0 && job.grid.rise(x + 4, z) === 0 && job.grid.open(x, z, x + 4, z) && clearLine(job.sim, { x, y: 1.2, z }, { x: x + 4, y: 1.2, z })); near(p, ...c); Object.assign(m, { x: c[0] + 4, z: c[1], y: 0, rest: 9 }); m.zapped = 0; for (let i = 0; i < 12; i++) { m.x = c[0] + 4; aim(p, [m.x, 1.3, m.z]); tick(job, { throw: true }); } const at = { yaw: p.yaw, pitch: p.pitch }; for (let i = 0; i < 40 && !(m.zapped > 0); i++) tick(job, at); check('snow: a snowball slows it down', m.zapped > 0); job.dispose(); }
   // Lava: for you, for them, for what you drop in it.
   { let burnt = 0, sunk = 0; for (const seed of [1, 2, 3]) { const { job, p, v, level } = open('underworld', seed), pit = level.pits.find((o) => o.kind === 'lava'), x = (pit.x0 + pit.x1) / 2, z = (pit.z0 + pit.z1) / 2, m = job.monsters[0]; job.monsters = [m]; m.be('dazed'); m.x = pit.x0 - 0.45; m.z = z; m.y = 0; m.shoveX = 6; for (let i = 0; i < 30 && job.monsters.length; i++) tick(job); if (!job.monsters.length && v.items.some((i) => i.kind === 'cinder' && i.value > 50)) sunk++; near(p, x, z, 0.1); for (let i = 0; i < 60; i++) tick(job); if (p.out > 0 || p.health <= 0 || v.stage.kind !== 'site') burnt++; job.dispose(); } check('underworld: lava is the end of you', burnt === 3, burnt); check('underworld: and of a monster shoved into it, which pays', sunk === 3, sunk); }
   // The Styx: ask, sit, ride right round it, take what floats by, step out with it at a landing.
-  { const { job, p, v, level, of } = open('underworld', 2), { river } = level, dock = (n) => of('dock').find((g) => g.end === n), said = [], sit = () => use(job, [dock(v.boat.at).pos[0], 1.1, dock(v.boat.at).pos[2]], () => !!p.ride); job.monsters.length = 0;
+  { const { job, p, v, level, of } = open('underworld', 2), { river } = level, dock = (n) => of('dock').find((g) => g.end === n), said = [], sit = () => use(job, [dock(v.boat.at).pos[0], 1.1, dock(v.boat.at).pos[2]], () => !!p.ride); job.clear();
     const speak = job.places.speak.bind(job.places); job.places.speak = (kind, at) => { const was = job.sim.tick, ok = speak(kind, at); if (ok) said.push([kind, was, v.note.text]); return ok; };
     check('underworld: things float down the river', v.items.filter((i) => job.bodies.get(i.id)?.drift).length >= 8); const ok = sit(), stops = [v.boat.at]; let got = 0, sat = 0, off = 0;
     for (let n = 0; n < 60 * 70 && p.ride && stops.length < 6; n++) {
@@ -411,16 +412,16 @@ for (const site of SITE_IDS) {
   for (const g of Object.keys(GUNS)) {
     const { job, p, m, at, stand, give } = setup(); give(g); let t = 0, shots = 0, was = 100;
     // On its feet, a whole battery is not enough. Stuck in a trap, every gun does it before it tears loose.
-    for (; t < 60 * 20 && m.state !== 'dazed' && !p.flat; t++) { m.be('hunt'); m.target = 'me'; m.angry = false; m.took = 0; m.x = at[0] + 5; m.z = at[1]; m.y = 0; p.health = 100; stand(); tick(job, { fire: true }); if (p.battery < was - 0.5) shots++; was = p.battery; }
-    const tough = m.state !== 'dazed', left = m.strength / m.most;
+    for (; t < 60 * 20 && m.state !== 'fake' && !p.flat; t++) { m.be('hunt'); m.target = 'me'; m.angry = false; m.took = 0; m.x = at[0] + 5; m.z = at[1]; m.y = 0; p.health = 100; stand(); tick(job, { fire: true }); if (p.battery < was - 0.5) shots++; was = p.battery; }
+    const tough = m.state !== 'fake', left = m.strength / m.most;
     p.battery = 100; p.flat = false; m.strength = m.most; job.addTrap({ x: m.x, z: m.z, by: 'me', state: 'set' }); m.be('roam'); m.x = at[0] + 5; m.z = at[1]; tick(job); const held = m.state === 'snared'; t = 0;
-    for (; t < 60 * WITS.snare[2] && m.state === 'snared'; t++) { p.health = 100; stand(); tick(job, { fire: !p.flat && (p.battery > 40 || t % 240 > 40) }); }
+    for (; t < 60 * 20 && m.state === 'snared'; t++) { p.health = 100; stand(); tick(job, { fire: !p.flat && (p.battery > 40 || t % 240 > 40) }); }
     times.push(`${g} ${(t / 60).toFixed(1)}`); check(`${GUNS[g].name}: not enough on its feet, enough in a trap`, tough && held && m.state === 'trapped', `one battery leaves ${Math.round(left * 100)}% of it, ${(t / 60).toFixed(1)} s in a trap, ${m.state}`); job.dispose();
   }
   { const { job, p, m, stand, give } = setup(); give('shotgun'); stand(); const x = m.x; m.be('dazed'); for (let i = 0; i < 40; i++) tick(job, { fire: i < 20 }); check('the shotgun shoves it back', m.x > x + 0.5, `${(m.x - x).toFixed(1)} m`);
     p.pos.y = 0.02; p.wait = 0; p.battery = 100; let top = 0; for (let i = 0; i < 40; i++) { tick(job, { fire: i < 3, pitch: -1.5 }); top = Math.max(top, p.pos.y); } check('and at the floor it launches you', top > 0.9, `${top.toFixed(1)} m`); job.dispose(); }
   { const { job, p, m, at, stand, give } = setup(); m.x = at[0] + 5; give('pistol'); stand(); p.pitch = 0; const wall = job.sim.lookDistance('me', 60); m.x = at[0] - 40; let end = null; job.arsenal.news.length = 0; for (let i = 0; i < 60; i++) tick(job, { fire: i < 14, pitch: 0 }); end = job.arsenal.flying.length; check('bolts stop at walls', !end && wall < 60, `wall at ${wall.toFixed(1)} m`); job.dispose(); }
-  { const { job, m, stand, give } = setup(); give('staff'); stand(); let n = 0; for (; n < 900 && m.state !== 'dazed'; n++) { m.x = job.sim.players.get('me').pos.x + 5; stand(); tick(job, { fire: true }); } check('the staff burns one down', m.state === 'dazed', `${(n / 60).toFixed(1)} s`);
+  { const { job, m, stand, give } = setup(); give('staff'); stand(); let n = 0; for (; n < 900 && m.state !== 'fake'; n++) { m.x = job.sim.players.get('me').pos.x + 5; stand(); tick(job, { fire: true }); } check('the staff burns one down', m.state === 'fake', `${(n / 60).toFixed(1)} s`);
     const p = job.sim.players.get('me'); for (let i = 0; i < 90; i++) tick(job, {}); let top = 0; for (let i = 0; i < 60; i++) { tick(job, { fire: i < 3, pitch: -1.5 }); top = Math.max(top, p.pos.y); } check('its blast throws you up, unhurt', top > 1.2 && p.health > 0, `${top.toFixed(1)} m`); job.dispose(); }
   { const { job, v, m, stand, give, at } = setup(); give('nail'); stand(); for (let i = 0; i < 60; i++) tick(job, { fire: i < 14 }); const held = m.state === 'dazed' && m.pin > 0; for (let i = 0; i < 60 * 15; i++) tick(job); const still = m.pin > 0; for (let i = 0; i < 40; i++) tick(job, { yaw: 0, pitch: 1 });
     check('the nail holds it as long as you look', held && still); check('look away and it comes, and the nail is yours to fetch', m.state === 'notice' || m.state === 'hunt', m.state); check('the nail lies there', v.items.some((i) => i.kind === 'nail') && !v.crew.me.bag.includes('nail')); job.dispose(); }
@@ -431,13 +432,13 @@ for (const site of SITE_IDS) {
   { const { job, v, m, at, stand, give } = setup(); give('launcher'); stand(); for (let i = 0; i < 40; i++) { m.x = at[0] + 5; tick(job, { fire: i < 15 }); } const first = m.state === 'snared'; job.arsenal.hurt(m, 999, 'me'); const shut = m.state === 'trapped'; job.monsters = [m]; v.traps = []; m.be('dazed'); for (let i = 0; i < 80; i++) { m.time = 0; tick(job); } stand(); for (let i = 0; i < 60; i++) tick(job, { fire: i < 3 }); check('the launcher: it sticks on its feet, and is canned when stunned', first && shut && m.state === 'trapped' && v.crew.me.traps === 1, `${m.state}, ${v.crew.me.traps} traps left`);
     for (let i = 0; i < 60 * JOB.trapTime; i++) tick(job); check('and the trap is there to carry', v.items.some((i) => i.kind === 'caught')); job.dispose(); }
   let came = 0, digs = 0, bad = 0;
-  for (const site of SITE_IDS) { const job = new Job(R, { seed: 9, quick: true, start: { kind: 'site', site, seed: 9, relic: 'borer' } }), p = job.addPlayer('me', {}); for (let i = 0; i < 40; i++) tick(job); job.monsters.length = 0; job.view.crew.me.bag[1] = 'borer';
+  for (const site of SITE_IDS) { const job = new Job(R, { seed: 9, quick: true, start: { kind: 'site', site, seed: 9, relic: 'borer' } }), p = job.addPlayer('me', {}); for (let i = 0; i < 40; i++) tick(job); job.clear(); job.view.crew.me.bag[1] = 'borer';
     for (const r of job.sim.level.rooms) { if (r.type === 'lift') continue; p.rest = 0; p.out = 0; p.pos = { x: job.sim.level.spawn[0], y: 0.02, z: job.sim.level.spawn[2] }; for (let i = 0; i < 20; i++) tick(job, { slot: 1 }); digs++; job.order('me', { do: 'drill', x: r.x + r.w / 2, z: r.z + r.d / 2 }); const was = !!p.dig; for (let i = 0; i < 60 * 9 && p.dig; i++) tick(job, { slot: 1 }); if (was && Math.hypot(p.pos.x - r.x - r.w / 2, p.pos.z - r.z - r.d / 2) < 5) came++; else if (process.env.WHY) console.log('drill', site, r.type, was, p.pos, r); for (let i = 0; i < 40; i++) tick(job, { slot: 1 }); if (!fits(job.sim, p.pos.x, p.pos.y + 0.02, p.pos.z, PLAYER.halfHeight) || p.pos.y < -0.1) bad++; }
     job.order('me', { do: 'drill', x: NaN, z: 'x' }); job.order('me', { do: 'drill', x: 1e9, z: 0 }); if (p.dig) bad++; job.dispose(); }
   check('the drill comes up in any room', came === digs && !bad, `${came} of ${digs}, ${bad} bad`);
   // Rarity, and that one can be reached, picked up, and is gone afterwards.
   let had = 0, seen = new Set(), got = 0; const N = 60;
-  for (let seed = 1; seed <= N; seed++) { const job = new Job(R, { seed, quick: true, start: { kind: 'site', site: SITE_IDS[seed % 5], seed } }), p = job.addPlayer('me', {}), away = job.sim.level.rooms.find((r) => r.type === 'secret'), i = job.view.items.find((o) => RELICS[o.kind] && !(away && o.x > away.x && o.x < away.x + away.w && o.z > away.z && o.z < away.z + away.d)); for (let k = 0; k < 40; k++) tick(job); if (i) { had++; seen.add(i.kind); const told = /Ancient energy/.test(job.view.note.text); job.monsters.length = 0; if (use(job, [i.x, i.y + 0.15, i.z], () => job.view.crew.me.bag.includes(i.kind)) && told && job.view.ancient === 'found') got++; job.finish(true); if (job.view.crew.me.bag.some((b) => RELICS[b])) got--; } job.dispose(); }
+  for (let seed = 1; seed <= N; seed++) { const job = new Job(R, { seed, quick: true, start: { kind: 'site', site: SITE_IDS[seed % 5], seed } }), p = job.addPlayer('me', {}), away = job.sim.level.rooms.find((r) => r.type === 'secret'), i = job.view.items.find((o) => RELICS[o.kind] && !(away && o.x > away.x && o.x < away.x + away.w && o.z > away.z && o.z < away.z + away.d)); for (let k = 0; k < 40; k++) tick(job); if (i) { had++; seen.add(i.kind); const told = /Ancient energy/.test(job.view.note.text); job.clear(); if (use(job, [i.x, i.y + 0.15, i.z], () => job.view.crew.me.bag.includes(i.kind)) && told && job.view.ancient === 'found') got++; job.finish(true); if (job.view.crew.me.bag.some((b) => RELICS[b])) got--; } job.dispose(); }
   check('most quiet buildings have no artifact', had > N * 0.15 && had < N * 0.45, `${had} of ${N}, ${seen.size} kinds`); check('the ones that do say so, let you take it, and keep it', got === had, `${got} of ${had}`);
 }
 // Buying and packing guns.
@@ -456,7 +457,7 @@ for (const kind of MONSTER_IDS) {
   const run = (burst) => {
     const job = new Job(R, { seed: 2, quick: true, start: { kind: 'site', site: 'house', seed: 2 } }), p = job.addPlayer('me', {});
     for (let i = 0; i < 40; i++) tick(job);
-    job.monsters = [new Monster(1, kind, 0, 0, job.rng)]; job.mood.calm = 0;
+    job.mood.calm = 0; job.monsters = [new Monster(1, kind, 0, 0, job.rng)];
     const m = job.monsters[0], k = 0, l = job.sim.level.lockers[k], [x, z] = job.mood.around(l.front[0], l.front[2], 3, 5);
     Object.assign(m, { x, z }); m.be('hunt'); m.target = 'me'; m.sees = true; m.sawAt = job.sim.tick; m.last = [l.front[0], l.front[2]]; m.lost = 0;
     p.hide = k; p.hidAt = job.sim.tick; p.pos = { x: l.pos[0], y: 0, z: l.pos[2] }; job.view.hiding.push(k);
@@ -478,7 +479,7 @@ for (const kind of MONSTER_IDS) {
   for (let seed = 1; seed <= 12; seed++) {
     const job = new Job(R, { seed, quick: true, start: { kind: 'site', site: 'house', seed } }), p = job.addPlayer('me', {});
     for (let i = 0; i < 40; i++) tick(job);
-    const m = job.monsters[0]; job.mood.calm = 0; job.mood.hint = 99;
+    job.mood.calm = 0; job.mood.hint = 99; const m = job.monsters[0];
     const last = job.mood.around(m.x, m.z, 5, 8);
     let away; do away = job.mood.around(last[0], last[1], 16, 25); while (Math.hypot(away[0] - m.x, away[1] - m.z) < 14 || job.grid.open(...away, ...last) || job.grid.open(...away, m.x, m.z)); // really gone, not standing behind it nor in plain view of that spot
     m.be('hunt'); m.target = 'me'; m.sees = true; m.last = last; m.lost = 1; m.sawAt = job.sim.tick;
@@ -544,17 +545,25 @@ for (const kind of MONSTER_IDS) {
         since.set(m, play ? (since.get(m) || 0) + 1 : 0); if (since.get(m) > 60 * 32) { stuck++; since.set(m, 0); }
         was.set(m, m.state); if (['notice', 'hunt', 'creep', 'windup', 'charge', 'gloat', 'reach'].includes(m.state)) { m.be('roam'); m.target = null; m.sees = false; m.goal = null; [m.x, m.z] = job.somewhere(); }
       }
-      p.health = 100; const { toy } = job.mood; toy.next = Math.min(toy.next, 5); toy.faces = 9; toy.was.clear(); toy.lately.length = 0; job.mood.of('me').go(t % 7200 < 3600 ? 'tension' : 'uneasy'); if (t % 1500 === 0 && !toy.hush && !toy.busy) toy.silence('me');
+      p.health = 100; const { toy } = job.mood; job.mood.left = 1e9; job.mood.chased = 0; toy.next = Math.min(toy.next, 5); toy.faces = 9; toy.was.clear(); toy.lately.length = 0; job.mood.of('me').go(t % 7200 < 3600 ? 'tension' : 'uneasy'); if (t % 1500 === 0 && !toy.hush && !toy.busy) toy.silence('me');
     }
     minutes += 4; job.dispose();
   }
   check('they play tricks on you', Object.keys(count).length >= 6 && count.hush > 3, Object.entries(count).map(([k, c]) => `${k} ${c}`).join(', '));
   check('now and then one stands behind you', boos >= 3 && count.boo >= 2, `${boos} times in ${minutes} minutes`); check('nobody ever sees it arrive', popped === 0, popped); check('and it never hurts, and always ends', !hurt && !stuck, `${hurt}, ${stuck}`);
-  // A chase only for show.
-  const job = new Job(R, { seed: 3, quick: true, start: { kind: 'site', site: 'house', seed: 3 } }), p = job.addPlayer('me', {}), seen = []; for (let i = 0; i < 40; i++) tick(job); job.mood.calm = 0;
-  const m = job.monsters[0], at = job.cells.map((c) => job.grid.at(c)).find(([a, b]) => { const d = Math.hypot(a - m.x, b - m.z); return d > 4 && d < 6 && job.grid.open(m.x, m.z, a, b); }); m.be('hunt'); m.target = 'me'; m.sees = true; m.sawAt = job.sim.tick; m.last = at; m.feint = true;
-  for (let t = 0; t < 240; t++) { p.pos = { x: at[0], y: 0.02, z: at[1] }; p.vel = { x: 0, y: 0, z: 0 }; tick(job); if (seen.at(-1) !== m.state) seen.push(m.state); }
-  check('sometimes it only wanted to look at you', seen.includes('taunt') && seen.includes('flee') && p.health === 100, seen.join(' ')); job.dispose();
+}
+
+// Beaten is not caught. On its feet it plays dead; a trap at once takes it; a trap too late has to be earned; and a can only keeps in the elevator.
+{
+  const setup = (kind) => { const job = new Job(R, { seed: 3, quick: true, start: { kind: 'site', site: 'house', seed: 3, relic: 'none' } }), p = job.addPlayer('me', {}); for (let i = 0; i < 40; i++) tick(job); job.mood.calm = 0; job.mood.left = job.mood.hint = job.mood.toy.next = 1e9; const c = job.grid.at(job.cells.find((k) => { const [x, z] = job.grid.at(k); return job.grid.open(x, z, x + 3, z) && clearLine(job.sim, { x, y: 1.4, z }, { x: x + 3, y: 1.4, z }); })), m = new Monster(1, kind, c[0] + 1.3, c[1], job.rng); job.monsters = [m]; const stand = () => { p.pos = { x: c[0], y: 0.02, z: c[1] }; p.vel = { x: 0, y: 0, z: 0 }; p.health = 100; aim(p, [m.x, 0.4, m.z]); }; stand(); return { job, p, m, stand, v: job.view, c }; };
+  let up = 0, least = 99, most = 0, angry = 0, told = 0; for (const kind of MONSTER_IDS) { const { job, p, m, stand } = setup(kind); fall(m); let t = 0, said = false; for (; t < 60 * 20 && m.state === 'fake'; t++) { stand(); job.play('me', sanitizeInput({ seq: ++seq, yaw: p.yaw, pitch: p.pitch })); job.step(); for (const e of job.arsenal.news) said ||= e[0] === 'roar'; job.arsenal.news.length = 0; } if (m.state !== 'fake') up++; if (said) told++; if (m.fury > 8) angry++; least = Math.min(least, t / 60); most = Math.max(most, t / 60); job.dispose(); }
+  check('looked at, one that plays dead gets up in 7 to 14 s, roaring and angrier', up === MONSTER_IDS.length && angry === up && told === up && least > 6.9 && most < 14.1, `${up}, ${least.toFixed(1)} to ${most.toFixed(1)} s`);
+  { const { job, p, m, stand } = setup('nun'); fall(m); let t = 0; for (; t < 60 * 20 && m.state === 'fake'; t++) { stand(); tick(job, { yaw: p.yaw + Math.PI, pitch: 0 }); } check('turn your back and it is up sooner', t / 60 < 5.5, `${(t / 60).toFixed(1)} s`); job.dispose(); }
+  { const { job, m, stand, v } = setup('nun'); fall(m); for (let i = 0; i < 60; i++) { stand(); tick(job); } stand(); tick(job, { use: true }); check('a trap at once takes it', m.state === 'trapped', m.state); for (let i = 0; i < 60 * JOB.trapTime + 3; i++) tick(job);
+    const can = v.items.find((i) => i.kind === 'caught'); check('the can says how long it holds, and we are told', can?.left === CAN.holds && /elevator/.test(v.note.text), can?.left); let t = 0, held = 0; job.sim.players.get('me').hide = -2; for (; t < 60 * 100 && v.items.includes(can); t++) { tick(job); if (can.left <= 10) held++; }
+    check('outside the elevator it bursts', Math.abs(t / 60 - CAN.holds) < 2 && held > 500 && job.monsters.includes(m) && m.state !== 'trapped' && !v.site.caught, `${(t / 60).toFixed(0)} s, ${m.state}`); job.dispose(); }
+  { const { job, m, stand, v } = setup('nun'); fall(m); m.time = 1; stand(); tick(job, { use: true }); for (let i = 0; i < 60 * JOB.trapTime + 3; i++) tick(job); const can = v.items.find((i) => i.kind === 'caught'), { lift } = job.sim.level; job.bodies.delete(can.id); Object.assign(can, { x: (lift.x0 + lift.x1) / 2, y: 0.3, z: (lift.z0 + lift.z1) / 2 }); job.sim.players.get('me').hide = -2; for (let i = 0; i < 60 * 100; i++) tick(job); check('in the elevator it never does', v.items.includes(can) && can.left === undefined && !job.monsters.includes(m)); job.dispose(); }
+  { const { job, m, stand, v } = setup('nun'); fall(m); for (let i = 0; i < 60 * 5; i++) { stand(); tick(job); } stand(); tick(job, { use: true }); const weak = m.state === 'snared' && m.strength < m.most * 0.35 && v.traps[0]?.holds > 0; job.arsenal.hurt(m, m.most, 'me'); check('a trap too late: it struggles, weak, and has to be stunned again', weak && m.state === 'trapped', m.state); job.dispose(); }
 }
 
 // The cart: a bot pushes it from the far side of the building to the elevator.
@@ -564,7 +573,7 @@ for (const site of SITE_IDS) {
   for (let seed = 1; seed <= runs; seed++) {
     const job = new Job(R, { seed, quick: true, start: { kind: 'site', site, seed } }), p = job.addPlayer('me', {}), { level } = job.sim, { lift } = level;
     for (let i = 0; i < 40; i++) tick(job);
-    job.monsters.length = 0;
+    job.clear();
     const got = pushHome(job, p, tick);
     if (got.ok) { home++; slow = Math.max(slow, got.seconds); } else stuck ||= `seed ${seed} from room ${got.room}`;
     job.dispose();
@@ -576,7 +585,7 @@ for (const site of SITE_IDS) {
   let throws = 0, out = 0, jumps = 0, long = 0, never = 0, wedged = 0, far = 0, spilled = 0, lost = 0, blind = 0;
   for (const site of SITE_IDS) for (let seed = 1; seed <= 5; seed++) {
     const job = new Job(R, { seed, quick: true, start: { kind: 'site', site, seed } }), p = job.addPlayer('me', {}), { level } = job.sim, rng = seededRandom(seed * 77), v = job.view;
-    for (let i = 0; i < 40; i++) tick(job); job.monsters.length = 0;
+    for (let i = 0; i < 40; i++) tick(job); job.clear();
     v.items.filter((i) => i.value).slice(0, 5).forEach((i, k) => { i.slot = k; }); const worth = v.items.reduce((n, i) => n + i.value, 0), rooms = level.rooms.filter((r) => !['shaft', 'lift', 'entrance'].includes(r.type));
     for (let n = 0; n < 6; n++) {
       let at = null;
@@ -605,7 +614,7 @@ for (const site of SITE_IDS) {
   const roll = (hold, load, foe) => {
     const job = new Job(R, { seed: 7, quick: true, start: { kind: 'site', site: 'hospital', seed: 7 } }), p = job.addPlayer('me', {}), { level } = job.sim, r = [...level.rooms].sort((a, b) => b.w * b.d - a.w * a.d)[0]; for (let i = 0; i < 40; i++) tick(job);
     let best = null; for (let x = r.x + 0.6; x < r.x + r.w - 0.6; x += 0.2) for (const yaw of [0, Math.PI]) { let z = yaw ? r.z + 1.8 : r.z + r.d - 1.8, n = 0; const z0 = z; while (cartFits(job.sim, x, z, yaw) && n < 100) { z += yaw ? 0.1 : -0.1; n++; } if ((!best || n > best.n) && fits(job.sim, x, 0.02, z0 + Math.cos(yaw) * CART.hold, PLAYER.halfHeight)) best = { x, z: z0, yaw, n }; }
-    const m = job.monsters[0]; job.monsters.length = 0;
+    job.mood.calm = 0; const m = job.monsters[0]; job.clear();
     Object.assign(job.view.cart, { x: best.x, z: best.z, yaw: best.yaw, by: 'me' }); p.pos = { x: best.x, y: 0.02, z: best.z + Math.cos(best.yaw) * CART.hold }; p.push = { x: best.x, z: best.z, yaw: best.yaw, load, spin: 0 };
     for (let i = 0; i < hold; i++) tick(job, { throw: true, yaw: best.yaw }); if (foe) { job.monsters.push(m); Object.assign(m, { x: best.x, y: 0, z: best.z - Math.cos(best.yaw) * 2 }); m.be('gloat'); } tick(job, { yaw: best.yaw }); const c = job.roll, v = Math.hypot(c.vx, c.vz); let reeled = false;
     for (let i = 0; i < 40; i++) { tick(job); if (foe && m.state === 'reel') reeled = true; } const health = m.strength / m.most; job.dispose(); return { v, reeled, health };
