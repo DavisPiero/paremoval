@@ -277,7 +277,7 @@ export function stepMonster(m, job) {
 
   // The one that only moves unseen. Stare too long, and he comes anyway.
   if (is.still && !['gloat', 'reel', 'reach'].includes(m.state)) {
-    if ((m.look = (m.look || 0) - dt) <= 0) { m.look = 0.05; m.lit = [...sim.players.values()].some((p) => looksAt(p, m, sim, 0.6)) || job.places?.cams?.pins(m) ? 1 : 0; } // through a camera counts too
+    if ((m.look = (m.look || 0) - dt) <= 0) { m.look = 0.05; m.lit = [...sim.players.values()].some((p) => p.ride?.kind !== 'desk' && looksAt(p, m, sim, 0.6)) || job.places?.cams?.pins(m) ? 1 : 0; } // through a camera counts too
     m.lunge = Math.max(0, m.lunge - dt);
     m.frozen = !!m.lit && !m.lunge;
     if (m.frozen) {

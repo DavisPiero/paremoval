@@ -38,7 +38,7 @@ export class Cameras {
   // Does a camera somebody is looking at hold this one? He does not move while it does.
   pins(m) { return this.pinned.has(m); }
   sealed(p) { return this.view.shut.length > 0 && this.view.shut.includes(this.job.roomAt(p.pos.x, p.pos.z)?.id); }
-  get haste() { const [a, b] = EYES.haste; return a + (b - a) * this.rest; }
+  get haste() { const [from, most] = EYES.haste; return (Math.max(0, this.rest - from) / (1 - from)) * most; }
   // Him, whichever he is now: here for real, or only standing there.
   him() { return this.job.monsters.find((m) => m.kind === HE && m.y > -10) || this.job.ghosts.find((m) => m.kind === HE); }
   waiting() { const { mood } = this.job; return !mood.here && mood.out.some((m) => m.kind === HE); }
@@ -102,9 +102,9 @@ export class Cameras {
   // Nobody looked at him for too long, or the power is gone: he comes, wherever he was, and straight at you.
   come() {
     const { job } = this, { mood } = job; if (!mood.here && (!mood.out.some((m) => m.kind === HE) || (mood.opening && mood.time < EYES.first))) return;
-    this.owed = ''; if (!mood.here) mood.come();
+    this.owed = ''; const was = mood.here; if (!was) mood.come();
     const m = job.monsters.find((o) => o.kind === HE); this.rest = EYES.after; if (!m) return;
-    mood.parting = false; mood.left = Math.max(mood.left, 60); this.wrath = EYES.wrath; this.steer = 0; say(m, job, 'dark');
+    mood.parting = false; mood.left = Math.max(mood.left, was ? 20 : 60); this.wrath = EYES.wrath; this.steer = 0; say(m, job, 'dark');
   }
   // Where he starts from when he comes in: from where he stood, if nobody can see that and it is not on top of you.
   enter() {
@@ -148,16 +148,16 @@ export class Cameras {
       }
     }
     const there = mood.here || this.waiting(), { danger } = mood; if (!there) { this.rest = 0; job.ghosts = job.ghosts.filter((m) => !m.posed); return; }
-    if (this.seen) this.rest = Math.max(0, this.rest - dt / EYES.calms); else this.rest = Math.min(1, this.rest + (dt * (1 + (EYES.hurry * this.time) / 60)) / EYES.restless[danger - 1]);
+    if (this.seen) this.rest = Math.max(0, this.rest - dt / EYES.calms); else this.rest = Math.min(1, this.rest + (dt * (mood.here ? 0.4 : 1) * (1 + (EYES.hurry * this.time) / 60)) / EYES.restless[danger - 1]);
     if (this.rest >= 1) this.owed ||= 'full'; if (this.owed) this.come();
     if (this.waiting()) {
       const posed = job.ghosts.find((m) => m.posed), other = job.ghosts.some((m) => m.kind === HE && !m.posed); if (other && posed) job.ghosts = job.ghosts.filter((m) => m !== posed); if (other) return;
-      this.stay = Math.max(0, this.stay - dt); this.next -= dt;
+      this.stay = Math.max(0, this.stay - dt); this.next = posed ? this.next - dt : Math.min(this.next - dt, 1.5);
       if (this.next <= 0 && (!posed || this.want >= 0 || (!this.pins(posed) && !this.stay))) this.next = this.pose() ? between(job.rng, EYES.moves) : 1;
       return;
     }
     const m = job.monsters.find((o) => o.kind === HE); if (!m) return;
-    if (this.pins(m) && !mood.parting) mood.left -= dt * (EYES.tires - 1); // watched all the time, he loses interest sooner
+    if (this.pins(m) && LOOSE.includes(m.state) && this.rest <= EYES.calm) { mood.parting = true; this.wrath = 0; } // held in a camera's picture until he is calm: he goes home as soon as nobody looks
     if (m.state !== 'wait') m.called = false;
     if (this.wrath > 0 && (this.wrath -= dt) > 0 && (this.steer -= dt) <= 0 && LOOSE.includes(m.state)) {
       this.steer = 1.5; const [p] = players.filter((o) => !job.grid.inSafe(o.pos.x, o.pos.z)).sort((a, b) => flat(m, a) - flat(m, b)); if (p) { m.be('roam'); m.goal = [p.pos.x, p.pos.z]; m.rest = 0; m.curious = m.rush = true; m.target = null; }

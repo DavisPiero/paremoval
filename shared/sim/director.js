@@ -91,7 +91,7 @@ export class Director {
     this.ghosts.step(!this.here && living > 0 && this.left > 2);
     if (!living) { if (this.here) { this.here = false; this.left = 1e9; job.stir(false); } return; } // caught, all of them
     this.toy.step();
-    if (!this.here) { if ((this.left -= dt * (this.opening ? 1 : job.places?.cams?.haste ?? 1)) <= 0) this.come(); return; } // in the arcade: how restless he is
+    if (!this.here) { if ((this.left -= dt * (job.places?.cams?.haste ?? 1)) <= 0) this.come(); return; } // in the arcade: how restless he is
     this.left -= dt; const { monsters } = job, prey = this.prey(), hunting = monsters.some((m) => HUNTS.includes(m.state));
     if (hunting) this.chased += dt; else if (!this.parting && (this.left <= 0 || this.chased > RHYTHM.chased)) this.parting = true;
     if (this.parting && job.sim.tick % 6 === 0) { this.depart(); if (!this.here) return; }
