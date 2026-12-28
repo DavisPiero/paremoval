@@ -31,10 +31,10 @@ export async function spoken(text, { blend, pace = 1, lead = '' }) {
   for (const [id, share] of Object.entries(blend)) { const v = voiceOf(id); for (let i = 0; i < 256; i++) style[i] += (v[at + i] * share) / sum; }
   const { waveform } = await t.model({ input_ids: ids, style: new Tensor('float32', style, [1, 256]), speed: new Tensor('float32', [pace], [1]) });
   let x = Float32Array.from(waveform.data);
-  if (lead) x = after(trim(x), trim(await spoken(lead, { blend, pace })).length); x = trim(x);
+  if (lead) x = after(trim(x), trim(await spoken(lead, { blend, pace })).length * 0.9); x = trim(x);
   mkdirSync(`${HOME}/said`, { recursive: true }); writeFileSync(file, Buffer.from(x.buffer)); return x;
 }
 function trim(x) { const e = outline(x, R, 0.008); let a = 0, z = x.length - 1; while (a < z && e[a] < 0.012) a++; while (z > a && e[z] < 0.012) z--; return x.slice(Math.max(0, a - 480), Math.min(x.length, z + 1200)); }
 // One word on its own comes out badly, so it is said after a longer sentence, which is cut off again: at the silence nearest to where
-// that sentence ends when it is said alone.
+// that sentence ends when it is said alone (a little sooner: with more to come it hurries).
 function after(x, ends) { const e = outline(x, R, 0.006), gaps = []; let from = 0; for (let i = 0; i < x.length; i++) if (e[i] > 0.02) { if (i - from > R * 0.12 && from) gaps.push([from, i]); from = i; } if (!gaps.length) throw new Error('no silence to cut at'); return x.slice(gaps.sort((a, b) => Math.abs(a[0] - ends) - Math.abs(b[0] - ends))[0][1] - 700); }

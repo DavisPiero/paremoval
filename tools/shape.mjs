@@ -3,10 +3,10 @@ const TAU = Math.PI * 2;
 export const dice = (seed) => { let s = (seed * 2654435761) >>> 0 || 1; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 export const rms = (x, a = 0, b = x.length) => { let s = 0; for (let i = a; i < b; i++) s += (x[i] || 0) ** 2; return Math.sqrt(s / Math.max(1, b - a)); };
 
-// Filters: low, high, peak (gain in dB). Twice: steeper.
+// Filters: low, high, band, peak (gain in dB). Twice: steeper.
 export function filter(x, rate, type, hz, { q = 0.707, gain = 0, twice = false } = {}) {
   const w = (TAU * Math.min(hz, rate * 0.47)) / rate, c = Math.cos(w), al = Math.sin(w) / 2 / q, A = 10 ** (gain / 40);
-  const [b0, b1, b2, a0, a1, a2] = type === 'low' ? [(1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al] : type === 'high' ? [(1 + c) / 2, -1 - c, (1 + c) / 2, 1 + al, -2 * c, 1 - al] : [1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A];
+  const [b0, b1, b2, a0, a1, a2] = type === 'low' ? [(1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al] : type === 'high' ? [(1 + c) / 2, -1 - c, (1 + c) / 2, 1 + al, -2 * c, 1 - al] : type === 'band' ? [al, 0, -al, 1 + al, -2 * c, 1 - al] : [1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A];
   const y = new Float32Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
   for (let i = 0; i < x.length; i++) { const v = (b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; }
   return twice ? filter(y, rate, type, hz, { q, gain }) : y;

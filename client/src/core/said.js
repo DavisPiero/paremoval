@@ -142,7 +142,7 @@ export const SAID = {
   exhibitSayLost1: 1.87,
   exhibitSayLoose0: 1.67,
   exhibitSayLoose1: 2.23,
-  exhibitSayRisen0: 1.26,
+  exhibitSayRisen0: 1.83,
   exhibitSayRisen1: 2.45,
   exhibitSayHit0: 2.01,
   exhibitSayHit1: 1.09,

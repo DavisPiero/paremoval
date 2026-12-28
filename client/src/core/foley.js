@@ -10,7 +10,7 @@ import { createUnease } from './unease.js';
 // Their steps: sound, metres between two of them walking, loudness, metres running. The metres are half a round of the walk and run in
 // client/public/monsters, so you hear a foot when you see it land.
 const FEET = { lodger: ['lodgerStep', 0.87, 0.85, 1.8], matron: ['matronStep', 0.57, 0.9, 1.5], nun: ['nunStep', 0.9, 0.75, 1.9], foghorn: ['foghornStep', 0.67, 1.3, 1.56], mascot: ['mascotStep', 0.46, 1, 1.25], rerun: ['rerunStep', 0.47, 0.85, 1.25], exhibit: ['exhibitStep', 0.65, 1.05, 1.5], grub: ['grubStep', 0.4, 0.75, 0.8], dweller: ['dwellerStep', 0.49, 0.9, 1.3], wendigo: ['wendigoStep', 0.75, 1.05, 1.75], clown: ['clownStep', 0.55, 0.95, 1.15], yeti: ['yetiStep', 0.77, 1.25, 1.7], stowaway: ['stowawayStep', 0.42, 0.75, 0.8], landlord: ['landlordStep', 0.67, 1.2, 1.45] };
-const SAY = { dark: [1.5, 60], noise: [1.6, 40], lost: [1.5, 40], locker: [1.8, 28] }; // what it says: how loud, how far (m); anything else 1.7, 34
+const SAY = { dark: [1.4, 60], noise: [1.4, 40], lost: [1.3, 40], locker: [1.6, 28] }; // what it says: how loud, how far (m); anything else 1.5, 34
 const AIR = { house: 'airHouse', hospital: 'airHospital', construction: 'airConstruction', tunnel: 'airTunnel', graveyard: 'airGraveyard', arcade: 'airArcade', theatre: 'airTheatre', museum: 'airMuseum', fair: 'airFair', snow: 'airSnow', ship: 'airShip', underworld: 'airUnderworld' };
 const ECHO = { house: 0.07, hospital: 0.22, construction: 0.16, tunnel: 0.34, graveyard: 0.04, arcade: 0.12, theatre: 0.24, museum: 0.3, fair: 0.08, snow: 0.06, ship: 0.26, underworld: 0.36, hq: 0.13, van: 0.02 };
 // What your boots sound like on each material. Everything else is hard floor.
@@ -163,7 +163,7 @@ export function createFoley(sfx) {
         b.d += m.speed * dt; b.for += dt;
         // Creeping up on you it makes no sound at all, and neither does anything else.
         const creep = m.state === 'creep'; if (creep && d < 14) creeping = true;
-        if (foot_ && (creep || still)) b.d = 0;
+        if (foot_ && (creep || still || down || m.speed < 0.05)) b.d = 0;
         if (foot_ && b.d > metres) { // left, right, each from its own side, never the same one twice running. After you: harder, and heard from much further.
           b.d = 0; b.foot = b.foot ? 0 : 1; const chase = !ghost && (m.state === 'hunt' || m.state === 'charge'), side = (b.foot ? 0.24 : -0.24) * (is.heavy ? 1.4 : 1), n = b.takes ||= [-1, -1], pick = (n[b.foot] + 1 + Math.floor(Math.random() * 3)) % 5; n[b.foot] = pick;
           sfx.play(foot_, { at: [m.x + side * Math.cos(m.yaw || 0), m.y, m.z - side * Math.sin(m.yaw || 0)], take: pick * 2 + b.foot, gain: loud * (ghost ? 0.3 : chase ? 1.5 : 0.95), rate: vary(0.06) * (chase ? 0.95 : 1), wall: b.wall, reach: ghost ? 13 : chase ? 38 : 24 });
@@ -173,7 +173,7 @@ export function createFoley(sfx) {
         b.roared -= dt; const loudly = sfx.mouth(m.id, at, b.wall * 0.7);
         if (down && loudly) sfx.shut(m.id);
         if (b.line && (b.line.left -= dt) < 0) b.line = null;
-        if (b.line && !down && (loudly ? b.roared > 0 && b.roared < 1.2 : !(b.roared > 3.5))) { const [gain, reach] = SAY[b.line.moment] || [1.7, 34]; sfx.speak(m.id, b.line.name, { at, gain, reach, wall: b.wall * 0.7, die: loudly > 0 }); b.line = null; b.spoke = 3; b.growl = Math.max(b.growl, 5); }
+        if (b.line && !down && (loudly ? b.roared > 0 && b.roared < 1.2 : !(b.roared > 3.5))) { const [gain, reach] = SAY[b.line.moment] || [1.5, 34]; sfx.speak(m.id, b.line.name, { at, gain, reach, wall: b.wall * 0.7, die: loudly > 0 }); b.line = null; b.spoke = 3; b.growl = Math.max(b.growl, 5); }
         const speaking = (b.spoke = (b.spoke || 0) - dt) > 0 || loudly > 0; if (speaking) talk = Math.max(talk, loudly);
         if (m.state !== b.state) {
           if (m.state === 'notice') {

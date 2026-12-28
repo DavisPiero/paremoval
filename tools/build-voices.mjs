@@ -116,7 +116,6 @@ const TAKES = {
   clownSayRisen0: [0.8, 0.5, 'Got you! Ohh. Your face!'],
   landlordSayDark1: [0.95, 0.4],
   lodgerSayRisen1: [0.84, 0.4, 'You should have checked!'],
-  exhibitSayRisen0: [1, 1, 'Not, extinct.'],
 };
 async function line({ kind, moment, k, text, name }, [faster = 1, wrong = 1, as = text] = TAKES[name] || []) {
   const { blend, pace, make } = THROATS[kind], n = [...name].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 99991, 7);
@@ -157,4 +156,16 @@ if (job === 'check' || job === 'fix') {
   }
   const all = Object.values(sum).reduce((t, s) => ({ lines: t.lines + s.lines, right: t.right + s.right, words: t.words + s.words, missed: t.missed + s.missed }));
   for (const [k, s] of [...Object.entries(sum), ['all', all]]) console.log(k.padEnd(9), `${s.right} of ${s.lines} lines word for word, ${Math.round(100 * (1 - s.missed / s.words))}% of the words`);
+}
+
+// ---- For David: a few lines of each and every roar, in the order of the list, with a pause between them. Nothing is played. ----
+if (job === 'reel') {
+  const { MONSTER_IDS } = await import('../shared/constants/goods.js'), { SOUNDS } = await import('../client/src/core/sounds.js'), S = 44100, all = [], order = [];
+  const add = (x) => all.push(x), rest = (s) => all.push(new Float32Array(Math.round(s * S))), tick = (n) => { for (let i = 0; i < n; i++) { add(Float32Array.from({ length: 2200 }, (_, k) => 0.12 * Math.sin((TAU * 880 * k) / S) * Math.min(1, k / 200, (2200 - k) / 200))); rest(0.12); } rest(0.5); };
+  const now = () => { const s = all.reduce((n, x) => n + x.length, 0) / S; return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; };
+  Object.keys(VOICES).forEach((kind, i) => { order.push(`${now()} ${kind}`); tick(i + 1); for (const [moment, k] of [['spot', 0], ['locker', 0], ['hunt', 1], ['lost', 0], ['risen', 0]]) { add(read(`${OUT}/${voiceFile(kind, moment, k)}.mp3`, S)); rest(0.7); } rest(1); });
+  rest(1); order.push(`${now()} the sting, then the roars`); const cut = (name, k = 0) => { const [a, l] = SOUNDS[name].at[k]; add(read(`client/public/sounds/${name}.mp3`, S).slice(a * S, (a + l) * S)); }; cut('sting'); rest(1.5);
+  for (const kind of MONSTER_IDS) { order.push(`${now()} ${kind}`); cut(`${kind}Roar`); rest(0.9); }
+  const n = all.reduce((s, x) => s + x.length, 0), y = new Float32Array(n); let p = 0; for (const x of all) { y.set(x, p); p += x.length; }
+  mkdirSync('review', { recursive: true }); ffmpeg(['-f', 'f32le', '-ar', String(S), '-ac', '1', '-i', '-', '-af', 'volume=1.3,alimiter=limit=0.85', '-c:a', 'libmp3lame', '-b:a', '96k', 'review/voices-reel.mp3'], Buffer.from(y.buffer)); console.log(order.join('\n'));
 }
