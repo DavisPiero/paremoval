@@ -23,6 +23,8 @@ const fragmentShader = /* glsl */`
   uniform float uGrain;   // these two are the mods in the settings screen, 0 or 1
   uniform float uMono;
   uniform float uLens;    // 1 = the cheap old lens: bulge and colour split
+  uniform float uTape;    // the camcorder mod, 0 or 1
+  uniform vec4 uDrop;     // dirt on the tape now and then: how high, how strong, where its white line starts, how thick
   uniform float uSmooth;  // 1 = soften the stairs on slanted lines
   uniform float uInk;     // how strong the drawn outlines are
   uniform highp sampler2D tDepth;
@@ -53,6 +55,22 @@ const fragmentShader = /* glsl */`
     }
     return m / max(0.02, 1.0 - max(m.r, max(m.g, m.b)));
   }
+  // The camcorder (a mod). Light and dark stay fairly sharp, with the hard edge those machines added; colour hardly
+  // does: it lags behind to the right, red a little further. The picture as a whole gets no redder. The ink is drawn afterwards, so it stays crisp.
+  vec3 tape(vec2 uv, vec3 c) {
+    const vec3 w = vec3(0.3, 0.59, 0.11); vec3 s = sqrt(c / (1.0 + max(c.r, max(c.g, c.b))));
+    float l = dot(s, w), red = 0.0, blue = 0.0, near = 0.0, far = 0.0, round = 0.0, hot = 0.0; vec2 d = vec2(0.011 * uRes.y / uRes.x, 0.0045);
+    for (int i = -3; i <= 6; i++) {
+      float x = float(i), side = mod(x, 2.0) < 0.5 ? 1.0 : -1.0; // every other one a little higher or lower: a glow is round
+      vec3 t = sqrt(soft(uv - vec2(x * d.x, x == 0.0 ? 0.0 : side * d.y))); float y = dot(t, w);
+      float a = exp(-(x - 1.6) * (x - 1.6) / 9.0), b = exp(-(x - 0.8) * (x - 0.8) / 4.0);
+      red += (t.r - y) * a; hot += max(t.r - 0.45, 0.0) * a; far += a; blue += (t.b - y) * b; near += b; if (i > -3 && i < 3) round += y / 5.0;
+    }
+    red /= far; blue /= near; l += clamp((l - round) * 0.35, -0.06, 0.06);
+    vec3 v = vec3(l + red, 0.0, l + blue); v.g = l - (w.r * red + w.b * blue) / w.g;
+    v += vec3(0.09, 0.03, 0.0) * hot / far * (1.0 - smoothstep(0.2, 0.6, l));                                      // bright things redden what is darker beside them, and never get whiter themselves
+    v = max(v, 0.0); v *= min(1.0, max(s.r, max(s.g, s.b)) * 1.06 / max(0.001, max(v.r, max(v.g, v.b))) + 1.0 - smoothstep(0.35, 0.65, l)); v = mix(s, v, uTape); v *= v; return v / max(0.02, 1.0 - min(0.98, max(v.r, max(v.g, v.b))));
+  }
   // One over the distance is a straight line across anything flat, so wherever it bends there
   // is a corner or the rim of something: that is where the pen goes. x = line, y = metres.
   float over(vec2 uv) { return (1.0 - texture2D(tDepth, min(uv * uPart, uPart - 0.5 / uRes)).r) * 20.0 + 0.005; }
@@ -73,6 +91,7 @@ const fragmentShader = /* glsl */`
     // Red and blue land a hair apart, more towards the edges, as in a cheap old camera.
     vec3 mid = max(shot(uv), 0.0), col = smoothed(uv, mid);
     if (uLens > 0.5) { vec2 off = c * (0.0011 + r2 * 0.005); col.r = max(0.0, col.r + shot(uv + off).r - mid.r); col.b = max(0.0, col.b + shot(uv - off).b - mid.b); }
+    if (uTape > 0.0) col = tape(uv, col);
     vec2 line = uInk > 0.0 ? pen(uv) : vec2(0.0); line.x *= uInk;
 
     vec2 q = 1.0 / vec2(textureSize(tShade, 0)); vec2 su = uv;
@@ -99,6 +118,12 @@ const fragmentShader = /* glsl */`
     vec2 px = floor(vUv * uRes);
     float g = hash(px + uSeed * vec2(37.0, 17.0)) + hash(px * 1.37 + uSeed * vec2(11.0, 53.0)) - 1.0;
     col += g * mix(0.026, 0.012, smoothstep(0.2, 0.8, l)) * uGrain * (1.0 + uMono);
+    if (uDrop.y > 0.0) { // a thin band of static and a broken white line. Nothing in the picture moves.
+      float off = (vUv.y - uDrop.x) / uDrop.w, band = exp(-off * off * 2.0), bit = hash(vec2(floor(px.x / 3.0), px.y) + uSeed * vec2(13.0, 7.0));
+      col = mix(col, vec3(0.62, 0.58, 0.52) * bit, band * uDrop.y * step(0.62, bit) * 0.6);
+      float line = step(abs(px.y - floor(uDrop.x * uRes.y)), 0.5) * step(uDrop.z, vUv.x) * step(vUv.x, uDrop.z + 0.16) * step(0.25, hash(vec2(floor(px.x / 9.0), uSeed)));
+      col = mix(col, vec3(0.8, 0.76, 0.68), line * uDrop.y * 0.7);
+    }
     col = mix(col, col * vec3(1.0, 0.55, 0.5), uDread * smoothstep(0.1, 0.5, r2)); // the edges redden and close in, the middle never
     gl_FragColor = vec4(col, 1.0);
   }`;
@@ -139,6 +164,7 @@ const glowShader = /* glsl */`
     gl_FragColor = vec4(c / w, 1.0);
   }`;
 
+const GLITCH = 10; // s
 export function createPost(renderer, preset, mods = { grain: true }) {
   const target = new THREE.WebGLRenderTarget(1, 1, {
     // Bright and dark in fine steps, so near-dark rooms show no bands, in half the memory of the usual kind: every dot of every surface goes through here.
@@ -160,7 +186,7 @@ export function createPost(renderer, preset, mods = { grain: true }) {
     uPart: { value: 1 },
     uSeed: { value: 0 }, tShade: { value: shade.texture }, tGlow: { value: glowA.texture }, uExtra: { value: new THREE.Vector2() },
     uExposure: { value: 1 },
-    uBulge: { value: 0.085 }, uLens: { value: 1 }, uSmooth: { value: 1 }, uInk: { value: 1 }, tDepth: { value: target.depthTexture },
+    uBulge: { value: 0.085 }, uLens: { value: 1 }, uTape: { value: 0 }, uDrop: { value: new THREE.Vector4(0, 0, 0, 0.02) }, uSmooth: { value: 1 }, uInk: { value: 1 }, tDepth: { value: target.depthTexture },
     uDread: { value: 0 }, uLift: { value: 1 },
     uGrain: { value: 0 }, uMono: { value: 0 },
   };
@@ -201,7 +227,7 @@ export function createPost(renderer, preset, mods = { grain: true }) {
 
   // The settings changed. next: a new preset, or null to keep this one.
   function configure(next, wanted) {
-    uniforms.uGrain.value = wanted.grain ? 1 : 0; uniforms.uMono.value = wanted.mono ? 1 : 0;
+    uniforms.uGrain.value = wanted.grain ? 1 : 0; uniforms.uMono.value = wanted.mono ? 1 : 0; uniforms.uTape.value = wanted.tape ? 1 : 0;
     if (next) preset = next;
     uniforms.uLens.value = preset.lens === false ? 0 : 1; uniforms.uSmooth.value = preset.smooth === false ? 0 : 1; uniforms.uInk.value = preset.ink ?? 1;
     const samples = preset.samples ?? 0;
@@ -217,6 +243,10 @@ export function createPost(renderer, preset, mods = { grain: true }) {
     render(scene, camera, time = 0, dread = 0) {
       sync();
       uniforms.uDread.value = Math.min(1, dread);
+      { // One small glitch in every stretch of so many seconds, somewhere in it, for about half a second.
+        const turn = Math.floor(time / GLITCH), dice = (k) => { const v = Math.sin(turn * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }, long = 0.3 + dice(1) * 0.4, t = (time - turn * GLITCH - dice(2) * (GLITCH - long)) / long, on = uniforms.uTape.value && t > 0 && t < 1;
+        uniforms.uDrop.value.set(0.12 + dice(3) * 0.78 - t * 0.05, on ? Math.min(1, t * 8, (1 - t) * 4) : 0, dice(4) * 0.8, 0.008 + dice(5) * 0.016);
+      }
       uniforms.uSeed.value = Math.floor(time * 24) % 97; // grain changes at film speed
       uniforms.uExposure.value = renderer.toneMappingExposure; uniforms.uLift.value = preset.light ?? 1;
       renderer.setRenderTarget(target);

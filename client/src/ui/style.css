@@ -182,3 +182,10 @@ body.posing #crosshair, body:has(#emotes:not([hidden])) #crosshair { visibility:
 #station .talk { pointer-events: auto; width: min(760px, 94vw); padding: 16px 22px 18px; cursor: pointer; text-align: left; } .talk .words { min-height: 3.9em; margin: 10px 0 12px; font-size: 28px; line-height: 1.25; color: #e4f6e4; } .talk .unsaid { opacity: 0; }
 .answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 7px; } .talk.waiting .answers { opacity: 0; pointer-events: none; } #station .answer { width: 100%; min-height: 46px; padding: 8px 16px; text-align: left; } #station .answer i { float: none; margin-right: 14px; font-style: normal; color: var(--yellow); } #station .answer i.key { float: right; margin: 0; } #station .answer.good { border-left-color: var(--yellow); color: var(--white); }
 @media (max-height: 620px) { .talk .words { font-size: 21px; min-height: 2.6em; margin: 6px 0; } #station .answer { min-height: 40px; padding: 5px 12px; } }
+
+/* The camcorder mod, for everything written on the screen: colour slips off the letters sideways, and faint lines run over
+   it all. The picture itself gets the same in core/post.js. Shadows only, so nothing is redrawn and it stays readable. */
+.tape { --slip: 0.07em 0 0.05em rgba(255, 70, 40, 0.6), -0.06em 0 0.05em rgba(50, 150, 255, 0.55), 0.13em 0 0.09em rgba(0, 0, 0, 0.85), 0 0 0.3em rgba(255, 240, 210, 0.22); }
+.tape :is(#hud, #menu, #pause, #settings, #index, #station, #desk, .talk, #badge, .wallet, #arm-tag), .tape #desk :is(h2, .say, .flag, .hint, b) { text-shadow: var(--slip), 0 0.08em 0 rgba(0, 0, 0, 0.7); }
+.tape :is(h1, h2) { text-shadow: var(--slip), 5px 5px 0 #4a3a04; }
+.tape::after { content: ''; position: fixed; inset: 0; z-index: 90; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.17) 0 1px, transparent 1px 3px); }

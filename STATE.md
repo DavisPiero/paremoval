@@ -9,7 +9,7 @@ New in 0.20.0: monsters that notice, hear, think, talk and pretend to be dead; n
 new roars, steps and voices; taser, foam gun and landmines; dearer and weaker guns; cans that burst; the wall hop; snow piles; the Styx through the middle and
 Charon catching you; new insides for lockers and vents; a training room, posters, a new van, a happy Norm and Miss Hatch the intern; readable writing; a playlist at headquarters.
 The arcade is a camera game: sit at the monitors, keep an eye on Barnaby, read the vault's code, spend one battery on it all. An index in the menu, four contracts on the board,
-no more bonuses (set pay plus what is above the quota), rarer artifacts, and the computer-or-phone question asked once.
+no more bonuses (set pay plus what is above the quota), rarer artifacts, the computer-or-phone question asked once, and the camcorder look (Settings, Mods).
 Earlier versions are in the git log; the reasons are in DECISIONS.md.
 
 ## Next

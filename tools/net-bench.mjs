@@ -89,12 +89,12 @@ check('everyone sees the same cart', crew.every((c) => Math.hypot(c.view.cart.x 
 // Picking up a friend and throwing them: both must see what the server sees, without jerks.
 {
   const [a, b] = crew, A = hp, B = room.sim.players.get(b.you), jobs = room.job, ahead = () => Math.hypot(B.pos.x - A.pos.x, B.pos.z - A.pos.z);
-  jobs.letGo(a.you); jobs.letGo(b.you); jobs.view.cart.x += 40; jobs.touch();
+  jobs.letGo(a.you); jobs.letGo(b.you); jobs.view.cart.x += 40; for (const i of jobs.view.items) if (Math.hypot(i.x, i.z) < 6) i.x += 40; jobs.touch(); // loose things too: E takes what you look at, and that must be the friend
   for (const [n, c] of crew.entries()) if (n > 1) { const p = room.sim.players.get(c.you); Object.assign(p.pos, { x: 0.9 - 1.8 * (n - 2), z: 1.2 }); }
   Object.assign(A.pos, { x: 0, y: 0, z: 0.2 }); Object.assign(B.pos, { x: 0, y: 0, z: -1.2 }); Object.assign(A.vel, { x: 0, y: 0, z: 0 }); Object.assign(B.vel, { x: 0, y: 0, z: 0 });
   keys[0] = { pitch: -0.35 }; await wait(900);
   keys[0] = { pitch: -0.35, use: true }; await wait(150); keys[0] = {}; await wait(700);
-  check('E picks up a friend online', A.carries === b.you && B.carriedBy === a.you && a.sim.players.get('me').carries === b.you && !!b.sim.players.get('me').carriedBy, `${ahead().toFixed(2)} m in front`);
+  check('E picks up a friend online', A.carries === b.you && B.carriedBy === a.you && a.sim.players.get('me').carries === b.you && !!b.sim.players.get('me').carriedBy, `${ahead().toFixed(2)} m in front${A.carries ? '' : `, holds ${jobs.view.items.find((i) => i.by === a.you)?.kind}`}`);
   // Swing them about: what the friend sees of themselves must stay smooth and close.
   let jerk = 0, out = 0, last = null; const until = performance.now() + 1600, mine = b.sim.players.get('me').pos;
   while (performance.now() < until) { keys[0] = { yaw: Math.sin((until - performance.now()) / 250) * 0.5 }; await wait(16); if (last) jerk = Math.max(jerk, Math.hypot(mine.x - last.x, mine.z - last.z)); last = { ...mine }; out = Math.max(out, gap(mine, B.pos)); }
