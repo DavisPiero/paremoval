@@ -43,6 +43,9 @@ boxes.push({ kind: 'crate', pos: [14.6, 0.4, 2], size: [0.2, 0.8, 2.5] });
 boxes.push({ kind: 'step', pos: [-2, 0.8, 13.5], size: [3, 1.6, 3] });
 boxes.push({ kind: 'step', pos: [3, 1.05, 13.5], size: [3, 2.1, 3] });
 
+// Hop corridor: run in, jump, and push off from wall to wall. Nothing on top to reach.
+for (const x of [7.35, 10.05]) boxes.push({ kind: 'wall', pos: [x, 1.8, 0], size: [0.3, 3.6, 9] });
+
 export const TEST_YARD = {
   id: 'test-yard',
   spawn: [0, 0, 2],          // feet position

@@ -228,6 +228,20 @@ export function createGear(level, scene, preset) {
     });
   }
 
+  // ---- The piles to scoop from: a low, slumped heap with a scoop taken out of it ----
+  const heaps = of('pile'); if (heaps.length) {
+    const g = new THREE.CircleGeometry(1, 30, 0, TAU), at = [], col = [], uv = [], index = [], R = 11, A = 30, tone = new THREE.Color(); g.dispose();
+    const wob = (x, z) => Math.sin(x * 5.1 + z * 2.3) * 0.5 + Math.sin(z * 7.7 - x * 3.1 + 1) * 0.3 + Math.sin(x * 13 + z * 11) * 0.2;
+    for (let r = 0; r <= R; r++) for (let a = 0; a < A; a++) {
+      const k = r / R, w = (a / A) * TAU, wide = 1 + 0.1 * Math.sin(w * 3 + 1) + 0.06 * Math.sin(w * 7), x = Math.cos(w) * k * 0.86 * wide, z = Math.sin(w) * k * 0.68 * wide - 0.03 * (1 - k), dent = Math.exp(-(((x - 0.24) / 0.17) ** 2 + ((z - 0.3) / 0.15) ** 2));
+      const y = 0.545 * Math.max(0, 1 - k ** 1.75) ** 1.08 * (1 + 0.1 * wob(x, z)) + 0.018 * wob(x * 2, z * 2) * (1 - k) - dent * 0.13; tone.set(0x6a7682).lerp(tone.clone().set(0x46525e), Math.min(1, k ** 5 * 0.8 + dent * 0.5 + Math.max(0, -wob(x * 1.4, z * 1.4)) * 0.3)); at.push(x, Math.max(0.004, y), z); col.push(tone.r, tone.g, tone.b); uv.push(x, z);
+    }
+    for (let r = 0; r < R; r++) for (let a = 0; a < A; a++) { const b = (a + 1) % A, p = r * A + a, q = r * A + b, s = p + A, t = q + A; index.push(p, q, s, q, t, s); }
+    const heap = new THREE.BufferGeometry(); heap.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); heap.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); heap.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); heap.setIndex(index); heap.computeVertexNormals();
+    const all = many(heap, heaps.length, lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }))); all.castShadow = all.receiveShadow = true;
+    heaps.forEach((h, i) => set(all, i, h.pos[0] + 0.06 * h.face[0], h.pos[1] - 0.46, h.pos[2] + 0.06 * h.face[1], spin(h))); all.instanceMatrix.needsUpdate = true;
+  }
+
   // ---- Snowballs, and what they leave ----
   if (snow) {
     const N = 14, F = 90, balls = many(new THREE.IcosahedronGeometry(0.075, 1), N, lit(new THREE.MeshStandardMaterial({ color: 0x9aa8b4, roughness: 1 }))), flakes = many(new THREE.IcosahedronGeometry(1, 0), F, balls.material), flying = [], bits = Array.from({ length: F }, () => ({ left: 0 })); let next = 0;

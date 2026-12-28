@@ -2,9 +2,9 @@
 // sentences are put in terms of the buttons on the glass. On a computer nothing changes.
 import { device } from './device.js';
 
-const KEYS = { E: 'Use', Q: 'Throw', H: 'the first aid kit', T: 'the trap', B: 'the face', C: 'Crouch', F: 'the cabinet', M: 'Sound', Space: 'Jump', Esc: 'Pause', Shift: 'the rim of the stick' };
+const KEYS = { E: 'Use', Q: 'Throw', H: 'the first aid kit', T: 'the trap', G: 'the mine', X: 'the switch', B: 'the face', C: 'Crouch', F: 'the cabinet', M: 'Sound', Space: 'Jump', Esc: 'Pause', Shift: 'the rim of the stick' };
 const RULES = [
-  [/,? or press [\d A-Z]+ to \d/g, ''], [/\bPress (E|Q|H|T|B|C|F|M|Space|Esc)\b/g, (_, k) => `Tap ${KEYS[k]}`], [/\bpress (E|Q|H|T|B|C|F|M|Space|Esc)\b/g, (_, k) => `tap ${KEYS[k]}`],
+  [/,? or press [\d A-Z]+ to \d/g, ''], [/\bPress (E|Q|H|T|G|X|B|C|F|M|Space|Esc)\b/g, (_, k) => `Tap ${KEYS[k]}`], [/\bpress (E|Q|H|T|G|X|B|C|F|M|Space|Esc)\b/g, (_, k) => `tap ${KEYS[k]}`],
   [/\b([Hh])old (E|Q|C|T|Space|Shift)\b/g, (_, h, k) => `${h}old ${KEYS[k]}`], [/\b[Rr]ight mouse( button)?\b/g, 'Aim'], [/\b[Ll]eft mouse( button)?\b/g, 'Fire'], [/\bthe mouse\b/g, 'your finger'],
   [/\bClick\b/g, 'Tap'], [/\bclick\b/g, 'tap'],
 ];

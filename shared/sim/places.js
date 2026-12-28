@@ -1,7 +1,7 @@
 // What is special about each place: things to use that are nowhere else, good and bad.
 //   hospital      any wound stays open; only an IV drip closes it     museum   break the glass: bones, and noise
 //   arcade        cameras in the security rooms (client only)         fair     the wheel (rides.js)
-//   spaceship     vents, sometimes with somebody in them              snow     sleds and snowballs
+//   spaceship     vents, sometimes with somebody in them              snow     sleds, and piles to scoop snowballs from
 //   underworld    lava, and a ferry right round it                     house    a board that knows where it is
 //   tunnels       a breaker: light                                    theatre  the desk that puts her off the air
 //   graveyard     a bell                                              building site: only its second floor
@@ -34,6 +34,7 @@ export function offerGear(sim, view, id, p, held, offer) {
     else if (g.kind === 'cams') put('Watch the cameras', true, g.pos, 2.6);
     else if (g.kind === 'vent') { const to = ventTo(level, g.id); put(held ? 'Your hands are full' : `Crawl through to ${nameOf(level, to)}`, !held); }
     else if (g.kind === 'sled') { if (!s.taken) put(p.sled ? 'You have a sled' : 'Take the sled. Run, then hold C', !p.sled, [g.pos[0], g.pos[1] + 0.35, g.pos[2]]); }
+    else if (g.kind === 'pile') { const n = p.snow || 0; put(n >= SNOWBALL.most ? 'Your pockets are full of snow' : `Scoop snowballs (${n} of ${SNOWBALL.most})`, n < SNOWBALL.most && !held, [g.pos[0], g.pos[1] + 0.1, g.pos[2]], undefined, 0.8); }
     else if (g.kind === 'wheel') { const a = lowest(sim), at = [g.pos[0], 1, g.pos[2]]; if (p.pos.y < 1) offer(at, 1.7, () => ({ id: `wheel:${g.id}`, label: held ? 'Hold on with both hands: put that down' : 'Climb aboard', able: !held, a }), 3.4); }
     else if (g.kind === 'dock' && view.boat) { const here = view.boat.at === g.end; const riders = view.boat.riders > 0, full = riders && view.boat.riders >= FERRY.seats.length; put(view.boat.going ? 'Charon is on the river' : here ? (held ? 'Your hands are full' : full ? 'The boat is full' : 'Ask Charon for a ride') : riders ? 'Charon is coming round' : 'Ring for the boat', !view.boat.going && (here ? !held && !full : !riders), [g.pos[0], 1.1, g.pos[2]], 3.1, 1.3); }
     else if (g.kind === 'breaker') put(s.rest ? 'The fuse is cooling down' : 'Throw the breaker', !s.rest);
@@ -81,6 +82,7 @@ export class Places {
     if (what === 'drip') s.by = s.by === id ? 0 : id;
     else if (what === 'bugs') this.smash(g);
     else if (what === 'vent') this.crawl(id, p, g);
+    else if (what === 'pile') { p.snow = Math.min(SNOWBALL.most, p.snow + SNOWBALL.scoop); tell('scoop', 'snow', ...g.pos, id); job.arsenal.loud(...g.pos, 4, id); }
     else if (what === 'sled') { s.taken = true; p.sled = g.id + 1; } else if (what === 'wheel') {
       const others = [...sim.players.values()].filter((o) => o !== p && o.ride?.kind === 'wheel' && Math.abs(Math.cos(o.ride.a - t.a) - 1) < 0.01).length;
       p.ride = { kind: 'wheel', a: t.a, side: others ? 0.3 : -0.3 }; job.letGo(id); tell('gear', 'wheel', ...g.pos);
@@ -202,7 +204,7 @@ export class Places {
   // ---- Snowballs ----
   throwBall(id, p) {
     if (this.cold.get(id) > this.job.sim.tick) return;
-    this.cold.set(id, this.job.sim.tick + SNOWBALL.every * 60);
+    this.cold.set(id, this.job.sim.tick + SNOWBALL.every * 60); p.snow--;
     const e = eyeOf(p), g = gazeOf(p), v = SNOWBALL.speed * (0.6 + 0.4 * Math.min(1, p.toss / 0.5)), b = { n: ++this.n, by: id, x: e.x + g.x * 0.4, y: e.y - 0.12, z: e.z + g.z * 0.4, vx: g.x * v + p.vel.x * 0.5, vy: g.y * v + 1.6, vz: g.z * v + p.vel.z * 0.5, age: 0 };
     this.balls.push(b); this.job.arsenal.tell('gear', 'ball', b.x, b.y, b.z, b.vx, b.vy, b.vz, id);
   }
@@ -211,7 +213,7 @@ export class Places {
     for (const b of this.balls) {
       const v = Math.hypot(b.vx, b.vy, b.vz), dir = { x: b.vx / v, y: b.vy / v, z: b.vz / v }, far = v * dt; b.age += dt;
       const near = (x, y, z, tall, fat) => Math.hypot(b.x - x, b.z - z) < fat && b.y > y - 0.1 && b.y < y + tall + 0.1;
-      const m = job.monsters.find((o) => o.state !== 'trapped' && near(o.x, o.y, o.z, o.is.tall, 0.7)), f = !m && [...sim.players].find(([k, q]) => k !== b.by && q.hide < 0 && !q.dig && near(q.pos.x, q.pos.y, q.pos.z, 1.6, 0.5));
+      const m = job.monsters.find((o) => o.state !== 'trapped' && !o.ghost && near(o.x, o.y, o.z, o.is.tall, 0.7)), f = !m && [...sim.players].find(([k, q]) => k !== b.by && q.hide < 0 && !q.dig && near(q.pos.x, q.pos.y, q.pos.z, 1.6, 0.5));
       if (m) { if (!['dazed', 'snared'].includes(m.state)) { m.zapped = Math.max(m.zapped, SNOWBALL.slows); m.shoveX = (m.shoveX || 0) + dir.x * 2; m.shoveZ = (m.shoveZ || 0) + dir.z * 2; } job.mood?.wake(); if (['roam', 'search'].includes(m.state)) { const p = sim.players.get(b.by); if (p) { m.goal = [p.pos.x, p.pos.z]; m.field = null; m.rest = 0; m.curious = true; } } }
       if (f) job.arsenal.fling(f[1], dir.x * SNOWBALL.shove * 2, 1.2, dir.z * SNOWBALL.shove * 2);
       b.done = !!m || !!f || b.age > 4 || sim.ray(b, dir, far + 0.06) < far + 0.05;

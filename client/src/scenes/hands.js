@@ -9,6 +9,7 @@ import { armColor, armMaterials, HOT, makeArm } from './arms.js';
 import { createBeam } from './beam.js';
 import { lit } from './gi.js';
 import { rounded, smooth } from './parts.js';
+import { switchParts, switchTop } from './mine.js';
 import { getTextures, torchCookie } from './textures.js';
 
 const BEAM = 70;             // brightness of the spotlight
@@ -32,7 +33,7 @@ const sleeve = (side) => [
   smooth(new THREE.TorusGeometry(0.062, 0.011, 8, 20), SLEEVE, [0.075 * side, -0.03, 0.155], [0.42, 0.42 * side, 0]),
 ];
 // How hard each one kicks: back (m), up (radians), and what your head feels of it.
-const KICK = { pistol: [0.075, 0.26, 0.012], smg: [0.032, 0.05, 0.006], shotgun: [0.19, 0.5, 0.06], deagle: [0.15, 0.72, 0.046], rifle: [0.045, 0.06, 0.009], sniper: [0.2, 0.4, 0.075], minigun: [0.026, 0.02, 0.0075], staff: [0.1, -0.5, 0.03], nail: [-0.26, -0.35, 0.02], launcher: [0.2, 0.32, 0.06], bone: [0, 0, 0], horn: [0, 0, 0], mask: [0, 0, 0], borer: [0, 0, 0] };
+const KICK = { pistol: [0.075, 0.26, 0.012], smg: [0.032, 0.05, 0.006], taser: [0.06, 0.14, 0.012], foam: [0.05, 0.05, 0.008], shotgun: [0.19, 0.5, 0.06], deagle: [0.15, 0.72, 0.046], rifle: [0.045, 0.06, 0.009], sniper: [0.2, 0.4, 0.075], minigun: [0.026, 0.02, 0.0075], staff: [0.1, -0.5, 0.03], nail: [-0.26, -0.35, 0.02], launcher: [0.2, 0.32, 0.06], bone: [0, 0, 0], horn: [0, 0, 0], mask: [0, 0, 0], borer: [0, 0, 0] };
 const SWING = { bone: 0.5, horn: 1.15 }; // s a swing takes
 const cuff = (side) => smooth(tube(0.058, 0.054, 0.04), CUFF, [0.05 * side, -0.014, 0.115], [-1.15, 0, 0.5 * side]);
 // Back of the hand up: a fat mitt over a handle, fingers curling round, thumb along the top.
@@ -111,7 +112,12 @@ export function createHands(scene, camera, preset) {
   const gun = new THREE.Group(), posed = new THREE.Group(), body = new THREE.Group(), cloth = near(new THREE.Mesh(mergeGeometries(sleeve(1)), suit));
   const fists = { bar: near(new THREE.Mesh(mergeGeometries(fist(1)), material)), grip: near(new THREE.Mesh(mergeGeometries([...clasp(), cuff(1).translate(-0.012, -0.045, -0.012)]), material)) };
   posed.add(fists.bar, fists.grip, body); gun.add(posed, cloth);
-  const mats = armMaterials(preset, own), armory = {}, NONE = { at: [0, 0, 0], tilt: [0, 0, 0], hand: [0, 0, 0], tip: new THREE.Vector3(0, 0, -0.06), hold: 'bar', update() {} };
+  // The other hand, round the switch of your landmines.
+  const mirror = (g) => { g.scale(-1, 1, 1); for (const a of Object.values(g.attributes)) for (let i = 0; i < a.count; i += 3) for (let k = 0; k < a.itemSize; k++) { const j = i * a.itemSize + k, o = j + a.itemSize; [a.array[j], a.array[o]] = [a.array[o], a.array[j]]; } return g; };
+  const switched = new THREE.Group(), thumb = new THREE.Group(); let fused = 0, pressed = 9;
+  const lampM = new THREE.MeshBasicMaterial({ color: 0xff3018 }), mats = armMaterials(preset, own); switched.add(near(new THREE.Mesh(mirror(mergeGeometries([...clasp(), cuff(1).translate(-0.012, -0.045, -0.012)])), material)), near(new THREE.Mesh(mirror(mergeGeometries(sleeve(1)).translate(0, -0.045, 0)), suit)), near(new THREE.Mesh(mergeGeometries(switchParts()), mats.solid)), thumb);
+  thumb.add(near(new THREE.Mesh(mergeGeometries(switchTop()), mats.solid))); const lampBit = near(new THREE.Mesh(new THREE.SphereGeometry(0.0065, 10, 8), lampM)); lampBit.position.set(0.017, 0.078, 0.03); switched.add(lampBit); switched.visible = false; group.add(switched);
+  const armory = {}, NONE = { at: [0, 0, 0], tilt: [0, 0, 0], hand: [0, 0, 0], tip: new THREE.Vector3(0, 0, -0.06), hold: 'bar', update() {} };
   // Bright spikes at the muzzle for a frame or two. And the battery, on the back of every gun.
   const ray = (a, b, c) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c], 3));
   const star = near(new THREE.Mesh(mergeGeometries([0, 1, 2, 3, 4, 5, 6].map((i) => { const a = i * 0.898, r = i % 2 ? 0.1 : 0.19, w = 0.017; return ray([Math.sin(a) * w, -Math.cos(a) * w, 0], [-Math.sin(a) * w, Math.cos(a) * w, 0], [Math.cos(a) * r, Math.sin(a) * r, -0.03]); }).concat([ray([0.022, 0, 0], [-0.022, 0, 0], [0, 0, -0.32]), ray([0, 0.022, 0], [0, -0.022, 0], [0, 0, -0.32])])), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })));
@@ -123,7 +129,7 @@ export function createHands(scene, camera, preset) {
     cloth.position.set(now.hand[0], now.hand[1] - (fists.grip.visible ? 0.045 : 0), now.hand[2]); posed.rotation.set(...now.tilt); star.position.copy(now.tip);
     if (now.gauge) strip.position.set(now.gauge[0], now.gauge[1], now.gauge[2]); strip.visible = !!now.gauge;
   }
-  let held_ = '', now = NONE, wish = '', draw = 0, flash = 0, back = 0, rise = 0, swing_ = 9, side_ = 1, worn = 0, held_up = 0, sight = 0, pushed = 9;
+  let held_ = '', now = NONE, wish = '', draw = 0, flash = 0, back = 0, rise = 0, swing_ = 9, side_ = 1, worn = 0, held_up = 0, sight = 0, pushed = 9, had = 0, shown = 0;
   const nearGeo = nearPart(), tipGeo = tipPart(), foreGeo = sleeving(0.053, 0.07), upperGeo = sleeving(0.07, 0.092);
   const freeArm = (side) => {
     const root = new THREE.Group(), hand = new THREE.Group(), knuckles = new THREE.Group(), joints = new THREE.Group(), fore = near(new THREE.Mesh(foreGeo, suit)), upper = near(new THREE.Mesh(upperGeo, suit));
@@ -162,13 +168,14 @@ export function createHands(scene, camera, preset) {
     get kind() { return held_; },
     // You fired. The gun answers at once.
     warm() { star.visible = true; star.scale.setScalar(0.001); star.frustumCulled = false; }, // see shots.warm
-    fired(kind) { const k = KICK[kind] || KICK.pistol; back = Math.min(0.2, Math.max(-0.26, back + k[0])); rise += k[1]; this.jolt = Math.min(0.12, this.jolt + k[2]); if (SWING[kind]) { swing_ = 0; held_up = 0; side_ = -side_; } else if (kind !== 'nail' && kind !== 'mask') flash = 1; },
+    fired(kind) { const k = KICK[kind] || KICK.pistol; back = Math.min(0.2, Math.max(-0.26, back + k[0])); rise += k[1]; this.jolt = Math.min(0.12, this.jolt + k[2]); if (SWING[kind]) { swing_ = 0; held_up = 0; side_ = -side_; } else if (!['nail', 'mask', 'foam'].includes(kind)) flash = 1; },
     // The blow lands: the thing stops dead in your hands for a moment before it goes on.
     struck(kind) { held_up = kind === 'horn' ? 0.13 : 0.06; back = kind === 'horn' ? 0.1 : 0.04; },
     // How far back a swing is drawn (0 to 1) and how far it has come down, for the camera.
     get heave() { const s = SWING[held_]; if (!s || swing_ >= 1) return 0; const at = ARMS[held_].lands / s; return (mid(swing_, 0, at * 0.75) * (1 - mid(swing_, at * 0.8, at)) - mid(swing_, at * 0.85, at) * (1 - mid(swing_, at, 1))) * (held_ === 'horn' ? 1 : 0.25); },
     dress(c) { if (c !== color) { color = c; suit.color.setHex(COLORS[c]); } }, // which suit you wear
     get on() { return on; },
+    press() { pressed = 0; }, // you threw the switch
     hide(yes) { group.visible = !yes; if (yes) { rope.hide(); palmR.visible = palmL.visible = false; } this.hidden = yes; },
     toggle() { on = !on; return on; },
     falter(secs) { dead = Math.max(dead, secs); }, // something has got at your lamp: out, then it stutters back
@@ -178,7 +185,7 @@ export function createHands(scene, camera, preset) {
     // s: your player state. arm: what is in your hand. full: battery, 0 to 1. work: the drill is busy, 0 to 1.
     // wall: metres to the first solid thing. held: { x, y, z } of what hangs in the beam. cart: its place while you push it.
     // lob: 0 to 1 through tossing a trap with the left hand.
-    update(dt, cam, feel, { ahead = RANGE, s = {}, wall = ahead, held = null, cart = null, lob = 1, paint = null, arm: kind = null, full = 1, work = 0 } = {}) {
+    update(dt, cam, feel, { ahead = RANGE, s = {}, wall = ahead, held = null, cart = null, lob = 1, paint = null, arm: kind = null, full = 1, work = 0, laid = 0 } = {}) {
       time += dt;
       glare += (Math.min(1, Math.max(0.1, (ahead / 2.2) ** 1.25)) - glare) * (1 - Math.exp(-14 * dt));
       dead = Math.max(0, dead - dt); const alive = dead > 0.45 ? 0.012 : dead > 0 ? (Math.sin(time * 61) > 0.2 ? 0.7 : 0.05) : 1;
@@ -231,7 +238,7 @@ export function createHands(scene, camera, preset) {
       if (worn > 0.01) { gun.position.lerp(v.set(0, -0.215, -0.1), worn); gun.rotation.x *= 1 - worn; gun.rotation.y *= 1 - worn; gun.rotation.z *= 1 - worn; posed.rotation.set(now.tilt[0] * (1 - worn), now.tilt[1] * (1 - worn), now.tilt[2] * (1 - worn)); }
       gun.visible = gone < 0.95 && worn < 0.86;
       now.update(dt, Math.max(spin, work), held_ === 'staff' ? 1.1 + Math.sin(time * 5) * 0.15 + flash * 3 + (held ? 0.5 : 0) : 1.15 + flash * 3 + spin * 1.5 + (held ? 0.6 : 0));
-      star.visible = flash > 0.35; if (star.visible) { star.material.color.copy(armColor(held_)).multiplyScalar(0.5 + flash * 0.8); star.rotation.z = Math.random() * 6.28; star.scale.setScalar((SWING[held_] ? 0 : { shotgun: 2.9, sniper: 3, deagle: 2.6, launcher: 2.5, pistol: 1.6, smg: 1.2, rifle: 1.4, minigun: 1.5 }[held_] || 1) * (0.7 + Math.random() * 0.4)); }
+      star.visible = flash > 0.35; if (star.visible) { star.material.color.copy(armColor(held_)).multiplyScalar(0.5 + flash * 0.8); star.rotation.z = Math.random() * 6.28; star.scale.setScalar((SWING[held_] ? 0 : { shotgun: 2.9, sniper: 3, deagle: 2.6, launcher: 2.5, pistol: 1.6, taser: 0.7, smg: 1.2, rifle: 1.4, minigun: 1.5 }[held_] || 1) * (0.7 + Math.random() * 0.4)); }
       if (strip.visible) { strip.scale.x = Math.max(0.001, now.gauge[3] * full); strip.material.color.copy(HOT).multiplyScalar(full < 0.2 ? 0.2 + (Math.sin(time * 14) > 0 ? 0.5 : 0) : 0.55); }
 
       // Climbing: the leading hand slaps down on the ledge, the other just after it. They stay
@@ -287,8 +294,14 @@ export function createHands(scene, camera, preset) {
         left.hand.rotateX(1.2 - lob * 1.5); left.hand.rotateZ(Math.PI * 0.85); left.bend(cam, lob < 0.5 ? 0.6 : 0.1);
       }
 
+      // The switch: out as soon as a mine lies there. With a two-handed gun only just after laying, and while you press.
+      if (laid !== had) { if (laid > had) shown = 2.6; had = laid; } shown = Math.max(0, shown - dt); pressed += dt;
+      const free = lob >= 1 && !palmL.visible && !cart && !held && s.mode !== 'climb' && !work, wants = free && (pressed < 0.55 || (laid > 0 && (!now.left || shown > 0)));
+      fused += ((wants ? 1 : 0) - fused) * (1 - Math.exp(-(wants ? 11 : 16) * dt)); switched.visible = fused > 0.03 && !this.hidden;
+      if (switched.visible) { const push = Math.max(0, 1 - Math.abs(pressed - 0.07) / 0.08); switched.position.set(-0.3 + sx, -0.215 + sy - (1 - fused) * 0.3 - push * 0.012, -0.5); switched.rotation.set(0.32 + sy * 1.5 - push * 0.12, 0.34 + sx * 1.5, 0.1 + feel.lean * 0.6); thumb.position.y = -push * 0.009; lampM.color.setRGB(1, 0.1, 0.04).multiplyScalar(pressed < 0.4 ? 4 : time % 0.9 < 0.45 ? 2.2 : 0.35); }
+
       // The big ones take two hands.
-      if (now.left && !palmL.visible && !this.hidden && gone < 0.5 && gun.visible) {
+      if (now.left && !palmL.visible && !switched.visible && !this.hidden && gone < 0.5 && gun.visible) {
         const [lx, ly, lz, how] = now.left, over = how === 'over', { hand } = left;
         tilt.setFromEuler(gun.rotation); hand.quaternion.copy(aim).multiply(tilt).multiply(flat.setFromEuler(turnBy.set(...(over ? [0.1, -1.25, 0] : how === 'side' ? [0.5, -0.7, -1.75] : [0.15, -0.55, Math.PI - 0.35]), 'YXZ')));
         hand.position.set(lx + (over ? 0 : how === 'side' ? -0.03 : -0.012), ly + (over ? 0.026 : how === 'side' ? 0 : -0.028), lz).applyQuaternion(tilt).add(gun.position).applyQuaternion(aim).add(eye);

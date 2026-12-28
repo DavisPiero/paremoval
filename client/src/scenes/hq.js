@@ -13,6 +13,7 @@ import { lit } from './gi.js';
 import { goodsMesh } from './goods.js';
 import { BOLD, FONT, cash, panel, write } from './panel.js';
 import { rounded, smooth } from './parts.js';
+import { mineParts } from './mine.js';
 import { SPEAKER } from '../core/lobby.js';
 import { speakerParts } from './speaker.js';
 import { createWorker } from './worker.js';
@@ -24,6 +25,7 @@ const WARES = {
   battery: () => [block(0x24302a, 0.42, 0.26, 0.24, 0, 0.13, 0), block(0xe0b428, 0.43, 0.08, 0.25, 0, 0.13, 0), round(0xc09a3c, 0.03, 0.03, 0.06, -0.13, 0.29, 0), round(0xc03a28, 0.03, 0.03, 0.06, 0.13, 0.29, 0)],
   beam: () => [round(0x2a2c30, 0.11, 0.13, 0.05, 0, 0.025, 0), round(0x8c9494, 0.035, 0.05, 0.2, 0, 0.14, 0), ...[0.1, 0.145, 0.19].map((y) => smooth(new THREE.TorusGeometry(0.055, 0.014, 8, 22), 0xc09a3c, [0, y, 0], [Math.PI / 2, 0, 0])), ball(0xff9a3c, 0.062, 0, 0.29, 0), ...[-1, 1].map((s) => smooth(new THREE.TorusGeometry(0.095, 0.011, 8, 18, 2.2), 0x8c9494, [0, 0.29, 0], [0, 0, s > 0 ? -1.1 : 2.04]))],
   suit: () => [0, 1, 2].map((i) => block([0xd9a520, 0xc4931a, 0xe2b030][i], 0.46 - i * 0.03, 0.09, 0.32 - i * 0.02, 0, 0.05 + i * 0.085, 0, 0.04)),
+  mine: () => mineParts(),
   boots: () => [-0.1, 0.1].flatMap((x) => [round(0x2b2f35, 0.07, 0.075, 0.26, x, 0.19, -0.05), block(0x2b2f35, 0.14, 0.12, 0.28, x, 0.08, 0.03, 0.05), block(0xc9a227, 0.15, 0.03, 0.3, x, 0.015, 0.03, 0.01)]),
 };
 const LIFTED = 0.06; // m the counter's turntable stands proud
@@ -97,8 +99,8 @@ export function createHq(level, scene, preset) {
 
   // ---- The shop ----
   const ids = Object.keys(SHOP), ware = (id) => (WARES[id] ? make(WARES[id]()) : goodsMesh(id, preset));
-  ids.forEach((id, i) => { // two of each on the shelves
-    for (const k of [-1, 1]) { const m = ware(id); m.position.set(-7.68, [0.755, 1.405, 2.055][i % 3], -1.35 + Math.floor(i / 3) * 2.3 + k * 0.4); m.rotation.y = Math.PI / 2 + k * 0.25; m.scale.setScalar(0.8); scene.add(m); }
+  ids.forEach((id, i) => { // two of each on the shelves; the seventh kind goes in the gap between
+    for (const k of [-1, 1]) { const m = ware(id); m.position.set(-7.68, [0.755, 1.405, 2.055][i < 6 ? i % 3 : 1], i < 6 ? -1.35 + Math.floor(i / 3) * 2.3 + k * 0.4 : -0.2 + k * 0.27); m.rotation.y = Math.PI / 2 + k * 0.25; m.scale.setScalar(0.8); scene.add(m); }
   });
   const mats = armMaterials(preset);
   const table = make([round(0x2a2c30, 0.3, 0.33, LIFTED, 0, LIFTED / 2, 0), round(0xc9a227, 0.302, 0.302, 0.012, 0, LIFTED * 0.6, 0)], -5.9, 1.06, -0.2), shown = {};

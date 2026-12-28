@@ -20,7 +20,7 @@ import { HORROR, TOUGH, WATCH } from '../constants/horror.js';
 import { clearLine } from './interact.js';
 import { eyeOf, gazeOf } from './math.js';
 import { pushLeaves } from './doors.js';
-import { PIN } from '../constants/weapons.js';
+import { FOAM, PIN } from '../constants/weapons.js';
 import { watched } from './weapons.js';
 import { haunt, vanish } from './toy.js';
 import { inView } from './scares.js';
@@ -83,6 +83,13 @@ export class WalkGrid {
     for (const h of this.hills) if (x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1) { const dx = h.top[0] - h.foot[0], dz = h.top[1] - h.foot[1]; return Math.max(0, Math.min(1, ((x - h.foot[0]) * dx + (z - h.foot[1]) * dz) / (dx * dx + dz * dz))) * h.rise; }
     return 0;
   }
+  // Something soft stands here for a while (foam.js). They can go through it, but walk up to FOAM.round steps further not to.
+  block(id, { x0, x1, z0, z1 }) {
+    this.soft ||= new Uint8Array(this.g.length); const cells = [];
+    for (let c = 0; c < this.g.length; c++) { const [x, z] = this.at(c); if (x > x0 && x < x1 && z > z0 && z < z1) { this.soft[c]++; cells.push(c); } }
+    (this.blocks ||= new Map()).set(id, cells);
+  }
+  unblock(id) { for (const c of this.blocks?.get(id) || []) this.soft[c]--; if (this.blocks?.delete(id) && !this.blocks.size) this.soft = null; }
   inSafe(x, z) { return this.safe.some((e) => x > e.x && x < e.x + e.w && z > e.z && z < e.z + e.d); }
   cell(x, z) { return Math.min(this.d - 1, Math.max(0, Math.floor((z - this.z0) / G))) * this.w + Math.min(this.w - 1, Math.max(0, Math.floor((x - this.x0) / G))); }
   at(c) { return [this.x0 + ((c % this.w) + 0.5) * G, this.z0 + (Math.floor(c / this.w) + 0.5) * G]; }
@@ -100,6 +107,7 @@ export class WalkGrid {
   field(from, out = new Int32Array(this.g.length)) {
     out.fill(-1);
     if (from < 0) return out;
+    if (this.soft) return this.fieldRound(from, out);
     const queue = this.queue ||= new Int32Array(this.g.length);
     let head = 0, tail = 0;
     const { g, w } = this, all = g.length, try_ = (n, far) => { if (n >= 0 && n < all && !g[n] && out[n] < 0) { out[n] = far; queue[tail++] = n; } };
@@ -110,9 +118,18 @@ export class WalkGrid {
     }
     return out;
   }
+  // The same with soft cells in the way: they come FOAM.round steps later. Two queues, each in order already.
+  fieldRound(from, out) {
+    const { g, w, soft } = this, all = g.length, now = [from], late = []; out[from] = 0; let a = 0, b = 0;
+    while (a < now.length || b < late.length) {
+      const slow = b < late.length && (a >= now.length || out[late[b]] <= out[now[a]]), c = slow ? late[b++] : now[a++], i = c % w;
+      for (const n of [i > 0 ? c - 1 : -1, i < w - 1 ? c + 1 : -1, c - w, c + w]) if (n >= 0 && n < all && !g[n] && out[n] < 0) { if (soft[n] && !soft[c]) { out[n] = out[c] + FOAM.round; late.push(n); } else { out[n] = out[c] + 1; (slow ? late : now).push(n); } }
+    }
+    return out;
+  }
   open(ax, az, bx, bz) { // straight walk with nothing in the way
     const n = Math.ceil(Math.hypot(bx - ax, bz - az) / (G * 0.5));
-    for (let i = 1; i <= n; i++) if (this.g[this.cell(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n)]) return false;
+    for (let i = 1; i <= n; i++) { const c = this.cell(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n); if (this.g[c] || this.soft?.[c]) return false; }
     return true;
   }
 }

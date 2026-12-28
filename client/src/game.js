@@ -19,6 +19,7 @@ import { createCart } from './scenes/cart.js';
 import { createCrew } from './scenes/crew.js';
 import { createSelf } from './scenes/face.js';
 import { GI } from './scenes/gi.js';
+import { createFoam } from './scenes/foam.js';
 import { camerasOf, createGear } from './scenes/gear.js';
 import { createGoods } from './scenes/goods.js';
 import { createGrab } from './scenes/grab.js';
@@ -26,6 +27,7 @@ import { createHands } from './scenes/hands.js';
 import { createHq } from './scenes/hq.js';
 import { createLift } from './scenes/lift.js';
 import { createOmens } from './scenes/omens.js';
+import { createMines } from './scenes/mine.js';
 import { createMonsters } from './scenes/monsters.js';
 import { createRide } from './scenes/ride.js';
 import { createScreens } from './scenes/screens.js';
@@ -60,7 +62,7 @@ const clamp01 = (v) => Math.max(0, Math.min(1, v)), smooth = (t) => t * t * (3 -
 const turn = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k; // the short way round
 
 // What each weapon does to your head: how hard it shakes, and how far it knocks the view wide.
-const BANG = { pistol: [0.12, 22], smg: [0.07, 8], rifle: [0.1, 12], minigun: [0.075, 6], shotgun: [0.5, 95], deagle: [0.36, 70], sniper: [0.62, 120], staff: [0.3, 40], nail: [0.22, 25], launcher: [0.45, 70] };
+const BANG = { pistol: [0.12, 22], smg: [0.07, 8], rifle: [0.1, 12], minigun: [0.075, 6], shotgun: [0.5, 95], deagle: [0.36, 70], sniper: [0.62, 120], staff: [0.3, 40], nail: [0.22, 25], launcher: [0.45, 70], taser: [0.14, 26], foam: [0.1, 14] };
 
 export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUnlocked, touch = null }) {
   const { me } = session;
@@ -99,11 +101,12 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   function build() {
     const { sim } = session, { level } = sim;
     const { scene, update, dispose, ground, paint, view, dark, light } = (level.rooms ? buildBuildingScene : buildLevelScene)(level, preset, sim.leaves);
+    const foam = createFoam(scene, preset);
     return {
       level, scene, update, dispose, ground, paint, view, dark, light,
       hands: createHands(scene, camera, preset),
       crew: session.code ? createCrew(scene, preset) : null, double: createDouble(scene),
-      monsters: createMonsters(scene, preset, expected(), level.doors), goods: createGoods(scene, preset), traps: createTraps(scene), shots: createShots(scene, preset), cart: createCart(scene, preset),
+      monsters: createMonsters(scene, preset, expected(), level.doors), goods: createGoods(scene, preset), traps: createTraps(scene), mines: createMines(scene), foam, shots: createShots(scene, preset, foam), cart: createCart(scene, preset),
       grab: level.lockers.length ? createGrab(scene, camera) : null,
       hq: level.id === 'hq' ? createHq(level, scene, preset) : null,
       screens: createScreens(level, scene, preset), omens: createOmens(scene, level.site), gear: createGear(level, scene, preset), secret: createSecret(level, scene), cams: level.site === 'arcade' ? camerasOf(level) : [],
@@ -319,9 +322,9 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
 
   // Blows and blasts are felt through the floor, less the further off they are.
   const quake = (x, z, much, reach) => { const d = Math.hypot(x - cur.x, z - cur.z); if (d < reach) feel.shake(much * (1 - d / reach) ** 1.3); };
-  function felt([what, kind, x, y, z], hands) {
+  function felt([what, kind, x, y, z, e5], hands) {
     if (what === 'thump') { const horn = kind === 'horn', d = Math.hypot(x - cur.x, z - cur.z); if (cur.arm === kind && d < 3.2) { hands.struck(kind); feel.nod.v -= horn ? 1.7 : 0.5; feel.shake(horn ? 1 : 0.4, horn ? 90 : 25); } else quake(x, z, horn ? 1 : 0.2, horn ? 22 : 5); }
-    else if (what === 'boom') quake(x, z, 0.95, 16); else if (what === 'slam') quake(x, z, 0.7, 14); else if (what === 'nail') quake(y, z, 0.3, 12); else if (what === 'land') quake(x, z, 0.35, 9); else if (what === 'dig' || what === 'rise') quake(x, z, 0.4, 9);
+    else if (what === 'boom') quake(x, z, 0.95, 16); else if (what === 'mineBang') { const d = Math.hypot(x - cur.x, z - cur.z); quake(x, z, 1.25, 32); if (d < 9) { feel.nod.v += 1.6 * (1 - d / 9); feel.punch.v += 130 * (1 - d / 9); if (d < 4.5) hands.falter(0.7); } } else if (what === 'mineClick') { if (e5 === me) hands.press(); } else if (what === 'foamRip') quake(x, z, 0.12, 5); else if (what === 'slam') quake(x, z, 0.7, 14); else if (what === 'nail') quake(y, z, 0.3, 12); else if (what === 'land') quake(x, z, 0.35, 9); else if (what === 'dig' || what === 'rise') quake(x, z, 0.4, 9);
   }
 
   function render(alpha, dt) {
@@ -346,7 +349,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     shift.x *= fade; shift.y *= fade; shift.z *= fade;
     // Position is blended between the last two steps; looking is never delayed.
     const speed = Math.hypot(cur.vx, cur.vz), hidden = cur.hide >= 0, out = cur.out > 0, { hands } = place;
-    const all = session.monsters.map((m) => between(m, `m${m.id}`, alpha)); list = all.filter((m) => m.y > -10); // not the one who is still inside a television
+    const all = session.monsters.map((m) => between(m, `m${m.id}`, alpha)); for (const m of all) if (m.volts) { m.x += (Math.random() - 0.5) * 0.045; m.z += (Math.random() - 0.5) * 0.045; m.yaw += (Math.random() - 0.5) * 0.22; } list = all.filter((m) => m.y > -10); // not the one who is still inside a television
     const news = session.news();
     const items = view.items.map((i) => (i.slot < 0 ? between(i, i.id, alpha) : i)), cart = view.cart && between(view.cart, 'cart', alpha);
     const still = cur.ride ? { ...cur, vx: 0, vy: 0, vz: 0 } : cur; // carried along, not walking
@@ -385,7 +388,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     for (const m of list) someone(m.x, m.z);
     for (const o of others) someone(o.state.x, o.state.z);
     if (selfie.k) ahead = Math.max(0.4, selfie.far * 0.7);
-    hands.update(dt, camera, feel, { ahead, s: Object.assign(cur, { shoved: !!view.cart?.roll }), wall, held, cart: ownCart, lob: place.traps.lob(me), paint: place.paint, arm: view.crew[me]?.bag?.[input.slot] || null, full: cur.battery / (JOB.battery * (1 + 0.5 * view.up.battery)), work: cur.dig ? (cur.dig.vent ? 0 : 1) : input.cursor ? 0.25 : 0 });
+    hands.update(dt, camera, feel, { ahead, s: Object.assign(cur, { shoved: !!view.cart?.roll }), wall, held, cart: ownCart, lob: Math.min(place.traps.lob(me), place.mines.lob(me)), laid: view.laid.filter((o) => o.by === me).length, paint: place.paint, arm: view.crew[me]?.bag?.[input.slot] || null, full: cur.battery / (JOB.battery * (1 + 0.5 * view.up.battery)), work: cur.dig ? (cur.dig.vent ? 0 : 1) : input.cursor ? 0.25 : 0 });
     for (const o of others) { o.state.masked = o.state.masked && !o.state.hidden; if (o.state.dig || o.state.masked) o.state.hidden = true; }
     // One song at a time: that of the nearest dancer, and everybody with the same dance is in step with it.
     // What is playing gets three metres' start, or two people side by side would fight over it. Your locker comes first.
@@ -394,10 +397,11 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     const beat = tune && { id: tune, at: (sfx.dance(shown ? null : [star.x, star.y + 1, star.z], tune) ?? dancing) / beatOf(tune) };
     place.double.update(dt, { ...cur, x: prev.x + (cur.x - prev.x) * alpha, y: prev.y + (cur.y - prev.y) * alpha, z: prev.z + (cur.z - prev.z) * alpha, arm: view.crew[me]?.bag?.[input.slot] || null }, beat);
     place.crew?.update(dt, others, camera, (s, max) => sim.reach(s, max), items, list, { x: cur.x, y: cur.y, z: cur.z, carried: cur.carried }, beat);
-    place.traps.update(dt, view.traps, (id) => { // out of your left hand, or theirs
+    const throwing = (id) => { // out of your left hand, or theirs
       const man = place.crew?.men.get(id);
       return man ? spot.copy(man.root.position).setY(man.root.position.y + 0.8) : spot.set(-0.24, -0.2, -0.6).applyQuaternion(camera.quaternion).add(camera.position);
-    }, hands.bounce);
+    };
+    place.traps.update(dt, view.traps, throwing, hands.bounce); place.mines.update(dt, view.laid, throwing); place.foam.update(dt, view.foam, list);
     // A friend behind the mask looks like one of them to you too.
     const guise = others.some((o) => o.state.masked) && list[0]?.kind, seenAs = guise ? [...all, ...others.filter((o) => o.state.masked).map(({ id, state: o }) => ({ id: `mask${id}`, kind: guise, x: o.x, y: o.y, z: o.z, yaw: o.yaw, state: 'roam', strength: 1, speed: Math.hypot(o.vx, o.vz) }))] : all;
     place.monsters.update(dt, seenAs, (id) => place.traps.pull(id), camera.position);
@@ -432,7 +436,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     if (watch) target = null;
     self.update(dt, cur, { holding: !!held, scared: list.some((m) => !['trapped', 'boo', 'creep'].includes(m.state) && Math.hypot(m.x - cur.x, m.z - cur.z) < 9), gain: hud.money }, faces);
     hud.update(dt, { view, me, cur, target, mate: cur.carrying ? others.filter((o) => o.state.carried).sort((a, b) => near_(a) - near_(b))[0]?.name : '', crew: session.crew, level: sim.level, off: !!stations.kind, reach: grabbed >= 0, door: !target && rayLeaves(sim.leaves, eyeOf(sim.players.get(me)), gazeOf(sim.players.get(me)), 1.7) < 1.7, camera, slot: input.slot, scope: scoped, hits: place.shots.hits, map: !!input.cursor || !!cur.dig || !!watch });
-    touch?.update(dt, { cur, target, view, me, held: !!(held || cur.carrying), watch: !!watch, snow: sim.level.site === 'snow' });
+    touch?.update(dt, { cur, target, view, me, held: !!(held || cur.carrying), watch: !!watch, snow: cur.snow > 0 });
 
     const l = hidden && !glide && sim.level.lockers[cur.hide]; gaps.update(dt, l ? l.gap || 'slats' : null, l ? Math.atan2(Math.sin(input.yaw - facing(l)), Math.cos(input.yaw - facing(l))) : 0, input.pitch, grabbed >= 0);
 

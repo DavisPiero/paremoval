@@ -22,35 +22,36 @@ export const GOODS = Object.fromEntries([
   ...Object.values(LOOT).flat(), ['medkit', 'First aid kit', 1, 0, 0], ['caught', 'Full trap', 3, 0, 0], ['beetle', 'Giant beetle bones', 1, 0, 0], ['cinder', 'Horned cinder', 2, 0, 0], ...Object.entries(RELICS).map(([id, r]) => [id, r.name, 1, 0, 0]), ...Object.entries(ERRANDS).map(([id, e]) => [id, e.name, 1, 0, 0]),
 ].map(([id, name, weight]) => [id, { id, name, weight }]));
 
-// stat: what the bar in the shop shows, at none, one, two... bought.
+// kit: used up, and the crew shares them; the name of the count in the view. stat: what the bar in the shop shows, at none, one, two... bought.
 export const SHOP = {
   battery: { name: 'Bigger battery', what: 'Every gun fires for longer.', stat: 'Battery', levels: [100, 150, 200, 250], price: 600, most: 3 },
   beam: { name: 'Stronger beam', what: 'Heavy things swing less and slow you down less.', stat: 'Beam strength', levels: [100, 122, 144, 166], price: 700, most: 3 },
   suit: { name: 'Thicker suit', what: 'More health for the whole crew.', stat: 'Health', levels: [100, 125, 150, 175], price: 500, most: 3 },
   boots: { name: 'Good boots', what: 'Everybody runs a little faster.', stat: 'Speed', levels: [100, 104, 108], price: 800, most: 2 },
   catalyst: { name: 'Spare trap', what: 'One more each, on every job.', stat: 'Traps each', levels: [3, 4, 5], price: 900, most: 2 },
-  medkit: { name: 'First aid kit', what: 'Press H to patch yourself up. The crew shares them.', stat: 'Kits in the bag', levels: [0, 1, 2, 3, 4, 5], price: 80, most: 5, kit: true },
+  medkit: { name: 'First aid kit', what: 'Press H to patch yourself up. The crew shares them.', stat: 'Kits in the bag', levels: [0, 1, 2, 3, 4, 5], price: 80, most: 5, kit: 'kits' },
+  mine: { name: 'Landmine', what: 'G lays one, X sets off all of yours. Throws a monster and hurts it badly. You too. The whole building hears it.', stat: 'Mines in the bag', levels: [0, 1, 2, 3, 4, 5, 6], price: 160, most: 6, kit: 'mines' },
 };
 export const priceOf = (id, owned) => (SHOP[id].kit ? SHOP[id].price : Math.round((SHOP[id].price * (1 + 0.6 * owned)) / 10) * 10);
-export const ownedOf = (view, id) => (SHOP[id].kit ? view.kits : view.up[id] || 0);
+export const ownedOf = (view, id) => (SHOP[id].kit ? view[SHOP[id].kit] : view.up[id] || 0);
 
 // What a monster is. Behaviour is in shared/sim/monsters.js, looks in client/src/scenes/monsters.js.
 //   run is a full chase (you sprint at 6.6, slide at about 9). strength: how long to wear down.
 export const MONSTERS = {
-  lodger: { name: 'El Sibone', tip: 'Whistles. Loud means far. Faint means run. Reaches into lockers: if the door creaks, burst out.', walk: 1.9, run: 6.1, see: 16, hear: 1, hit: 22, tall: 2.3, strength: 100, value: 600, reaches: true },
-  matron: { name: 'The Matron', tip: 'Her wounds do not heal. No first aid kit will bring that health back.', walk: 1.7, run: 6.4, see: 18, hear: 0.8, hit: 30, tall: 2.1, strength: 110, value: 760, wounds: true },
-  nun: { name: 'The Sister', tip: 'Under the veil she can barely see. Once it is off, she does not lose you.', walk: 1.6, run: 6.2, see: 7, bareSee: 24, keeps: 3.2, hear: 1.3, hit: 28, tall: 2.1, strength: 110, value: 800 },
-  foghorn: { name: 'Foghorn', tip: 'Deaf, but he sees a long way. When the siren goes, be somewhere else.', walk: 2.1, run: 7.3, see: 24, hear: 0, hit: 32, tall: 2.45, strength: 140, value: 840, heavy: true, loud: true },
-  grub: { name: 'The Grub', tip: 'Hates your light. Never turn your back on it.', walk: 2.6, run: 7.2, see: 14, hear: 1.2, hit: 19, tall: 0.78, strength: 90, value: 500, shy: true },
-  mascot: { name: 'Uncle Barnaby', tip: 'He only moves when nobody looks at him. He does not like being stared at for long.', walk: 2.2, run: 8, see: 18, hear: 1, hit: 34, tall: 2.35, strength: 130, value: 920, still: true },
-  rerun: { name: 'The Rerun', tip: 'She comes out of the televisions. When one starts to hiss, get away from it.', walk: 2, run: 5.7, see: 15, hear: 1, hit: 28, tall: 1.8, strength: 100, value: 860, airs: true },
-  exhibit: { name: 'The Exhibit', tip: 'Charges in a straight line and turns badly. Step aside and let it hit the wall.', walk: 2, run: 5, see: 17, hear: 0.9, hit: 34, tall: 2, strength: 130, value: 960, charges: true },
-  dweller: { name: 'The Tunnel Dweller', tip: 'Two red lights in the dark. Do not look at them for long: that is what brings it.', walk: 1.9, run: 6.3, see: 7, hear: 0.6, hit: 26, tall: 1.5, strength: 105, value: 720, stared: true },
-  wendigo: { name: 'The Withered Wendigo', tip: 'It smells blood. The more hurt you are, the further it finds you and the faster it runs.', walk: 1.9, run: 5.5, see: 19, hear: 0.9, hit: 28, tall: 2.5, strength: 135, value: 900, smells: true },
-  clown: { name: 'Mister Jolly', tip: 'He waits inside the lockers. When one of them plays a tune, get away from it.', walk: 2, run: 5.9, see: 16, hear: 1, hit: 30, tall: 2.05, strength: 115, value: 920, airs: 'lockers' },
-  yeti: { name: 'The Yeti', tip: 'It follows your footprints. Climb onto something and walk there: the trail stops.', walk: 2.1, run: 6.2, see: 17, hear: 0.9, hit: 34, tall: 2.45, strength: 145, value: 960, heavy: true, tracks: true },
-  stowaway: { name: 'The Stowaway', tip: 'It is blind, and it hears everything. Crouch, keep still, and let it pass.', walk: 2.4, run: 6.9, see: 0, hear: 1.7, hit: 30, tall: 1.6, strength: 120, value: 980 },
-  landlord: { name: 'The Landlord', tip: 'It is all his. The more there is in your cart, the faster he comes to collect.', walk: 1.9, run: 5.3, see: 19, hear: 1, hit: 32, tall: 2.5, strength: 140, value: 1040, greedy: true },
+  lodger: { name: 'El Sibone', tip: 'Whistles. Loud means far. Faint means run. Reaches into lockers: if the door creaks, burst out.', walk: 1.9, run: 6.1, see: 16, hear: 1, hit: 22, tall: 2.3, strength: 100, value: 530, reaches: true },
+  matron: { name: 'The Matron', tip: 'Her wounds do not heal. No first aid kit will bring that health back.', walk: 1.7, run: 6.4, see: 18, hear: 0.8, hit: 30, tall: 2.1, strength: 110, value: 670, wounds: true },
+  nun: { name: 'The Sister', tip: 'Under the veil she can barely see. Once it is off, she does not lose you.', walk: 1.6, run: 6.2, see: 7, bareSee: 24, keeps: 3.2, hear: 1.3, hit: 28, tall: 2.1, strength: 110, value: 700 },
+  foghorn: { name: 'Foghorn', tip: 'Deaf, but he sees a long way. When the siren goes, be somewhere else.', walk: 2.1, run: 7.3, see: 24, hear: 0, hit: 32, tall: 2.45, strength: 140, value: 740, heavy: true, loud: true },
+  grub: { name: 'The Grub', tip: 'Hates your light. Never turn your back on it.', walk: 2.6, run: 7.2, see: 14, hear: 1.2, hit: 19, tall: 0.78, strength: 90, value: 440, shy: true },
+  mascot: { name: 'Uncle Barnaby', tip: 'He only moves when nobody looks at him. He does not like being stared at for long.', walk: 2.2, run: 8, see: 18, hear: 1, hit: 34, tall: 2.35, strength: 130, value: 810, still: true },
+  rerun: { name: 'The Rerun', tip: 'She comes out of the televisions. When one starts to hiss, get away from it.', walk: 2, run: 5.7, see: 15, hear: 1, hit: 28, tall: 1.8, strength: 100, value: 760, airs: true },
+  exhibit: { name: 'The Exhibit', tip: 'Charges in a straight line and turns badly. Step aside and let it hit the wall.', walk: 2, run: 5, see: 17, hear: 0.9, hit: 34, tall: 2, strength: 130, value: 840, charges: true },
+  dweller: { name: 'The Tunnel Dweller', tip: 'Two red lights in the dark. Do not look at them for long: that is what brings it.', walk: 1.9, run: 6.3, see: 7, hear: 0.6, hit: 26, tall: 1.5, strength: 105, value: 630, stared: true },
+  wendigo: { name: 'The Withered Wendigo', tip: 'It smells blood. The more hurt you are, the further it finds you and the faster it runs.', walk: 1.9, run: 5.5, see: 19, hear: 0.9, hit: 28, tall: 2.5, strength: 135, value: 790, smells: true },
+  clown: { name: 'Mister Jolly', tip: 'He waits inside the lockers. When one of them plays a tune, get away from it.', walk: 2, run: 5.9, see: 16, hear: 1, hit: 30, tall: 2.05, strength: 115, value: 810, airs: 'lockers' },
+  yeti: { name: 'The Yeti', tip: 'It follows your footprints. Climb onto something and walk there: the trail stops.', walk: 2.1, run: 6.2, see: 17, hear: 0.9, hit: 34, tall: 2.45, strength: 145, value: 840, heavy: true, tracks: true },
+  stowaway: { name: 'The Stowaway', tip: 'It is blind, and it hears everything. Crouch, keep still, and let it pass.', walk: 2.4, run: 6.9, see: 0, hear: 1.7, hit: 30, tall: 1.6, strength: 120, value: 860 },
+  landlord: { name: 'The Landlord', tip: 'It is all his. The more there is in your cart, the faster he comes to collect.', walk: 1.9, run: 5.3, see: 19, hear: 1, hit: 32, tall: 2.5, strength: 140, value: 920, greedy: true },
 };
 export const MONSTER_IDS = Object.keys(MONSTERS);
 

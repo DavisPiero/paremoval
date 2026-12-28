@@ -121,9 +121,10 @@ class NetSession {
   // The server calls you by a number; the rest of the game calls you 'me'.
   mine(view) {
     for (const i of view.items) if (i.by === this.you) i.by = this.flying?.id === i.id && this.flying.age < 0.6 ? 0 : ME; // already thrown, the server just hasn't heard
+    for (const t of [...view.traps, ...view.laid]) if (t.by === this.you) t.by = ME;
     if (view.cart?.by === this.you) Object.assign(view.cart, this.rolling?.age < 0.6 ? { by: 0, roll: 1 } : { by: ME }); // the same
     if (view.ride) view.ride.ready = view.ride.ready.map((id) => (id === this.you ? ME : id));
-    view.crew[ME] = view.crew[this.you];
+    view.crew[ME] = view.crew[this.you]; this.sim.foam = view.foam;
     return view;
   }
 
@@ -143,7 +144,7 @@ class NetSession {
     cmd.seq = ++this.seqBase;
     sim.setInput(ME, cmd);
     if (this.clock !== null) sim.clock = performance.now() / 1000 * TICK_RATE + this.clock; // where the server's wheel is
-    sim.step();
+    const { hops } = sim.players.get(ME); sim.step(); { const { hops: now, pos } = sim.players.get(ME); if (now !== hops) this.heard.push(['wallkick', 'wall', pos.x, pos.y + 0.6, pos.z, ME]); }
     this.pull(cmd, (kind) => { // your own shots never wait for the server
       const p = sim.players.get(ME);
       if (kind === 'launcher' && !this.view.crew[ME].traps) return;
@@ -240,7 +241,7 @@ class NetSession {
 
   snapshot({ n, t, me, p, d, m, i, c, w = [] }) {
     if (n !== this.view.no) return; // about somewhere we have left
-    for (const e of w) if (e[1] !== this.you || !['shot', 'swing', 'mask'].includes(e[0])) this.heard.push(['dig', 'rise', 'trick'].includes(e[0]) && e[1] === this.you ? [e[0], ME, ...e.slice(2)] : e);
+    for (const e of w) if (e[0] === 'wallkick' && e[5] === this.you) continue; else if (e[1] !== this.you || !['shot', 'swing', 'mask'].includes(e[0])) this.heard.push(['dig', 'rise', 'trick'].includes(e[0]) && e[1] === this.you ? [e[0], ME, ...e.slice(2)] : e);
     this.monsterLog.push({ t, list: m.map(unpackMonster) });
     while (this.monsterLog.length > 30) this.monsterLog.shift();
     this.thingLog.push({ t, list: i, cart: c });
@@ -264,7 +265,7 @@ class NetSession {
       this.meLog.push({ t, ...me.pos });
       while (this.meLog.length > 30) this.meLog.shift();
       while (this.pending.length && this.pending[0].cmd.seq <= me.lastSeq) this.pending.shift();
-      Object.assign(me, { pos: q.pos, yaw: q.yaw, pitch: q.pitch, wind: q.wind, arm: q.arm, wait: q.wait, spin: q.spin, flat: q.flat, rest: q.rest, battery: q.battery, zapping: q.zapping, masked: q.masked });
+      Object.assign(me, { pos: q.pos, yaw: q.yaw, pitch: q.pitch, wind: q.wind, arm: q.arm, wait: q.wait, spin: q.spin, flat: q.flat, rest: q.rest, charge: q.charge, battery: q.battery, zapping: q.zapping, masked: q.masked });
       this.sim.players.set(ME, me);
       return;
     }
@@ -276,7 +277,7 @@ class NetSession {
     const off = was ? Math.hypot(was.after.x - me.pos.x, was.after.y - me.pos.y, was.after.z - me.pos.z) : 1;
     const wrong = off > 0.002 || was.after.mode !== me.mode || was.after.hide !== me.hide || was.after.mate !== (me.carries || me.carriedBy) || was.after.pace !== me.pace || Math.abs(was.after.battery - me.battery) > 0.6 || was.after.masked !== me.masked > 0 || was.after.dig !== tag(me) || was.after.emote !== me.emote || (was.after.out > 0) !== (me.out > 0) || (was.after.push === null) !== !me.push || (me.push && Math.abs(was.after.push - me.push.yaw - me.push.load) > 0.002) || Math.hypot(was.after.vx - me.vel.x, was.after.vy - me.vel.y, was.after.vz - me.vel.z) > 0.02;
     const now_ = this.sim.players.get(ME);
-    now_.health = me.health; now_.out = me.out;
+    now_.health = me.health; now_.out = me.out; now_.snow = me.snow;
     if (!wrong && !this.auth.some((a, i) => Math.abs(a[0] - was.doors[i]) > 0.01)) return;
 
     // Start again from the server's truth and replay the inputs it hasn't seen.

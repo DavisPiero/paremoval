@@ -43,6 +43,7 @@ if (what === 'worker') {
     crouch: [0.42, (t) => ({ crouched: t > 0 })], uncrouch: [0.42, (t) => ({ crouched: t < 0 })], scuttle: [0.36, () => ({ crouched: true, vz: -2 })],
     jump: [0.72, (t) => { const u = Math.max(0, Math.min(0.6, t)); return { y: u * (0.6 - u) * 10, vy: t > 0 && t < 0.6 ? 3 - 10 * u : 0, grounded: t <= 0 || t >= 0.6, landings: t >= 0.6 ? 1 : 0, landedSpeed: 6 }; }],
     slide: [0.6, (t) => (t > 0 ? { mode: 'slide', crouched: true, vz: -8 } : { vz: -6.6 })], climb: [0.6, (t) => ({ mode: t > 0 && t < 0.55 ? 'climb' : 'walk', rise: 1.6, climb: Math.max(0, Math.min(1, t / 0.55)), y: Math.max(0, Math.min(1, t / 0.45)) * 0.9 })],
+    hop: [0.5, (t) => ({ grounded: false, vy: 3 - 8 * Math.max(0, t), vz: -7, vx: t > 0 ? 3.5 : -3, hop: t > 0 && t < 0.25 ? 1 : 0, y: Math.max(0, t) * (1 - Math.max(0, t)) })],
     vault: [0.4, (t) => ({ mode: t > 0 && t < 0.36 ? 'climb' : 'walk', vault: true, climb: Math.max(0, Math.min(1, t / 0.36)), vz: -6, y: Math.sin(Math.max(0, Math.min(1, t / 0.36)) * Math.PI) * 0.7 })],
     carry: [0.5, () => ({ vz: -3.6 }), { beam: true }], push: [0.5, () => ({ vz: -3.9, pushing: true })], zap: [0.3, () => ({ zapping: true })], out: [0.8, (t) => ({ down: t > 0, hurt: t > 0 && t < 0.1 })],
     // Emotes by name (shared/constants/emotes.js). With a number: that move of the dance, as in nightshift3.

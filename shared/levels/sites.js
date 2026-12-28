@@ -80,11 +80,11 @@ export const SITES = {
     key: { theme: 'kFair', size: [6, 6], height: 10.4 }, dens: 1, upstairs: ['fDressing', 'fStalls'],
   },
   snow: {
-    trick: 'Take a sled down the hills. Q throws a snowball.',
+    trick: 'Take a sled down the hills. Scoop snowballs from a pile (E), throw them with Q.',
     name: 'Snow station', monsters: ['yeti'], plan: { halls: [0, 1], mediums: [4, 6], shape: [0, 0.7], cells: [225, 255] }, leaves: 0.35, sky: ['entrance', 'corridor', 'medium', 'hall'],
     heights: { entrance: 4.8, corridor: 4.8, small: 3.2, medium: 4.8, hall: 6 },
     themes: { entrance: ['sGate'], corridor: ['sTrench'], small: ['sBunks', 'sLab', 'sStore'], medium: ['sYard', 'sCave', 'sYard'], hall: ['sField'], shaft: ['shaft'] },
-    key: { theme: 'kSnow', size: [8, 5], height: 9.6, count: 2, next: [7, 5] }, dens: 2, gear: { sled: ['sledRack', 3, 4, ['small', 'medium', 'corridor']] },
+    key: { theme: 'kSnow', size: [8, 5], height: 9.6, count: 2, next: [7, 5] }, dens: 2, gear: { sled: ['sledRack', 3, 4, ['small', 'medium', 'corridor']], pile: ['snowPile', 9, 5, ['corridor', 'medium', 'hall', 'entrance']] },
   },
   ship: {
     special: 'Alien',

@@ -82,7 +82,7 @@ export function createStations({ order, sfx, unlocks, onClose }) {
       const arrows = () => { const row = el('div', 'arrows'); for (const by of [-1, 1]) { const b = el('button', 'arrow', by < 0 ? '&#9664;' : '&#9654;'); b.setAttribute('aria-label', by < 0 ? 'Previous item' : 'Next item'); b.onclick = () => page(by); row.append(b); } return row; };
       if (shelf === 'guns') {
         const id = wares()[item], g = GUNS[id], own = view.guns.includes(id), short = view.money < g.price;
-        const info = el('div', 'plate ware', `<h3>${g.name}<small>${item + 1} / ${wares().length}</small></h3><p>${g.what}</p>${GUN_BARS.map(([name, f]) => `<div class="gauge"><span>${name}</span><div class="bar"><i style="width:${Math.max(4, f(g) * 100)}%"></i></div></div>`).join('')}<div class="pips"><span>${own ? 'Yours. Pack it at your locker' : 'One for everybody in the crew'}</span></div>`);
+        const info = el('div', 'plate ware', `<h3>${g.name}<small>${item + 1} / ${wares().length}</small></h3><p>${g.what}</p>${(g.bars || GUN_BARS.map(([name, f]) => [name, f(g)])).map(([name, k, says]) => `<div class="gauge"><span>${name}${says ? ` <b>${says}</b>` : ''}</span><div class="bar"><i style="width:${Math.max(4, k * 100)}%"></i></div></div>`).join('')}<div class="pips"><span>${own ? 'Yours. Pack it at your locker' : 'One for everybody in the crew'}</span></div>`);
         const b = el('button', `plate buy${own || short ? ' cannot' : ''}`, own ? 'Already yours' : short ? `${cash(g.price)} &middot; you are ${cash(g.price - view.money)} short` : `Buy for ${cash(g.price)}`); b.onclick = buy; info.append(b);
         body.replaceChildren(el('div', 'wallet', `Bank <b>${cash(view.money)}</b>`), tabs, arrows(), el('div', 'spacer'), info, back()); return;
       }

@@ -5,6 +5,7 @@ import { PLAYER } from '../constants/game.js';
 import { sanitizeInput, emptyInput } from '../schemas/input.js';
 import { eulerToQuat } from './math.js';
 import { createLeaves, rayLeaves, stepLeaves } from './doors.js';
+import { foamRay } from './foam.js';
 import { createPlayer, stepPlayer } from './player-move.js';
 
 export class Sim {
@@ -16,6 +17,7 @@ export class Sim {
     this.players = new Map();
     this.inputs = new Map();
     this.leaves = createLeaves(level); // swinging doors
+    this.foam = []; // plugs in doorways, the same list as the view's (foam.js)
     this.gate = level.lift ? { x: level.lift.spawn[0], z: level.lift.z0, shut: false } : null; // the elevator's
 
     for (const box of level.boxes) {
@@ -95,7 +97,7 @@ export class Sim {
   // Metres from a point, along a direction, to the first wall or door.
   ray(from, dir, max) {
     const hit = this.world.castRay(new this.R.Ray(from, dir), max, true, this.R.QueryFilterFlags.ONLY_FIXED);
-    return rayLeaves(this.leaves, from, dir, hit ? hit.timeOfImpact : max);
+    return foamRay(this.foam, from, dir, rayLeaves(this.leaves, from, dir, hit ? hit.timeOfImpact : max));
   }
 
   // What others need to see of a player, and what the camera needs of your own.
@@ -108,7 +110,7 @@ export class Sim {
       grounded: p.grounded, landedSpeed: p.landedSpeed, landings: p.landings,
       mode: p.mode, crouched: p.crouched,
       climb: p.climb ? p.climb.time / p.climb.duration : 0,
-      hide: p.hide, out: p.out, zapping: p.zapping, health: p.health, hurt: this.tick - p.hitTick < 55, weak: p.health < 35, battery: p.battery, pushing: !!p.push, aimed: p.aimed, carried: !!p.carriedBy, carrying: !!p.carries, wind: p.wind, push: p.push, arm: p.arm, wait: p.wait, spin: p.spin, flat: p.flat, masked: p.masked, rest: p.rest, dig: p.dig, ride: p.ride, sled: p.sled, emote: p.emote, vault: !!p.climb?.vault, rise: p.climb?.rise || 0,
+      hide: p.hide, out: p.out, zapping: p.zapping, health: p.health, hurt: this.tick - p.hitTick < 55, weak: p.health < 35, battery: p.battery, pushing: !!p.push, aimed: p.aimed, carried: !!p.carriedBy, carrying: !!p.carries, wind: p.wind, push: p.push, arm: p.arm, wait: p.wait, spin: p.spin, flat: p.flat, masked: p.masked, rest: p.rest, dig: p.dig, ride: p.ride, sled: p.sled, snow: p.snow, charge: p.charge, hops: p.hops, hop: p.sinceHop < 0.3 ? p.wall : null, emote: p.emote, vault: !!p.climb?.vault, rise: p.climb?.rise || 0,
       seq: p.lastSeq,
     };
   }
