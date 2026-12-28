@@ -7,6 +7,7 @@ Moved out of STATE.md on 2026-12-28 to keep that under a page. Strike one when h
 - A monster slips away after about 32 s of chasing, and stands over you 2.8 s after a hit.
 - A can shakes and shows its seconds. The Dweller creeps up if you do not look at it.
 - Prices: SMG 900, shotgun 1400, Deagle 1800, rifle 2200, sniper 3000, minigun 4800, taser 800, foam 1200, a landmine 160. Three mines down each, six in the bag.
+- The set pay: $300, $450 or $650 by danger. Norm's errands still pay $350 to $450 on top.
 - Heavy loot slows you 4, 13 or 25% (half that with the upgrade). With the heaviest you are too slow to slide.
 - Snow: three balls a scoop, five at most.
 - The Styx's middle arm has stone crossings at the doors.

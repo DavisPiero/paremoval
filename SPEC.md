@@ -31,7 +31,7 @@ beating a monster and trapping it.
    calls you; stun it with a weapon in time and that same trap closes round it.
    **It may only pretend** (David): shot down on its feet, it can get up again, angrier. Trap it within 3.5 seconds, or it wakes up inside the trap.
 6. **Extract:** get the quota into the elevator and pull the lever. It is loud and takes ten
-   seconds. Anyone left behind costs money. The van home shows your payslip.
+   seconds. **The company keeps the quota** (David): you get a set pay ($300, $450 or $650 by danger) and whatever you bring above it. No bonuses. Anyone left behind costs money. The van home shows your payslip.
 
 ## Weapons
 - **They must feel like real rounds** (David): bang, kick, shake, empty casings, burns in the wall. Artifacts swing big and land hard; the hammer goes off like a foghorn.

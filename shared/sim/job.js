@@ -90,7 +90,7 @@ export class Job {
     this.view.contracts = [1, 1, 2, 2, 3, ...dangers].map((danger, i) => {
       const site = i < PAPERS ? dice(pool) : files[i - PAPERS];
       const quota = Math.round((QUOTA[danger - 1] * (0.85 + this.rng() * 0.3)) / 10) * 10;
-      return { site, quota, seed: 1 + Math.floor(this.rng() * 99999), danger, bonus: Math.round((100 * DANGER[danger - 1] ** 2) / 10) * 10 };
+      return { site, quota, seed: 1 + Math.floor(this.rng() * 99999), danger };
     });
     this.view.chosen = -1; this.errands.newDay();
   }
@@ -652,7 +652,7 @@ export class Job {
 
   // Into the van home, paid or not.
   finish(paid) {
-    const { view } = this, s = view.site, bonus = view.contracts[view.chosen]?.bonus || 0;
+    const { view } = this, s = view.site, pay = paid ? JOB.pay[(view.stage.danger || 1) - 1] : 0;
     let sum = 0, left = 0;
     if (paid) {
       this.errands.home((i) => isAboard(view, this.sim.level, i));
@@ -660,9 +660,10 @@ export class Job {
       sum = haul(view, this.sim.level).aboard + view.items.reduce((n, i) => n + (i.by && inLift(this.sim.level.lift, i.x, i.z) ? i.value : 0), 0);
       for (const p of this.sim.players.values()) if (!inLift(this.sim.level.lift, p.pos.x, p.pos.z)) left++;
     }
-    view.money = Math.max(0, view.money + (paid ? sum + bonus - left * JOB.outFee : 0));
+    // The company keeps the quota. Yours: the set pay, and whatever you brought above it.
+    const extra = paid ? Math.max(0, sum - s.quota) : 0, bill = left * JOB.outFee, earned = Math.max(0, pay + extra - bill); view.money += earned;
     view.day++;
-    view.last = { paid, goods: sum, bonus: paid ? bonus : 0, left, bill: left * JOB.outFee, quota: s.quota, site: view.stage.site, caught: s.caught || 0, day: view.day }; // (caught and day: for the emotes you earn)
+    view.last = { paid, goods: sum, pay, extra, earned, left, bill, quota: s.quota, site: view.stage.site, caught: s.caught || 0, day: view.day }; // (caught and day: for the emotes you earn)
     this.rng = seededRandom((this.seed + view.day * 7919) >>> 0);
     this.offerContracts();
     this.open({ kind: 'van', home: true, next: { kind: 'hq' } });

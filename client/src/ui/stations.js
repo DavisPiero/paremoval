@@ -72,7 +72,7 @@ export function createStations({ order, sfx, unlocks, onClose }) {
         const s = SITES[c.site], who = livesIn(c.site, c.seed).map((k) => MONSTERS[k]);
         info.innerHTML = `<h3>${s.name} <small>${['It wanders', 'It looks for you', 'It learns'][c.danger - 1]}</small></h3>${s.special ? `<p class="inspired">Inspired by: <b>${s.special}</b></p>` : ''}<p>Reported: ${who.map((m) => `<b>${m.name}</b>. ${m.tip}`).join(' ')}</p><p class="dim">${n === view.chosen ? 'This is your next job. Click it again to put it back.' : 'Click it to take the job.'}</p>`;
         if (device.mobile) { info.querySelector('.dim').remove(); const b = el('button', 'plate buy', n === view.chosen ? 'Put it back' : 'Take this job'); b.onclick = () => take(n); info.append(b); }
-      } else if (files) info.innerHTML = '<h3>Special files</h3><p class="dim">Places you may have seen before. Click a file, or press 1 to 3.</p>'; else info.innerHTML = '<h3>Pick a job</h3><p>Fill the quota, get it to the elevator, get out.</p><p class="dim">Click a paper, or press 1 to 5.</p>';
+      } else if (files) info.innerHTML = '<h3>Special files</h3><p class="dim">Places you may have seen before. Click a file, or press 1 to 3.</p>'; else info.innerHTML = '<h3>Pick a job</h3><p>The company keeps the quota. You get the pay on the paper, and everything you bring above the quota.</p><p class="dim">Click a paper, or press 1 to 5.</p>';
       const b = el('button', 'plate cabinet', files ? 'Shut the drawer <i>F</i>' : 'Special files: the cabinet <i>F</i>'); b.onclick = () => drawer(!files);
       const row = el('div', 'pair'); row.append(b, back());
       body.replaceChildren(el('div', 'spacer'), info, row);

@@ -87,6 +87,7 @@ export const JOB = {
   loadSlow: [0, 0.04, 0.13, 0.25], // share of your speed lost to what is on the beam, by weight (big things weigh 3)
   reach: 2.4,            // m: how far E works
   outTime: 4,            // s on the floor before the company drags you to the elevator
+  pay: [300, 450, 650],  // dollars for a finished job, by danger. On top of it comes only what is above the quota
   outFee: 50,            // dollars each time, and for each person the elevator leaves behind
   strikes: 3,            // this many knock-outs and the contract is lost
   battery: 100,

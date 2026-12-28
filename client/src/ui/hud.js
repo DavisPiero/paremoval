@@ -30,7 +30,7 @@ export function createHud() {
     if (view.ride) {
       const l = view.last, wait = view.ride.ready.length && Object.keys(view.crew).length > 1;
       if (view.ride.home && l) {
-        const rows = l.paid ? [['Goods', cash(l.goods)], ['Bonus', cash(l.bonus)], ...(l.left ? [[`Left behind (${l.left})`, `-${cash(l.bill)}`]] : []), ['Paid', cash(Math.max(0, l.goods + l.bonus - l.bill))]] : [['Quota', cash(l.quota)], ['Paid', '$0']];
+        const rows = l.paid ? [['Set pay', cash(l.pay)], ['Above the quota', cash(l.extra)], ...(l.left ? [[`Left behind (${l.left})`, `-${cash(l.bill)}`]] : []), ['Paid', cash(l.earned)]] : [['Quota', cash(l.quota)], ['Paid', '$0']];
         return [l.paid ? 'Payslip' : 'Contract lost', rows.map((r) => r.join('  ')).join('\n'), wait];
       }
       const next = view.contracts[view.chosen];

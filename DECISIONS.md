@@ -167,3 +167,4 @@ One line each: date, decision, reason.
 - 2026-12-28: Contracts show five things only, so they can be read on a phone.
 - 2026-12-28: Each monster's sounds load only in its own building: the sound is bigger, the wait is shorter.
 - 2026-12-28: David listened to the second reel and approved the monster sounds, the voices and El Sibone's humming.
+- 2026-12-28: No more bonuses, and the quota is no longer yours (David: you could get a ridiculous amount). A job pays a set sum plus what is above the quota.

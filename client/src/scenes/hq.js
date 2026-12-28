@@ -21,6 +21,7 @@ import { speakerParts } from './speaker.js';
 import { createTraining } from './training.js';
 import { createVan } from './van.js';
 import { createWorker } from './worker.js';
+import { JOB } from '../../../shared/constants/game.js';
 
 const block = (c, w, h, d, x, y, z, r = 0.02, rot) => smooth(rounded(w, h, d, r), c, [x, y, z], rot);
 const round = (c, a, b, h, x, y, z, rot) => smooth(new THREE.CylinderGeometry(a, b, h, 24), c, [x, y, z], rot);
@@ -35,7 +36,7 @@ const WARES = {
 const LIFTED = 0.06; // m the counter's turntable stands proud
 
 // A contract, on paper. Five things on it, each big enough to read from the middle of the floor on a
-// phone: where, for how much, the bonus, who lives there, and how bad.
+// phone: where, the quota, the pay, who lives there, and how bad.
 const ODDS = ['#3f8a34', '#c98a12', '#b8261c'];
 // A name in one line, or in two when it is long.
 function name(g, text, x, y, size, color, most, two = 0.8) {
@@ -46,8 +47,8 @@ function name(g, text, x, y, size, color, most, two = 0.8) {
 }
 function terms(g, W, H, c, top) { // the lower part, the same on a contract and on a special file
   const INK = '#1f1710', k = (H * (1 - top)) / 0.8, y = (n) => H * top + k * n;
-  write(g, `${cash(c.quota)}`, W / 2, y(0.085), k * 0.2, INK, { font: BOLD, most: W * 0.9 });
-  write(g, `BONUS +${cash(c.bonus)}`, W / 2, y(0.225), k * 0.1, '#1f5a28', { font: BOLD, most: W * 0.88 });
+  write(g, `QUOTA ${cash(c.quota)}`, W / 2, y(0.085), k * 0.2, INK, { font: BOLD, most: W * 0.9 });
+  write(g, `PAY ${cash(JOB.pay[c.danger - 1])}`, W / 2, y(0.225), k * 0.1, '#1f5a28', { font: BOLD, most: W * 0.88 });
   g.fillStyle = INK; g.fillRect(W * 0.05, y(0.295), W * 0.9, k * 0.2);
   name(g, livesIn(c.site, c.seed).map((m) => MONSTERS[m].name.replace('The ', '')).join(' + ').toUpperCase(), W / 2, y(0.402), k * 0.15, '#ffb24a', W * 0.84, 0.66);
   for (let i = 0; i < 3; i++) { const x = W * (0.24 + i * 0.26), v = y(0.625), r = k * 0.082; g.beginPath(); g.moveTo(x, v - r); g.lineTo(x + r * 1.12, v + r * 0.86); g.lineTo(x - r * 1.12, v + r * 0.86); g.closePath(); g.lineJoin = 'round'; g.lineWidth = k * 0.016; g.strokeStyle = INK; if (i < c.danger) { g.fillStyle = ODDS[c.danger - 1]; g.fill(); } else g.globalAlpha = 0.35; g.stroke(); if (i < c.danger) write(g, '!', x, v + r * 0.2, r * 1.35, '#fff3cf', { font: BOLD }); g.globalAlpha = 1; }

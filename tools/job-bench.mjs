@@ -31,7 +31,7 @@ const R = await loadPhysics(), results = [];
 const check = (name, ok, value = '') => results.push({ name, ok: !!ok, value: String(value) });
 // Emotes you earn: what a finished job counts for, and what a broken or cheating save turns into.
 {
-  const none = cleanCareer(null), pay = (o) => ({ paid: true, goods: 900, bonus: 100, caught: 0, ...o }), one = afterJob(none, pay()), lost = afterJob(none, pay({ paid: false, caught: 2 }));
+  const none = cleanCareer(null), pay = (o) => ({ paid: true, goods: 1900, earned: 1000, caught: 0, ...o }), one = afterJob(none, pay()), lost = afterJob(none, pay({ paid: false, caught: 2 }));
   check('the first finished job opens the bow', one.opened.map((e) => e.id).join() === 'bow' && one.career.wheel.includes('bow') && one.career.earned === 1000, JSON.stringify(one.career));
   check('a lost job pays nothing, but a caught monster counts', lost.career.jobs === 0 && lost.career.earned === 0 && lost.opened.map((e) => e.id).join() === 'error');
   let c = none, all = 0; for (let i = 0; i < 12; i++) { const r = afterJob(c, pay({ caught: i % 2 })); c = r.career; all += r.opened.length; }
@@ -197,10 +197,10 @@ for (const site of SITE_IDS) {
     // Every item can be picked up and banked, and home we go.
     for (const it of [...v.items]) { items++; if (it.kind === 'medkit' || RELICS[it.kind]) { if (use(job, [it.x, it.y + 0.15, it.z], () => !v.items.includes(it))) reached++; continue; } const grab = () => use(job, [it.x, it.y + 0.15, it.z], () => it.by === 'me'), again = () => { for (let t = 0; t < 900 && p.out > 0; t++) tick(job); return grab(); }; /* fell into the Styx reaching for what floats there */ if (grab() || (p.out > 0 && again())) { reached++; job.stow(it); } else if (process.env.WHY) console.log('missed', it.kind, it.x, it.y, it.z, it.slot, job.bodies.get(it.id)?.drift, p.ride?.kind, p.out); }
     if (process.env.WHY && reached < items) console.log('loot', site, seed, reached, items, p.out, p.health, v.stage.kind, v.site?.strikes, v.note, JSON.stringify(p.ride));
-    const sum = haul(v, job.sim.level).aboard;
+    const sum = haul(v, job.sim.level).aboard, due = JOB.pay[v.stage.danger - 1] + Math.max(0, sum - v.site.quota), purse = v.money;
     use(job, lift.lever);
     for (let i = 0; i < 90 && v.stage.kind !== 'hq'; i++) tick(job);
-    if (v.stage.kind === 'hq' && v.last.paid && v.last.goods === sum && v.money > 0) met++;
+    if (v.stage.kind === 'hq' && v.last.paid && v.last.goods === sum && v.last.earned === due && v.money === purse + due) met++;
     job.dispose();
   }
   const n = SITES[site].name;
