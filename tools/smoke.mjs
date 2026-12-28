@@ -86,7 +86,7 @@ try {
     await page.waitForTimeout(200);
     await page.keyboard.press('Space');
     if (twice) { await page.waitForTimeout(220); await page.keyboard.press('Space'); }
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(900); await page.waitForFunction(() => { const s = window.__game.session; return s.sim.players.get(s.me).grounded; }, null, { timeout: 5000 }).catch(() => {}); // a busy computer is still in the air
     return page.evaluate(() => window.__game.state().y);
   };
   const [once, two] = [await climb(false), await climb(true)];
@@ -142,7 +142,7 @@ try {
     p.on('pageerror', (e) => errors.push(`${site}: ${e.message}`));
     p.on('console', (m) => { if (m.type() === 'error') errors.push(`${site}: ${m.text()}`); });
     await p.goto(`${url}?test&mute&graphics=low&seed=3&site=${site}`);
-    const up = await p.waitForFunction(() => window.__game && !window.__game.busy && window.__game.draws() > 10 && window.__game.monsters().length > 0, null, { timeout: 90000 }).then(() => true, () => false);
+    const up = await p.waitForFunction(() => window.__game && !window.__game.busy && window.__game.draws() > 10 && (() => { const m = window.__game.session.job.mood; if (m && m.calm > 0) m.calm = 0; return window.__game.monsters().length > 0; })(), null, { timeout: 90000 }).then(() => true, () => false);
     ok(up, `${site} loads, with a monster in it`);
     await p.close();
   }
@@ -174,11 +174,11 @@ try {
   await press([-4.2, 0, -0.2], [-5.6, 1.2, -0.2], 'open:shop');
   await is(() => window.__game.station === 'shop' && document.querySelector('#station .buy'));
   await job.locator('#station .buy').click();
-  ok(await is(() => window.__game.view().guns.includes('smg') && window.__game.view().money === 1550), 'the shop sells an SMG');
+  ok(await is(() => window.__game.view().guns.includes('smg') && window.__game.view().money === 1100), 'the shop sells an SMG');
   await job.locator('#station .tab').nth(1).click();
   await is(() => /[Bb]attery/.test(document.querySelector('#station .plate:not(.tab)')?.textContent || document.querySelector('#station').textContent));
   await job.locator('#station .buy').click();
-  ok(await is(() => window.__game.view().up.battery === 1 && window.__game.view().money < 1550), 'and a battery');
+  ok(await is(() => window.__game.view().up.battery === 1 && window.__game.view().money < 1100), 'and a battery');
   await job.keyboard.press('KeyE'); await closed();
   await press([11.8, 0, 0], [13.28, 1.3, 0], 'open:locker');
   await is(() => window.__game.station === 'locker' && document.querySelectorAll('#station .tile').length === 8);
@@ -208,6 +208,11 @@ try {
   ok(await is(() => window.__game.state().ride?.kind === 'seat'), 'E sits you down'); await job.keyboard.press('Space');
   ok(await is(() => !window.__game.state().ride), 'and Space gets you up');
 
+  // The training room: the cardboard. (The loop is run by tools/training-run.mjs, on the real graphics chip: here a step takes too long.)
+  await job.keyboard.press('Digit1'); await job.waitForTimeout(300);
+  await press([-11.3, 0, -0.5], [-17.4, 1.2, -0.5], '', 'KeyZ'); await job.mouse.down(); ok(await is(() => window.__game.view().range[0] === -1), 'a shot knocks a cardboard monster over'); await job.mouse.up();
+  ok(await is(() => window.__game.view().range[0] === 0, null, 15000), 'and it stands up again');
+
   await press([3.9, 0, 4.7], [3.9, 1.4, 6.33], 'go');
   ok(await is(() => window.__game.view().stage.kind === 'site' && !window.__game.busy, null, 30000), 'the van drives to the job');
   ok(await is(() => window.__game.view().site.lift.phase === 'open'), 'the elevator comes down and opens');
@@ -219,7 +224,7 @@ try {
   await job.mouse.up({ button: 'right' }); ok(await is(() => !window.__game.state().aimed), 'and letting go lowers it');
   const plan = await job.evaluate(() => {
     const g = window.__game, j = g.session.job, l = g.level.lockers[0], [it, two] = j.view.items.filter((i) => i.value);
-    j.monsters.length = 1;
+    j.clear(1);
     Object.assign(it, { x: l.front[0], y: 0, z: l.front[2] }); // something in front of a locker
     const c = j.view.cart, s = g.level.spawn;
     Object.assign(two, { x: s[0], y: 0, z: s[2], value: 99999 }); j.touch(); // and something precious by the cart

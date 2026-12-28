@@ -143,7 +143,7 @@ One line each: date, decision, reason.
 - 2026-12-27: Emotes are earned by playing, not bought (David asked for unlockable ones; how was my choice): money already has the shop, and a dance that says "I trapped two" is worth showing.
 - 2026-12-27: Emotes earned and the wheel are kept by each player's own browser, not by the server: without accounts there is nowhere else, and cheating at a dance hurts nobody.
 - 2026-12-27: Every dance is written against its song, eight beats at a time (`dances.js`): the hook, the quiet part and the big finish each have their own move. One song plays at a time, the nearest dancer's.
-- 2026-12-28: The game asks computer or phone before it downloads anything. It guesses, but always asks: a tablet with a keyboard cannot be told apart.
+- 2026-12-28: The game asks computer or phone before it downloads anything. It guesses, but asks: a tablet with a keyboard cannot be told apart. (Since 0.20.0 it asks once and remembers.)
 - 2026-12-28: Touch becomes the same input command as keys and mouse, so the rules know nothing about phones.
 - 2026-12-28: Crosshair, throw power and hiding places each say what they are by shape: a claw, a ring that closes, ten different gaps.
 - 2026-12-28: A shoved cart staggers a monster and makes noise, but does no damage: running, not killing.
@@ -152,3 +152,28 @@ One line each: date, decision, reason.
 - 2026-12-28: The Styx is lava and runs all round the underworld; a gap inside is kept free for its locked room.
 - 2026-12-28: Charon is spoken by eSpeak NG and our own robot treatment: Apple's voices may not be passed on.
 - 2026-12-28: Rude names are removed with a scolding, and the server checks too. "Dick" alone is allowed, it is a real name.
+- 2026-12-28: The mercy rules are gone (shunning you when calm, half deafness, letting go, chases for show): they made monsters look stupid. Mercy is now a time without a monster (David: 45 s, and quiet spells).
+- 2026-12-28: A monster shot down on its feet may be pretending, and looks and sounds the same as a real knock-out: you should never feel safe (David).
+- 2026-12-28: A caught monster bursts out of its can after 90 s, except in the elevator: catching one is a race, not an end.
+- 2026-12-28: El Sibone knows every locker, anywhere (David). The others only check the ones near where they lost you.
+- 2026-12-28: Clever monsters leave a trap in about 5 s, but 68% slower while somebody keeps hitting them: otherwise the pistol alone could never finish one.
+- 2026-12-28: No bells when you are seen, and no struck notes in any monster sound (David: a skeleton xylophone). The sound bench fails if one comes back.
+- 2026-12-28: El Sibone hums the choruses of our own songs, flat and unfinished, instead of whistling scales (David).
+- 2026-12-28: Monster voices are blends of Kokoro voices (Apache 2.0), made on David's computer: free, ours to pass on, and nobody's real voice.
+- 2026-12-28: Guns cost at least twice as much and hit 15% softer, loot and caught monsters pay about 12% less (David). The quota is a share of the loot, so cheaper loot alone would have changed nothing: the share went up too.
+- 2026-12-28: Landmines with a switch instead of a noise decoy (David). They never finish a monster, and they hurt you.
+- 2026-12-28: Foam is modelled as soft, dirty lumps: rows looked like mattresses, sharp seams like a stone wall.
+- 2026-12-28: The training room has no loaner gun: everybody always owns the pistol, and it refills by itself.
+- 2026-12-28: Contracts show five things only, so they can be read on a phone.
+- 2026-12-28: Each monster's sounds load only in its own building: the sound is bigger, the wait is shorter.
+- 2026-12-28: David listened to the second reel and approved the monster sounds, the voices and El Sibone's humming.
+- 2026-12-28: No more bonuses, and the quota is no longer yours (David: you could get a ridiculous amount). A job pays a set sum plus what is above the quota.
+- 2026-12-28: Norm's errands pay $100 to $150: more would be worth as much as a job (David).
+- 2026-12-28: Artifacts are not equally rare: bone, nail and launcher 20%, mask and drill 12%, staff and hammer 8% (David swapped the last hammer and drill).
+- 2026-12-28: Four contracts on the board instead of five (David).
+- 2026-12-28: The computer-or-phone question is asked once and remembered; the settings change it (David).
+- 2026-12-28: An index of weapons, monsters and valuables, from the menu and from pause (David). It reads the game's own lists, so it cannot go out of date.
+- 2026-12-28: The arcade is a camera game (David): from FNAF the limited power, the sound lure and systems that fail. A camera freezes and calms Barnaby, and only cameras can read the vault's code, so sitting down is worth the risk.
+- 2026-12-28: Rooms of the same kind are numbered on the cameras: "the fuse box is in the party room" could mean two places.
+- 2026-12-28: The arcade's shutters use less power (1.2 a second instead of 2): a test player gained nothing by them.
+- 2026-12-28: The picture looks like an old camcorder: colour smears sideways, faint lines, a thin band of static about every 10 s, and never any wobble (David; his reference glowed red, but in the game that tinted everything, so the red went). Ink lines stay sharp. The writing on the screen gets it too. The picture is 4:3 with everything moved in (not on phones: thumbs need the edges), and shakes like a hand-held camera. It is a mod, off until you turn it on (David).

@@ -180,6 +180,41 @@ check('head clips a shelf edge: slips round it, catches it', s.y, 2.45, 2.56, ' 
 s = run([5, 0, 0], 0, (t, p) => ({ forward: 1, jump: Math.floor(t * 60) % 40 === 0 }), 4);
 check('cannot climb a 3 m wall', s.maxY, 0.9, 2.6, ' m');
 
+// --- Wall hops: a push off, never a ladder ---
+{
+  const walls = (gap, tall = 12) => [-1, 1].map((k) => ({ kind: 'wall', pos: [k * (gap / 2 + 0.1), tall / 2, 0], size: [0.2, tall, 58] }));
+  // Runs down a corridor of this width and hops from side to side for as long as it goes.
+  const zigzag = (boxes, script, { spawn = [0, 0, 27], seconds = 4 } = {}) => {
+    const sim = new Sim(R, { spawn, spawnYaw: 0, boxes: [FLOOR, ...boxes] }), p = sim.addPlayer('p'), out = { top: 0, speeds: [], rises: [], hops: 0, modes: [], climbs: 0 }; let was = 0, mode = 'walk';
+    for (let t = 0; t < seconds * TICK_RATE; t++) {
+      const before = Math.hypot(p.vel.x, p.vel.z); sim.setInput('p', { seq: t, forward: 1, right: 0, yaw: 0, pitch: 0, sprint: true, ...script(t / TICK_RATE, p, t) }); sim.step();
+      if (p.hops !== was) { was = p.hops; out.speeds.push(Math.hypot(p.vel.x, p.vel.z) - before); out.rises.push(p.vel.y); }
+      if (p.mode !== mode) { mode = p.mode; out.modes.push(mode); if (mode === 'climb') out.climbs++; }
+      out.top = Math.max(out.top, p.pos.y);
+    }
+    sim.dispose(); return Object.assign(out, { p, hops: p.hops, speed: Math.hypot(p.vel.x, p.vel.z) });
+  };
+  // slide, jump, hop, hop, slide: C held but for the start, jump whenever a wall is near
+  const combo = zigzag(walls(2.4), (t, p) => ({ yaw: p.grounded ? 0.3 : 0, crouch: t > 0.7, jump: (t > 1 && p.grounded && p.mode === 'slide' && p.hops < 1) || (!p.grounded && p.sinceHop > 0.2 && Math.abs(p.pos.x) > 0.75 && p.hops < 2) }), { seconds: 2.3 });
+  check('combo: slide, jump, hop, hop', combo.hops, 2, 2); check('combo: and into the next slide', combo.modes.filter((m) => m === 'slide').length, 2, 9);
+  check('combo: a hop loses no speed', Math.min(...combo.speeds), -0.05, 9, ' m/s'); check('combo: speed at the end', combo.speed, 7, 11.01, ' m/s');
+  check('hops rise less each time', combo.rises[1] / combo.rises[0], 0.5, 0.85, 'x');
+  const late = zigzag([walls(2.4)[1]], (t, p) => ({ yaw: t < 0.4 ? -0.6 : 0.6, jump: (t > 0.34 && t < 0.36) || Math.abs(t - 0.62) < 0.009 }), { seconds: 0.8 }); check('just past the wall still counts', late.hops, 1, 1);
+  const one = zigzag([walls(2.4)[1]], (t, p, n) => ({ yaw: -1.2, jump: n % 7 === 0 }), { seconds: 6 }); check('one wall: height by hammering jump', one.top, 0.9, 1.75, ' m');
+  // Never the same wall twice before you land.
+  let twice = 0, last = 0, air = 0; zigzag([walls(2.4)[1]], (t, p, n) => { if (p.grounded) air = 0; else if (p.hops !== last) { air++; if (air > 1) twice++; } last = p.hops; return { yaw: -1.2, jump: n % 7 === 0 }; }, { seconds: 6 }); check('one wall: hops before landing, over one', twice, 0, 0);
+  // Every width of corridor, every way of pressing: how high can feet get? A jump and a mantle reach 2.58 m.
+  let top = 0, best = ''; for (const gap of [1, 1.3, 1.6, 2, 2.5, 3.2]) for (const every of [3, 7, 11, 16]) for (const mode of ['across', 'along', 'steer']) {
+    const r = zigzag(walls(gap), (t, p, n) => ({ jump: n % every === 0, crouch: false, yaw: mode === 'across' ? (p.wall ? Math.atan2(-p.wall[0], -p.wall[1]) : Math.PI / 2) : mode === 'along' ? 0 : (p.wall ? Math.atan2(-p.wall[0], -0.6) : 0.8) }), { seconds: 5 }); if (r.top > top) { top = r.top; best = `${gap} m, every ${every}, ${mode}`; }
+  }
+  check('corridor zigzag: highest feet get', top, 1.2, 2.5, ' m'); console.log(`highest zigzag: ${best}`);
+  // A ledge you could catch wins over the wall; one a jump can't reach stays out of reach after a hop.
+  const ledge = (tall) => zigzag([{ kind: 'step', pos: [0, tall / 2, -7], size: [20, tall, 6] }], twoPresses(-4, 0.9, 0.25), { spawn: [0, 0, 0], seconds: 2 }); const easy = ledge(1.9); check('a ledge in reach is climbed, not hopped off', easy.climbs === 1 && !easy.hops ? 1 : 0, 1, 1);
+  let sneaked = 0; for (const tall of [2.7, 2.9, 3.2]) for (const every of [5, 8, 12]) for (const gap of [1.3, 1.8, 2.4]) { const r = zigzag([{ kind: 'step', pos: [-gap / 2 - 2, tall / 2, 0], size: [4, tall, 58] }, walls(gap)[1]], (t, p, n) => ({ jump: n % every === 0, yaw: p.wall ? Math.atan2(-p.wall[0], -p.wall[1]) : -Math.PI / 2 }), { seconds: 5 }); if (r.climbs || r.top > tall - 0.05) sneaked++; }
+  check('ledges above 2.6 m stay closed, also by hopping', sneaked, 0, 0);
+  const inYard = run([8.7, 0, 5.5], 0, (t, p) => ({ forward: 1, sprint: true, yaw: t < 0.5 ? 0.25 : 0, jump: Math.floor(t * 60) % 12 === 0 }), 2); check('the test yard has a corridor for it', inYard.hops, 1, 20);
+}
+
 // --- Doors: one 1.34 m leaf in a wall ---
 const doorway = (angle = 0) => ({
   boxes: [FLOOR, { kind: 'wall', pos: [-10.7, 1.5, 0], size: [20, 3, 0.2] }, { kind: 'wall', pos: [10.7, 1.5, 0], size: [20, 3, 0.2] }],

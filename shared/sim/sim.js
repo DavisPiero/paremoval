@@ -5,6 +5,8 @@ import { PLAYER } from '../constants/game.js';
 import { sanitizeInput, emptyInput } from '../schemas/input.js';
 import { eulerToQuat } from './math.js';
 import { createLeaves, rayLeaves, stepLeaves } from './doors.js';
+import { foamRay } from './foam.js';
+import { shutterBox, vaultDoor } from '../levels/cameras.js';
 import { createPlayer, stepPlayer } from './player-move.js';
 
 export class Sim {
@@ -16,6 +18,7 @@ export class Sim {
     this.players = new Map();
     this.inputs = new Map();
     this.leaves = createLeaves(level); // swinging doors
+    this.foam = []; // plugs in doorways, the same list as the view's (foam.js)
     this.gate = level.lift ? { x: level.lift.spawn[0], z: level.lift.z0, shut: false } : null; // the elevator's
 
     for (const box of level.boxes) {
@@ -37,6 +40,10 @@ export class Sim {
     this.standShape = new R.Capsule(PLAYER.halfHeight, PLAYER.radius - 0.03);
     this.crouchShape = new R.Capsule(PLAYER.crouchHalfHeight, PLAYER.radius - 0.03);
     if (level.secret) this.locks = this.world.createCollider(R.ColliderDesc.cuboid(...level.secret.solid.size.map((v) => v / 2)).setTranslation(...level.secret.solid.pos)); // the locked room's door
+    if (level.eyes) { // the arcade's shutters (up) and the door of its vault (shut): cameras.js
+      const box = ({ pos, size }) => this.world.createCollider(R.ColliderDesc.cuboid(...size.map((v) => v / 2)).setTranslation(...pos));
+      this.blinds = level.eyes.shutters.map((s) => { const c = box(shutterBox(s)); c.setEnabled(false); return { c, rooms: s.rooms }; }); this.vault = box(vaultDoor(level.eyes.vault));
+    }
     this.world.step(); // the level never moves, so its search tree is built once, here
   }
 
@@ -44,6 +51,10 @@ export class Sim {
   get locked() { return !!this.locks?.isEnabled(); }
   lock() { if (this.locks && !this.locked) { this.locks.setEnabled(true); this.world.step(); } }
   unlock() { if (this.locked) { this.locks.setEnabled(false); this.world.step(); } }
+
+  // The arcade: the shutters of these rooms are down, all others up. And the vault, once it is open.
+  shutters(rooms) { let news = false; for (const { c, rooms: r } of this.blinds || []) { const down = r.some((id) => rooms.includes(id)); if (c.isEnabled() !== down) { c.setEnabled(down); news = true; } } if (news) this.world.step(); }
+  openVault() { if (this.vault?.isEnabled()) { this.vault.setEnabled(false); this.world.step(); } }
 
   addPlayer(id, spawn = this.level.spawn) {
     const p = createPlayer(spawn, this.level.spawnYaw);
@@ -95,7 +106,7 @@ export class Sim {
   // Metres from a point, along a direction, to the first wall or door.
   ray(from, dir, max) {
     const hit = this.world.castRay(new this.R.Ray(from, dir), max, true, this.R.QueryFilterFlags.ONLY_FIXED);
-    return rayLeaves(this.leaves, from, dir, hit ? hit.timeOfImpact : max);
+    return foamRay(this.foam, from, dir, rayLeaves(this.leaves, from, dir, hit ? hit.timeOfImpact : max));
   }
 
   // What others need to see of a player, and what the camera needs of your own.
@@ -108,7 +119,7 @@ export class Sim {
       grounded: p.grounded, landedSpeed: p.landedSpeed, landings: p.landings,
       mode: p.mode, crouched: p.crouched,
       climb: p.climb ? p.climb.time / p.climb.duration : 0,
-      hide: p.hide, out: p.out, zapping: p.zapping, health: p.health, hurt: this.tick - p.hitTick < 55, weak: p.health < 35, battery: p.battery, pushing: !!p.push, aimed: p.aimed, carried: !!p.carriedBy, carrying: !!p.carries, wind: p.wind, push: p.push, arm: p.arm, wait: p.wait, spin: p.spin, flat: p.flat, masked: p.masked, rest: p.rest, dig: p.dig, ride: p.ride, sled: p.sled, emote: p.emote, vault: !!p.climb?.vault, rise: p.climb?.rise || 0,
+      hide: p.hide, out: p.out, zapping: p.zapping, health: p.health, hurt: this.tick - p.hitTick < 55, weak: p.health < 35, battery: p.battery, pushing: !!p.push, aimed: p.aimed, carried: !!p.carriedBy, carrying: !!p.carries, wind: p.wind, push: p.push, arm: p.arm, wait: p.wait, spin: p.spin, flat: p.flat, masked: p.masked, rest: p.rest, dig: p.dig, ride: p.ride, sled: p.sled, snow: p.snow, charge: p.charge, hops: p.hops, hop: p.sinceHop < 0.3 ? p.wall : null, emote: p.emote, vault: !!p.climb?.vault, rise: p.climb?.rise || 0,
       seq: p.lastSeq,
     };
   }

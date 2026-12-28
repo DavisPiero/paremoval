@@ -1,13 +1,14 @@
 // First-person movement for one player, run once per tick: walk, sprint, jump,
-// crouch, slide and mantle.
+// crouch, slide, mantle and wall hop.
 // The same code runs on the client (prediction) and the server (authority), so a player
 // is plain data: no physics objects inside, and copying one copies everything.
 import { PLAYER, THROW, TICK_DT } from '../constants/game.js';
-import { AIM, canAim } from '../constants/weapons.js';
+import { AIM, FOAM, canAim } from '../constants/weapons.js';
 import { shoveOff, stepPush } from './cart.js';
 import { SLED } from '../constants/places.js';
 import { pushLeaves } from './doors.js';
 import { stepEmote } from './emote.js';
+import { foamAt } from './foam.js';
 import { clampLook } from './hideout.js';
 import { stepRide } from './rides.js';
 
@@ -35,6 +36,13 @@ export function createPlayer(spawn, yaw = 0) {
     aimed: false,          // weapon at your eye
     wind: 0,               // seconds Q has been held
     toss: 0,               // Q let go this step: how long it had been held
+    hops: 0,               // wall hops ever; the camera, the sound and friends watch it change
+    hopped: 0,             // how many since you last stood on something
+    sinceHop: NEVER,
+    wall: null,            // [x, z] away from the last wall you hopped off, until you land
+    footing: spawn[1],     // height you last stood at
+    snow: 0,               // snowballs in your pocket (places.js)
+    charge: 0,             // s until the taser has filled up again
     carries: 0,            // the friend in your beam
     carriedBy: 0,          // whose beam you are in
     tow: null,             // the friend in your beam, as a hanging body (carry.js)
@@ -105,6 +113,38 @@ function findLedge(sim, p, wishX, wishZ) {
   }
   const len = Math.hypot(wishX, wishZ);
   return len > 0.1 ? ledgeTowards(sim, p, wishX / len, wishZ / len) : null;
+}
+
+// As high as your hands get from the floor with one jump. After a wall hop you catch nothing above it.
+const HANDS = (PLAYER.jumpSpeed * PLAYER.jumpSpeed) / (2 * PLAYER.gravity) + PLAYER.ledgeReach;
+
+// The nearest wall beside you (or beside where you just were), as the direction away from it. Never the
+// one you hopped off last, and not one with a ledge on top you are about to catch.
+function findWall(sim, p) {
+  const mid = Math.min(0.8, halfOf(p) * 2 + 0.4), reach = PLAYER.radius + PLAYER.hopReach; let best = null;
+  if (p.vel.y <= 0 && ray(sim, { x: p.pos.x, y: p.pos.y + 0.1, z: p.pos.z }, { x: 0, y: -1, z: 0 }, PLAYER.hopFloor + 0.1)) return null;
+  for (const late of [0, PLAYER.hopLate]) {
+    const from = { x: p.pos.x - p.vel.x * late, y: p.pos.y + mid, z: p.pos.z - p.vel.z * late };
+    for (let i = 0; i < 8; i++) {
+      const dir = { x: Math.cos((i * Math.PI) / 4), y: 0, z: Math.sin((i * Math.PI) / 4) }, hit = ray(sim, from, dir, reach * 1.4);
+      if (!hit || Math.abs(hit.normal.y) > 0.25) continue;
+      const l = Math.hypot(hit.normal.x, hit.normal.z), x = hit.normal.x / l, z = hit.normal.z / l, gap = -(dir.x * x + dir.z * z) * hit.timeOfImpact;
+      if (gap <= 0 || gap > reach || (best && gap > best.gap) || (p.wall && x * p.wall[0] + z * p.wall[1] > 0.7)) continue;
+      const ahead = Math.sin(p.yaw) * x + Math.cos(p.yaw) * z > 0.5; // you are looking at it
+      if (ahead && !ray(sim, { x: from.x, y: p.footing + HANDS + 0.1, z: from.z }, { x: -x, y: 0, z: -z }, reach + 0.3)) continue;
+      best = { x, z, gap };
+    }
+    if (best) return best;
+  }
+  return null;
+}
+// Off it: what speed you had, turned. Along the wall if you were going along it, and away from it.
+function hop(p, w) {
+  const into = p.vel.x * w.x + p.vel.z * w.z, tx = p.vel.x - into * w.x, tz = p.vel.z - into * w.z, t = Math.hypot(tx, tz);
+  const all = Math.min(PLAYER.maxSpeed, Math.max(p.run, Math.hypot(p.vel.x, p.vel.z), PLAYER.hopAway)), along = t > 0.8 ? Math.sqrt(Math.max(0, all * all - PLAYER.hopAway * PLAYER.hopAway)) : 0;
+  p.vel.x = (t > 0.8 ? (tx / t) * along : 0) + w.x * PLAYER.hopAway; p.vel.z = (t > 0.8 ? (tz / t) * along : 0) + w.z * PLAYER.hopAway;
+  p.vel.y = Math.max(p.vel.y, PLAYER.hopUp * PLAYER.hopFades ** p.hopped);
+  p.wall = [w.x, w.z]; p.hops++; p.hopped++; p.sinceHop = 0; p.sinceJumpPress = NEVER;
 }
 
 // Something low straight ahead, close enough to vault at this speed.
@@ -233,6 +273,9 @@ function stepSlide(sim, p, wishX, wishZ) {
   p.vel.z = (nz / len) * after;
 }
 
+// Foam in the way: you get through it, slowly, and not on your knees.
+const wade = (sim, p) => { const slow = foamAt(sim.foam, p.pos.x, p.pos.y, p.pos.z, PLAYER.radius * 0.6); if (!slow) return; const v = Math.hypot(p.vel.x, p.vel.z), most = slow.low ? FOAM.wadeLow : FOAM.wade; if (v > most) { p.vel.x *= most / v; p.vel.z *= most / v; } p.run = Math.min(p.run, most); if (p.mode === 'slide') p.mode = 'walk'; };
+
 // Under the floor, in a straight line, and up out of it.
 function stepDig(p) {
   const d = p.dig, k = Math.min(1, (d.time += TICK_DT) / d.long);
@@ -252,7 +295,8 @@ export function stepPlayer(sim, p, input) {
   if (p.hide >= 0) clampLook(sim.level.lockers[p.hide], p);
   p.sinceJumpPress = input.jump ? 0 : Math.min(NEVER, p.sinceJumpPress + dt);
   p.sinceSlide = p.mode === 'slide' ? 0 : Math.min(NEVER, p.sinceSlide + dt);
-  p.sinceLanded = Math.min(NEVER, p.sinceLanded + dt);
+  p.sinceLanded = Math.min(NEVER, p.sinceLanded + dt); p.sinceHop = Math.min(NEVER, p.sinceHop + dt);
+  if (p.grounded || p.mode === 'climb') { p.wall = null; p.hopped = 0; p.footing = p.pos.y; }
 
   stepEmote(p, input);
   if (input.throw) { p.wind = Math.min(THROW.full, p.wind + dt); p.toss = 0; } else { p.toss = p.wind; p.wind = 0; }
@@ -308,7 +352,7 @@ export function stepPlayer(sim, p, input) {
   } else if (hasInput) {
     // In the air you can steer but you keep the speed you left the ground with.
     const speed = Math.max((input.sprint && !p.aimed && input.forward > 0 ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * p.pace, hSpeed);
-    steerTo(p.vel, wishX * speed, wishZ * speed, PLAYER.airAccel * dt);
+    steerTo(p.vel, wishX * speed, wishZ * speed, PLAYER.airAccel * (p.sinceHop < PLAYER.hopDrift ? 0.2 : 1) * dt);
   }
 
   // Space: jump from the ground (with a little forgiveness either side), or catch a
@@ -334,12 +378,15 @@ export function stepPlayer(sim, p, input) {
     }
   } else if (!p.grounded && catching) {
     const ledge = findLedge(sim, p, wishX, wishZ);
-    if (ledge) {
+    if (ledge && (!p.hopped || ledge.y < p.footing + HANDS)) {
       p.sinceJumpPress = NEVER;
       startClimb(p, ledge, hasInput);
       return;
     }
+    const wall = p.sinceJumpPress <= PLAYER.jumpBuffer && findWall(sim, p);
+    if (wall) hop(p, wall);
   }
+  if (sim.foam?.length) wade(sim, p);
 
   p.vel.y = Math.max(p.vel.y - PLAYER.gravity * dt, -PLAYER.maxFall);
 

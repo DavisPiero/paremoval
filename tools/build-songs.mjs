@@ -1,6 +1,6 @@
-// The songs of the emotes that have one of their own. All four are our own tunes, played by the
-// same band as the theme (tools/band.mjs), each in a style of its own.
-//   node tools/build-songs.mjs [nightshift error shuffle payday]    -> client/public/sounds/song-*.mp3
+// The songs of the emotes that have one of their own, and the quiet pieces that only the loudspeaker at headquarters plays (onhold,
+// fourth, triplicate, overtime). All are our own tunes, played by the same band as the theme (tools/band.mjs), each in a style of its own.
+//   node tools/build-songs.mjs [nightshift error shuffle payday onhold fourth triplicate overtime]    -> client/public/sounds/song-*.mp3
 // Tempo and length must be the same as in client/src/core/songs.js (sound-bench.mjs checks).
 import { createBand } from './band.mjs';
 
@@ -165,4 +165,87 @@ song('payday', 32, { bpm: 124 }, (B) => {
   for (const b of [17, 19]) till(b * 16 + 13, 0.8);
   for (let b = 20; b < 24; b++) sing(b * 16, C[PLAN[b]].map((n, i) => n + (b > 21 && !i ? 12 : 0)), 13, ['', 'a', 'e'], 0.5 + (b - 20) * 0.12);
   for (let i = 0; i < 16; i++) snare(23 * 16 + i, 0.12 + (i / 16) * 0.5);
+});
+
+// ==== For the loudspeaker at headquarters only: longer, calmer, and in mono, because that is all it can do. ====
+// They are not danced to and do not go round: they end, and something else comes on.
+const quiet = (name, bars, how, write) => { if (want.length && !want.includes(name)) return; const B = createBand(bars, how); write(B); process.stdout.write(`${name}: `); const end = B.LEN; B.mixdown(`client/public/sounds/song-${name}.mp3`, { level: 0.2, ride: (t) => Math.min(1, Math.max(0, t / 0.05), Math.max(0, (end - t) / 2.5)), how: ['-ac', '1', '-c:a', 'libmp3lame', '-b:a', '72k'] }); };
+
+// ---- Please Hold: a bossa nova, F major, 100 a minute, 36 bars. Your call is important to somebody. ----
+quiet('onhold', 36, { bpm: 100 }, (B) => {
+  const { clave, shaker, upright, piano, clarinet, xylo, strings, kick, ghost } = B;
+  const C = { F: [57, 60, 64, 67], Dm: [57, 60, 64, 65], Gm: [58, 62, 65, 69], C: [58, 62, 64, 69], Am: [55, 60, 64, 67], D: [54, 60, 63, 69], Bb: [57, 62, 65, 69], Bbm: [55, 58, 61, 65], Ab: [56, 59, 62, 65], F6: [57, 60, 62, 67] }, ROOT = { F: 29, Dm: 38, Gm: 31, C: 36, Am: 33, D: 38, Bb: 34, Bbm: 34, Ab: 32, F6: 29 };
+  const A = ['F', 'Dm', 'Gm', 'C', 'Am', 'D', 'Gm', 'C'], M = ['Bb', 'Bbm', 'Am', 'Ab', 'Gm', 'C', 'F6', 'C'], PLAN = [...A, ...A, ...M, ...A, 'F', 'Dm', 'Gm', 'F6'];
+  PLAN.forEach((c, b) => {
+    const at = b * 16, root = ROOT[c], low = root > 33 ? root - 5 : root + 7, full = b >= 4, last = b === 35;
+    if (last) { upright(at, 29, 12, 0.9); piano(at, [...C.F6, 72, 76], 14, 0.8); return; }
+    for (const [k, n, l] of [[0, root, 5], [6, low, 1.6], [8, low, 5], [14, root, 1.6]]) upright(at + k, n, l, k % 8 ? 0.6 : 0.85);
+    for (const k of b % 2 ? [2, 6, 11] : [0, 5, 10, 14]) piano(at + k, C[c], 2.2, 0.55, -0.1);
+    if (full) { for (const k of b % 2 ? [4, 10] : [0, 6, 12]) clave(at + k, 0.5); for (let k = 0; k < 16; k += 2) shaker(at + k, k % 4 ? 0.4 : 0.65); for (const k of [0, 6, 8, 14]) kick(at + k, k % 8 ? 0.2 : 0.32); }
+    if (b >= 16 && b < 24) strings(at, up(C[c].slice(1), 12), 15, 0.26, { attack: 0.35, bright: 0.7 });
+  });
+  const T = [[[0, 72, 6], [8, 69, 1.8], [10, 67, 5]], [[0, 69, 10], [12, 65, 3]], [[0, 70, 6], [8, 67, 1.8], [10, 65, 5]], [[0, 64, 10], [12, 62, 1.8], [14, 64, 1.8]], [[0, 67, 6], [8, 64, 1.8], [10, 60, 5]], [[0, 66, 8], [10, 69, 1.8], [12, 72, 3.6]], [[0, 70, 6], [8, 69, 1.8], [10, 67, 5]], [[0, 64, 12]]];
+  const N = [[[2, 74, 4], [8, 77, 7]], [[0, 73, 6], [8, 70, 7]], [[2, 72, 4], [8, 76, 7]], [[0, 74, 6], [8, 71, 7]], [[2, 70, 4], [8, 74, 7]], [[0, 72, 3.6], [4, 70, 3.6], [8, 67, 3.6], [12, 64, 3.4]], [[0, 65, 13]]];
+  T.forEach((n, i) => { tune(clarinet, 8 + i, n, { g: 0.95 }); tune(clarinet, 24 + i, n.map(([k, m, l]) => [k + (k ? 0 : i % 2 ? 0 : 1), m, l - 1]), { g: 0.85 }); }); N.forEach((n, i) => tune(clarinet, 16 + i, n, { g: 1 }));
+  // The vibraphone starts it off, and has the odd remark.
+  [[72, 76, 79, 76], [77, 72, 69, 72], [74, 77, 81, 77], [76, 74, 70, 67]].forEach((n, i) => n.forEach((m, k) => xylo(i * 16 + [2, 5, 8, 12][k], m, 0.7)));
+  for (const [b, k, m] of [[9, 8, 81], [9, 10, 84], [11, 8, 82], [11, 10, 79], [13, 2, 78], [15, 8, 76], [15, 10, 79], [15, 12, 82], [23, 4, 72], [23, 6, 76], [23, 8, 79], [23, 10, 82], [27, 8, 82], [27, 10, 79], [31, 6, 76], [31, 10, 74], [32, 2, 72], [32, 8, 76], [33, 2, 77], [33, 8, 72], [34, 2, 74], [34, 8, 70]]) xylo(b * 16 + k, m, 0.6);
+  ghost(24 * 16, [[84, 14], [81, 18], [82, 16], [79, 16], [79, 14], [78, 18], [77, 16], [76, 14]], 0.35);
+});
+
+// ---- The Fourth Floor: a slow blues for whoever is still in the building, D minor, 66 a minute, 24 bars. ----
+quiet('fourth', 24, { bpm: 66, swing: 1 / 3 }, (B) => {
+  const { ride, hat, upright, piano, growl, clarinet, organ, snare } = B;
+  const C = { Dm: [53, 57, 59, 64], Gm: [53, 58, 62, 69], A: [55, 58, 61, 65], Bb: [56, 60, 62, 67], F: [57, 60, 64, 67], C: [52, 58, 62, 69], E: [56, 58, 62, 64] };
+  const WALK = { Dm: [38, 41, 45, 43], Gm: [31, 34, 38, 36], A: [33, 37, 40, 39], Bb: [34, 38, 41, 33], F: [29, 33, 36, 35], C: [36, 34, 31, 28], E: [28, 32, 34, 32] };
+  const PLAN = ['Dm', 'Dm', 'Gm', 'A', 'Dm', 'Bb', 'A', 'Dm', 'Dm', 'Gm', 'Dm', 'A', 'Gm', 'C', 'F', 'Bb', 'E', 'A', 'Dm', 'Gm', 'Dm', 'A', 'Dm', 'Dm'];
+  PLAN.forEach((c, b) => {
+    const at = b * 16; if (b === 23) { upright(at, 38, 14, 0.9); piano(at, [50, ...C.Dm, 73], 15, 0.7); return; }
+    WALK[c].forEach((n, i) => upright(at + i * 4, n, 3.7, i ? 0.7 : 0.9)); if (b % 2) upright(at + 14, WALK[c][3] + 1, 1.4, 0.4);
+    for (const [k, g] of [[0, 0.6], [4, 0.8], [6, 0.4], [8, 0.6], [12, 0.8], [14, 0.4]]) ride(at + k, g * 0.55); for (const k of [4, 12]) { hat(at + k, false, 0.6); snare(at + k, 0.07); }
+    for (const [k, l] of b % 2 ? [[2, 3], [10, 5]] : [[6, 7]]) piano(at + k, up(C[c], 0), l, 0.55);
+    if (b >= 12 && b < 18) organ(at, C[c].slice(1), 15, 0.4);
+  });
+  const HORN = [[2, [[0, 74, 5, 72], [6, 70, 1.6], [8, 69, 6]]], [3, [[2, 67, 1.6], [4, 65, 1.6], [6, 64, 2], [8, 61, 6]]], [4, [[2, 62, 3, 60], [6, 65, 1.6], [8, 69, 7]]], [5, [[2, 68, 5, 65], [8, 65, 1.6], [10, 62, 5]]], [6, [[0, 61, 3], [4, 64, 3], [8, 67, 1.6], [10, 64, 1.6], [12, 61, 3]]], [7, [[0, 62, 9]]],
+    [18, [[2, 74, 6, 72], [10, 72, 1.6], [12, 69, 3.6]]], [19, [[0, 70, 5], [6, 67, 1.6], [8, 62, 6]]], [20, [[2, 65, 3, 62], [6, 69, 1.6], [8, 74, 7]]], [21, [[2, 73, 4], [8, 70, 1.6], [10, 67, 1.6], [12, 64, 3]]], [22, [[0, 62, 14, 61]]]];
+  for (const [b, n] of HORN) tune(growl, b, n, { g: 1, rough: 0.1, pan: 0 });
+  for (const [b, n] of [[8, [[2, 69, 2], [6, 72, 1.6], [8, 74, 6]]], [9, [[2, 77, 3, 74], [6, 74, 1.6], [8, 70, 6]]], [10, [[2, 69, 2], [6, 65, 1.6], [8, 62, 6]]], [11, [[2, 64, 2], [4, 67, 2], [6, 70, 1.6], [8, 73, 6]]], [12, [[0, 74, 6], [8, 77, 7, 74]]], [13, [[0, 76, 6], [8, 72, 3.6], [12, 70, 3]]], [14, [[0, 69, 6], [8, 72, 7]]], [15, [[0, 74, 6], [8, 68, 7]]], [16, [[0, 70, 6], [8, 68, 3.6], [12, 64, 3]]], [17, [[0, 67, 6], [8, 65, 1.6], [10, 64, 1.6], [12, 61, 3]]]]) tune(clarinet, b, n, { g: 0.85, pan: 0 });
+  [[0, 77], [2, 76], [4, 74], [6, 69], [12, 72], [14, 73], [16, 74], [22, 69], [26, 65], [28, 64], [30, 61]].forEach(([k, n]) => piano(k, [n], 2.6, 0.8, 0.1));
+});
+
+// ---- In Triplicate: a waltz for a small organ and a big filing cabinet, C minor, 104 a minute, 48 bars of three. ----
+quiet('triplicate', 36, { bpm: 104 }, (B) => {
+  const { organ, upright, xylo, clarinet, ghost, clave, piano, strings } = B, bar = (b) => b * 12;
+  const C = { Cm: [60, 63, 67], Fm: [60, 65, 68], G: [59, 62, 65], Ab: [60, 63, 68], Eb: [58, 63, 67], Bb: [58, 62, 65], D: [60, 62, 66], Db: [61, 65, 68] }, ROOT = { Cm: 36, Fm: 29, G: 31, Ab: 32, Eb: 39, Bb: 34, D: 38, Db: 37 };
+  const A = ['Cm', 'Cm', 'Fm', 'G', 'Cm', 'Ab', 'G', 'Cm'], M = ['Ab', 'Eb', 'Bb', 'Cm', 'Ab', 'Db', 'D', 'G'], PLAN = [...A, ...A, ...M, ...M, ...A, 'Fm', 'Cm', 'G', 'Cm', 'Fm', 'Db', 'G', 'Cm'];
+  PLAN.forEach((c, b) => {
+    const at = bar(b); if (b === 47) { upright(at, 36, 10, 0.9); organ(at, C.Cm, 9, 0.7); return; }
+    upright(at, b % 2 ? ROOT[c] + (ROOT[c] > 35 ? -5 : 7) : ROOT[c], 3.6, 0.9); for (const k of [4, 8]) organ(at + k, C[c], 1.3, b < 16 || b >= 32 ? 0.75 : 0.5); if (b > 7) { clave(at + 4, 0.25); clave(at + 8, 0.25); }
+    if (b >= 16 && b < 32) strings(at, C[c], 11.5, 0.22, { attack: 0.25, bright: 0.7 });
+  });
+  const T = [[[0, 75, 4], [4, 74, 4], [8, 72, 4]], [[0, 79, 8], [8, 75, 4]], [[0, 77, 4], [4, 75, 4], [8, 72, 4]], [[0, 74, 11]], [[0, 75, 4], [4, 74, 4], [8, 72, 4]], [[0, 80, 8], [8, 75, 4]], [[0, 74, 4], [4, 71, 4], [8, 67, 4]], [[0, 72, 10]]];
+  const N = [[[0, 72, 8], [8, 75, 4]], [[0, 79, 11]], [[0, 77, 4], [4, 74, 4], [8, 70, 4]], [[0, 72, 11]], [[0, 80, 8], [8, 79, 4]], [[0, 77, 11]], [[0, 78, 6], [6, 74, 5]], [[0, 79, 4], [4, 77, 4], [8, 74, 4]]];
+  const put = (f, b, notes, more = {}) => { for (const [k, n, l] of notes) f(bar(b) + k, n, l, more); };
+  T.forEach((n, i) => { for (const [k, m] of n) { xylo(bar(i) + k, m, 0.7); xylo(bar(8 + i) + k, m + 12, 0.45); xylo(bar(32 + i) + k, m, 0.7); if (i % 2 === 0) xylo(bar(32 + i) + k + 2, m + 12, 0.25); } put(clarinet, 8 + i, n.map(([k, m, l]) => [k, m - 12, l]), { g: 1, pan: 0 }); });
+  N.forEach((n, i) => { put(clarinet, 16 + i, n, { g: 0.9, pan: 0 }); for (const [k, m, l] of n) if (l > 3) piano(bar(24 + i) + k, [m, m - 12], l, 0.8, 0); });
+  ghost(bar(24), [[80, 12], [82, 12], [82, 12], [84, 12], [84, 12], [85, 12], [84, 12], [83, 12]], 0.6);
+  for (const [b, n] of [[40, [[0, 80, 8], [8, 77, 4]]], [41, [[0, 79, 11]]], [42, [[0, 77, 4], [4, 74, 4], [8, 71, 4]]], [43, [[0, 75, 11]]], [44, [[0, 72, 8], [8, 68, 4]]], [45, [[0, 65, 11]]], [46, [[0, 67, 4], [4, 71, 4], [8, 74, 4]]], [47, [[0, 72, 10]]]]) { put(clarinet, b, n, { g: 0.7, pan: 0 }); for (const [k, m] of n) xylo(bar(b) + k, m + 12, 0.45); }
+});
+
+// ---- Overtime: a slow one with a lot of room in it, E minor, 76 a minute, 26 bars. The coffee machine is the only one still talking. ----
+quiet('overtime', 26, { bpm: 76 }, (B) => {
+  const { boom, snare, hat, bass, clav, ghost, organ, piano, conga, xylo, clave } = B;
+  const C = { Em: [59, 62, 66, 67], C: [59, 62, 64, 67], Am: [57, 60, 64, 71], B: [57, 60, 63, 66], G: [59, 62, 66, 69], F: [57, 60, 64, 71] }, ROOT = { Em: 28, C: 36, Am: 33, B: 35, G: 31, F: 29 };
+  const PLAN = ['Em', 'C', 'Em', 'C', 'Em', 'C', 'Am', 'B', 'Em', 'C', 'Am', 'B', 'G', 'C', 'Am', 'F', 'G', 'C', 'Am', 'B', 'Em', 'C', 'Am', 'B', 'Em', 'Em'];
+  PLAN.forEach((c, b) => {
+    const at = b * 16, r = ROOT[c], third = c === 'Em' || c === 'Am' ? 3 : 4; if (b === 25) { boom(at, 0.7, 0.4); bass(at, 28, 10, 0.7); piano(at, [52, ...C.Em], 15, 0.7); return; }
+    if (b > 1) { boom(at, 0.62, 0.3); if (b % 2) boom(at + 7, 0.4, 0.2); boom(at + 10, 0.5, 0.24); snare(at + 8, 0.3); clave(at + 8, 0.7); for (const k of [2, 6, 10, 14]) hat(at + k, k === 14 && b % 4 === 3, 0.45); }
+    for (const [k, n, l] of b % 2 ? [[0, r, 4], [6, r + 7, 1.6], [10, r + third, 1.6], [12, r, 3]] : [[0, r, 5], [7, r, 0.8], [8, r + 7, 3], [14, r + 12, 1.4]]) bass(at + k, n, l, 0.75);
+    if (b > 3) for (const k of [4, 12]) clav(at + k, C[c], 0.55); organ(at + (b % 2 ? 2 : 0), C[c].slice(0, 3), b % 2 ? 6 : 12, 0.42);
+    if (b % 4 === 2) { conga(at + 11, 57, 0.5); conga(at + 14, 52, 0.6); }
+  });
+  const E = [[[0, 71], [3, 74], [6, 78], [10, 76]], [[2, 74], [6, 71], [10, 67]], [[0, 72], [3, 76], [6, 79], [10, 76]], [[2, 75], [6, 72], [10, 69], [12, 66]]];
+  for (const base of [4, 8, 20]) E.forEach((n, i) => n.forEach(([k, m]) => piano((base + i) * 16 + k, [m], 3.5, base === 8 ? 0.7 : 0.85, 0)));
+  ghost(12 * 16, [[78, 10], [74, 6], [76, 12], [79, 4], [76, 10], [72, 6], [77, 16], [78, 10], [81, 6], [79, 12], [76, 4], [72, 8], [71, 8], [75, 16]], 0.9);
+  for (const [b, k, m] of [[1, 8, 83], [1, 11, 78], [3, 8, 79], [3, 11, 74], [9, 12, 83], [11, 12, 81], [15, 8, 84], [15, 11, 81], [19, 8, 87], [19, 12, 83], [24, 4, 83], [24, 8, 79], [24, 12, 78]]) xylo(b * 16 + k, m, 0.45);
 });

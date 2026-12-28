@@ -49,7 +49,7 @@ const nudge = (bone, x, y, z) => bone.quaternion.multiply(q1.setFromEuler(e1.set
 // What it does in each state: [clip, how fast it takes over]. Walking and running come from its speed.
 const DOES = { notice: ['notice', 16], gloat: ['gloat', 18], windup: ['windup', 14], reel: ['reel', 20], dazed: ['dazed', 7], reach: ['reach', 9], lurk: ['lurk', 5], trapped: ['caged', 10], snared: ['caged', 12], scare: ['scare', 60], boo: ['loom', 8], taunt: ['taunt', 9], emerge: ['emerge', 60] };
 const INSTEAD = { reel: 'dazed', reach: 'lurk', taunt: 'loom', loom: 'idle', emerge: 'idle', creep: 'walk', charge: 'run', caged: 'dazed', lurk: 'idle' };
-const AFTER = ['hunt', 'charge', 'return', 'notice', 'windup', 'gloat', 'snared'], LOOKS = ['stalk', 'creep', 'emerge', 'reach', 'lurk', 'boo', 'scare', 'taunt', 'reel', 'trapped'];
+const AFTER = ['hunt', 'charge', 'return', 'notice', 'windup', 'gloat', 'snared'], LOOKS = ['stalk', 'wait', 'creep', 'emerge', 'reach', 'lurk', 'boo', 'scare', 'taunt', 'reel', 'trapped'];
 
 export function createMonster(kind, preset) {
   const material = hide(preset, kind), glint = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: !GLOW[kind] }), root = new THREE.Group(), body = new THREE.Group(), j = {}, eyes = [], at = {};
@@ -124,12 +124,13 @@ export function createMonster(kind, preset) {
 
   return {
     root, material,
+    rest() { yaw = null; root.visible = false; root.scale.set(1, 1, 1); for (const h of hang) h.was = null; }, // gone for now: the same body comes back later
     get bare() { return bareFor >= 0; },
     // Where its face is right now, in the world. False while it has no body yet.
     face(into) { if (!j.head) return false; j.head.updateWorldMatrix(true, false); return j.head.localToWorld(into.copy(faceAt)); },
     // eye: where you are looking from. doors: how it stands to the nearest one. Returns whether it has a body yet.
     update(m, dt, eye = null, doors = null) {
-      dt = Math.min(dt, 0.05);
+      dt = Math.min(dt, 0.05); if (m.state === 'fake') m = { ...m, state: 'dazed' }; // it lies there just like the real thing
       const { speed } = m, hunting = ['hunt', 'charge', 'return', 'snared'].includes(m.state), after = AFTER.includes(m.state);
       if (m.y < -10) { root.visible = false; yaw = null; wasState = m.state; stateFor = 0; for (const h of hang) h.was = null; return !!file; } root.visible = true;
       if (yaw === null) { yaw = m.yaw; for (const n in share) delete share[n]; }
@@ -152,7 +153,7 @@ export function createMonster(kind, preset) {
 
       // ---- Which clips, and how much of each ----
       const { clips } = file, walk = clips.walk, run = clips[m.state === 'charge' ? has('charge') : 'run'], slow = walk.step / walk.seconds, W = clamp(speed / Math.min(0.5, slow * 0.5)), R = m.state === 'charge' ? 1 : glide(slow * 1.35, Math.max(slow * 2, (how.gallop || 4.2)), speed), want = {};
-      const [act, rate] = freeze ? [has(after ? 'loom' : 'wave'), 1e9] : m.state === 'stalk' && speed < 0.2 ? [has('loom'), 3] : m.state === 'notice' && wrap && bareFor > 20 ? [has('scream'), 16] : DOES[m.state] ? [has(DOES[m.state][0]), DOES[m.state][1]] : [null, 10];
+      const [act, rate] = freeze ? [has(after ? 'loom' : 'wave'), 1e9] : (m.state === 'stalk' || m.state === 'wait') && speed < 0.2 ? [has('loom'), 3] : m.state === 'notice' && wrap && bareFor > 20 ? [has('scream'), 16] : DOES[m.state] ? [has(DOES[m.state][0]), DOES[m.state][1]] : [null, 10];
       const slink = (m.state === 'creep' || (m.state === 'prowl' && speed < slow * 1.6)) && clips.creep;
       if (act) want[act] = 1; else { want.idle = 1 - W; want[slink ? 'creep' : 'walk'] = W * (slink ? 1 : 1 - R); if (!slink) want[run.name] = W * R; }
       let all = 0; for (const n of new Set([...Object.keys(share), ...Object.keys(want)])) { const w = freeze ? want[n] || 0 : ease(share[n] || 0, want[n] || 0, Math.min(rate, 200), dt); if (w < 0.004 && !want[n]) delete share[n]; else share[n] = w; all += share[n] || 0; }
@@ -222,9 +223,9 @@ export function createMonsters(scene, preset, kinds = [], doors = []) {
     warm() { for (const m of spare) m.root.visible = true; return () => { for (const m of spare) m.root.visible = false; }; },
     // pull(id): how far one has been sucked into a catalyst (trap.js), or null.
     update(dt, list, pull = () => null, eye = null) {
-      for (const [id, m] of now) if (!list.some((o) => o.id === id)) { m.dispose(); now.delete(id); }
+      for (const [id, m] of now) if (!list.some((o) => o.id === id)) { now.delete(id); if (m.kind && !spare.some((o) => o.kind === m.kind)) { m.rest(); spare.push(m); } else m.dispose(); } // kept: the next one, or the next glimpse, must not cost a late picture
       for (const m of list) {
-        if (!now.has(m.id)) { const k = spare.findIndex((o) => o.kind === m.kind), one = k < 0 ? createMonster(m.kind, preset) : spare.splice(k, 1)[0]; one.root.visible = true; now.set(m.id, one); scene.add(one.root); }
+        if (!now.has(m.id)) { const k = spare.findIndex((o) => o.kind === m.kind), one = k < 0 ? createMonster(m.kind, preset) : spare.splice(k, 1)[0]; one.kind = m.kind; one.root.visible = true; now.set(m.id, one); scene.add(one.root); }
         now.get(m.id).update(m, dt, eye, at);
         const p = m.state === 'trapped' && pull(m.id);
         if (p) { // crushed down inside the cage as it folds, spun, and down the hole

@@ -9,9 +9,10 @@ import { seededRandom } from '../sim/math.js';
 import { DOOR } from '../constants/game.js';
 import { PIECES, THEMES } from './furniture.js';
 import { KEY_ROOMS, UPSTAIRS } from './key-rooms.js';
+import { addCameras } from './cameras.js';
 import { addSecret } from './secret.js';
 import { SITES } from './sites.js';
-import { digStyx } from './styx.js';
+import { digArm, digStyx } from './styx.js';
 
 const CELL = 2.4;           // grid size (m)
 const T = 0.2;              // wall thickness (m), centred on the grid line
@@ -57,7 +58,7 @@ function attempt(seed, site, rng) {
   for (const r of rooms) { r.den = dens.has(r.id); r.up = up.has(r.id) ? UPSTAIRS : 0; if (r.up && r.type !== 'key') r.h = UPSTAIRS + 3; }
   dealGear(rooms, out, rng, S);
   const doors = buildShell(plan, rooms, links, out, rng, S);
-  if (S.plan.moat) digStyx(rooms, doors, out, rng);
+  if (S.plan.moat) { digStyx(rooms, doors, out, rng); if (!digArm(rooms, doors, out)) return null; }
   const at = (room) => doors.filter((d) => d.a === room.id || d.b === room.id);
   for (const room of [...rooms].sort((a, b) => (b.type === 'key') - (a.type === 'key'))) furnish(room, at(room), out, rng);
   for (const room of rooms) if (room.up && room.type !== 'key') furnish({ ...room, h: 3, type: 'upstairs', theme: S.upstairs[Math.floor(rng() * S.upstairs.length)] }, at(room).filter((d) => d.up), out, rng, UPSTAIRS);
@@ -71,6 +72,7 @@ function attempt(seed, site, rng) {
   if (new Set(out.hides.map((h) => h.room)).size < MIN.hideRooms) return null;
   placeLamps(rooms, out, rng);
   const lift = addLift(rooms, doors, out), secret = addSecret(seed, rooms, doors, out, lift); // the room behind the locked door, if there is one
+  const eyes = S.eyes ? addCameras(seed, rooms, doors, out) : null; if (S.eyes && !eyes) return null;
 
   return {
     id: `${site}-${seed}`, seed, site, lift, lockers: out.lockers,
@@ -78,7 +80,7 @@ function attempt(seed, site, rng) {
     boxes: out.boxes,
     rooms: rooms.map(({ id, type, theme, x, z, w, d, h, sky, den, up }) => ({ id, type, theme, x, z, w, d, h, sky, ...(den && { den }), ...(up && { up }) })),
     doors, hides: out.hides, climbs: out.climbs, routes: out.routes, lamps: out.lamps, screens: out.screens, figures: out.figures,
-    gear: out.gear, pits: out.pits, noGo: out.noGo, ups: out.ups, hills: out.hills, river: out.river, secret,
+    gear: out.gear, pits: out.pits, noGo: out.noGo, ups: out.ups, hills: out.hills, river: out.river, ...(out.arm && { arm: out.arm }), secret, ...(eyes && { eyes }),
   };
 }
 
@@ -234,10 +236,10 @@ const LAYOUTS = {
     add('corridor', rng() < 0.5 ? 0 : x + 2, int(z + d + 1, ez - 3), x, 1);
   },
   // The Styx all the way round: four sides, joined at the corners, and the building inside them. A
-  // street straight through to the far bank, and a passage across it.
+  // street straight through to the far bank with an arm of the river down it, and a passage across it.
   styx({ int, W, D, ex, ew, ez, add }) {
     add('key', 0, 0, W, 2); add('key', W - 2, 2, 2, D - 4); add('key', 0, D - 2, W, 2); add('key', 0, 2, 2, D - 4);
-    const mx = int(ex, ex + ew - 2), z = int(5, ez - 4); add('corridor', mx, 2, 2, ez - 2); for (const [x, w] of [[2, mx - 2], [mx + 2, W - mx - 4]]) if (w > 1) add('corridor', x, z, w, 1);
+    const mx = int(ex, ex + ew - 3), z = int(5, ez - 4); add('corridor', mx, 2, 3, ez - 2); for (const [x, w] of [[2, mx - 2], [mx + 3, W - mx - 5]]) if (w > 1) add('corridor', x, z, w, 1);
   },
   // Wards off three long corridors, all joined at the front desk.
   comb({ int, W, ex, ew, ez, add }) {
@@ -442,9 +444,9 @@ function buildShell({ W, D, rooms: cells, at, origin }, rooms, links, out, rng, 
     frame(0, H);
     if (door.up) { put('wall', l - FRAME, r + FRAME, H + FRAME, UPSTAIRS, T / 2); frame(UPSTAIRS, DOOR_H); put('wall', l - FRAME, r + FRAME, UPSTAIRS + DOOR_H + FRAME, top, T / 2); }
     else put('wall', l - FRAME, r + FRAME, H + FRAME, top, T / 2);
-    // Leaves hang in the middle of the wall and swing both ways. Wide doors are a pair.
+    // Leaves hang in the middle of the wall and swing both ways. Wide doors are a pair. A room with shutters has none.
     const leaves = [];
-    if (!door.archway && !door.crawl && !cells[door.a].moat && !cells[door.b].moat && (S.leaves >= 1 || rng() < S.leaves)) {
+    if (!door.archway && !(S.eyes && [door.a, door.b].some((id) => rooms[id].theme === 'aSecurity')) && !door.crawl && !cells[door.a].moat && !cells[door.b].moat && (S.leaves >= 1 || rng() < S.leaves)) {
       const pair = door.width >= 1.6, g = DOOR.gap, length = r4(pair ? door.width / 2 - g * 1.5 : door.width - g * 2);
       const flip = rng() < 0.5, ajar = rng() < 0.3 ? (rng() < 0.5 ? -1 : 1) * (0.2 + rng() * 0.9) : 0;
       for (const side of pair ? [1, -1] : [flip ? -1 : 1]) {
@@ -584,7 +586,7 @@ function furnish(room, doors, out, rng, base = 0) {
     for (const o of overhead) if (o.y > y && overlaps({ x0: x - 0.35, x1: x + 0.35, z0: z - 0.35, z1: z + 0.35 }, o)) top = Math.min(top, o.y);
     if (top - y >= HEADROOM) out.climbs.push({ pos: [r4(x), r4(y + base), r4(z)], room: room.id, ...(base && { base }) });
   };
-  if (out.dug.has(room.id)) { solid.push(...out.dug.get(room.id)); if (!routeOpen(solid, goals)) out.spoilt = true; } else if (room.type === 'key') { buildKey(); if (!routeOpen(solid, goals)) out.spoilt = true; }
+  if (out.dug.has(room.id)) { solid.push(...out.dug.get(room.id)); clear.push(...(out.spans?.get(room.id) || [])); if (!routeOpen(solid, goals)) out.spoilt = true; } else if (room.type === 'key') { buildKey(); if (!routeOpen(solid, goals)) out.spoilt = true; }
 
   // Hands the builder in key-rooms.js a room that always runs along u.
   function buildKey() {

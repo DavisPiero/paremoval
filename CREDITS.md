@@ -244,11 +244,16 @@ From [Wikimedia Commons](https://commons.wikimedia.org), licences checked on 202
 - [Grizzly vocalizations](https://commons.wikimedia.org/wiki/File:Yellowstone_sound_library_-_Grizzly_Bear_vocalizations_-_001.mp3), [Grizzly bears roar](https://commons.wikimedia.org/wiki/File:Yellowstone_sound_library_-_Grizzly_Bears_Roar_-_001.mp3), NPS & MSU Acoustic Atlas / Jennifer Jerrett, public domain
 - [Common raven](https://commons.wikimedia.org/wiki/File:Yellowstone_sound_library_-_Common_Raven_-_001.mp3), NPS / David Restivo, public domain
 - [Alligator bellow](https://commons.wikimedia.org/wiki/File:Alligatorbellow1.ogg), [another](https://commons.wikimedia.org/wiki/File:27alligator2bellow.ogg), [alligator hiss](https://commons.wikimedia.org/wiki/File:Alligatorhiss.ogg), public domain
+- [Cat hissing](https://commons.wikimedia.org/wiki/File:Cat_hissing_-_Zabuhailo.wav), Zabuhailo, CC0 (checked on 2026-12-28)
 - [American elk bugling](https://commons.wikimedia.org/wiki/File:American_Elk_Bugling.ogg), Jim Pisarowicz, public domain
 
 Sounds marked `made` in `sounds.js` are our own (`tools/voices.mjs`): throats, clicks, bones, bells, the siren.
 
-The theme song is our own (`tools/build-theme.mjs`), and so are the songs of the emotes (`tools/build-songs.mjs`).
+The theme song is our own (`tools/build-theme.mjs`), and so are the songs of the emotes and the quiet records at headquarters (`tools/build-songs.mjs`).
+
+The monsters' roars are our own throats (`tools/voices.mjs`) laid over the animals above.
+
+What the monsters say: every word is ours (`shared/constants/voices.js`), spoken by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (hexgrad, model and voices Apache-2.0) run through [kokoro-js](https://github.com/hexgrad/kokoro) (Apache-2.0), checked on 2026-12-28. Each voice is a blend of several of its made-up English ones, turned into a monster by `tools/build-voices.mjs`. So is the laughing child in the loudspeaker. The model is only a tool here and does not ship with the game.
 
 Charon's voice: every word he says is ours (`shared/constants/charon.js`), spoken by [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL-3.0-or-later, used only as a tool: its licence does not cover what it says) and turned into a small robot by `tools/speak.mjs`.
 
@@ -290,4 +295,4 @@ Photographed materials from [Poly Haven](https://polyhaven.com), all CC0. Fetche
 - [worn_plaster_wall](https://polyhaven.com/a/worn_plaster_wall)
 - [worn_tile_floor](https://polyhaven.com/a/worn_tile_floor)
 
-The monsters are our own, modelled and animated in Blender by the scripts in `art/` (see docs/MONSTERS.md). El Sibone's whistle is synthesised by `tools/build-sounds.mjs`.
+The monsters are our own, modelled and animated in Blender by the scripts in `art/` (see docs/MONSTERS.md). El Sibone's humming (our own songs, `tools/hums.mjs`) is synthesised by `tools/voices.mjs`.

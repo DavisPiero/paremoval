@@ -14,12 +14,13 @@ import { createTalk } from './talk.js';
 import { EMOTES, WHEEL, isOpen } from '../../../shared/constants/emotes.js';
 import { career } from '../core/career.js';
 import { emoteIcon } from './emotes.js';
+import { frame } from '../core/frame.js';
 
 const $ = (id) => document.getElementById(id), css = (n) => `#${n.toString(16).padStart(6, '0')}`;
 const cash = (n) => `$${n.toLocaleString('en-US')}`;
 const el = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; };
 // Where the camera goes: position, yaw, pitch, view width.
-const VIEWS = { board: [[0.45, 1.5, -1.85], 0, 0.02, 60], files: [[3.565, 2.0, -3.72], 0, -0.57, 50], shop: [[-4.25, 1.72, -0.2], Math.PI / 2, -0.42, 56], locker: [[10.25, 1.16, 0.05], -Math.PI / 2 - 0.27, -0.02, 54], hatch: [[5.7, 1.32, -3.2], -0.16, -0.24, 48], stage: [[9.35, 1.2, 0.3], -Math.PI / 2 - 0.27, -0.06, 54], norm: [[4.95, 1.62, 2.35], -Math.PI / 2 - 0.1, -0.05, 48] };
+const VIEWS = { board: [[0.45, 1.5, -1.85], 0, 0.02, 60], files: [[3.565, 2.0, -3.72], 0, -0.57, 50], shop: [[-4.25, 1.72, -0.2], Math.PI / 2, -0.42, 56], locker: [[10.25, 1.16, 0.05], -Math.PI / 2 - 0.27, -0.02, 54], hatch: [[5.7, 1.4, -3.05], -0.16, -0.16, 48], stage: [[9.35, 1.2, 0.3], -Math.PI / 2 - 0.27, -0.06, 54], norm: [[4.95, 1.62, 2.35], -Math.PI / 2 - 0.1, -0.05, 48] };
 // A phone is low and wide: there the plates stand beside the ware and under the papers, not over them.
 if (device.mobile) { VIEWS.shop[0][2] -= 0.42; VIEWS.board[2] -= 0.09; }
 const CABINET = 99; // what the mouse is over when it is over the filing cabinet
@@ -47,7 +48,7 @@ export function createStations({ order, sfx, unlocks, onClose }) {
 
   // A finger has no hover: it points at a paper by touching it, and the button on the plate takes the job.
   if (device.mobile) root.addEventListener('pointerdown', (e) => { if (!e.target.closest('button, .plate')) mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); });
-  else root.addEventListener('pointermove', (e) => { mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); });
+  else root.addEventListener('pointermove', (e) => { mouse.set(((e.clientX - frame.x) / frame.w) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); });
   root.addEventListener('click', (e) => { if (kind === 'board' && !e.target.closest('button')) { if (hover === CABINET) { mouse.set(9, 9); drawer(!files); } else if (hover >= 0 && !device.mobile) take(hover); } });
   let drag = null;
   root.addEventListener('pointerdown', (e) => { drag = e.target.closest('button') ? null : e.clientX; });
@@ -72,7 +73,7 @@ export function createStations({ order, sfx, unlocks, onClose }) {
         const s = SITES[c.site], who = livesIn(c.site, c.seed).map((k) => MONSTERS[k]);
         info.innerHTML = `<h3>${s.name} <small>${['It wanders', 'It looks for you', 'It learns'][c.danger - 1]}</small></h3>${s.special ? `<p class="inspired">Inspired by: <b>${s.special}</b></p>` : ''}<p>Reported: ${who.map((m) => `<b>${m.name}</b>. ${m.tip}`).join(' ')}</p><p class="dim">${n === view.chosen ? 'This is your next job. Click it again to put it back.' : 'Click it to take the job.'}</p>`;
         if (device.mobile) { info.querySelector('.dim').remove(); const b = el('button', 'plate buy', n === view.chosen ? 'Put it back' : 'Take this job'); b.onclick = () => take(n); info.append(b); }
-      } else if (files) info.innerHTML = '<h3>Special files</h3><p class="dim">Places you may have seen before. Click a file, or press 1 to 3.</p>'; else info.innerHTML = '<h3>Pick a job</h3><p>Fill the quota, get it to the elevator, get out.</p><p class="dim">Click a paper, or press 1 to 5.</p>';
+      } else if (files) info.innerHTML = '<h3>Special files</h3><p class="dim">Places you may have seen before. Click a file, or press 1 to 3.</p>'; else info.innerHTML = `<h3>Pick a job</h3><p>The company keeps the quota. You get the pay on the paper, and everything you bring above the quota.</p><p class="dim">Click a paper, or press 1 to ${PAPERS}.</p>`;
       const b = el('button', 'plate cabinet', files ? 'Shut the drawer <i>F</i>' : 'Special files: the cabinet <i>F</i>'); b.onclick = () => drawer(!files);
       const row = el('div', 'pair'); row.append(b, back());
       body.replaceChildren(el('div', 'spacer'), info, row);
@@ -82,7 +83,7 @@ export function createStations({ order, sfx, unlocks, onClose }) {
       const arrows = () => { const row = el('div', 'arrows'); for (const by of [-1, 1]) { const b = el('button', 'arrow', by < 0 ? '&#9664;' : '&#9654;'); b.setAttribute('aria-label', by < 0 ? 'Previous item' : 'Next item'); b.onclick = () => page(by); row.append(b); } return row; };
       if (shelf === 'guns') {
         const id = wares()[item], g = GUNS[id], own = view.guns.includes(id), short = view.money < g.price;
-        const info = el('div', 'plate ware', `<h3>${g.name}<small>${item + 1} / ${wares().length}</small></h3><p>${g.what}</p>${GUN_BARS.map(([name, f]) => `<div class="gauge"><span>${name}</span><div class="bar"><i style="width:${Math.max(4, f(g) * 100)}%"></i></div></div>`).join('')}<div class="pips"><span>${own ? 'Yours. Pack it at your locker' : 'One for everybody in the crew'}</span></div>`);
+        const info = el('div', 'plate ware', `<h3>${g.name}<small>${item + 1} / ${wares().length}</small></h3><p>${g.what}</p>${(g.bars || GUN_BARS.map(([name, f]) => [name, f(g)])).map(([name, k, says]) => `<div class="gauge"><span>${name}${says ? ` <b>${says}</b>` : ''}</span><div class="bar"><i style="width:${Math.max(4, k * 100)}%"></i></div></div>`).join('')}<div class="pips"><span>${own ? 'Yours. Pack it at your locker' : 'One for everybody in the crew'}</span></div>`);
         const b = el('button', `plate buy${own || short ? ' cannot' : ''}`, own ? 'Already yours' : short ? `${cash(g.price)} &middot; you are ${cash(g.price - view.money)} short` : `Buy for ${cash(g.price)}`); b.onclick = buy; info.append(b);
         body.replaceChildren(el('div', 'wallet', `Bank <b>${cash(view.money)}</b>`), tabs, arrows(), el('div', 'spacer'), info, back()); return;
       }

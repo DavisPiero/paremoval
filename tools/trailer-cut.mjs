@@ -28,8 +28,8 @@ const SOUNDS = [
   [48, 'slide', -7, 0, 1], [50, 'jump', -8], [51.2, 'thud', -8], [52, 'grab', -5], [54, 'cart', -7, 0, 1], [54.4, 'exhibitHunt', -8, 0, 1], [56.3, 'launch', -6], [57.4, 'bump', -7],
   [58.23, 'gunShotgun', -4], [59.19, 'gunShotgun', -4], [60, 'gunMinigun', -7, 0, 0.52], [61.11, 'gunDeagle', -3], [61.7, 'hornSwing', -8], [62.1, 'hornHit', -3, 0, 2],
   ...SHOTS.filter((s) => s.id[0] === 'f').map((s) => [s.at, `${s.who}Hunt`, s.beats < 1 ? -9 : -7, 0, s.beats * BEAT + 0.08]), [75, 'dwellerHunt', -5, 0, 0.55],
-  [76, 'trapSnap', -4], [76.4, 'trapMorph', -7, 0, 1], [77.5, 'trapShut', -3], [78, 'buy', -5], [80, 'stomp', -4],
-  [87, 'matronTalk', -13, 0, 1.2], [88.4, 'squelch', -5, 0, 0.6],
+  [76, 'trapSnap', -4], [76.4, 'trapMorph', -7, 0, 1], [77.5, 'trapShut', -3], [78, 'buy', -5], [80, 'yetiStep', -4],
+  [87, 'matronTalk', -13, 0, 1.2], [88.4, 'grubStep', -5, 0, 0.6],
 ];
 
 const run = (args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { stdio: ['ignore', 'pipe', 'inherit'] });

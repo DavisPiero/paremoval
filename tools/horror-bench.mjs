@@ -12,7 +12,7 @@ import { inView } from '../shared/sim/scares.js';
 
 const arg = (k, d) => Number(process.argv.find((a) => a.startsWith(`--${k}=`))?.split('=')[1] ?? d), only = process.argv.slice(2).find((a) => SITES[a]), LOG = process.argv.includes('--log');
 const MIN = arg('minutes', 12), RUNS = arg('runs', 3), R = await loadPhysics(), total = {}, moods = {}, gaps = [];
-let failed = 0, repeats = 0, popped = 0, frozen = 0, minutes = 0, cost = 0, steps = 0, worst = 0, hunts = 0, hits = 0, outs = 0, tests = 0, backed = 0, outside = 0, late = 0, quietest = 0;
+let failed = 0, repeats = 0, popped = 0, frozen = 0, minutes = 0, cost = 0, steps = 0, worst = 0, hunts = 0, hits = 0, outs = 0, glimpses = 0, here = 0, outside = 0, late = 0, quietest = 0;
 const check = (what, ok, more = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what.padEnd(58)} ${more}`); };
 
 function run(site, seed, danger) {
@@ -20,7 +20,7 @@ function run(site, seed, danger) {
   const own = { events: {}, hunts: 0 };
   for (let t = 0; t < 60 * 60 * MIN; t++) {
     const chase = job.monsters.some((m) => m.target === 'me' && ['notice', 'hunt', 'charge', 'windup'].includes(m.state));
-    if (chase && !hunted) { hunts++; own.hunts++; if (LOG) { const m = job.monsters.find((o) => o.target === 'me'); console.log(`  ${(t / 3600).toFixed(1)} min  chase by ${m.kind}, was ${before.get(m)}, ${Math.hypot(m.x - p.pos.x, m.z - p.pos.z).toFixed(0)} m, relief ${job.mood.relief.toFixed(0)}`); } } if (!chase) before = new Map(job.monsters.map((m) => [m, `${m.state}${m.curious ? ' curious' : ''}`])); hunted = chase;
+    if (chase && !hunted) { hunts++; own.hunts++; if (LOG) { const m = job.monsters.find((o) => o.target === 'me'); console.log(`  ${(t / 3600).toFixed(1)} min  chase by ${m.kind}, was ${before.get(m)}, ${Math.hypot(m.x - p.pos.x, m.z - p.pos.z).toFixed(0)} m`); } } if (!chase) before = new Map(job.monsters.map((m) => [m, `${m.state}${m.curious ? ' curious' : ''}`])); hunted = chase;
     // Where to? A room further on. Away from it, when it comes.
     const at = [p.pos.x, p.pos.z]; let input = { yaw, pitch: 0, forward: 0, right: 0 };
     if (t % 20 === 0) { const s = job.monsters.find((o) => o.y > -10 && Math.hypot(o.x - at[0], o.z - at[1]) < 14 && inView(p, o.x, o.z, job.sim, 0.5)); if (s && !shy) { goal = null; rest = Math.min(rest, 50); } if (s) { shy = 240; whom = s; } }
@@ -39,7 +39,7 @@ function run(site, seed, danger) {
         input = { forward: Math.abs(turn) < 1 ? 1 : 0, sprint: chase || (t % 1800 > 1200), jump: t % 97 === 0 && Math.hypot(p.vel.x, p.vel.z) < 0.5 };
       }
     }
-    const bound = new Map(job.monsters.map((m) => [m, m.state])), health = p.health, t0 = performance.now();
+    const haunts = new Set(job.ghosts), bound = new Map(job.monsters.map((m) => [m, m.state])), health = p.health, t0 = performance.now();
     job.play('me', sanitizeInput({ seq: ++seq, forward: 0, right: 0, jump: false, sprint: false, crouch: false, pitch: 0, yaw, ...input })); job.step();
     const ms = performance.now() - t0; cost += ms; steps++; if (t > 300) { worst = Math.max(worst, ms); if (ms > 8) late++; }
     if (job.view.stage.kind !== 'site') break;
@@ -51,9 +51,12 @@ function run(site, seed, danger) {
       seen.push(e); total[e[1]] = (total[e[1]] || 0) + 1; own.events[e[1]] = (own.events[e[1]] || 0) + 1; quietest = Math.max(quietest, e[0] - lastAt); lastAt = e[0];
       if (LOG) console.log(`  ${(e[0] / 60).toFixed(1)} min  ${now.padEnd(8)} ${e[1]}`);
     }
+    if (job.monsters.length) here++;
+    for (const g of job.ghosts) { const seenNow = inView(p, g.x, g.z, job.sim, 0.6); if (seenNow && !was.get(g)) { was.set(g, 1); glimpses++; own.glimpses = (own.glimpses || 0) + 1; if (LOG) console.log(`  ${(t / 3600).toFixed(1)} min  a glimpse of ${g.kind}`); } if (!haunts.has(g) && seenNow) popped++; }
+    for (const g of haunts) if (!job.ghosts.includes(g) && inView(p, g.x, g.z, job.sim, 0.6)) popped++; // nor went out like a light
     for (const m of job.monsters) {
-      const from = bound.get(m); if (m.state === 'stalk' && m.game === 'test' && from !== 'stalk') tests++; if (m.game === 'slip' && was.get(m) === 'test') backed++; was.set(m, m.game);
-      if (from === 'gone' && m.state === 'stalk' && inView(p, m.x, m.z, job.sim, 0.6)) popped++; // it came into being right before your eyes
+      const from = bound.get(m);
+      if ((!bound.has(m) || from === 'gone') && m.y > -10 && inView(p, m.x, m.z, job.sim, 0.6)) popped++; // it came into being right before your eyes
       const s = still.get(m) || { x: m.x, z: m.z, n: 0 }; if (Math.hypot(s.x - m.x, s.z - m.z) > 0.3 || m.is.airs || m.is.still) still.set(m, { x: m.x, z: m.z, n: 0 }); else { s.n++; still.set(m, s); if (s.n === 60 * 60) frozen++; }
       if (m.y > -10 && !job.sim.level.rooms.some((r) => m.x >= r.x - 0.1 && m.x <= r.x + r.w + 0.1 && m.z >= r.z - 0.1 && m.z <= r.z + r.d + 0.1)) outside++;
     }
@@ -64,13 +67,13 @@ function run(site, seed, danger) {
 for (const site of only ? [only] : SITE_IDS) {
   const list = []; for (let k = 1; k <= RUNS; k++) list.push(run(site, k * 13 + 2, ((k - 1) % 3) + 1));
   const all = {}; for (const o of list) for (const [k, n] of Object.entries(o.events)) all[k] = (all[k] || 0) + n;
-  console.log(`     ${SITES[site].name.padEnd(14)} ${Object.values(all).reduce((a, b) => a + b, 0)} events, ${list.reduce((n, o) => n + o.hunts, 0)} chases: ${Object.entries(all).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+  console.log(`     ${SITES[site].name.padEnd(14)} ${Object.values(all).reduce((a, b) => a + b, 0)} events, ${list.reduce((n, o) => n + (o.glimpses || 0), 0)} glimpses, ${list.reduce((n, o) => n + o.hunts, 0)} chases: ${Object.entries(all).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
 }
 gaps.sort((a, b) => a - b); const at = (q) => gaps[Math.floor(gaps.length * q)] || 0, mean = gaps.reduce((a, b) => a + b, 0) / gaps.length, spread = Math.sqrt(gaps.reduce((a, b) => a + (b - mean) ** 2, 0) / gaps.length) / mean, sum = Object.values(moods).reduce((a, b) => a + b, 0), share = (m) => (moods[m] || 0) / sum;
 console.log(`     moods: ${MOODS.map((m) => `${m} ${Math.round(share(m) * 100)}%`).join(', ')}`);
 console.log(`     gaps between events: a tenth under ${at(0.1).toFixed(0)} s, half under ${at(0.5).toFixed(0)} s, a tenth over ${at(0.9).toFixed(0)} s, longest quiet ${quietest.toFixed(0)} s`);
-console.log(`     ${(hits / minutes * 10).toFixed(1)} hits, ${(outs / minutes * 10).toFixed(1)} knock-outs and ${(hunts / minutes * 10).toFixed(1)} chases every 10 minutes; ${tests} came to look, ${backed} of those backed away`);
-check('something happens, and not all the time', gaps.length / minutes > 0.25 && gaps.length / minutes < 1.3, `${(gaps.length / minutes).toFixed(2)} a minute`);
+console.log(`     ${(hits / minutes * 10).toFixed(1)} hits, ${(outs / minutes * 10).toFixed(1)} knock-outs and ${(hunts / minutes * 10).toFixed(1)} chases every 10 minutes; ${(glimpses / minutes * 10).toFixed(1)} glimpses; one of them is in the building ${Math.round(here / 36 / minutes)}% of the time`);
+const often = (gaps.length + glimpses + hunts) / minutes; check('something happens, and not all the time', often > 1 && often < 6 && gaps.length / minutes > 0.12, `${(gaps.length / minutes).toFixed(2)} tricks, ${(glimpses / minutes).toFixed(2)} glimpses and ${(hunts / minutes).toFixed(2)} chases a minute`);
 check('nobody can count the seconds', spread > 0.45, `gaps differ by ${Math.round(spread * 100)}% of their mean`);
 check('nothing comes twice in quick succession', repeats === 0, repeats);
 check('there is rest: at least a third calm or relief', share('calm') + share('relief') > 0.33);

@@ -26,7 +26,7 @@ export function cleanCareer(o) {
 }
 // A job is over (view.last). Gives the new career, and what it opened. A new emote goes on the wheel if there is room.
 export function afterJob(career, last) {
-  const c = { ...career, wheel: [...career.wheel], jobs: career.jobs + (last.paid ? 1 : 0), caught: career.caught + (last.caught || 0), earned: career.earned + (last.paid ? last.goods + last.bonus : 0) };
+  const c = { ...career, wheel: [...career.wheel], jobs: career.jobs + (last.paid ? 1 : 0), caught: career.caught + (last.caught || 0), earned: career.earned + (last.paid ? last.earned : 0) };
   const opened = EMOTES.filter((e) => !isOpen(e, career) && isOpen(e, c));
   for (const { id } of opened) if (c.wheel.length < WHEEL) c.wheel.push(id);
   return { career: c, opened };

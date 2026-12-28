@@ -11,7 +11,7 @@ const pause = (ms = 0) => new Promise((k) => setTimeout(k, ms)), atMost = (p, ms
 export async function makeReady({ renderer, post, camera, place, sound }, tell) {
   try {
     // Files. The slowest one decides; the bar shows them all together.
-    let monsters = false; const files = Promise.all([texturesReady(25000), place.monsters.files.then(() => { monsters = true; }), sound.ready(25000)]);
+    let monsters = false; const files = Promise.all([texturesReady(25000), place.monsters.files.then(() => { monsters = true; }), sound.ready(25000), place.hq?.files]);
     let here = false; files.then(() => { here = true; });
     while (!here) { tell(0.62 * (texturesLoaded() * 0.45 + sound.loaded() * 0.35 + (monsters ? 0.2 : 0)), 'Unpacking the van'); await pause(60); }
     await pause(); // the monsters are put together on the way
@@ -23,7 +23,7 @@ export async function makeReady({ renderer, post, camera, place, sound }, tell) 
 
     // One picture with everything in it at once, wherever it is: nothing is met for the first time later.
     tell(0.8, 'Counting the exits');
-    const changed = [], undo = [place.double.warm(), place.shots.warm(camera), place.monsters.warm(), place.screens?.warm(), place.omens?.warm()]; place.hands.warm(); place.gear?.warm();
+    const changed = [], undo = [place.double.warm(), place.shots.warm(camera), place.monsters.warm(), place.screens?.warm(), place.omens?.warm(), place.gear?.warm()]; place.hands.warm();
     place.scene.traverse((o) => { if (o.userData.room !== undefined && !o.visible) { changed.push([o, 'visible', false]); o.visible = true; } if (o.frustumCulled && (o.isMesh || o.isPoints || o.isLine)) { changed.push([o, 'frustumCulled', true]); o.frustumCulled = false; } });
     await atMost(renderer.compileAsync(place.scene, camera), 15000);
     tell(0.92, 'Turning the lights down'); await pause();

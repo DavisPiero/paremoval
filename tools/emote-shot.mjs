@@ -14,7 +14,7 @@ try {
   await page.addInitScript(() => localStorage.setItem('paremoval.career', JSON.stringify({ jobs: 3, caught: 2, earned: 6400, wheel: ['dance', 'nightshift', 'error', 'bow', 'shrug', 'thumbs'] })));
   await page.goto(`${server.resolvedUrls.local[0]}?test&mute&graphics=high${site === 'hq' ? '' : `&seed=7&site=${site}`}`);
   await page.waitForFunction(() => window.__game && !window.__game.busy, null, { timeout: 60000 }); await page.waitForTimeout(800);
-  if (site !== 'hq') await page.evaluate(() => { const g = window.__game, r = [...g.level.rooms].filter((o) => !['entrance', 'lift'].includes(o.type)).sort((a, b) => b.w * b.d - a.w * a.d)[0]; g.session.job.monsters.length = 0; g.teleport(r.x + r.w / 2, 0, r.z + r.d / 2); });
+  if (site !== 'hq') await page.evaluate(() => { const g = window.__game, r = [...g.level.rooms].filter((o) => !['entrance', 'lift'].includes(o.type)).sort((a, b) => b.w * b.d - a.w * a.d)[0]; g.session.job.clear(); g.teleport(r.x + r.w / 2, 0, r.z + r.d / 2); });
   // Everything on the wheel in turn: six places, sixty degrees apart.
   const spot = (i) => [Math.sin((i * Math.PI) / 3) * 90, -Math.cos((i * Math.PI) / 3) * 90];
   const pick = async (i, shot) => { const [x, y] = spot(i); await page.keyboard.down('KeyB'); await page.evaluate(([x, y]) => Object.assign(window.__game.input.wheel, { x, y }), [x, y]); await page.waitForTimeout(150); if (shot) await snap(); await page.keyboard.up('KeyB'); };

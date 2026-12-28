@@ -43,6 +43,7 @@ if (what === 'worker') {
     crouch: [0.42, (t) => ({ crouched: t > 0 })], uncrouch: [0.42, (t) => ({ crouched: t < 0 })], scuttle: [0.36, () => ({ crouched: true, vz: -2 })],
     jump: [0.72, (t) => { const u = Math.max(0, Math.min(0.6, t)); return { y: u * (0.6 - u) * 10, vy: t > 0 && t < 0.6 ? 3 - 10 * u : 0, grounded: t <= 0 || t >= 0.6, landings: t >= 0.6 ? 1 : 0, landedSpeed: 6 }; }],
     slide: [0.6, (t) => (t > 0 ? { mode: 'slide', crouched: true, vz: -8 } : { vz: -6.6 })], climb: [0.6, (t) => ({ mode: t > 0 && t < 0.55 ? 'climb' : 'walk', rise: 1.6, climb: Math.max(0, Math.min(1, t / 0.55)), y: Math.max(0, Math.min(1, t / 0.45)) * 0.9 })],
+    hop: [0.5, (t) => ({ grounded: false, vy: 3 - 8 * Math.max(0, t), vz: -7, vx: t > 0 ? 3.5 : -3, hop: t > 0 && t < 0.25 ? 1 : 0, y: Math.max(0, t) * (1 - Math.max(0, t)) })],
     vault: [0.4, (t) => ({ mode: t > 0 && t < 0.36 ? 'climb' : 'walk', vault: true, climb: Math.max(0, Math.min(1, t / 0.36)), vz: -6, y: Math.sin(Math.max(0, Math.min(1, t / 0.36)) * Math.PI) * 0.7 })],
     carry: [0.5, () => ({ vz: -3.6 }), { beam: true }], push: [0.5, () => ({ vz: -3.9, pushing: true })], zap: [0.3, () => ({ zapping: true })], out: [0.8, (t) => ({ down: t > 0, hurt: t > 0 && t < 0.1 })],
     // Emotes by name (shared/constants/emotes.js). With a number: that move of the dance, as in nightshift3.
@@ -98,6 +99,18 @@ if (what === 'worker') {
     list = ARM_IDS.map((id) => { const a = makeArm(id, mats); a.update(0.016, 0, 1); return [id, a.root, ['staff', 'bone', 'horn', 'mask'].includes(id) ? (id === 'mask' ? 0.35 : 0.9) : 2.0]; });
   } else { const { goodsMesh, GOODS_IDS } = await import('../client/src/scenes/goods.js'); list = GOODS_IDS.map((id) => [id, goodsMesh(id, preset), 0.45]); }
   await new Promise((d) => setTimeout(d, 2500)); // the textures
+  if (q.has('loot')) { // the pictures in the index (ui/index.js): each thing from the front, a little from above, on nothing
+    const [{ LOOT }, { mineParts }, { mergeGeometries }] = await Promise.all([import('../shared/constants/goods.js'), import('../client/src/scenes/mine.js'), import('three/examples/jsm/utils/BufferGeometryUtils.js')]), want = new Set([...Object.values(LOOT).flat().map(([id]) => id), 'beetle', 'cinder', 'caught']);
+    list = [...list.filter(([id]) => want.has(id)), ['mine', new THREE.Mesh(mergeGeometries(mineParts()), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 }))]];
+    const w = 192, h = 150; r.dispose(); const ir = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); ir.setSize(w, h); ir.toneMapping = THREE.ACESFilmicToneMapping; ir.toneMappingExposure = 1.7; s.background = null; floor.visible = false; k.castShadow = false; b.color.set(0xffffff);
+    const oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 20), box = new THREE.Box3(), v = new THREE.Vector3(); window.icons = {};
+    for (const [id, m] of list) {
+      m.rotation.y = 0.5; m.updateMatrixWorld(true); s.add(m); box.setFromObject(m); const mid = box.getCenter(new THREE.Vector3()); oc.position.copy(mid).add(new THREE.Vector3(0, 1.6, -4)); oc.lookAt(mid); oc.updateMatrixWorld(true);
+      let x = 0, y = 0; for (let i = 0; i < 8; i++) { v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(oc.matrixWorldInverse); x = Math.max(x, Math.abs(v.x)); y = Math.max(y, Math.abs(v.y)); }
+      const half = Math.max(y, x * (h / w)) * 0.98; oc.left = -half * (w / h); oc.right = half * (w / h); oc.top = half; oc.bottom = -half; oc.updateProjectionMatrix(); ir.render(s, oc); window.icons[id] = ir.domElement.toDataURL('image/webp', 0.88); s.remove(m);
+    }
+    document.title = 'ready'; await new Promise(() => {});
+  }
   if (q.has('icons')) { // the hats, from the front, with the head cut out of them (ui/icons.js draws that)
     const w = 162, h = 186, hr = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); hr.setSize(w, h); hr.toneMapping = THREE.ACESFilmicToneMapping; hr.toneMappingExposure = 1.15;
     const { createHat, HAT_MODELS } = await import('../client/src/scenes/hats.js'), { helmet } = await import('../client/src/scenes/worker.js'), hs = new THREE.Scene(), hc = new THREE.OrthographicCamera(0.54, -0.54, 0.88, -0.36, 0.1, 10); hc.position.z = -3; hc.rotation.y = Math.PI; hc.left = -0.54; hc.right = 0.54; hc.updateProjectionMatrix();

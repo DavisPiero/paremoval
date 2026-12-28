@@ -6,6 +6,7 @@ import { CODE_LENGTH, COLORS, cleanCode, cleanName, NAME_LENGTH } from '../../..
 import { SCOLDS, isRude } from '../../../shared/schemas/manners.js';
 import { cleanOutfit } from '../../../shared/sim/job.js';
 import { device } from '../core/device.js';
+import { createIndex } from './index.js';
 import { createSettings } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
@@ -14,7 +15,7 @@ const css = (n) => `#${n.toString(16).padStart(6, '0')}`;
 export function createMenu({ hasServer, join, solo, crew, onLock, scene = true }) {
   const menu = $('menu'), pause = $('pause'), say = (text, bad = false) => { $('menu-say').textContent = text; $('menu-say').classList.toggle('bad', bad); };
   let busy = false, outfit = { color: 0, hat: 0 }, toastTimer, front = null, facts = () => null, sure = false;
-  const sheet = createSettings();
+  const sheet = createSettings(), index = createIndex();
   try { outfit = cleanOutfit({ ...outfit, ...JSON.parse(localStorage.getItem('paremoval.outfit')) }); } catch { /* keep the standard issue */ }
   const keepOutfit = (o) => { outfit = { ...o }; localStorage.setItem('paremoval.outfit', JSON.stringify(outfit)); };
 
@@ -57,6 +58,7 @@ export function createMenu({ hasServer, join, solo, crew, onLock, scene = true }
   const openJoin = (on) => { $('join-form').hidden = !on; $('join-open').setAttribute('aria-expanded', on); };
   $('join-open').onclick = () => { openJoin($('join-form').hidden); if (!$('join-form').hidden) $('code').focus(); };
   $('menu-settings').onclick = () => sheet.open(() => $('menu-settings').focus());
+  $('menu-index').onclick = () => index.open(() => $('menu-index').focus());
   if (join) { $('code').value = cleanCode(join); openJoin(true); }
   $('code').maxLength = CODE_LENGTH;
   $('code').oninput = () => { $('code').value = cleanCode($('code').value); };
@@ -88,6 +90,7 @@ export function createMenu({ hasServer, join, solo, crew, onLock, scene = true }
 
   $('continue').onclick = () => onLock();
   $('pause-settings').onclick = () => sheet.open(() => $('pause-settings').focus());
+  $('pause-index').onclick = () => index.open(() => $('pause-index').focus());
   // Leaving a job half done costs you what you gathered, so it asks once.
   $('quit').onclick = () => {
     if (!sure && facts()?.working) { sure = true; $('quit').textContent = 'Sure? This job is lost'; $('quit').classList.add('sure'); return; }
@@ -111,7 +114,7 @@ export function createMenu({ hasServer, join, solo, crew, onLock, scene = true }
     place(title) { $('pause-level').textContent = title; },
     playing(code) {
       menu.hidden = true;
-      sheet.close();
+      sheet.close(); index.close();
       front?.dispose(); front = null; $('front').remove();
       $('copy').hidden = !code;
       $('crew-panel').hidden = !code;
@@ -131,7 +134,7 @@ export function createMenu({ hasServer, join, solo, crew, onLock, scene = true }
       pause.hidden = false;
       $('continue').focus({ preventScroll: true });
     },
-    hide() { pause.hidden = true; sheet.close(); },
+    hide() { pause.hidden = true; sheet.close(); index.close(); },
     // Who is here now, and who was a moment ago.
     crew(now, was) {
       $('crew-list').replaceChildren(...now.map((c) => {

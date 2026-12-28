@@ -4,6 +4,7 @@
 import { device } from '../core/device.js';
 import { words } from '../core/words.js';
 import { surfaceAt } from '../../../shared/sim/weapons.js';
+import { frame } from '../core/frame.js';
 
 const INK = '#0b080f', BONE = '#e9e3d6', SPELL = '#b06cff', DIM = 'rgba(233, 227, 214, 0.42)';
 
@@ -35,7 +36,7 @@ export function createMap(canvas) {
     close() { canvas.hidden = true; asked = ''; },
     // cursor: in screen pixels from the middle; kept inside. you, others: { x, z, yaw }. busy: s until the drill can go again.
     update(dt, sim, cursor, { you, others = [], dig = null, busy = 0 }) {
-      const side = Math.min(innerHeight * 0.84, innerWidth * 0.84), k = Math.min(2, devicePixelRatio), w = Math.round(side * k), h = w; time += dt;
+      const side = Math.min(innerHeight * 0.84, frame.w * 0.84), k = Math.min(2, devicePixelRatio), w = Math.round(side * k), h = w; time += dt;
       if (canvas.width !== w || fit?.level !== sim.level) { canvas.width = w; canvas.height = h; canvas.style.width = canvas.style.height = `${side}px`; plan = draw(sim.level, w, h); asked = ''; }
       canvas.hidden = false;
       if (cursor) { const m = side / 2 - 12; cursor.x = Math.max(-m, Math.min(m, cursor.x)); cursor.y = Math.max(-m, Math.min(m, cursor.y)); }

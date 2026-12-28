@@ -10,6 +10,13 @@ import { TICK_RATE, PLAYER, DOOR } from '../shared/constants/game.js';
 import { generateLevel } from '../shared/levels/generate.js';
 import { ashore, riverAt } from '../shared/sim/rides.js';
 import { climbRoute } from './bots.mjs';
+import { trainingStep } from './training-bot.mjs';
+import { HQ, TRAINING } from '../shared/levels/hq.js';
+import { sanitizeInput } from '../shared/schemas/input.js';
+import { seededRandom } from '../shared/sim/math.js';
+import { CODE, SIZE as MARK, inPicture } from '../shared/levels/cameras.js';
+import { WalkGrid } from '../shared/sim/walk.js';
+import { fits } from '../shared/sim/player-move.js';
 
 const SHELL = new Set(['floor', 'wall', 'ceiling', 'sky', 'trim']);
 const KINDS = new Set([...SHELL, 'wood', 'metal', 'fabric', 'ledge', 'crate', 'sheet', 'curtain', 'enamel', 'pole', 'concrete', 'sack', 'hazard', 'pipe', 'stone', 'earth', 'bark', 'door', 'game', 'game2', 'game3', 'iron', 'marquee', 'hidden', 'stripe', 'horse', 'straw', 'glass', 'snow', 'ice', 'hull', 'hull2', 'glow', 'resin', 'egg', 'basalt', 'ember', 'hole', 'face', 'shoe', 'cabinet', 'frame', 'scenery', 'paper', 'bone', 'gilt', 'gilt2', 'rail', 'bank', 'bulb']);
@@ -225,7 +232,8 @@ function inspect(level) {
     const docks = level.gear.filter((g) => g.kind === 'dock');
     if (docks.length !== 4 || new Set(docks.map((g) => g.room)).size !== 4 || docks.some((g) => { const a = riverAt(level.river, level.river.stops[g.end]); return Math.hypot(a.x - g.pos[0], a.z - g.pos[2]) > 1.7 || [0, 1, 2, 3].some((k) => { const o = ashore(level.river, g.end, k); return !near(wide, wideSeen, o.x, o.z, 0.15); }); })) fail('every landing can be reached');
     // Nobody who is only walking ends up in it: the parapet has no gap.
-    if (level.pits.some((p) => { if (p.kind !== 'styx') return false; for (let x = p.x0; x <= p.x1; x += 0.2) for (let z = p.z0; z <= p.z1; z += 0.2) if (seen[stand.cell(x, z)]) return true; return false; })) fail('the parapet is whole');
+    const arm = level.pits.filter((p) => p.open); if (!level.arm || arm.length < 2 || arm.some((p) => p.room !== level.arm.room || Math.max(p.x1 - p.x0, p.z1 - p.z0) > 8.1)) fail('an arm of it runs through the street, with places to cross');
+    if (level.pits.some((p) => { if (p.kind !== 'styx' || p.open) return false; for (let x = p.x0; x <= p.x1; x += 0.2) for (let z = p.z0; z <= p.z1; z += 0.2) if (seen[stand.cell(x, z)]) return true; return false; })) fail('the parapet is whole');
   }
 
   // Things to use: somebody can stand in front of them.
@@ -403,6 +411,35 @@ const n = PHYSICS.length;
 results.push({ name: 'physics: stands at the spawn', ok: stood === n, value: `${stood} of ${n}` });
 results.push({ name: 'physics: walks forward', ok: walked === n, value: `${walked} of ${n}` });
 results.push({ name: 'physics: walks to every door', ok: toured === n, value: `${toured} of ${n} ${stuck[0] || ''}` });
+
+// The arcade: everything its game with the cameras needs is there, and can be reached and seen (shared/levels/cameras.js).
+if (SITE === 'arcade') {
+  let there = 0, marks = 0, seats = 0, shut = 0, least = 99, far = 99, why = '', codes = new Set(); const small = [];
+  for (let seed = 1; seed <= COUNT; seed++) {
+    const level = generateLevel(seed, SITE), { eyes } = level, sim = new Sim(R, level), grid = new WalkGrid(level), out = level.doors.find((d) => (d.a === 0 || d.b === 0) && d.b !== level.lift.room), from = grid.field(grid.near(out.pos[0], out.pos[2] - 1.5)), walk = ([x, , z]) => { const c = grid.near(x, z, 3); return c >= 0 && from[c] >= 0; }, look = ([x, y, z], [a, b, c]) => { const d = { x: a - x, y: b - y, z: c - z }, l = Math.hypot(d.x, d.y, d.z); return sim.ray({ x: x + d.x / l * 0.3, y: y + d.y / l * 0.3, z: z + d.z / l * 0.3 }, { x: d.x / l, y: d.y / l, z: d.z / l }, l - 0.35) >= l - 0.36; };
+    if (eyes.desks.length >= 2 && [...eyes.desks.map((d) => d.gear), eyes.vault, eyes.power].every((g) => walk(g.front)) && eyes.cams.length >= 3) there++; else why ||= `seed ${seed}`;
+    const h = MARK / 2; if (eyes.marks.length === CODE && new Set(eyes.marks.map((m) => m.cam)).size === CODE && eyes.marks.every((m, i) => { const c = eyes.cams[m.cam], side = m.face[0] ? [0, 1] : [1, 0]; small.push(1 / Math.hypot(...c.pos.map((v, k) => v - m.pos[k]))); return m.what === eyes.code[i] && [[0, 0], [-h, -h], [h, h], [-h, h], [h, -h]].every(([u, v]) => { const p = [m.pos[0] + side[0] * u, m.pos[1] + v, m.pos[2] + side[1] * u]; return inPicture(c, ...p, 0.95) && look(c.pos, p); }); })) marks++; else why += ` seed ${seed}`;
+    if (eyes.desks.every((d) => fits(sim, d.seat[0] + d.gear.face[0] * 0.7, 0.02, d.seat[1] + d.gear.face[1] * 0.7, 0.45))) seats++; if (eyes.desks.every((d) => eyes.shutters.some((s) => s.rooms.includes(d.room)))) shut++;
+    least = Math.min(least, eyes.cams.length); far = Math.min(far, ...eyes.desks.map((d) => Math.hypot(d.gear.pos[0] - eyes.power.pos[0], d.gear.pos[2] - eyes.power.pos[2]))); codes.add(eyes.code.join()); sim.dispose();
+  }
+  results.push({ name: 'arcade: two desks, a vault and a fuse box, all reachable', ok: there === COUNT, value: `${there} of ${COUNT}, at least ${least} cameras ${why}` }, { name: 'arcade: all three marks can be read through a camera', ok: marks === COUNT, value: `${marks} of ${COUNT}, the farthest ${(1 / Math.min(...small)).toFixed(1)} m from its camera` }, { name: 'arcade: room to get up from every desk', ok: seats === COUNT, value: `${seats} of ${COUNT}` }, { name: 'arcade: every security room has shutters', ok: shut === COUNT, value: `${shut} of ${COUNT}` }, { name: 'arcade: the fuse box is a run away', ok: far >= 9, value: `at least ${far.toFixed(0)} m` }, { name: 'arcade: codes differ', ok: codes.size > Math.min(COUNT * 0.3, 100), value: `${codes.size} of 216` });
+}
+
+// The training room at headquarters: the loop can be run, its last gap needs the wall, and nothing gets out but by the door.
+{
+  const sim = new Sim(R, HQ), gym = HQ.rooms.find((r) => r.theme === 'training'), way = HQ.doors.find((d) => d.b === gym.id), inside = (p) => p.x > gym.x && p.x < gym.x + gym.w && p.z > gym.z && p.z < gym.z + gym.d;
+  const run = (from, brain, secs) => { const p = sim.addPlayer('me', from); let t = 0; for (; t < secs * TICK_RATE; t++) { const c = brain(sim.playerState('me'), t); if (!c) break; sim.stepOne('me', sanitizeInput({ seq: t, ...c })); sim.stepDoors(); } const s = sim.playerState('me'); sim.removePlayer('me'); return { s, secs: t / TICK_RATE, p }; };
+  const memory = {}, seen = new Set(), loop = run([-9, 0, -4.6], (s) => { seen.add(s.mode); if (s.hop) seen.add('hop'); return trainingStep(s, memory); }, 40);
+  results.push({ name: 'training: the loop can be run', ok: memory.leg === 'finish' && loop.secs < 20 && ['slide', 'hop'].every((m) => seen.has(m)), value: `${loop.secs.toFixed(1)} s, ${[...seen].join(' ')}` });
+  let far = -99, reach = -99; for (const z of [-7.2, -6.4, -5.6]) for (let k = 0; k < 12; k++) for (const slide of [0, 1]) { let gone = false, end = null; run([-22, 1.62, z], (s) => { if (s.y > 1.2) reach = Math.max(reach, s.x); if (gone && s.grounded) { end = s; return null; } if (!s.grounded && s.x > -19.4) gone = true; return { yaw: -Math.PI / 2, pitch: 0, forward: 1, sprint: true, crouch: slide && s.x > -20.6 && s.grounded, jump: s.x > -19.75 + k * 0.05 && s.grounded }; }, 4); if (end && end.y > 0.9) far = Math.max(far, end.x); }
+  results.push({ name: 'training: no way over the last gap without the wall', ok: far === -99 && reach > -17.5, value: far > -99 ? `landed at ${far.toFixed(1)}` : `still ${(-12.1 - reach).toFixed(1)} m short at its height` });
+  let leaks = 0, where = ''; for (let x = gym.x + 0.6; x < gym.x + gym.w; x += 1.7) for (let z = gym.z + 0.6; z < gym.z + gym.d; z += 1.5) for (const y of [0.5, 2.1, 4.2]) for (let a = 0; a < 48; a++) for (const up of [-0.4, 0, 0.5]) { const d = { x: Math.cos(a / 48 * 6.283) * Math.cos(up), y: Math.sin(up), z: Math.sin(a / 48 * 6.283) * Math.cos(up) }, t = sim.ray({ x, y, z }, d, 60), q = { x: x + d.x * t, y: y + d.y * t, z: z + d.z * t }; if (!inside(q) && t > 0.01 && (t >= 60 || q.x < gym.x - 0.3 || q.z < gym.z - 0.3 || q.z > gym.z + gym.d + 0.3 && q.x < -8.2 || q.y > gym.h + 0.1 || q.y < -0.05)) { leaks++; where ||= `from ${x.toFixed(1)} ${y} ${z.toFixed(1)}`; } }
+  results.push({ name: 'training: sealed, but for the door', ok: !leaks, value: `${leaks} gaps ${where}` });
+  let lost = 0; const rnd = seededRandom(5); for (let i = 0; i < 60; i++) { const yaw0 = rnd() * 6.283; let yaw = yaw0; const out = run([-13 - rnd() * 12, 0.02, -3.6 + rnd() * 3], (s, t) => { if (t % 50 === 0) yaw = rnd() * 6.283; return { yaw, pitch: 0, forward: 1, sprint: true, jump: t % 20 < 3, crouch: t % 170 > 140 }; }, 9).s; if (!inside(out) && !(out.x > -8.3 && out.x < 14 && out.z < 13.6 && out.z > -6) || out.y < -0.1 || out.y > 5) lost++; }
+  results.push({ name: 'training: 60 people throwing themselves about stay in', ok: !lost, value: `${lost} out` });
+  results.push({ name: 'training: the door is wide and every cutout has its place', ok: way.width > 1.4 && way.height > 2.2 && HQ.range.length >= 5 && HQ.range.every((c) => c.x > gym.x + 1 && c.x < -13 && c.z > -4.6 && c.z < gym.z + gym.d - 0.5 && !HQ.boxes.some((b) => b.kind !== 'floor' && b.size[1] > 0.02 && Math.abs(b.pos[0] - c.x) < b.size[0] / 2 + 0.3 && Math.abs(b.pos[2] - c.z) < b.size[2] / 2 + 0.3 && b.pos[1] < 3)), value: `${HQ.range.length} cutouts` });
+  sim.dispose?.();
+}
 
 const width = Math.max(...results.map((r) => r.name.length));
 console.log(`${COUNT} buildings\n`);

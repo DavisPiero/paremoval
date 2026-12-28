@@ -2,7 +2,7 @@
 // says where on it you are, and every step moves you along, the same in your browser as on the
 // server. Where the thing itself is, for everybody who only looks at it, is worked out here too.
 import { PLAYER, TICK_DT } from '../constants/game.js';
-import { FERRY, STYX } from '../constants/places.js';
+import { EYES, FERRY, STYX } from '../constants/places.js';
 import { WHEEL } from '../levels/key-rooms.js';
 import { fits } from './player-move.js';
 
@@ -49,6 +49,8 @@ export function boatAt(river, { from, to = nextStop(river, from), t = 0, quick =
 }
 export const seatAt = (b, seat) => { const [u, v] = FERRY.seats[seat % FERRY.seats.length]; return { x: b.x + b.dx * u - b.dz * v, y: b.y, z: b.z + b.dz * u + b.dx * v }; };
 export const holdAt = (b, k) => { const u = FERRY.hold + (k % 2) * 0.42, v = (Math.floor(k / 2) - 1) * 0.42; return [b.x + b.dx * u - b.dz * v, b.y + 0.12 + (k > 5 ? 0.3 : 0), b.z + b.dz * u + b.dx * v]; };
+// Is this over the boat, or near enough to its side to be hauled in?
+export const overBoat = (b, x, z, more = 0.35) => Math.abs((x - b.x) * b.dx + (z - b.z) * b.dz) < FERRY.long / 2 + more && Math.abs((z - b.z) * b.dx - (x - b.x) * b.dz) < FERRY.wide / 2 + more;
 // The step ashore at a landing, for whoever sat in this seat.
 export const ashore = (river, stop, seat = 0) => { const a = riverAt(river, river.stops[stop]), u = ((seat % 4) - 1.5) * 0.6, v = river.half + STYX.rail + 0.7; return { x: a.x + a.dx * u - a.dz * v, y: 0.02, z: a.z + a.dz * u + a.dx * v }; };
 
@@ -64,12 +66,22 @@ function stepSeat(sim, p, input, r) {
   for (const [far, side] of [[0.75, 0], [0.75, 0.35], [0.75, -0.35], [1, 0], [0.75, 0.7], [0.75, -0.7]]) { Object.assign(p.pos, { x: c.pos[0] + fx * far - fz * side, y: 0.02, z: c.pos[2] + fz * far + fx * side }); if (fits(sim, p.pos.x, 0.02, p.pos.z, PLAYER.halfHeight)) return; }
 }
 
+// ---- At the arcade's cameras ---- (cameras.js) r.up: s you have been getting up, r.on: s this camera has been on.
+// E, Space or C gets you up, and that takes a moment.
+function stepDesk(sim, p, input, r) {
+  const { gear: g, seat: [x, z] } = sim.level.eyes.desks[r.at], [fx, fz] = g.face; r.on += TICK_DT; Object.assign(p.pos, { x, y: -SUNK, z });
+  if (r.up) r.up += TICK_DT; else if ((input.use || input.jump || input.crouch) && r.on > 0.1) r.up = TICK_DT; if (r.up < EYES.up) return;
+  p.ride = null; p.sinceJumpPress = 99;
+  for (const [far, side] of [[0.7, 0], [0.7, 0.4], [0.7, -0.4], [0, 0.75], [0, -0.75], [1, 0], [0.7, 0.8], [0.7, -0.8], [0, 1.1], [0, -1.1]]) { Object.assign(p.pos, { x: x + fx * far - fz * side, y: 0.02, z: z + fz * far + fx * side }); if (fits(sim, p.pos.x, 0.02, p.pos.z, PLAYER.halfHeight)) return; }
+}
+
 // ---- One step of riding ----
 export function stepRide(sim, p, input) {
   const r = p.ride, { level } = sim;
   Object.assign(p, { mode: 'walk', climb: null, crouched: false, grounded: true, sinceGrounded: 0 });
   p.vel.x = p.vel.y = p.vel.z = 0;
   if (r.kind === 'seat') { stepSeat(sim, p, input, r); return; }
+  if (r.kind === 'desk') { stepDesk(sim, p, input, r); return; }
   if (r.kind === 'wheel') {
     r.a += WHEEL.turn * TICK_DT;
     Object.assign(p.pos, carAt(wheelOf(level), r.a, r.side));
@@ -80,7 +92,7 @@ export function stepRide(sim, p, input) {
   }
   if (r.going) r.t += TICK_DT;
   const b = boatAt(level.river, r), at = seatAt(b, r.seat);
-  if (r.going && r.t >= b.long) { p.ride = { ...r, from: nextStop(level.river, r.from), going: false, t: 0 }; return; } // in at a landing: stay, or get out
+  if (r.going && r.t >= b.long) { p.ride = { kind: 'boat', seat: r.seat, from: r.to ?? nextStop(level.river, r.from), going: false, t: 0 }; return; } // in at a landing: stay, or get out
   if (!r.going && input.jump) { p.pos = ashore(level.river, r.from, r.seat); p.ride = null; return; }
   const v = r.going ? (ferryGone(b.far, r.t) - ferryGone(b.far, r.t - TICK_DT)) / TICK_DT : 0;
   Object.assign(p.pos, at); p.vel.x = b.dx * v; p.vel.z = b.dz * v; // what hangs in your beam comes along

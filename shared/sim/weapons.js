@@ -2,13 +2,15 @@
 // browser too, so a shot never waits for the server. Arsenal is the rest: things in flight,
 // what they hit, and what artifacts do. It belongs to the job.
 import { PLAYER, TICK_DT } from '../constants/game.js';
-import { ARMS, GUNS, PIN, RELICS, tightOf } from '../constants/weapons.js';
+import { ARMS, FOAM, GUNS, PIN, RELICS, TASER, tightOf } from '../constants/weapons.js';
 import { rayLeaves } from './doors.js';
 import { clearLine } from './interact.js';
+import { Foam } from './foam.js';
 import { eyeOf, gazeOf, seededRandom } from './math.js';
+import { Mines } from './mines.js';
 import { fits } from './player-move.js';
 import { TOUGH } from '../constants/horror.js';
-import { exposed, hurting, stun } from './monsters.js';
+import { exposed, fall, hurting, stun } from './monsters.js';
 
 export const holding = (bag, slot) => bag?.[slot] || null;
 
@@ -32,17 +34,17 @@ export function trigger(p, input, bag, most, fill, allowed) {
   const dt = TICK_DT, kind = holding(bag, input.slot), arm = ARMS[kind];
   if (kind !== p.arm) { p.arm = kind; p.wait = Math.max(p.wait, 0.18); p.spin = 0; p.flat = false; } // it takes a moment to get it out
   p.wait = Math.max(0, p.wait - dt);
-  p.rest = Math.max(0, p.rest - dt);
+  p.rest = Math.max(0, p.rest - dt); p.charge = Math.max(0, p.charge - dt);
   if (p.masked > 0) { p.masked = Math.max(0, p.masked - dt); if (!p.masked || kind !== 'mask') { p.masked = 0; p.rest = RELICS.mask.rests; } }
   const able = allowed && arm && p.hide < 0 && !(p.out > 0) && !p.dig && p.mode !== 'climb', gun = GUNS[kind], want = able && input.fire && !p.flat;
   if (!input.fire) p.flat = false;
   if (gun?.spin) p.spin = Math.max(0, Math.min(1, p.spin + (want && p.battery > 0 ? dt / gun.spin : -dt / 0.5))); else p.spin = 0;
-  p.zapping = !!(want && (gun ? p.battery > 0 : kind !== 'mask' && kind !== 'borer'));
+  p.zapping = !!(want && (gun ? (gun.charge ? !p.charge : p.battery > 0) : kind !== 'mask' && kind !== 'borer'));
   p.dragging = gun?.slow && p.zapping ? gun.slow : 1;
   let fired = null;
   if (want && !p.wait && (!gun?.spin || p.spin >= 1)) {
     if (gun) {
-      if (p.battery >= gun.cost) { p.battery -= gun.cost; fired = kind; } else { p.flat = true; p.zapping = false; } // let go of the button before it fires again
+      if (gun.charge) { if (!p.charge) { p.charge = gun.charge; fired = kind; } p.flat = true; } else if (p.battery >= gun.cost) { p.battery -= gun.cost; fired = kind; } else { p.flat = true; p.zapping = false; } // let go of the button before it fires again
     } else if (kind === 'mask') { // on, or off
       if (p.masked) { p.masked = 0; p.rest = RELICS.mask.rests; } else if (!p.rest) p.masked = RELICS.mask.wears;
       p.flat = true; fired = p.masked ? 'mask' : null;
@@ -70,9 +72,12 @@ function meets(m, a, d, far, fat) {
 }
 
 export class Arsenal {
-  constructor(job) { this.job = job; this.flying = []; this.blows = []; this.next = 0; this.news = []; }
+  constructor(job) { this.job = job; this.flying = []; this.blows = []; this.next = 0; this.news = []; this.foam = new Foam(job); this.mines = new Mines(job); }
   // What the picture and the sound need to hear about: [what, ...]. Emptied by whoever passes it on.
   tell(...e) { this.news.push(e); if (this.news.length > 200) this.news.shift(); }
+
+  // Something the building hears. (job.noise, or a plain lure where there is none.)
+  loud(x, y, z, far, by) { const { job } = this; if (job.noise) job.noise(x, y, z, far, by); else job.places?.lure(x, z, far, 2); }
 
   fire(id, p, kind) {
     const { job } = this, g = gazeOf(p), eye = eyeOf(p), n = ++this.next, arm = ARMS[kind];
@@ -91,13 +96,14 @@ export class Arsenal {
   // Bone and hammer: whatever is in front of you and close.
   swing(id, p, kind, eye, g) {
     const { job } = this, { sim } = job, arm = RELICS[kind]; let hit = null;
+    this.foam.shot(eye.x + g.x, eye.y + g.y, eye.z + g.z, 40);
     const inFront = (x, y, z) => { const d = Math.hypot(x - eye.x, y - eye.y, z - eye.z) || 1e-3; return d < arm.reach + 0.4 && ((x - eye.x) * g.x + (y - eye.y) * g.y + (z - eye.z) * g.z) / d > 0.6 && clearLine(sim, eye, { x, y, z }, 0.3); };
     for (const m of job.monsters) {
       const y = Math.max(m.y + 0.3, Math.min(m.y + m.is.tall * 0.9, eye.y + g.y * 1.4));
       if (!inFront(m.x, y, m.z)) continue;
       hit = [m.x, y, m.z];
       this.hurt(m, arm.hurt, id, g.x * arm.shove, g.z * arm.shove);
-      if (arm.deaf && m.state !== 'trapped') { m.deaf = arm.deaf; if (!['dazed', 'snared'].includes(m.state)) { m.be('reel'); m.target = id; m.reelFor = 2.6; } }
+      if (arm.deaf && m.state !== 'trapped') { m.deaf = arm.deaf; if (!['dazed', 'fake', 'snared'].includes(m.state)) { m.be('reel'); m.target = id; m.reelFor = 2.6; } }
     }
     for (const [k, f] of sim.players) if (k !== id && inFront(f.pos.x, f.pos.y + 0.8, f.pos.z)) { this.fling(f, g.x * arm.shove * 1.3, 3.4, g.z * arm.shove * 1.3); hit ||= [f.pos.x, f.pos.y + 1, f.pos.z]; }
     if (!hit) { // nothing alive: the wall, the floor, the furniture
@@ -124,19 +130,25 @@ export class Arsenal {
     f.vel.x += x; f.vel.z += z; f.vel.y = Math.max(f.vel.y, y); f.mode = 'walk'; f.climb = null; f.grounded = false; f.sinceGrounded = 99;
   }
   hurt(m, much, id, sx = 0, sz = 0, share = TOUGH.relic) {
-    if (m.state === 'trapped') return;
+    if (m.state === 'trapped' || m.ghost) return;
     this.job.mood?.wake();
     const k = m.is.heavy ? 0.5 : 1; if (m.state !== 'snared') { m.shoveX = (m.shoveX || 0) + sx * k; m.shoveZ = (m.shoveZ || 0) + sz * k; }
-    if (m.state === 'dazed') return;
-    const through = exposed(m); if (!through) much *= share;
-    if (!through && share === TOUGH.hide && !this.told) { this.told = true; this.job.say('It hardly feels that. Get it stuck in a trap first.'); }
+    if (m.state === 'dazed' || m.state === 'fake') return;
+    const through = exposed(m) && !m.volts; if (!through) much *= share;
     m.strength -= much; m.zapped = 0.25; hurting(m, much);
-    if (m.strength <= 0) { m.strength = 0; const held = m.state === 'snared'; stun(m); if (held) this.job.contain(m); }
+    if (m.strength <= 0) { m.strength = 0; const held = m.state === 'snared'; (held ? stun : fall)(m); if (held) this.job.contain(m); }
+  }
+
+  // The taser: rigid and twitching, and whatever it was up to is gone from its head. No help in killing it.
+  shock(m, by, x, y, z) {
+    this.job.mood?.wake(); this.tell('taserHit', 'taser', x, y, z, m.id, by);
+    if (['trapped', 'snared', 'dazed', 'fake', 'aired', 'tune', 'emerge', 'gone', 'boo'].includes(m.state)) return;
+    m.be('reel'); m.volts = m.reelFor = TASER.holds; m.target = null; m.sees = m.curious = false; m.goal = m.field = m.leader = null; m.speed = m.lunge = 0;
   }
 
   boom(b, x, y, z) {
     const { job } = this, arm = RELICS.staff;
-    this.tell('boom', b.n, x, y, z);
+    this.tell('boom', b.n, x, y, z); this.foam.burst(x, y, z, arm.blast);
     for (const m of job.monsters) {
       const dx = m.x - x, dz = m.z - z, d = Math.hypot(dx, dz) || 1e-3, k = 1 - Math.max(0, d - 0.6) / arm.blast;
       if (k <= 0 || y > m.y + m.is.tall + 1 || y < m.y - 1) continue;
@@ -158,6 +170,7 @@ export class Arsenal {
 
   step() {
     const { job } = this, { sim } = job, { R } = sim, dt = TICK_DT;
+    if (this.foam.list.length) this.foam.step();
     for (const b of this.blows) {
       if ((b.left -= dt) > 0) continue;
       const p = sim.players.get(b.id); b.done = true;
@@ -166,25 +179,32 @@ export class Arsenal {
     if (this.blows.some((b) => b.done)) this.blows = this.blows.filter((b) => !b.done);
     for (const b of this.flying) {
       const arm = ARMS[b.kind], far = Math.min(arm.speed * dt, arm.far - b.gone), dir = { x: b.dx, y: b.dy, z: b.dz };
-      if (b.kind !== 'nail' && !GUNS[b.kind]) b.dy -= (b.kind === 'launcher' ? 0.12 : 0.05) * dt;
+      if (b.kind === 'foam') b.dy -= 0.35 * dt; else if (b.kind !== 'nail' && !GUNS[b.kind]) b.dy -= (b.kind === 'launcher' ? 0.12 : 0.05) * dt;
       const hit = sim.world.castRay(new R.Ray(b, dir), far, true, R.QueryFilterFlags.ONLY_FIXED);
       let to = rayLeaves(sim.leaves, b, dir, hit ? hit.timeOfImpact : far); const wall = to < far - 1e-6;
       const { gate } = sim; // the elevator's doors
       if (gate?.shut && Math.abs(b.x - gate.x) < 1.5 && Math.abs(dir.z) > 1e-3) { const t = (gate.z - b.z) / dir.z; if (t >= 0 && t < to) to = t; }
+      const plug = b.kind !== 'foam' && this.foam.list.length && sim.ray(b, dir, to); if (plug && plug < to - 1e-6) to = plug;
       let who = null, mate = null;
       for (const m of job.monsters) {
-        if (m.state === 'trapped' || (m.pin && b.kind === 'nail')) continue;
+        if (m.state === 'trapped' || m.ghost || (m.pin && b.kind === 'nail')) continue;
         const t = meets(m, b, dir, to, GUNS[b.kind] ? 0.12 : 0.22); if (t < to) { to = t; who = m; mate = null; }
       }
       if (arm.shove && b.gone > 0.5) for (const [k, f] of sim.players) if (k !== b.by && f.hide < 0 && !f.dig) {
         const t = meets({ x: f.pos.x, y: f.pos.y, z: f.pos.z, is: { tall: f.crouched ? 0.8 : 1.6 } }, b, dir, to, -0.05); if (t < to) { to = t; who = null; mate = f; }
       }
+      const card = job.range?.meets(b, dir, to); if (card) { to = card.t; who = mate = null; } // a cardboard monster (range.js)
+      const door = b.kind === 'foam' && !card && b.gone + to > 0.8 && !who && this.foam.doorway(b, dir, to);
       const x = b.x += dir.x * to, y = b.y += dir.y * to, z = b.z += dir.z * to;
       b.gone += to;
-      const stopped = who || mate || wall || to < far - 1e-6 || b.gone >= arm.far - 1e-6;
+      const stopped = card || door || who || mate || wall || to < far - 1e-6 || b.gone >= arm.far - 1e-6;
       if (!stopped) continue;
-      b.done = true; if (!who && !mate) job.places.struck(x, y, z);
-      if (GUNS[b.kind]) {
+      b.done = true; if (card) { job.range.fell(card.n, dir.x, b.by); if (b.kind === 'taser') this.tell('taserHit', 'taser', x, y, z, 0, b.by); else if (b.kind === 'foam') this.tell('foamSet', 'foam', x, y, z); continue; }
+      if (!who && !mate) job.places.struck(x, y, z);
+      if (b.kind === 'taser') { if (who) this.shock(who, b.by, x, y, z); else this.tell('taserHit', 'taser', x, y, z, 0, b.by); } else if (b.kind === 'foam') {
+        if (door) this.foam.fill(door); else if (who) { who.foamed = FOAM.sticks; this.hurt(who, 0, b.by); this.tell('foamSet', 'foam', x, y, z); } else this.foam.lump(...this.ground(b, x, y, z));
+      } else if (GUNS[b.kind]) {
+        if (!who && !mate && this.foam.list.length) this.foam.shot(x + dir.x * 0.1, y, z + dir.z * 0.1, arm.hurt);
         if (who) { this.hurt(who, arm.hurt, b.by, dir.x * arm.shove, dir.z * arm.shove, TOUGH.hide); this.tell('hit', b.kind, x, y, z); }
         if (mate) { this.fling(mate, dir.x * arm.shove, arm.shove > 0.5 ? 1.2 : 0, dir.z * arm.shove); this.tell('hit', b.kind, x, y, z); }
       } else if (b.kind === 'staff') this.boom(b, x, y, z);

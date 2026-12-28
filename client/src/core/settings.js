@@ -19,10 +19,11 @@ export const CHOICES = { textures: ['Textures', ['low', 'medium', 'high']], shad
 export const SLIDERS = { size: ['Resolution', 50, 100], hatch: ['Ink strength', 40, 140], view: ['View distance', 50, 100], ...(device.mobile ? { light: ['Brightness', 70, 160] } : {}) };
 export const MODS = {
   grain: ['Film grain', 'The gritty camera look. On from the start.'],
+  tape: ['Camcorder', 'An old video camera in somebody\'s hands: smeared colours, a 4:3 picture, a little static.'],
   mono: ['Old film', 'Soft greys, like a worn-out newsreel.'],
 };
 
-let data = { quality: 'medium', features: {}, tune: {}, volume: 80, music: 70, mouse: 100, touch: 100, lefty: false, wide: device.mobile ? 68 : 75, sway: 100, mods: { grain: true } };
+let data = { quality: 'medium', features: {}, tune: {}, volume: 80, music: 70, mouse: 100, touch: 100, lefty: false, wide: device.mobile ? 68 : 75, sway: 100, mods: { grain: true, tape: false } };
 try {
   const saved = JSON.parse(localStorage.getItem(KEY)) || {};
   const flags = (o, known) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => Object.hasOwn(known, k) && typeof v === 'boolean'));

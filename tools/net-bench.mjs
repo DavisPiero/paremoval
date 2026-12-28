@@ -1,6 +1,7 @@
 // Multiplayer bench: starts the real server, connects real clients with a slow connection,
 // lets bots run about, and measures whether everyone agrees. No browser, about 25 s.
 //   node tools/net-bench.mjs [one-way delay in ms, default 60]
+import { Monster, fall } from '../shared/sim/monsters.js';
 import { startServer } from '../server/index.js';
 import { connect } from '../client/src/net/net-session.js';
 import { loadPhysics } from '../shared/sim/physics.js';
@@ -39,6 +40,7 @@ const minds = crew.map((_, i) => masher(seededRandom(100 + i))), cost = [];
 let mode = 'play', ticks = 0;
 const keys = crew.map(() => ({})); // extra keys held by one player, for the checks on friends
 const room = server.rooms.get(host.code), step = room.step.bind(room);
+room.job.mood.left = 1e9; room.job.mood.ghosts.next = 1e9; // it comes when we ask for it, further down
 room.step = () => { const t = performance.now(); step(); cost.push(performance.now() - t); };
 let next = performance.now();
 const clock = setInterval(() => {
@@ -87,12 +89,12 @@ check('everyone sees the same cart', crew.every((c) => Math.hypot(c.view.cart.x 
 // Picking up a friend and throwing them: both must see what the server sees, without jerks.
 {
   const [a, b] = crew, A = hp, B = room.sim.players.get(b.you), jobs = room.job, ahead = () => Math.hypot(B.pos.x - A.pos.x, B.pos.z - A.pos.z);
-  jobs.letGo(a.you); jobs.letGo(b.you); jobs.view.cart.x += 40; jobs.touch();
+  jobs.letGo(a.you); jobs.letGo(b.you); jobs.view.cart.x += 40; for (const i of jobs.view.items) if (Math.hypot(i.x, i.z) < 6) i.x += 40; jobs.touch(); // loose things too: E takes what you look at, and that must be the friend
   for (const [n, c] of crew.entries()) if (n > 1) { const p = room.sim.players.get(c.you); Object.assign(p.pos, { x: 0.9 - 1.8 * (n - 2), z: 1.2 }); }
   Object.assign(A.pos, { x: 0, y: 0, z: 0.2 }); Object.assign(B.pos, { x: 0, y: 0, z: -1.2 }); Object.assign(A.vel, { x: 0, y: 0, z: 0 }); Object.assign(B.vel, { x: 0, y: 0, z: 0 });
   keys[0] = { pitch: -0.35 }; await wait(900);
   keys[0] = { pitch: -0.35, use: true }; await wait(150); keys[0] = {}; await wait(700);
-  check('E picks up a friend online', A.carries === b.you && B.carriedBy === a.you && a.sim.players.get('me').carries === b.you && !!b.sim.players.get('me').carriedBy, `${ahead().toFixed(2)} m in front`);
+  check('E picks up a friend online', A.carries === b.you && B.carriedBy === a.you && a.sim.players.get('me').carries === b.you && !!b.sim.players.get('me').carriedBy, `${ahead().toFixed(2)} m in front${A.carries ? '' : `, holds ${jobs.view.items.find((i) => i.by === a.you)?.kind}`}`);
   // Swing them about: what the friend sees of themselves must stay smooth and close.
   let jerk = 0, out = 0, last = null; const until = performance.now() + 1600, mine = b.sim.players.get('me').pos;
   while (performance.now() < until) { keys[0] = { yaw: Math.sin((until - performance.now()) / 250) * 0.5 }; await wait(16); if (last) jerk = Math.max(jerk, Math.hypot(mine.x - last.x, mine.z - last.z)); last = { ...mine }; out = Math.max(out, gap(mine, B.pos)); }
@@ -131,6 +133,17 @@ check('everyone sees the same cart', crew.every((c) => Math.hypot(c.view.cart.x 
   check('walking ends the dance for everybody', sees() === 0 && a.sim.players.get('me').emote === 0 && a.corrections.count === before, `${sees()}, ${a.corrections.count - before} corrections`);
 }
 
+// Monsters: nobody there at first, then the same one for everybody, lying there as if it were dead, and what it says.
+{
+  const jobs = room.job, [a, b] = crew, before = crew.every((c) => !c.monsters.length), near = (c, m) => c.monsters.some((o) => o.id === m.id && o.kind === m.kind && o.state === m.state && Math.hypot(o.x - m.x, o.z - m.z) < 0.3);
+  a.news(); b.news(); jobs.mood.calm = 0; const m = jobs.monsters[0]; check('nobody has a monster until it comes', before && !!m);
+  for (const p of room.sim.players.values()) p.hide = -2; m.bored = null; fall(m); m.lies = 1e9; const heard = [0, 0], count = () => [a, b].forEach((c, i) => { heard[i] += c.news().filter((e) => e[0] === 'say' && e[2] === m.kind && e[3] === 'risen' && Number.isInteger(e[4]) || (e[0] === 'roar' && e[2] === m.kind)).length; });
+  await wait(700); check('everybody sees it play dead', m.state === 'fake' && crew.every((c) => near(c, m)), crew.map((c) => c.monsters[0]?.state).join(', '));
+  m.unseen = 9; m.time = 9; for (let t = 0; t < 8; t++) { await wait(100); count(); } check('and hears it get up', heard[0] >= 2 && heard[0] === heard[1], heard.join(', '));
+  jobs.mood.calm = 1e9; const g = Object.assign(new Monster(50, m.kind, m.x, m.z, () => 0.5), { ghost: true, state: 'stalk', mode: 'stand', seen: 0, bold: 1e9, age: 0, look: 1e9, looked: true, exit: [m.x, m.z], by: [m.x, 0, m.z] }); jobs.ghosts = [g]; await wait(600);
+  check('a glimpse is one for everybody, and marked as one', crew.every((c) => c.monsters.length === 1 && c.monsters[0].ghost), crew.map((c) => c.monsters.length).join(', ')); jobs.clear(); for (const p of room.sim.players.values()) p.hide = -1; await wait(500);
+}
+
 // Weapons: what you fire is what the server fires, and everybody hears of it.
 {
   const [a, b] = crew, A = hp, jobs = room.job;
@@ -163,6 +176,19 @@ check('a dropped player gets their place back', gone && crew[1].online && crew[1
 crew[2].leave();
 await wait(300);
 check('leaving frees the place', host.crew.length === 3 && !host.others().some((o) => o.id === crew[2].you), JSON.stringify(host.crew.map((c) => [c.id, c.here])));
+
+// The arcade's cameras: a second crew of two. What one does at the desk is true for both, and only from the desk.
+{
+  mode = 'rest'; const a = (await connect(url, { name: 'Eye', outfit: { color: 1 }, as: id(11), seed: 4, site: 'arcade', lag }))(R), b = (await connect(url, { name: 'Legs', outfit: { color: 2 }, code: a.code, as: id(12), lag }))(R);
+  const { job, sim } = server.rooms.get(a.code), { cams } = job.places, { eyes } = cams, keysOf = {}; job.mood.left = 1e9; cams.stepHim = () => {}; const beat = setInterval(() => { for (const [k, c] of [['a', a], ['b', b]]) c.step({ ...idle, ...keysOf[k] }); }, 1000 / 60); await wait(1500);
+  check('both have the same marks and code', a.sim.level.eyes.code.join() === eyes.code.join() && b.sim.level.eyes.marks.map((m) => m.pos).join() === eyes.marks.map((m) => m.pos).join());
+  const desk = eyes.desks[0]; Object.assign(sim.players.get(a.you).pos, { x: desk.seat[0], y: 0.02, z: desk.seat[1] }); cams.sit(a.you, sim.players.get(a.you), desk.gear); await wait(900);
+  a.order({ do: 'desk', what: 'cam', n: 2 }); await wait(700); check('the picture you choose is the one you see', a.sim.playerState('me').ride?.cam === 2 && b.view.desk.sit[0] === a.you, JSON.stringify(a.sim.playerState('me').ride));
+  b.order({ do: 'desk', what: 'shut' }); await wait(500); const cheeky = cams.view.shut.length; a.order({ do: 'desk', what: 'shut' }); await wait(700); check('only the one in the chair drops the shutters, and they are down for both', !cheeky && a.view.desk.shut.join() === String(desk.room) && b.view.desk.shut.join() === String(desk.room));
+  a.order({ do: 'desk', what: 'cam', n: 'x' }); a.order({ do: 'desk', what: 'cam', n: 99 }); a.order({ do: 'desk', what: '__proto__' }); a.order({ do: 'desk' }); await wait(500); check('nonsense from the desk does nothing', sim.players.get(a.you).ride?.cam === 2);
+  const fixes = a.corrections.count; keysOf.a = { use: true }; await wait(100); keysOf.a = {}; await wait(1600); check('getting up agrees with the server', !a.sim.playerState('me').ride && !sim.players.get(a.you).ride && gap(a.sim.players.get('me').pos, sim.players.get(a.you).pos) < 0.05, `${a.corrections.count - fixes} corrections`);
+  for (const k of eyes.code) cams.press(k, eyes.vault); await wait(500); check('the vault is open for both', a.view.desk.open && b.view.desk.open); clearInterval(beat); a.leave(); b.leave();
+}
 
 clearInterval(clock);
 crew.forEach((c) => c.leave());

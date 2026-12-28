@@ -7,12 +7,12 @@ export function HELP() {
   const g = window.__game, j = g.session.job, me = j.sim.players.get('me'), film = g.film;
   const S = window.S = { t: 0, f: null, on: false };
   S.before = (dt) => { if (!S.on) return; S.f?.(S.t, dt); S.t += dt; };
-  S.begin = (play, args, who) => { if (who) { const m = j.monsters.find((o) => o.kind === who); j.monsters.length = 0; j.monsters.push(m); } if (j.mood) { j.mood.step = () => {}; if (j.mood.toy) j.mood.toy.next = 1e9; j.mood.calm = 0; } for (const m of j.monsters || []) m.step = () => {}; S.m = j.monsters?.[0]; S.f = play(S, g, j, args); };
+  S.begin = (play, args, who) => { if (who) { j.mood.calm = 0; const m = j.monsters.find((o) => o.kind === who); j.clear(); j.monsters.push(m); } if (j.mood) { j.mood.step = () => {}; if (j.mood.toy) j.mood.toy.next = 1e9; j.mood.calm = 0; } for (const m of j.monsters || []) m.step = () => {}; S.m = j.monsters?.[0]; S.f = play(S, g, j, args); };
   S.warm = (n) => { S.on = true; S.t = -n / 60; window.tick(n); S.t = 0; };
   S.run = (n) => window.tick(n);
   S.ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
   S.mix = (a, b, k) => a + (b - a) * k;
-  S.empty = () => { if (j.monsters) j.monsters.length = 0; };
+  S.empty = () => { if (j.monsters) j.clear(); };
   S.stand = (x, y, z, yaw = null, pitch = 0) => { g.teleport(x, y, z); if (yaw !== null) { g.input.yaw = yaw; g.input.pitch = pitch; } };
   S.look = (x, y, z) => { const p = me.pos; g.input.yaw = Math.atan2(-(x - p.x), -(z - p.z)); g.input.pitch = Math.atan2(y - p.y - 1.6, Math.hypot(x - p.x, z - p.z)); };
   S.key = (...codes) => { g.input.down.clear(); for (const c of codes) g.input.down.add(c); };

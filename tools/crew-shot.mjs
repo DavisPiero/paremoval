@@ -109,7 +109,7 @@ try {
   ok(jump < 13 && drop < 18, `and moves without jumps (fastest ${jump.toFixed(1)} m/s along, ${drop.toFixed(1)} m/s down, ${frames.length} frames)`);
 
   // Hurt, then knocked out.
-  const beast = job.monsters[0]; Object.assign(p.pos, { x: 0.3, y: 0, z: -2.2 }); Object.assign(beast, { x: 0.3, z: -3.4 }); await b.waitForTimeout(400); await face(b);
+  job.mood.calm = 0; const beast = job.monsters[0]; Object.assign(p.pos, { x: 0.3, y: 0, z: -2.2 }); Object.assign(beast, { x: 0.3, z: -3.4 }); await b.waitForTimeout(400); await face(b);
   job.hit(arlo, 10, beast); await a.waitForTimeout(260); await shot('hurt');
   ok(await a.evaluate((id) => window.__game.crew.men.get(id).face.mood === 'hurt', arlo), 'the face shows it when Arlo is hit');
   job.hit(arlo, 500, beast); await a.waitForTimeout(1100); await shot('out'); await a.screenshot({ path: 'review/crew-out-close.png', clip: { x: 480, y: 180, width: 420, height: 260 } });
