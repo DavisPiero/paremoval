@@ -9,6 +9,7 @@ import { seededRandom } from '../sim/math.js';
 import { DOOR } from '../constants/game.js';
 import { PIECES, THEMES } from './furniture.js';
 import { KEY_ROOMS, UPSTAIRS } from './key-rooms.js';
+import { addCameras } from './cameras.js';
 import { addSecret } from './secret.js';
 import { SITES } from './sites.js';
 import { digArm, digStyx } from './styx.js';
@@ -71,6 +72,7 @@ function attempt(seed, site, rng) {
   if (new Set(out.hides.map((h) => h.room)).size < MIN.hideRooms) return null;
   placeLamps(rooms, out, rng);
   const lift = addLift(rooms, doors, out), secret = addSecret(seed, rooms, doors, out, lift); // the room behind the locked door, if there is one
+  const eyes = S.eyes ? addCameras(seed, rooms, doors, out) : null; if (S.eyes && !eyes) return null;
 
   return {
     id: `${site}-${seed}`, seed, site, lift, lockers: out.lockers,
@@ -78,7 +80,7 @@ function attempt(seed, site, rng) {
     boxes: out.boxes,
     rooms: rooms.map(({ id, type, theme, x, z, w, d, h, sky, den, up }) => ({ id, type, theme, x, z, w, d, h, sky, ...(den && { den }), ...(up && { up }) })),
     doors, hides: out.hides, climbs: out.climbs, routes: out.routes, lamps: out.lamps, screens: out.screens, figures: out.figures,
-    gear: out.gear, pits: out.pits, noGo: out.noGo, ups: out.ups, hills: out.hills, river: out.river, ...(out.arm && { arm: out.arm }), secret,
+    gear: out.gear, pits: out.pits, noGo: out.noGo, ups: out.ups, hills: out.hills, river: out.river, ...(out.arm && { arm: out.arm }), secret, ...(eyes && { eyes }),
   };
 }
 
@@ -442,9 +444,9 @@ function buildShell({ W, D, rooms: cells, at, origin }, rooms, links, out, rng, 
     frame(0, H);
     if (door.up) { put('wall', l - FRAME, r + FRAME, H + FRAME, UPSTAIRS, T / 2); frame(UPSTAIRS, DOOR_H); put('wall', l - FRAME, r + FRAME, UPSTAIRS + DOOR_H + FRAME, top, T / 2); }
     else put('wall', l - FRAME, r + FRAME, H + FRAME, top, T / 2);
-    // Leaves hang in the middle of the wall and swing both ways. Wide doors are a pair.
+    // Leaves hang in the middle of the wall and swing both ways. Wide doors are a pair. A room with shutters has none.
     const leaves = [];
-    if (!door.archway && !door.crawl && !cells[door.a].moat && !cells[door.b].moat && (S.leaves >= 1 || rng() < S.leaves)) {
+    if (!door.archway && !(S.eyes && [door.a, door.b].some((id) => rooms[id].theme === 'aSecurity')) && !door.crawl && !cells[door.a].moat && !cells[door.b].moat && (S.leaves >= 1 || rng() < S.leaves)) {
       const pair = door.width >= 1.6, g = DOOR.gap, length = r4(pair ? door.width / 2 - g * 1.5 : door.width - g * 2);
       const flip = rng() < 0.5, ajar = rng() < 0.3 ? (rng() < 0.5 ? -1 : 1) * (0.2 + rng() * 0.9) : 0;
       for (const side of pair ? [1, -1] : [flip ? -1 : 1]) {

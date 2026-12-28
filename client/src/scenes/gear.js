@@ -5,8 +5,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TICK_DT } from '../../../shared/constants/game.js';
 import { DRIP, FERRY, SNOWBALL, STYX } from '../../../shared/constants/places.js';
+import { shutterBox, vaultDoor } from '../../../shared/levels/cameras.js';
 import { WHEEL } from '../../../shared/levels/key-rooms.js';
 import { boatAt, holdAt, riverAt, riverNear, wheelTurn } from '../../../shared/sim/rides.js';
+import { drawMark } from '../ui/marks.js';
 import { createFace } from './face.js';
 import { GI, lit } from './gi.js';
 import { panel, write } from './panel.js';
@@ -114,7 +116,7 @@ export function createGear(level, scene, preset) {
   const many = (g, n, mat = solid) => { const m = new THREE.InstancedMesh(g, mat, n); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = mat === solid; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m; };
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = V(0, 0, 0), S = V(1, 1, 1), C = new THREE.Color();
   const spin = (g) => Math.atan2(g.face[0], g.face[1]), set = (mesh, i, x, y, z, yaw = 0, k = 1) => mesh.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(up, yaw), S.setScalar(k)));
-  const works = [], heard = []; // works: what to do each frame. heard: loops, for foley.js
+  const works = Object.assign([], { warm: [] }), heard = []; // works: what to do each frame. heard: loops, for foley.js
   const own = (room, ...list) => { for (const o of list) o.userData.at = room; };
   let time = 0, afloat = null;
 
@@ -291,12 +293,59 @@ export function createGear(level, scene, preset) {
     });
   }
 
-  // ---- The monitors: a plan of the building, with every camera on it ----
-  const cams = of('cams'); if (cams.length) {
-    const eyes = camerasOf(level), x0 = Math.min(...level.rooms.map((r) => r.x)), z0 = Math.min(...level.rooms.map((r) => r.z)), w0 = Math.max(...level.rooms.map((r) => r.x + r.w)) - x0, d0 = Math.max(...level.rooms.map((r) => r.z + r.d)) - z0;
-    for (const g of cams) {
-      const o = at(g), screen = panel(2.06, 0.98, 260, (c, w, h) => { c.fillStyle = '#05080a'; c.fillRect(0, 0, w, h); const k = Math.min(w / w0, h / d0) * 0.86, ox = (w - w0 * k) / 2, oz = (h - d0 * k) / 2; c.strokeStyle = '#54749c'; c.lineWidth = 2; for (const r of level.rooms) c.strokeRect(ox + (r.x - x0) * k, oz + (r.z - z0) * k, r.w * k, r.d * k); eyes.forEach((e, i) => { const x = ox + (e.x - x0) * k, y = oz + (e.z - z0) * k; c.fillStyle = '#c87838'; c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); write(c, String(i + 1), x + 20, y, 26, '#d8b890'); }); write(c, 'CAMERAS', 58, 22, 26, '#54749c'); });
-      screen.at(0, 0.05, 0.012); screen.mesh.material.color.setScalar(0.75); o.add(screen.mesh); 
+  // ---- The arcade's cameras (shared/sim/cameras.js): monitors, shutters, the vault, the fuse box, and the marks ----
+  let inks = null; const { eyes } = level; if (eyes) {
+    const x0 = Math.min(...level.rooms.map((r) => r.x)), z0 = Math.min(...level.rooms.map((r) => r.z)), w0 = Math.max(...level.rooms.map((r) => r.x + r.w)) - x0, d0 = Math.max(...level.rooms.map((r) => r.z + r.d)) - z0;
+    eyes.desks.forEach(({ gear: g }, n) => {
+      const o = at(g), light = put(new THREE.SphereGeometry(0.022, 10, 8), o, plain(0x70c060)), screen = panel(2.06, 0.98, 260, (c, w, h, [out, lost, busy]) => {
+        c.fillStyle = '#04070a'; c.fillRect(0, 0, w, h); if (out) return;
+        const mid = w * 0.6; c.strokeStyle = '#3c5478'; c.lineWidth = 3; c.strokeRect(6, 6, mid - 10, h - 12);
+        const k = Math.min((mid - 40) / w0, (h - 40) / d0), ox = 6 + (mid - 10 - w0 * k) / 2, oz = (h - d0 * k) / 2; c.strokeStyle = '#54749c'; c.lineWidth = 2; for (const r of level.rooms) c.strokeRect(ox + (r.x - x0) * k, oz + (r.z - z0) * k, r.w * k, r.d * k);
+        eyes.cams.forEach((e, i) => { const r = level.rooms.find((q) => q.id === e.room), x = ox + (r.x + r.w / 2 - x0) * k, y = oz + (r.z + r.d / 2 - z0) * k; c.fillStyle = '#c87838'; c.beginPath(); c.arc(x, y, 12, 0, 7); c.fill(); write(c, String(i + 1), x, y + 1, 24, '#0a0c10'); });
+        for (const [i, y] of [[0, 6], [1, h / 2 + 4]]) { c.strokeStyle = '#3c5478'; c.lineWidth = 3; c.strokeRect(mid + 4, y, w - mid - 10, h / 2 - 10); for (let q = 0; q < 26; q++) { c.fillStyle = `rgba(150, 170, 180, ${seeded(q + i * 40 + (lost ? 9 : 0)) * (lost ? 0.5 : 0.13)})`; c.fillRect(mid + 8, y + 4 + q * (h / 2 - 18) / 26, w - mid - 18, 3); } }
+        write(c, lost ? 'NO PICTURE' : 'CAMERAS', mid + (w - mid) / 2, h * 0.25, 40, lost ? '#c85838' : '#8ca4c0'); write(c, busy ? 'IN USE' : 'SIT DOWN', mid + (w - mid) / 2, h * 0.75, 40, busy ? '#c87838' : '#90b080');
+      });
+      screen.at(0, 0.05, 0.012); screen.mesh.material.color.setScalar(0.75); o.add(screen.mesh); light.position.set(1.03, -0.43, 0.03);
+      works.push((dt, { view, seen }) => { const d = view.desk; if (!d || (seen && !seen.has(g.room))) return; screen.set([d.out, d.bad.cams || !!d.boot, !!d.sit[n]]); light.material.color.setHex(d.out ? 0x180806 : d.bad.cams || d.bad.sound ? (Math.sin(time * 9) > 0 ? 0xd04020 : 0x301008) : 0x70c060); });
+    });
+
+    // Each shutter rolls down out of a box over its doorway.
+    for (const s of eyes.shutters) {
+      const { size } = shutterBox(s), w = Math.max(size[0], size[2]), h = s.height, all = new THREE.Group(), N = Math.ceil(h / 0.17), slats = new THREE.Group(); all.position.set(s.pos[0], 0, s.pos[2]); all.rotation.y = s.axis === 'x' ? PI / 2 : 0; scene.add(all); const [one, two] = level.doors.filter((d) => d.pos[0] === s.pos[0] && d.pos[2] === s.pos[2]).flatMap((d) => [d.a, d.b]); own([one, two], all);
+      put(join([slab(0x565d59, w + 0.16, 0.2, 0.3, 0, h - 0.02, 0, undefined, 0.02), slab(0xb08a30, w + 0.1, 0.05, 0.31, 0, h - 0.1, 0, undefined, 0.006)]), all); all.add(slats);
+      put(join([...Array.from({ length: N }, (_, i) => slab(i % 2 ? 0x474d4a : 0x565d59, w, h / N - 0.012, 0.05, 0, (i + 0.5) * h / N, 0, [i % 2 ? 0.14 : -0.14, 0, 0], 0.012)), slab(DARK, w, 0.09, 0.09, 0, 0.045, 0, undefined, 0.01), ...Array.from({ length: Math.round(w / 0.24) }, (_, i) => slab(i % 2 ? DARK : 0xb08a30, 0.24, 0.1, 0.015, -w / 2 + 0.12 + i * 0.24, 0.15, 0.045, [0, 0, 0.4], 0.003))]), slats);
+      let k = 0; slats.position.y = h; slats.visible = false; works.push((dt, { view }) => { const to = s.rooms.some((r) => view.desk?.shut.includes(r)) ? 1 : 0; if (k === to) return; k = to ? Math.min(1, k + dt * 3.4) : Math.max(0, k - dt * 1.8); slats.visible = k > 0; slats.scale.y = Math.max(0.02, k); slats.position.y = h * (1 - k); });
+      works.warm.push(() => { slats.visible = true; });
+    }
+
+    // The vault: a door with six buttons. A wheel turns, and it swings open.
+    {
+      const g = eyes.vault, o = at(g), { size } = vaultDoor(g), w = Math.max(size[0], size[2]), h = size[1], hinge = new THREE.Group(), door = new THREE.Group(), wheel = new THREE.Group(); hinge.position.set(-w / 2, 0, 0.03); door.position.set(w / 2, 1.01, -0.05); hinge.add(door); o.add(hinge);
+      const PAINT = 0x3c4a48; put(join([slab(PAINT, w - 0.02, h - 0.02, 0.07, 0, 0, 0, undefined, 0.02), slab(DARK, w - 0.2, h - 0.18, 0.014, 0, 0, 0.034, undefined, 0.004), slab(PAINT, w - 0.24, h - 0.22, 0.02, 0, 0, 0.04, undefined, 0.006), slab(BRASS, 1.14, 0.78, 0.016, 0, 0.33, 0.052, undefined, 0.008), slab(DARK, 1.08, 0.72, 0.016, 0, 0.33, 0.058, undefined, 0.006),
+        ...[-1, 1].flatMap((x) => [-0.8, -0.3, 0.75].map((y) => can(BRASS, 0.022, 0.026, 0.02, x * (w / 2 - 0.07), y, 0.045, [PI / 2, 0, 0], 10))), ...[-0.62, 0.62].map((y) => can(STEEL, 0.045, 0.045, 0.2, -w / 2 + 0.03, y, 0.045, undefined, 12))]), door);
+      put(join([ring(BRASS, 0.19, 0.02, 0, 0, 0.09, undefined, 30), ...[0, 1, 2].map((i) => slab(BRASS, 0.38, 0.026, 0.024, 0, 0, 0.08, [0, 0, i * PI / 3], 0.006)), can(BRASS, 0.055, 0.06, 0.1, 0, 0, 0.04, [PI / 2, 0, 0], 16)]), wheel); wheel.position.set(0, -0.36, 0.03); door.add(wheel);
+      const keys = panel(1.02, 0.66, 300, (c, W, H, [typed, lock]) => { c.fillStyle = '#17140f'; c.fillRect(0, 0, W, H); for (let k = 0; k < 6; k++) { const x = W / 2 + ((k % 3) - 1) * 96, y = H / 2 + (k < 3 ? -48 : 48), hot = typed.includes(k); c.fillStyle = lock ? '#46201a' : hot ? '#a8843a' : '#6a5a40'; c.beginPath(); c.roundRect(x - 41, y - 41, 82, 82, 12); c.fill(); c.strokeStyle = '#0c0a08'; c.lineWidth = 5; c.stroke(); drawMark(c, k, x, y, 56, lock ? '#8c4030' : '#14100c', lock ? '#46201a' : hot ? '#a8843a' : '#6a5a40'); } });
+      keys.at(0, 0.33, 0.071); door.add(keys.mesh); keys.set([[], false]); const bulbs = [0, 1, 2].map((i) => { const b = put(new THREE.SphereGeometry(0.02, 10, 8), door, plain(0x201408)); b.position.set((i - 1) * 0.12, 0.775, 0.06); return b; });
+      put(slab(0x5c2430, 1.5, 0.02, 0.6, 0, 1.012, -0.55, undefined, 0.006), o); const glowing = put(new THREE.PlaneGeometry(1.4, 0.03), o, plain(0xc88a40)); glowing.position.set(0, 1.9, -0.12); // red cloth on the shelf, a lamp over it
+      let turn = 0; works.push((dt, { view, seen }) => {
+        const d = view.desk; if (!d) return; turn = d.open ? Math.min(1, turn + dt / 1.3) : 0; const k = Math.max(0, (turn - 0.3) / 0.7); wheel.rotation.z = -Math.min(1, turn / 0.35) * 4; hinge.rotation.y = -2 * k * k * (3 - 2 * k); glowing.visible = d.open;
+        if (seen && !seen.has(g.room)) return; keys.set([d.typed, d.lock]); bulbs.forEach((b, i) => b.material.color.setHex(d.open ? 0x70c060 : d.lock ? (Math.sin(time * 12) > 0 ? 0xd04020 : 0x401008) : i < d.typed.length ? 0xffb050 : 0x201408));
+      });
+    }
+
+    // The fuse box: its lever drops when the power goes, and it calls for you with a lamp.
+    {
+      const g = eyes.power, o = at(g), lever = new THREE.Group(), lamp = put(new THREE.SphereGeometry(0.045, 12, 10), o, plain(0x70c060)), sign = panel(0.5, 0.13, 320, (c, w, h) => { c.fillStyle = '#a8862c'; c.fillRect(0, 0, w, h); write(c, 'CAMERA POWER', w / 2, h / 2 + 1, 30, '#14100a'); });
+      put(join([slab(0x4a5450, 0.7, 0.86, 0.04, 0, 0.03, -0.01, undefined, 0.012), slab(DARK, 0.16, 0.46, 0.04, 0.12, 0.02, 0.02, undefined, 0.01), ...[0, 1, 2, 3].map((i) => can(BONE, 0.028, 0.028, 0.11, -0.19, 0.18 - i * 0.12, 0.035, [0, 0, PI / 2], 10)), ...[0, 1, 2, 3].flatMap((i) => [-1, 1].map((s) => can(BRASS, 0.031, 0.031, 0.022, -0.19 + s * 0.055, 0.18 - i * 0.12, 0.035, [0, 0, PI / 2], 10)))]), o);
+      sign.at(0, 0.38, 0.016); sign.mesh.material.color.setScalar(0.7); o.add(sign.mesh); lamp.position.set(-0.2, -0.33, 0.03); lever.position.set(0.12, 0.02, 0.04); put(join([can(STEEL, 0.018, 0.018, 0.28, 0, 0.14, 0.02, undefined, 8), can(0xa03828, 0.03, 0.03, 0.16, 0, 0.29, 0.02, [0, 0, PI / 2], 12)]), lever); o.add(lever);
+      works.push((dt, { view }) => { const d = view.desk; if (!d) return; lever.rotation.x = ease(lever.rotation.x, d.out ? 2.3 : 0.5, 14, dt); lamp.material.color.setHex(d.out ? (Math.sin(time * 7) > 0 ? 0xff5028 : 0x501408) : 0x508048); });
+    }
+
+    // Paint only a camera can see: these are there while a camera's picture is drawn, and never for your own eyes.
+    inks = new THREE.Group(); inks.visible = false; scene.add(inks);
+    for (const m of eyes.marks) {
+      const p = panel(m.size, m.size, 260, (c, w, h) => { c.fillStyle = 'rgba(0, 0, 0, 0.9)'; c.beginPath(); for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU, q = 0.47 + 0.02 * Math.sin(i * 2.9 + m.no) + 0.01 * Math.sin(i * 7.1); c.lineTo(w / 2 + Math.cos(a) * w * q, h / 2 + Math.sin(a) * h * q); } c.fill(); /* a blot of ink, so that no poster shows through */ drawMark(c, m.what, w / 2, h * 0.42, w * 0.6, '#ffffff', '#000000'); c.fillStyle = '#ffffff'; for (let i = 0; i <= m.no; i++) { c.beginPath(); c.arc(w / 2 + (i - m.no / 2) * w * 0.13, h * 0.82, w * 0.04, 0, 7); c.fill(); } });
+      Object.assign(p.mesh.material, { transparent: true, depthWrite: false }); p.mesh.material.color.setRGB(1.9, 1.6, 0.7); p.mesh.position.set(m.pos[0] + m.face[0] * 0.05, m.pos[1], m.pos[2] + m.face[1] * 0.05); p.mesh.rotation.y = Math.atan2(...m.face); inks.add(p.mesh);
     }
   }
 
@@ -306,7 +355,9 @@ export function createGear(level, scene, preset) {
     get boat() { return afloat; },
     // Where something in the boat is drawn: with the boat, not a moment behind it.
     aboard: (k) => (afloat ? holdAt(afloat, k) : null),
-    warm() { for (const o of placed) o.visible = true; },
+    // Draw what only a camera sees, or not.
+    eyes(on) { if (inks) inks.visible = on; },
+    warm() { for (const o of placed) o.visible = true; for (const f of works.warm) f(); if (!inks) return null; inks.visible = true; return () => { inks.visible = false; }; },
     // s: { sim, view, me, cur, others, alpha, yaw, seen, news }
     update(dt, s) {
       time += dt;
@@ -315,13 +366,4 @@ export function createGear(level, scene, preset) {
     },
     dispose() { works.dispose?.(); },
   };
-}
-
-const ROOMS = { aGames: 'The games', aParty: 'Party room', aFloor: 'The main floor', aShow: 'The show stage', aStaff: 'Staff only', aPrizes: 'Prizes', aRepair: 'Repairs', aCorridor: 'The long corridor', kArcade: "Barnaby's Burrow" };
-// Where the cameras hang: high in a corner of every room worth watching, looking across it.
-export function camerasOf(level) {
-  return level.rooms.filter((r) => !r.den && !['lift', 'entrance'].includes(r.type) && r.w * r.d > 30 && !level.gear?.some((g) => g.kind === 'cams' && g.room === r.id)).sort((a, b) => b.w * b.d - a.w * a.d).slice(0, 8).sort((a, b) => a.id - b.id).map((r) => {
-    const sx = r.id % 2 ? 1 : -1, sz = r.id % 3 ? 1 : -1, x = r.x + r.w / 2 + sx * (r.w / 2 - 0.7), z = r.z + r.d / 2 + sz * (r.d / 2 - 0.7), y = Math.min(r.h - 0.35, 3.1), tx = r.x + r.w / 2 - sx * r.w * 0.12, tz = r.z + r.d / 2 - sz * r.d * 0.12;
-    return { room: r.id, name: ROOMS[r.theme] || (r.type === 'corridor' ? 'Corridor' : 'Store room'), x, y, z, yaw: Math.atan2(-(tx - x), -(tz - z)), pitch: Math.atan2(0.6 - y, Math.hypot(tx - x, tz - z)) };
-  });
 }

@@ -14,6 +14,9 @@ import { trainingStep } from './training-bot.mjs';
 import { HQ, TRAINING } from '../shared/levels/hq.js';
 import { sanitizeInput } from '../shared/schemas/input.js';
 import { seededRandom } from '../shared/sim/math.js';
+import { CODE, SIZE as MARK, inPicture } from '../shared/levels/cameras.js';
+import { WalkGrid } from '../shared/sim/walk.js';
+import { fits } from '../shared/sim/player-move.js';
 
 const SHELL = new Set(['floor', 'wall', 'ceiling', 'sky', 'trim']);
 const KINDS = new Set([...SHELL, 'wood', 'metal', 'fabric', 'ledge', 'crate', 'sheet', 'curtain', 'enamel', 'pole', 'concrete', 'sack', 'hazard', 'pipe', 'stone', 'earth', 'bark', 'door', 'game', 'game2', 'game3', 'iron', 'marquee', 'hidden', 'stripe', 'horse', 'straw', 'glass', 'snow', 'ice', 'hull', 'hull2', 'glow', 'resin', 'egg', 'basalt', 'ember', 'hole', 'face', 'shoe', 'cabinet', 'frame', 'scenery', 'paper', 'bone', 'gilt', 'gilt2', 'rail', 'bank', 'bulb']);
@@ -408,6 +411,19 @@ const n = PHYSICS.length;
 results.push({ name: 'physics: stands at the spawn', ok: stood === n, value: `${stood} of ${n}` });
 results.push({ name: 'physics: walks forward', ok: walked === n, value: `${walked} of ${n}` });
 results.push({ name: 'physics: walks to every door', ok: toured === n, value: `${toured} of ${n} ${stuck[0] || ''}` });
+
+// The arcade: everything its game with the cameras needs is there, and can be reached and seen (shared/levels/cameras.js).
+if (SITE === 'arcade') {
+  let there = 0, marks = 0, seats = 0, shut = 0, least = 99, far = 99, why = '', codes = new Set(); const small = [];
+  for (let seed = 1; seed <= COUNT; seed++) {
+    const level = generateLevel(seed, SITE), { eyes } = level, sim = new Sim(R, level), grid = new WalkGrid(level), out = level.doors.find((d) => (d.a === 0 || d.b === 0) && d.b !== level.lift.room), from = grid.field(grid.near(out.pos[0], out.pos[2] - 1.5)), walk = ([x, , z]) => { const c = grid.near(x, z, 3); return c >= 0 && from[c] >= 0; }, look = ([x, y, z], [a, b, c]) => { const d = { x: a - x, y: b - y, z: c - z }, l = Math.hypot(d.x, d.y, d.z); return sim.ray({ x: x + d.x / l * 0.3, y: y + d.y / l * 0.3, z: z + d.z / l * 0.3 }, { x: d.x / l, y: d.y / l, z: d.z / l }, l - 0.35) >= l - 0.36; };
+    if (eyes.desks.length >= 2 && [...eyes.desks.map((d) => d.gear), eyes.vault, eyes.power].every((g) => walk(g.front)) && eyes.cams.length >= 3) there++; else why ||= `seed ${seed}`;
+    const h = MARK / 2; if (eyes.marks.length === CODE && new Set(eyes.marks.map((m) => m.cam)).size === CODE && eyes.marks.every((m, i) => { const c = eyes.cams[m.cam], side = m.face[0] ? [0, 1] : [1, 0]; small.push(1 / Math.hypot(...c.pos.map((v, k) => v - m.pos[k]))); return m.what === eyes.code[i] && [[0, 0], [-h, -h], [h, h], [-h, h], [h, -h]].every(([u, v]) => { const p = [m.pos[0] + side[0] * u, m.pos[1] + v, m.pos[2] + side[1] * u]; return inPicture(c, ...p, 0.95) && look(c.pos, p); }); })) marks++; else why += ` seed ${seed}`;
+    if (eyes.desks.every((d) => fits(sim, d.seat[0] + d.gear.face[0] * 0.7, 0.02, d.seat[1] + d.gear.face[1] * 0.7, 0.45))) seats++; if (eyes.desks.every((d) => eyes.shutters.some((s) => s.rooms.includes(d.room)))) shut++;
+    least = Math.min(least, eyes.cams.length); far = Math.min(far, ...eyes.desks.map((d) => Math.hypot(d.gear.pos[0] - eyes.power.pos[0], d.gear.pos[2] - eyes.power.pos[2]))); codes.add(eyes.code.join()); sim.dispose();
+  }
+  results.push({ name: 'arcade: two desks, a vault and a fuse box, all reachable', ok: there === COUNT, value: `${there} of ${COUNT}, at least ${least} cameras ${why}` }, { name: 'arcade: all three marks can be read through a camera', ok: marks === COUNT, value: `${marks} of ${COUNT}, the farthest ${(1 / Math.min(...small)).toFixed(1)} m from its camera` }, { name: 'arcade: room to get up from every desk', ok: seats === COUNT, value: `${seats} of ${COUNT}` }, { name: 'arcade: every security room has shutters', ok: shut === COUNT, value: `${shut} of ${COUNT}` }, { name: 'arcade: the fuse box is a run away', ok: far >= 9, value: `at least ${far.toFixed(0)} m` }, { name: 'arcade: codes differ', ok: codes.size > Math.min(COUNT * 0.3, 100), value: `${codes.size} of 216` });
+}
 
 // The training room at headquarters: the loop can be run, its last gap needs the wall, and nothing gets out but by the door.
 {

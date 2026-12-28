@@ -52,7 +52,7 @@ export function connect(url, { name, outfit, code, seed, site, lag = 0, as = tok
 }
 
 // Being under the floor, on the ferry, on a sled: what the server decides and you go along with.
-const tag = (p) => `${p.dig ? (p.dig.warn ? 2 : 1) : 0}${p.ride ? p.ride.kind + (p.ride.going ? 1 : 0) : ''}${p.sled}`;
+const tag = (p) => `${p.dig ? (p.dig.warn ? 2 : 1) : 0}${p.ride ? p.ride.kind + (p.ride.going || p.ride.up ? 1 : 0) + (p.ride.cam ?? '') : ''}${p.sled}`;
 
 class NetSession {
   constructor(R, socket, hello, welcome, lag) {
@@ -128,7 +128,7 @@ class NetSession {
     return view;
   }
 
-  gate() { if (this.sim.gate) this.sim.gate.shut = ['down', 'up'].includes(this.view.site?.lift?.phase); if (this.view.site?.secret === 'open') this.sim.unlock(); }
+  gate() { if (this.sim.gate) this.sim.gate.shut = ['down', 'up'].includes(this.view.site?.lift?.phase); if (this.view.site?.secret === 'open') this.sim.unlock(); if (this.view.desk) { this.sim.shutters(this.view.desk.shut); if (this.view.desk.open) this.sim.openVault(); } }
   order(o) { this.socket.emit('do', o); }
 
   setCrew(crew) {

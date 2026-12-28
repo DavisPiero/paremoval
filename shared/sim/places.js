@@ -1,6 +1,6 @@
 // What is special about each place: things to use that are nowhere else, good and bad.
 //   hospital      any wound stays open; only an IV drip closes it     museum   break the glass: bones, and noise
-//   arcade        cameras in the security rooms (client only)         fair     the wheel (rides.js)
+//   arcade        cameras, a vault, shutters, power (cameras.js)      fair     the wheel (rides.js)
 //   spaceship     vents, sometimes with somebody in them              snow     sleds, and piles to scoop snowballs from
 //   underworld    lava, and a ferry right round it                     house    a board that knows where it is
 //   tunnels       a breaker: light                                    theatre  the desk that puts her off the air
@@ -13,6 +13,7 @@ import { CHARON, TALK, firstOf } from '../constants/charon.js';
 import { sizeOf } from './carry.js';
 import { ashore, boatAt, holdAt, lowest, nextStop, overBoat, riverAt, riverNear } from './rides.js';
 import { eyeOf, gazeOf } from './math.js';
+import { Cameras, offerVault } from './cameras.js';
 import { OUT, hear } from './monsters.js';
 
 const flat = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -32,7 +33,9 @@ export function offerGear(sim, view, id, p, held, offer) {
     const s = view.gear?.[g.id] || {}, put = (label, able = true, at = g.pos, reach, short = 0.45) => offer(at, short, () => ({ id: `${g.kind}:${g.id}`, label, able }), reach);
     if (g.kind === 'drip') { if (s.by === id) put('Pull the needle out'); else put(s.left <= 0 ? 'The bag is empty' : s.by ? 'Somebody is on it' : 'Hook up the drip', !(s.left <= 0) && !s.by); }
     else if (g.kind === 'bugs') { if (!s.broken) put('Smash the glass', true, [g.pos[0], 1.15, g.pos[2]], undefined, 0.7); }
-    else if (g.kind === 'cams') put('Watch the cameras', true, g.pos, 2.6);
+    else if (g.kind === 'cams') { const by = view.desk?.sit[level.eyes.desks.findIndex((d) => d.gear.id === g.id)]; put(by ? 'Somebody is watching' : held ? 'Your hands are full' : 'Sit down at the cameras', !by && !held, g.pos, 2.6); }
+    else if (g.kind === 'vault') offerVault(level, view, g, offer);
+    else if (g.kind === 'fuse') put(view.desk?.out ? 'Switch the power back on' : 'The fuse box. The power is on', !!view.desk?.out);
     else if (g.kind === 'vent') { const to = ventTo(level, g.id); put(held ? 'Your hands are full' : `Crawl through to ${nameOf(level, to)}`, !held); }
     else if (g.kind === 'sled') { if (!s.taken) put(p.sled ? 'You have a sled' : 'Take the sled. Run, then hold C', !p.sled, [g.pos[0], g.pos[1] + 0.35, g.pos[2]]); }
     else if (g.kind === 'pile') { const n = p.snow || 0; put(n >= SNOWBALL.most ? 'Your pockets are full of snow' : `Scoop snowballs (${n} of ${SNOWBALL.most})`, n < SNOWBALL.most && !held, [g.pos[0], g.pos[1] + 0.1, g.pos[2]], undefined, 0.8); }
@@ -47,6 +50,7 @@ export function offerGear(sim, view, id, p, held, offer) {
 // And while you are on or in one of them, nothing else counts. undefined: you are not.
 export function offerRide(sim, p, held) {
   if (p.dig) return p.dig.warn ? { id: 'backout', label: 'Something is in here. Turn back!', able: true } : null;
+  if (p.ride?.kind === 'desk') return { id: 'getup', label: 'Get up', able: true };
   if (p.ride?.kind === 'seat') return { id: 'hop', key: 'Space', label: 'Get up', able: true };
   if (p.ride?.kind === 'wheel') return { id: 'hop', key: 'Space', label: p.pos.y > 3.1 ? 'Jump to the second floor' : 'Hop off', able: true };
   if (p.ride && held) return { id: 'boatload', label: 'Put it in the boat', able: true };
@@ -59,7 +63,7 @@ export class Places {
     const { level } = job.sim; this.job = job; this.balls = []; this.n = 0; this.cold = new Map(); 
     const { view } = job; view.gear = {}; view.boat = level.river ? { at: 0, from: 0, to: 1, going: false, quick: false, t: 0, wait: 0, riders: 0 } : null; this.talk = { rest: 0, again: {}, last: {}, idle: 20, ride: 4 };
     for (const g of level.gear || []) if (g.kind === 'drip') view.gear[g.id] = { left: DRIP.holds, by: 0 };
-    this.clocks = [];
+    this.clocks = []; delete view.desk; this.cams = level.eyes ? new Cameras(job) : null;
   }
   gear(id) { return this.job.view.gear[id] ||= {}; }
   of(kind) { return (this.job.sim.level.gear || []).filter((g) => g.kind === kind); }
@@ -76,6 +80,7 @@ export class Places {
     if (what === 'backout') { const d = p.dig; p.dig = { ...d, x: d.tx, z: d.tz, tx: d.x, tz: d.z, time: d.long - d.time, warn: false, foe: 0, face: d.home, home: d.face }; tell('gear', 'ventback', p.pos.x, 0.5, p.pos.z); return true; }
     if (what === 'boatload') { const item = view.items.find((i) => i.by === id), used = view.items.map((i) => i.aboard); let k = 0; while (used.includes(k)) k++; if (k >= FERRY.keeps) { job.say('The boat is full.'); return true; } job.letGo(id); item.aboard = k; job.touch(); return true; }
     if (!g || g.kind !== what) return false;
+    if (['cams', 'vault', 'fuse'].includes(what)) { if (what === 'cams') this.cams.sit(id, p, g); else if (what === 'vault') this.cams.press(t.k, g); else this.cams.restart(g); job.touch(); return true; }
     if (what === 'drip') s.by = s.by === id ? 0 : id;
     else if (what === 'bugs') this.smash(g);
     else if (what === 'vent') this.crawl(id, p, g);
@@ -243,6 +248,7 @@ export class Places {
       if (!p || p.out > 0 || p.hide >= 0 || Math.hypot(p.pos.x - g.pos[0], p.pos.z - g.pos[2]) > DRIP.reach + 0.6 || s.left <= 0 || p.health >= most) { s.by = 0; s.left = Math.max(0, s.left); job.touch(); continue; }
       const n = Math.min(DRIP.rate * dt, s.left, most - p.health); s.left -= n; p.health += n; if (crew) crew.wound = Math.max(0, (crew.wound || 0) - n);
     }
+    this.cams?.step();
     if (this.balls.length) this.stepBalls(dt);
     if (this.blaze > 0) { this.blaze -= dt; for (const m of job.monsters) if (![...OUT, 'flee', 'reach'].includes(m.state)) { m.be('flee'); m.goal = null; m.target = null; m.sees = false; m.bare = true; } }
     if (level.pits?.length) this.stepPits(dt);

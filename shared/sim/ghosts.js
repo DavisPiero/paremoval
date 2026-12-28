@@ -20,9 +20,10 @@ export class Ghosts {
 
   step(allowed) {
     const { job } = this, dt = TICK_DT;
-    for (const m of job.ghosts) { this.move(m); if (m.over && this.eyes().some((p) => inView(p, m.x, m.z, job.sim, 0.3))) m.over = false; } // somebody turned round just now
+    const { cams } = job.places; // the arcade's: who stands in a camera's picture (m.posed) is moved by them
+    for (const m of job.ghosts) { if (m.posed) continue; this.move(m); if (m.over && cams?.pins(m)) m.over = false; if (m.over && this.eyes().some((p) => inView(p, m.x, m.z, job.sim, 0.3))) m.over = false; } // somebody turned round just now
     if (job.ghosts.some((m) => m.over)) job.ghosts = job.ghosts.filter((m) => !m.over);
-    if (!allowed || job.ghosts.length || job.horror <= 0 || (this.next -= dt * Math.min(2, job.horror * HORROR.encounters)) > 0) return;
+    if (!allowed || job.ghosts.some((m) => !m.posed || cams?.pins(m)) || job.horror <= 0 || (this.next -= dt * Math.min(2, job.horror * HORROR.encounters)) > 0) return;
     const list = this.eyes().filter((p) => p.hide < 0 && !p.dig); if (!list.length) { this.next = 2; return; }
     this.next = this.show(list[Math.floor(job.rng() * list.length)]) ? between(job.rng, RHYTHM.glimpse.every) : 0.4;
   }

@@ -45,11 +45,11 @@ export const SITES = {
   },
   arcade: {
     special: 'FNAF', // inspired by: only offered as a special file, from the cabinet beside the board
-    trick: 'The security rooms have cameras. Find him before he finds you.',
+    trick: 'Sit down in a security room. The cameras show him, and the code of the prize vault.',
     name: 'Arcade', monsters: ['mascot'], plan: { halls: [1, 1], mediums: [4, 5], shape: [0.35, 0.7] }, leaves: 0.7, sky: [],
     heights: { entrance: 3.6, corridor: 3.2, small: 3.2, medium: 4, hall: 6 },
     themes: { entrance: ['aFoyer'], corridor: ['aCorridor'], small: ['aStaff', 'aPrizes', 'aRepair'], medium: ['aGames', 'aParty', 'aGames'], hall: ['aFloor', 'aShow'], shaft: ['shaft'] },
-    key: { theme: 'kArcade', size: [6, 5], height: 4.6 }, dens: 1, must: ['aSecurity', 'aSecurity'], gear: { cams: ['camDesk', 0, 2, []] },
+    key: { theme: 'kArcade', size: [6, 5], height: 4.6 }, dens: 1, must: ['aSecurity', 'aSecurity'], gear: { cams: ['camDesk', 0, 2, []], vault: ['vault', 1, 1, ['medium', 'hall']], fuse: ['fuseBox', 1, 1, ['medium', 'hall', 'corridor']] }, eyes: true, // cameras.js
   },
   theatre: {
     trick: 'Take the station off the air and she has nowhere to come out.',

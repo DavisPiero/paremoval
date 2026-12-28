@@ -6,6 +6,7 @@ import { sanitizeInput, emptyInput } from '../schemas/input.js';
 import { eulerToQuat } from './math.js';
 import { createLeaves, rayLeaves, stepLeaves } from './doors.js';
 import { foamRay } from './foam.js';
+import { shutterBox, vaultDoor } from '../levels/cameras.js';
 import { createPlayer, stepPlayer } from './player-move.js';
 
 export class Sim {
@@ -39,6 +40,10 @@ export class Sim {
     this.standShape = new R.Capsule(PLAYER.halfHeight, PLAYER.radius - 0.03);
     this.crouchShape = new R.Capsule(PLAYER.crouchHalfHeight, PLAYER.radius - 0.03);
     if (level.secret) this.locks = this.world.createCollider(R.ColliderDesc.cuboid(...level.secret.solid.size.map((v) => v / 2)).setTranslation(...level.secret.solid.pos)); // the locked room's door
+    if (level.eyes) { // the arcade's shutters (up) and the door of its vault (shut): cameras.js
+      const box = ({ pos, size }) => this.world.createCollider(R.ColliderDesc.cuboid(...size.map((v) => v / 2)).setTranslation(...pos));
+      this.blinds = level.eyes.shutters.map((s) => { const c = box(shutterBox(s)); c.setEnabled(false); return { c, rooms: s.rooms }; }); this.vault = box(vaultDoor(level.eyes.vault));
+    }
     this.world.step(); // the level never moves, so its search tree is built once, here
   }
 
@@ -46,6 +51,10 @@ export class Sim {
   get locked() { return !!this.locks?.isEnabled(); }
   lock() { if (this.locks && !this.locked) { this.locks.setEnabled(true); this.world.step(); } }
   unlock() { if (this.locked) { this.locks.setEnabled(false); this.world.step(); } }
+
+  // The arcade: the shutters of these rooms are down, all others up. And the vault, once it is open.
+  shutters(rooms) { let news = false; for (const { c, rooms: r } of this.blinds || []) { const down = r.some((id) => rooms.includes(id)); if (c.isEnabled() !== down) { c.setEnabled(down); news = true; } } if (news) this.world.step(); }
+  openVault() { if (this.vault?.isEnabled()) { this.vault.setEnabled(false); this.world.step(); } }
 
   addPlayer(id, spawn = this.level.spawn) {
     const p = createPlayer(spawn, this.level.spawnYaw);

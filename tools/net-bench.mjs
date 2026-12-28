@@ -177,6 +177,19 @@ crew[2].leave();
 await wait(300);
 check('leaving frees the place', host.crew.length === 3 && !host.others().some((o) => o.id === crew[2].you), JSON.stringify(host.crew.map((c) => [c.id, c.here])));
 
+// The arcade's cameras: a second crew of two. What one does at the desk is true for both, and only from the desk.
+{
+  mode = 'rest'; const a = (await connect(url, { name: 'Eye', outfit: { color: 1 }, as: id(11), seed: 4, site: 'arcade', lag }))(R), b = (await connect(url, { name: 'Legs', outfit: { color: 2 }, code: a.code, as: id(12), lag }))(R);
+  const { job, sim } = server.rooms.get(a.code), { cams } = job.places, { eyes } = cams, keysOf = {}; job.mood.left = 1e9; cams.stepHim = () => {}; const beat = setInterval(() => { for (const [k, c] of [['a', a], ['b', b]]) c.step({ ...idle, ...keysOf[k] }); }, 1000 / 60); await wait(1500);
+  check('both have the same marks and code', a.sim.level.eyes.code.join() === eyes.code.join() && b.sim.level.eyes.marks.map((m) => m.pos).join() === eyes.marks.map((m) => m.pos).join());
+  const desk = eyes.desks[0]; Object.assign(sim.players.get(a.you).pos, { x: desk.seat[0], y: 0.02, z: desk.seat[1] }); cams.sit(a.you, sim.players.get(a.you), desk.gear); await wait(900);
+  a.order({ do: 'desk', what: 'cam', n: 2 }); await wait(700); check('the picture you choose is the one you see', a.sim.playerState('me').ride?.cam === 2 && b.view.desk.sit[0] === a.you, JSON.stringify(a.sim.playerState('me').ride));
+  b.order({ do: 'desk', what: 'shut' }); await wait(500); const cheeky = cams.view.shut.length; a.order({ do: 'desk', what: 'shut' }); await wait(700); check('only the one in the chair drops the shutters, and they are down for both', !cheeky && a.view.desk.shut.join() === String(desk.room) && b.view.desk.shut.join() === String(desk.room));
+  a.order({ do: 'desk', what: 'cam', n: 'x' }); a.order({ do: 'desk', what: 'cam', n: 99 }); a.order({ do: 'desk', what: '__proto__' }); a.order({ do: 'desk' }); await wait(500); check('nonsense from the desk does nothing', sim.players.get(a.you).ride?.cam === 2);
+  const fixes = a.corrections.count; keysOf.a = { use: true }; await wait(100); keysOf.a = {}; await wait(1600); check('getting up agrees with the server', !a.sim.playerState('me').ride && !sim.players.get(a.you).ride && gap(a.sim.players.get('me').pos, sim.players.get(a.you).pos) < 0.05, `${a.corrections.count - fixes} corrections`);
+  for (const k of eyes.code) cams.press(k, eyes.vault); await wait(500); check('the vault is open for both', a.view.desk.open && b.view.desk.open); clearInterval(beat); a.leave(); b.leave();
+}
+
 clearInterval(clock);
 crew.forEach((c) => c.leave());
 await server.close();

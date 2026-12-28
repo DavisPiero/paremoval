@@ -2,7 +2,7 @@
 // says where on it you are, and every step moves you along, the same in your browser as on the
 // server. Where the thing itself is, for everybody who only looks at it, is worked out here too.
 import { PLAYER, TICK_DT } from '../constants/game.js';
-import { FERRY, STYX } from '../constants/places.js';
+import { EYES, FERRY, STYX } from '../constants/places.js';
 import { WHEEL } from '../levels/key-rooms.js';
 import { fits } from './player-move.js';
 
@@ -66,12 +66,22 @@ function stepSeat(sim, p, input, r) {
   for (const [far, side] of [[0.75, 0], [0.75, 0.35], [0.75, -0.35], [1, 0], [0.75, 0.7], [0.75, -0.7]]) { Object.assign(p.pos, { x: c.pos[0] + fx * far - fz * side, y: 0.02, z: c.pos[2] + fz * far + fx * side }); if (fits(sim, p.pos.x, 0.02, p.pos.z, PLAYER.halfHeight)) return; }
 }
 
+// ---- At the arcade's cameras ---- (cameras.js) r.up: s you have been getting up, r.on: s this camera has been on.
+// E, Space or C gets you up, and that takes a moment.
+function stepDesk(sim, p, input, r) {
+  const { gear: g, seat: [x, z] } = sim.level.eyes.desks[r.at], [fx, fz] = g.face; r.on += TICK_DT; Object.assign(p.pos, { x, y: -SUNK, z });
+  if (r.up) r.up += TICK_DT; else if ((input.use || input.jump || input.crouch) && r.on > 0.1) r.up = TICK_DT; if (r.up < EYES.up) return;
+  p.ride = null; p.sinceJumpPress = 99;
+  for (const [far, side] of [[0.7, 0], [0.7, 0.4], [0.7, -0.4], [0, 0.75], [0, -0.75], [1, 0], [0.7, 0.8], [0.7, -0.8], [0, 1.1], [0, -1.1]]) { Object.assign(p.pos, { x: x + fx * far - fz * side, y: 0.02, z: z + fz * far + fx * side }); if (fits(sim, p.pos.x, 0.02, p.pos.z, PLAYER.halfHeight)) return; }
+}
+
 // ---- One step of riding ----
 export function stepRide(sim, p, input) {
   const r = p.ride, { level } = sim;
   Object.assign(p, { mode: 'walk', climb: null, crouched: false, grounded: true, sinceGrounded: 0 });
   p.vel.x = p.vel.y = p.vel.z = 0;
   if (r.kind === 'seat') { stepSeat(sim, p, input, r); return; }
+  if (r.kind === 'desk') { stepDesk(sim, p, input, r); return; }
   if (r.kind === 'wheel') {
     r.a += WHEEL.turn * TICK_DT;
     Object.assign(p.pos, carAt(wheelOf(level), r.a, r.side));
