@@ -42,7 +42,7 @@ export class CameraFeel {
     this.stairs = 0;       // smooths the pop of walking up a step
     this.out = 0;          // flat on the floor
     this.lastY = null;
-    this.landings = state.landings;
+    this.landings = state.landings; this.hops = state.hops;
     this.was = state;
   }
   // Something went off. much: 0 to 1; it adds up, and is gone in half a second.
@@ -70,6 +70,10 @@ export class CameraFeel {
       const soft = this.slide > 0.4 ? 0.4 : 1; // out of a slide it is one long movement
       this.knees.v -= 0.75 * soft;
       this.nod.v += 0.95 * soft;
+    }
+    if (s.hops !== this.hops) { // off a wall: the shoulder that took it dips, the head follows the push
+      this.hops = s.hops; const away = s.hop ? s.hop[0] * Math.cos(yaw) - s.hop[1] * Math.sin(yaw) : 0;
+      this.roll.v -= away * 1.5; this.nod.v += 0.55; this.knees.v -= 0.6; this.punch.v += 26;
     }
     if (sliding && was.mode !== 'slide') {
       if (this.slide < 0.3) this.slideSide = side < -0.15 ? -1 : 1;

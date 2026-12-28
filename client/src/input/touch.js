@@ -19,7 +19,7 @@ export function createTouch(input, { onPause }) {
   const pad = input.pad = { forward: 0, right: 0, sprint: false, jump: false, crouch: false, throw: false };
   const root = el('div', ''), stick = el('div', 'stick', '<i></i><b></b>'), nub = stick.lastChild, buttons = {}, fingers = new Map(), seen = {};
   root.id = 'touch'; root.hidden = true; root.append(stick);
-  for (const [id, text] of [['jump'], ['crouch'], ['fire'], ['aim'], ['throw'], ['use', ' '], ['emote'], ['pause'], ['prev'], ['next'], ['dig', 'Come up here'], ['away', 'Put it away'], ['leave', 'Leave']]) {
+  for (const [id, text] of [['jump'], ['crouch'], ['fire'], ['aim'], ['throw'], ['use', ' '], ['emote'], ['pause'], ['prev'], ['next'], ['blow', 'Set it off'], ['dig', 'Come up here'], ['away', 'Put it away'], ['leave', 'Leave']]) {
     const b = buttons[id] = el('div', `tb ${id}${text ? ' pill' : ''}`, `${ICONS[id] ? `<svg viewBox="0 0 40 40">${ICONS[id]}</svg>` : ''}${text ? `<span>${text}</span>` : ''}`);
     b.dataset.do = id; b.setAttribute('role', 'button'); b.setAttribute('aria-label', text?.trim() || id); root.append(b);
   }
@@ -41,6 +41,7 @@ export function createTouch(input, { onPause }) {
     if (id === 'throw') input.queued.throw = pad.throw = true;
     if (id === 'use') input.queued[target?.key === 'Space' ? 'jump' : 'use'] = true;
     if (id === 'leave') input.queued.use = true;
+    if (id === 'blow') input.queued.blow = true;
     if (id === 'prev' || id === 'next') input.queued.side = id === 'next' ? 1 : -1;
     if (id === 'dig') input.clicked = true;
     if (id === 'away') input.aiming = f.away = true;
@@ -76,7 +77,7 @@ export function createTouch(input, { onPause }) {
     if (input.wheel) { f.wheel = true; fingers.set(e.pointerId, f); aimAt(f); return; }
     if (input.cursor) { f.map = true; fingers.set(e.pointerId, f); aimAt(f); return; }
     const slot = slotAt(f.x, f.y);
-    if (slot) { if (slot.id === 'slot-can') input.queued.set = true; else if (slot.id === 'slot-kit') input.queued.heal = true; else input.slot = Number(slot.id.slice(4)); return; }
+    if (slot) { if (slot.id === 'slot-can') input.queued.set = true; else if (slot.id === 'slot-mine') input.queued.lay = true; else if (slot.id === 'slot-snow') return; else if (slot.id === 'slot-kit') input.queued.heal = true; else input.slot = Number(slot.id.slice(4)); return; }
     fingers.set(e.pointerId, f);
     const mine = lefty ? f.x > innerWidth * 0.58 : f.x < innerWidth * 0.42;
     if (mine && !seen.leave && ![...fingers.values()].some((o) => o.stick)) { f.stick = true; stickAt = { x: f.x, y: f.y }; stick.classList.add('held'); steer(f); } else f.look = f.free = true;
@@ -116,7 +117,7 @@ export function createTouch(input, { onPause }) {
     set(s) { sens = s.touch / 100; if (s.lefty !== lefty) let_go(); lefty = s.lefty; document.body.classList.toggle('lefty', lefty); },
     // Every frame, after the rest of the screen. What is not worth pressing now is not there.
     update(dt, { cur, target: now, view, me, held, watch, snow }) {
-      const on = input.active; if (root.hidden === on) { root.hidden = !on; let_go(); if (on) slots = [...document.querySelectorAll('#arms > div, #slot-can, #slot-kit')]; }
+      const on = input.active; if (root.hidden === on) { root.hidden = !on; let_go(); if (on) slots = [...document.querySelectorAll('#arms > div, #slot-can, #slot-mine, #slot-kit')]; }
       if (!on) return;
       target = now; speed = Math.hypot(cur.vx, cur.vz);
       if (pick) { pick = false; if (input.wheel) input.choose(); }
@@ -128,7 +129,7 @@ export function createTouch(input, { onPause }) {
       if (!seen.aim && input.aiming && !map) input.aiming = false;
       show('throw', free && !!(held || cur.pushing || RELICS[arm] || snow)); // how far it is wound up shows round the crosshair: a thumb covers the button
       const say = out || map || wheel || watch || !now?.able ? '' : words(now.label) || (held ? 'Put it down' : ''); show('use', !!say); if (seen.say !== say) { seen.say = say; label.textContent = say; } buttons.use.classList.toggle('hot', !!now?.id.startsWith('trap'));
-      for (const id of ['prev', 'next', 'leave']) show(id, !!watch); show('dig', map); show('away', map);
+      show('blow', !out && !map && !wheel && !watch && !cur.dig && view.laid.some((o) => o.by === me && !o.hot)); for (const id of ['prev', 'next', 'leave']) show(id, !!watch); show('dig', map); show('away', map);
       show('emote', (free && cur.grounded !== false && !held && !cur.pushing) || wheel); show('pause', !wheel);
     },
   };

@@ -5,7 +5,7 @@ import { LOOK } from '../../../shared/constants/game.js';
 import { easeLook } from '../../../shared/sim/hideout.js';
 import { SLOTS } from '../../../shared/constants/weapons.js';
 
-const ONCE = ['jump', 'use', 'throw', 'heal', 'set']; // count once per press
+const ONCE = ['jump', 'use', 'throw', 'heal', 'set', 'lay', 'blow']; // count once per press
 const BINDS = {
   forward: ['KeyW', 'ArrowUp'],
   back: ['KeyS', 'ArrowDown'],
@@ -18,6 +18,8 @@ const BINDS = {
   throw: ['KeyQ'],
   heal: ['KeyH'],
   set: ['KeyT'],
+  lay: ['KeyG'],
+  blow: ['KeyX'],
   emote: ['KeyB'],
 };
 
@@ -100,6 +102,8 @@ export class Input {
       throw: !!this.queued.throw || this.held('throw'), // a quick tap still counts as one step
       heal: !!this.queued.heal,
       set: !!this.queued.set,
+      lay: !!this.queued.lay,
+      blow: !!this.queued.blow,
       fire: this.active && (this.firing || !!this.queued.fire) && !this.cursor,
       aim: this.active && this.aiming && !this.cursor,
       slot: this.slot,

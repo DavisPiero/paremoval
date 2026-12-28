@@ -6,7 +6,7 @@ import { words, wordsIn } from '../core/words.js';
 import { JOB } from '../../../shared/constants/game.js';
 import { WITS } from '../../../shared/constants/horror.js';
 import { GOODS, MONSTERS } from '../../../shared/constants/goods.js';
-import { ARMS, RELICS, SLOTS } from '../../../shared/constants/weapons.js';
+import { ARMS, GUNS, RELICS, SLOTS } from '../../../shared/constants/weapons.js';
 import { SITES, livesIn } from '../../../shared/levels/sites.js';
 import { haul } from '../../../shared/sim/interact.js';
 import { errandLines } from './errand.js';
@@ -100,21 +100,22 @@ export function createHud() {
       for (let i = 0; i < SLOTS; i++) {
         const k = bag[i], r = RELICS[k]; if (last[`arm${i}`] !== k) { last[`arm${i}`] = k; const img = $(`arm-img-${i}`); img.hidden = !k; if (k) img.src = `./icons/${k}.webp`; }
         flag(`arm-${i}`, 'on', i === slot); flag(`arm-${i}`, 'none', !k); flag(`arm-${i}`, 'old', !!r);
-        const bar = r?.rests && i === slot ? (cur.masked > 0 ? cur.masked / r.wears : cur.rest > 0 ? 1 - cur.rest / r.rests : 0) : 0, wide = `${Math.round(bar * 100)}%`; if (last[`bar${i}`] !== wide) { last[`bar${i}`] = wide; $(`arm-bar-${i}`).style.width = wide; }
+        const gun = GUNS[k]?.charge; flag(`arm-${i}`, 'fills', !!gun); const bar = gun ? 1 - cur.charge / gun : r?.rests && i === slot ? (cur.masked > 0 ? cur.masked / r.wears : cur.rest > 0 ? 1 - cur.rest / r.rests : 0) : 0, wide = `${Math.round(bar * 100)}%`; if (last[`bar${i}`] !== wide) { last[`bar${i}`] = wide; $(`arm-bar-${i}`).style.width = wide; }
       }
-      if (`${arm}` !== inHand) { if (inHand) nameLeft = relic ? 4.5 : 1.6; inHand = `${arm}`; put('arm-name', arm ? ARMS[arm].name : 'Empty hand'); put('arm-what', relic ? relic.what : ''); flag('arm-tag', 'old', !!relic); }
+      if (`${arm}` !== inHand) { if (inHand) nameLeft = relic ? 4.5 : 1.6; inHand = `${arm}`; put('arm-name', arm ? ARMS[arm].name : 'Empty hand'); put('arm-what', relic ? relic.what : arm === 'taser' ? 'It fills itself up again' : ''); flag('arm-tag', 'old', !!relic); }
       nameLeft -= dt; show('arm-tag', nameLeft > 0 && !van && !out && !map);
       show('ancient', view.ancient === 'hidden' && !out);
       show('scope', scope); show('masked', cur.masked > 0 && !out);
       if (landed === null || hits < landed) landed = hits; if (hits > landed) { landed = hits; tick = 0.12; } tick -= dt; flag('crosshair', 'hit', tick > 0);
       put('slot-cans', String(cans)); put('slot-kits', String(view.kits));
+      const laid = view.laid.filter((o) => o.by === me).length; put('slot-mines', String(view.mines)); flag('slot-mine', 'none', !view.mines); show('slot-switch', laid > 0); put('slot-laid', String(laid)); show('slot-snow', level.site === 'snow'); put('slot-balls', String(cur.snow)); flag('slot-snow', 'none', !cur.snow);
       flag('slot-can', 'none', !cans); flag('slot-kit', 'none', !view.kits); flag('slot-kit', 'want', view.kits > 0 && cur.health < healthMost * 0.6); flag('slot-kit', 'whole', cur.health > healthMost - 1);
       put('hud-load', cur.carrying ? mate || 'Your friend' : mine ? `${mine.name || GOODS[mine.kind].name}${mine.value ? `  ${cash(mine.value)}` : ''}` : '');
 
       put('prompt-key', target && target.label && target.able ? target.key || 'E' : ''); put('prompt-text', target && !out && !van ? target.name || target.label : '');
       put('prompt-worth', target?.value ? cash(target.value) : ''); { const n = target?.value ? target.weight : 0; if (last.weight !== n) { last.weight = n; $('prompt-weight').innerHTML = '<i></i>'.repeat(n); } } flag('prompt', 'ware', !!target?.name);
       show('prompt', !!target?.label && !out && !van && !reach); flag('prompt', 'no', !!target && !target.able); flag('prompt', 'low', cur.pushing || cur.hide >= 0); flag('prompt', 'hot', !!target?.id.startsWith('trap'));
-      reticle.update({ target, cur, held: mine, door, throwable: mine || cur.carrying || cur.pushing || (cur.hide < 0 && !cur.dig && !cur.carried && (relic || level.site === 'snow')) });
+      reticle.update({ target, cur, held: mine, door, throwable: mine || cur.carrying || cur.pushing || (cur.hide < 0 && !cur.dig && !cur.carried && (relic || cur.snow > 0)) });
       show('load-key', !!(mine || cur.carrying || cur.pushing));
       show('reach', reach);
 

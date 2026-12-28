@@ -201,7 +201,7 @@ export function createWorker({ name, outfit }, preset) {
   }
 
   const jig = { up: new Spring(240, 7.5, 0.3), fwd: new Spring(170, 9, 0.36), side: new Spring(170, 9, 0.36), nod: new Spring(120, 8, 0.4), bob: new Spring(190, 4.5, 0.9), sway: new Spring(170, 4, 0.9), flap: new Spring(110, 7, 1.6), gulp: new Spring(260, 11, 0.35) };
-  const go = { crouch: 0, slide: 0, climb: 0, vault: 0, air: 0, fall: 0, walk: 0, run: 0, down: 0, hold: 0, carry: 0, push: 0, scare: 0, sit: 0 }; // each pose, 0 to 1
+  const go = { crouch: 0, slide: 0, climb: 0, vault: 0, air: 0, fall: 0, walk: 0, run: 0, down: 0, hold: 0, carry: 0, push: 0, scare: 0, sit: 0, kick: 0 }; // each pose, 0 to 1
   let heading = null, stride = 0, landings = null, last = null, time = Math.random() * 9, spin = 0, ax = 0, ay = 0, az = 0;
   let flung = false, pleased = 0, dizzy = 0, idle = 0, wasLow = false, straining = 0, flop = 0, fx = 0, fz = -1, headHigh = HEAD;
   dress(outfit || { color: 0, hat: 0 });
@@ -236,7 +236,7 @@ export function createWorker({ name, outfit }, preset) {
         jig.gulp.v += low ? 4.2 : 1.5; if (!low) jig.up.v += 3.4;
       }
       const to = (k, on, rate) => { go[k] = ease(go[k], on, rate, dt); };
-      to('crouch', low ? 1 : 0, low ? 8.5 : 13); to('slide', s.mode === 'slide' ? 1 : 0, 12); to('climb', s.mode === 'climb' ? 1 : 0, 16);
+      to('crouch', low ? 1 : 0, low ? 8.5 : 13); to('slide', s.mode === 'slide' ? 1 : 0, 12); to('climb', s.mode === 'climb' ? 1 : 0, 16); to('kick', s.hop ? 1 : 0, s.hop ? 26 : 6);
       to('vault', s.mode === 'climb' && s.vault ? 1 : 0, 16); to('air', !s.grounded && onFoot ? 1 : 0, 11); to('fall', !s.grounded && onFoot && (s.vy < -3 || s.carried) ? 1 : 0, 6);
       to('walk', s.grounded && onFoot ? Math.min(1, speed / 3) : 0, 11); to('run', s.grounded && onFoot && !low ? Math.max(0, Math.min(1, (speed - 4.4) / 1.8)) : 0, 8);
       to('down', s.down ? 1 : 0, 7); to('hold', s.zapping || s.aimed ? 1 : beam ? 0.85 : 0, 14); to('carry', beam ? 1 : 0, 8); to('push', s.pushing ? 1 : 0, 10); to('scare', scare, 6); to('sit', seated ? 1 : 0, 9);
@@ -277,12 +277,13 @@ export function createWorker({ name, outfit }, preset) {
       root.rotation.y = heading;
       body.scale.set(fat, 1 + squash * (1 - crouch * 0.6), fat);
       // Waddles: the whole suit rocks from foot to foot. Sliding, it goes over on its back.
+      const off = Math.sign(across) || 1; // pushing off a wall: which way it goes
       const lying = Math.min(1, down * 1.15), lean = (ahead / PLAYER.maxSpeed) * (0.2 + 0.16 * run) * (1 - slide) * (1 - crouch * 0.6);
       body.position.set(-step * 0.035 * pace * fz, bounce * (0.05 + 0.05 * run) * walk * (1 - crouch * 0.7) + slide * 0.24 + lying * 0.5 + Math.abs(Math.sin(lying * Math.PI)) * 0.12, slide * 0.1 - lying * 0.7);
       body.rotation.set(
         slide * 1.12 + lying * 1.5 - lean - push * 0.2 - climb * (0.25 + 0.5 * Math.sin(Math.min(1, s.climb) * Math.PI)) * (1 - vault * 0.4) + carry * 0.1 * (1 - crouch) + jig.fwd.x * 0.5,
         slide * 0.12 * Math.sin(time * 7),
-        step * (0.11 + 0.04 * run) * pace * (1 - crouch * 0.4) - (across / PLAYER.maxSpeed) * 0.26 + jig.side.x * 0.4 + slide * 0.12 + vault * 0.35 + lying * 0.12);
+        step * (0.11 + 0.04 * run) * pace * (1 - crouch * 0.4) - (across / PLAYER.maxSpeed) * 0.26 + jig.side.x * 0.4 + slide * 0.12 + vault * 0.35 + lying * 0.12 - go.kick * off * 0.42);
 
       if (e) { // the emote's own version of all that, blended in
         const way = Math.atan2(Math.sin(e.yaw), Math.cos(e.yaw));
@@ -331,6 +332,7 @@ export function createWorker({ name, outfit }, preset) {
         const kick = climb * Math.sin(s.climb * 15 + side) * 0.8 * (1 - vault);
         g.position.set(side * (0.165 - crouch * 0.01), HIP + up * (0.07 + 0.05 * run) * (1 - crouch * 0.4) + air * 0.1 - lying * 0.02, -crouch * 0.03);
         g.rotation.set(phase * amp * fz + slide * (side > 0 ? 0.4 : 0.1) + air * (side > 0 ? 0.8 : -0.35) * (1 - fall * 0.5) + kick + vault * 0.9 + lying * (side > 0 ? 0.35 : 0.1) + wind * side * 0.3, -side * 0.12, phase * amp * 0.7 * -fx * side * side + side * (0.05 + slide * 0.25 + lying * 0.3) + vault * 0.5);
+        if (go.kick > 0.01) { const out = side !== off ? 1 : 0; g.rotation.z += side * go.kick * (out ? 1.25 : 0.1); g.rotation.x += go.kick * (out ? 0.1 : 0.9); } // one leg against the wall, the other pulled up
         if (e) { const lift = side > 0 ? e.stepR : e.stepL; g.position.y += lift * 0.09 * acting; g.rotation.x += lift * 0.55 * acting; g.rotation.z += side * e.wide * acting; }
         if (sit > 0.01) { g.rotation.x += sit * (1.32 + 0.12 * Math.sin(time * 2.1 + side * 1.4)); g.position.z -= sit * 0.1; g.rotation.z += side * sit * 0.12; } // legs straight out: the seat is too high for them, so they dangle
         thigh.scale.setScalar(Math.max(0.01, 1 - suck.value * 1.05));
