@@ -150,7 +150,8 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     const { stage } = session.view, kind = stage.kind === 'site' && MONSTERS[hostOf(stage.site, stage.seed)];
     loading = true; input.still = true; hud.cover(true); hud.loading(hud.placeName(session.view), kind ? `${kind.tip} ${SITES[stage.site].trick}` : 'Everything you break is deducted. Everything that breaks you is not.'); hud.loaded(0, '');
     const p = place;
-    makeReady({ renderer, post, camera, place, sound: sfx }, hud.loaded).then(() => { if (p !== place) return; loading = false; fresh = true; fading = FADE; hud.loading(null); hud.cover(false); });
+    const { level } = session.sim; if (level.gear?.some((g) => g.kind === 'vent')) duct.warm();
+    Promise.all([makeReady({ renderer, post, camera, place, sound: sfx }, hud.loaded), gaps.warm((level.lockers || []).map((l) => l.gap || 'slats'))]).then(() => { if (p !== place) return; loading = false; fresh = true; fading = FADE; hud.loading(null); hud.cover(false); });
   }
   function arrive() {
     if (place) clear(place);
