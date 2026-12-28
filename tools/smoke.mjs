@@ -208,6 +208,17 @@ try {
   ok(await is(() => window.__game.state().ride?.kind === 'seat'), 'E sits you down'); await job.keyboard.press('Space');
   ok(await is(() => !window.__game.state().ride), 'and Space gets you up');
 
+  // The training room: through the door, round the loop on nothing but input commands, then the cardboard.
+  ok(await job.evaluate(async (bot) => {
+    const { trainingStep } = await import(bot), g = window.__game, { input } = g, real = input.sample, memory = {}, seen = new Set(); g.teleport(-6.6, 0, -4.6); let end;
+    const done = new Promise((k) => { end = k; }); setTimeout(() => end(false), 90000); let press = false;
+    input.sample = function (...a) { const cmd = real.apply(this, a), s = g.session.sim.playerState(g.session.me); seen.add(s.mode); if (s.hop) seen.add('hop'); const c = s.x > -8.6 && !memory.leg ? { yaw: Math.PI / 2, pitch: 0, forward: 1 } : trainingStep(s, memory); if (!c) { end(true); return cmd; } this.yaw = c.yaw; this.pitch = 0; return Object.assign(cmd, { forward: 0, crouch: false, jump: false, sprint: false }, c); };
+    const got = await done; input.sample = real; return got && memory.leg === 'finish' && seen.has('slide') && seen.has('hop');
+  }, `/@fs${new URL('./training-bot.mjs', import.meta.url).pathname}`), 'the loop in the training room can be run with real inputs, a wall hop included');
+  await job.keyboard.press('Digit1'); await job.waitForTimeout(300);
+  await press([-11.3, 0, -0.5], [-17.4, 1.2, -0.5], '', 'KeyZ'); await job.mouse.down(); ok(await is(() => window.__game.view().range[0] === -1), 'a shot knocks a cardboard monster over'); await job.mouse.up();
+  ok(await is(() => window.__game.view().range[0] === 0, null, 15000), 'and it stands up again');
+
   await press([3.9, 0, 4.7], [3.9, 1.4, 6.33], 'go');
   ok(await is(() => window.__game.view().stage.kind === 'site' && !window.__game.busy, null, 30000), 'the van drives to the job');
   ok(await is(() => window.__game.view().site.lift.phase === 'open'), 'the elevator comes down and opens');

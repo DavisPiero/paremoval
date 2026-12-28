@@ -10,6 +10,7 @@ import { GOODS, SHOP, MONSTERS, MONSTER_IDS } from '../shared/constants/goods.js
 import { AIM, ARMS, GUNS, RELICS } from '../shared/constants/weapons.js';
 import { ERRANDS, ERRAND_IDS, PASSES, SECRET, STAFF } from '../shared/constants/errands.js';
 import { Monster, stun } from '../shared/sim/monsters.js';
+import { RANGE } from '../shared/constants/range.js';
 import { WITS } from '../shared/constants/horror.js';
 import { pushHome } from './bots.mjs';
 import { EMOTES, WHEEL, afterJob, cleanCareer, isOpen } from '../shared/constants/emotes.js';
@@ -56,6 +57,23 @@ const use = (job, at, done = () => true) => {
   }
   return false;
 };
+
+// The cardboard monsters in the training room: every weapon knocks them over, they rise, and it costs nothing.
+{
+  const job = new Job(R, { seed: 9, quick: true, saved: { money: 0 } }), v = job.view, p = job.addPlayer('me', {}), cards = job.sim.level.range, stand = [-11.3, 0.02, -1.2];
+  const shoot = (n, how = {}) => { const c = cards[n]; for (let i = 0; i < 90 && !v.range[n]; i++) { Object.assign(p.pos, { x: how.x ?? stand[0], y: 0.02, z: how.z ?? c.z }); Object.assign(p.vel, { x: 0, y: 0, z: 0 }); p.battery = 100; aim(p, [c.x, (c.low + c.high) / 2, c.z]); tick(job, { fire: i % 12 < 6 }); } return v.range[n]; };
+  check('everybody has a gun to practise with, whatever they own', v.crew.me.bag.includes('pistol'), v.crew.me.bag.join());
+  const news = []; const tell = job.arsenal.tell.bind(job.arsenal); job.arsenal.tell = (...a) => { news.push(a); return tell(...a); };
+  const fell = shoot(0); check('a hit knocks a cutout over, away from you', fell === -1, fell); check('with one tock, that says which and who', news.filter((e) => e[0] === 'tock').length === 1 && news.find((e) => e[0] === 'tock')[1] === 0 && news.find((e) => e[0] === 'tock')[5] === 'me');
+  let secs = 0; while (v.range[0] && secs < 10) { tick(job); secs += 1 / 60; } check('and it stands up again after a few seconds', !v.range[0] && Math.abs(secs - RANGE.lies) < 0.3, `${secs.toFixed(1)} s`);
+  for (let i = 0; i < 1500 && v.range.some(Boolean); i++) tick(job);
+  const all = cards.map((c, n) => shoot(n, { x: c.x + 3 })); check('every one of them can be hit', all.every((k) => k === -1), all.join()); 
+  p.battery = 20; for (let i = 0; i < 60 * 40; i++) tick(job); check('the battery you spend comes back', p.battery > 95, p.battery.toFixed(0)); check('all of them are up again', v.range.every((k) => k === 0));
+  Object.assign(p.pos, { x: cards[0].x + 1.4, y: 0.02, z: cards[0].z }); for (let i = 0; i < 40; i++) tick(job, { yaw: Math.PI / 2, pitch: 0, forward: 1, sprint: true }); check('running into one knocks it over too', v.range[0] === -1);
+  const b = job.addPlayer('b', {}), was = b.health; const c = cards[1]; for (let i = 0; i < 1500 && v.range.some(Boolean); i++) { Object.assign(p.pos, { x: stand[0], z: stand[2] }); tick(job); }
+  for (let i = 0; i < 90; i++) { Object.assign(b.pos, { x: -14, y: 0.02, z: c.z }); Object.assign(p.pos, { x: stand[0], y: 0.02, z: c.z }); aim(p, [-14, 1.1, c.z]); p.battery = 100; tick(job, { fire: i % 12 < 6 }); } check('and nobody in the line of fire is hurt', b.health === was && !(v.crew.b.wound > 0), b.health);
+  const { staff } = job.sim.level; check('the two colleagues have no health to lose', !job.monsters.length && Object.keys(staff).length === 2); job.dispose();
+}
 
 // Headquarters: take a contract, shop, dress, drive.
 {

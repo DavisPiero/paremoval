@@ -18,13 +18,14 @@ export function crisp(material, glow = 0, { hatch = false, moves = false } = {})
 }
 
 // draw(g, w, h, data) paints it whenever `data` is different from last time.
-export function panel(w, h, px, draw, { lit = true } = {}) {
+// hatch: pencil strokes over it, for a sign on a wall.
+export function panel(w, h, px, draw, { lit = true, hatch = false } = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(w * px); canvas.height = Math.round(h * px);
   const g = canvas.getContext('2d'), map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), crisp(lit ? new THREE.MeshBasicMaterial({ map }) : new THREE.MeshStandardMaterial({ map, roughness: 0.9 }), 0.14));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), crisp(lit ? new THREE.MeshBasicMaterial({ map }) : new THREE.MeshStandardMaterial({ map, roughness: 0.9 }), 0.14, { hatch }));
   let was = null;
   const self = {
     mesh,

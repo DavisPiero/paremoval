@@ -51,11 +51,11 @@ export function createLift(level, scene) {
   scene.add(box, lever, bulb);
 
   // Over the door, inside and out.
-  const board = panel(1.5, 0.36, 300, (g, w, h, [aboard, quota, met, going]) => {
+  const board = panel(1.8, 0.42, 300, (g, w, h, [aboard, quota, met, going]) => {
     g.fillStyle = '#0a120e'; g.fillRect(0, 0, w, h);
-    write(g, going || `${cash(aboard)} / ${cash(quota)}`, w / 2, h * 0.56, h * 0.86, going ? '#ff6a4a' : met ? '#ffe14a' : '#7dff9a');
+    write(g, going || `${cash(aboard)} / ${cash(quota)}`, w / 2, h * 0.56, h * 0.95, going ? '#ff6a4a' : met ? '#ffe14a' : '#7dff9a', { font: BOLD, most: w * 0.94 });
   }).at(cx, 2.47, z + 0.12, 0);
-  const sign = panel(1.5, 0.26, 260, (g, w, h) => { g.fillStyle = '#15110c'; g.fillRect(0, 0, w, h); write(g, style.name, w / 2, h * 0.56, h * 0.9, '#e8c060', { font: BOLD }); }).at(cx, 2.44, z - 0.14, Math.PI);
+  const sign = panel(1.9, 0.38, 300, (g, w, h) => { g.fillStyle = '#15110c'; g.fillRect(0, 0, w, h); write(g, style.name, w / 2, h * 0.56, h * 0.98, '#ffd070', { font: BOLD, most: w * 0.92 }); }).at(cx, 2.45, z - 0.14, Math.PI);
   sign.set(1);
   scene.add(board.mesh, sign.mesh);
   const inside = new THREE.PointLight(0xffd9a0, 5, 5, 1.4);
