@@ -225,7 +225,8 @@ function inspect(level) {
     const docks = level.gear.filter((g) => g.kind === 'dock');
     if (docks.length !== 4 || new Set(docks.map((g) => g.room)).size !== 4 || docks.some((g) => { const a = riverAt(level.river, level.river.stops[g.end]); return Math.hypot(a.x - g.pos[0], a.z - g.pos[2]) > 1.7 || [0, 1, 2, 3].some((k) => { const o = ashore(level.river, g.end, k); return !near(wide, wideSeen, o.x, o.z, 0.15); }); })) fail('every landing can be reached');
     // Nobody who is only walking ends up in it: the parapet has no gap.
-    if (level.pits.some((p) => { if (p.kind !== 'styx') return false; for (let x = p.x0; x <= p.x1; x += 0.2) for (let z = p.z0; z <= p.z1; z += 0.2) if (seen[stand.cell(x, z)]) return true; return false; })) fail('the parapet is whole');
+    const arm = level.pits.filter((p) => p.open); if (!level.arm || arm.length < 2 || arm.some((p) => p.room !== level.arm.room || Math.max(p.x1 - p.x0, p.z1 - p.z0) > 8.1)) fail('an arm of it runs through the street, with places to cross');
+    if (level.pits.some((p) => { if (p.kind !== 'styx' || p.open) return false; for (let x = p.x0; x <= p.x1; x += 0.2) for (let z = p.z0; z <= p.z1; z += 0.2) if (seen[stand.cell(x, z)]) return true; return false; })) fail('the parapet is whole');
   }
 
   // Things to use: somebody can stand in front of them.

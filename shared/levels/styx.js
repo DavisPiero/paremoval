@@ -1,7 +1,8 @@
 // The Styx: a river of fire all the way round the underworld, with the building inside it. Four long
 // rooms (the four sides, joined at the corners) each get a bank along the building, a parapet you
 // cannot fall over by accident, and a landing where Charon stops. Which way it flows, where the boat
-// is and where you step ashore: shared/sim/rides.js.
+// is and where you step ashore: shared/sim/rides.js. An arm of it runs under the banks and straight
+// through the middle of the building (digArm), and that one has nothing round it.
 import { STYX } from '../constants/places.js';
 
 const T = 0.2, SLAB = 0.2, SIDE = 4.8; // m: walls, floors, and how wide a side is
@@ -61,4 +62,29 @@ export function digStyx(rooms, doors, out, rng) {
     out.gear.push({ kind: 'dock', pos: turned ? [r4(v), 0.9, u] : [u, 0.9, r4(v)], face: turned ? [s, 0] : [0, s], front: turned ? [r4(f), 0, u] : [u, 0, r4(f)], room: side.id, end });
   }
   out.river = river;
+}
+
+// The arm through the street: a channel down its middle, open on both sides, with a slab of floor to
+// cross on at every door and never far from the last one. It comes out from under the floor at one end
+// and goes back under it at the other.
+const ARM = { half: 1.05, end: 2.3, span: 1.5, most: 8, under: 0.7 }; // m: half its width; floor at both ends; how wide a crossing is; the longest stretch without one; how far you see it run on under the floor
+export function digArm(rooms, doors, out) {
+  const street = rooms.filter((r) => r.type === 'corridor' && r.w > 6.5).sort((a, b) => b.d - a.d)[0]; if (!street || street.d < 14) return false;
+  const mid = street.x + street.w / 2, x0 = r4(mid - ARM.half), x1 = r4(mid + ARM.half), a = r4(street.z + ARM.end), b = r4(street.z + street.d - ARM.end), h = ARM.span / 2, spans = [];
+  const beside = doors.filter((d) => (d.a === street.id || d.b === street.id) && d.axis === 'x').map((d) => d.pos[2]).filter((z) => z > a + h && z < b - h).sort((p, q) => p - q);
+  for (const z of beside) if (!spans.length || z - spans.at(-1) > ARM.span + 2) spans.push(z); // two doors nearly opposite share one
+  for (let i = 0, from = a; i <= spans.length; i++) { // and one wherever it would be a long way round
+    const to = spans[i] ?? b, gap = to - from, n = Math.floor(gap / ARM.most); for (let k = 1; k <= n; k++) spans.splice(i++, 0, from + (gap * k) / (n + 1)); from = to;
+  }
+  const at = out.boxes.findIndex((o) => o.kind === 'floor' && o.room === street.id && Math.abs(o.pos[1] + SLAB / 2) < 0.01), [f] = out.boxes.splice(at, 1), X0 = f.pos[0] - f.size[0] / 2, X1 = f.pos[0] + f.size[0] / 2, Z0 = f.pos[2] - f.size[2] / 2, Z1 = f.pos[2] + f.size[2] / 2;
+  const box = (kind, p0, p1, y0, y1, q0, q1) => { if (q1 - q0 > 1e-3) out.boxes.push({ kind, pos: [r4((p0 + p1) / 2), r4((y0 + y1) / 2), r4((q0 + q1) / 2)], size: [r4(p1 - p0), r4(y1 - y0), r4(q1 - q0)], room: street.id }); };
+  const deep = -STYX.y + 0.15, low = r4(-deep - 0.3), u0 = a - ARM.under, u1 = b + ARM.under, dug = [], clear = [];
+  box('floor', X0, x0, -SLAB, 0, Z0, Z1); box('floor', x1, X1, -SLAB, 0, Z0, Z1); box('floor', x0, x1, -SLAB, 0, Z0, a); box('floor', x0, x1, -SLAB, 0, b, Z1);
+  for (const z of spans) { box('floor', x0, x1, -SLAB, 0, r4(z - h), r4(z + h)); clear.push({ x0, x1, z0: z - h, z1: z + h }); }
+  const n = Math.round((u1 - u0) / 1.6); const cut = (i) => (i === 0 ? u0 : i === n ? u1 : Math.round((u0 + ((u1 - u0) * i) / n) * 5) / 5); for (let i = 0; i < n; i++) box('ember', x0, x1, low, -deep, cut(i), cut(i + 1)); // in pieces: each lights what is round it
+  box('bank', x0 - T, x0, low, -SLAB, u0, u1); box('bank', x1, x1 + T, low, -SLAB, u0, u1); box('bank', x0 - T, x1 + T, low, -SLAB, u0 - T, u0); box('bank', x0 - T, x1 + T, low, -SLAB, u1, u1 + T);
+  const edges = [a, ...spans.flatMap((z) => [r4(z - h), r4(z + h)]), b];
+  for (let i = 0; i < edges.length; i += 2) if (edges[i + 1] - edges[i] > 0.4) { const p = { x0, x1, z0: edges[i], z1: edges[i + 1] }; out.pits.push({ kind: 'styx', open: true, room: street.id, ...p, y: STYX.y }); out.noGo.push(p); dug.push(p); }
+  out.dug.set(street.id, dug); (out.spans ||= new Map()).set(street.id, clear); out.arm = { room: street.id, x0, x1, z0: r4(u0), z1: r4(u1), y: STYX.y, spans: spans.map((z) => [r4(z - h), r4(z + h)]), ends: [a, b] };
+  return true;
 }

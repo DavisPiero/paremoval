@@ -49,6 +49,8 @@ export function boatAt(river, { from, to = nextStop(river, from), t = 0, quick =
 }
 export const seatAt = (b, seat) => { const [u, v] = FERRY.seats[seat % FERRY.seats.length]; return { x: b.x + b.dx * u - b.dz * v, y: b.y, z: b.z + b.dz * u + b.dx * v }; };
 export const holdAt = (b, k) => { const u = FERRY.hold + (k % 2) * 0.42, v = (Math.floor(k / 2) - 1) * 0.42; return [b.x + b.dx * u - b.dz * v, b.y + 0.12 + (k > 5 ? 0.3 : 0), b.z + b.dz * u + b.dx * v]; };
+// Is this over the boat, or near enough to its side to be hauled in?
+export const overBoat = (b, x, z, more = 0.35) => Math.abs((x - b.x) * b.dx + (z - b.z) * b.dz) < FERRY.long / 2 + more && Math.abs((z - b.z) * b.dx - (x - b.x) * b.dz) < FERRY.wide / 2 + more;
 // The step ashore at a landing, for whoever sat in this seat.
 export const ashore = (river, stop, seat = 0) => { const a = riverAt(river, river.stops[stop]), u = ((seat % 4) - 1.5) * 0.6, v = river.half + STYX.rail + 0.7; return { x: a.x + a.dx * u - a.dz * v, y: 0.02, z: a.z + a.dz * u + a.dx * v }; };
 
@@ -80,7 +82,7 @@ export function stepRide(sim, p, input) {
   }
   if (r.going) r.t += TICK_DT;
   const b = boatAt(level.river, r), at = seatAt(b, r.seat);
-  if (r.going && r.t >= b.long) { p.ride = { ...r, from: nextStop(level.river, r.from), going: false, t: 0 }; return; } // in at a landing: stay, or get out
+  if (r.going && r.t >= b.long) { p.ride = { kind: 'boat', seat: r.seat, from: r.to ?? nextStop(level.river, r.from), going: false, t: 0 }; return; } // in at a landing: stay, or get out
   if (!r.going && input.jump) { p.pos = ashore(level.river, r.from, r.seat); p.ride = null; return; }
   const v = r.going ? (ferryGone(b.far, r.t) - ferryGone(b.far, r.t - TICK_DT)) / TICK_DT : 0;
   Object.assign(p.pos, at); p.vel.x = b.dx * v; p.vel.z = b.dz * v; // what hangs in your beam comes along

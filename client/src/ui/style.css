@@ -88,7 +88,6 @@ kbd { display: inline-block; min-width: 1em; padding: 0 0.3em; border-radius: 0;
 #hud { position: fixed; inset: 0; pointer-events: none; font: 400 32px/0.9 var(--bold); text-shadow: 0 3px 0 rgba(0, 0, 0, 0.8), 0 0 8px rgba(0, 0, 0, 0.7); }
 #hud small { font-size: 0.52em; opacity: 0.75; }
 #hud-body { position: absolute; top: 20px; left: 24px; display: flex; align-items: center; gap: 18px; }
-#hud-self { display: block; padding: 5px; background: #17181b; box-shadow: 0 0 0 3px rgba(242, 255, 230, 0.24); } #hud-face { display: block; width: 132px; }
 #hud-life { font-size: 76px; color: #58f06a; transform-origin: 0 50%; } #hud-life i { font-size: 0.86em; margin-right: 0.12em; }
 #hud-health-most.wound { color: #ff5a48; }
 #hud-life.hit { color: #ff5a48; transform: scale(1.12); } #hud-life.low { color: #ff5a48; animation: blink 0.7s steps(1) infinite; }

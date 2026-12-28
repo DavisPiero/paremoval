@@ -154,7 +154,7 @@ export function createGear(level, scene, preset) {
     let wave = 0, talk = 0, was = false, stroke = 0;
     works.push((dt, { view, alpha, cur, seen, events }) => {
       const b = view.boat; if (!b) return; flow.value = (flow.value + dt) % 2000; here = riverNear(river, cur.x, cur.z);
-      const mine = cur.ride?.kind === 'boat' ? cur.ride : null, trip = mine ? { from: mine.from, t: mine.t } : b, going = (mine || b).going, at = boatAt(river, { ...trip, t: Math.max(0, trip.t - (going ? (1 - alpha) * TICK_DT : 0)) }); afloat = at;
+      const mine = cur.ride?.kind === 'boat' ? cur.ride : null, trip = mine ? { from: mine.from, to: mine.to, t: mine.t, quick: mine.quick } : b, going = (mine || b).going, at = boatAt(river, { ...trip, t: Math.max(0, trip.t - (going ? (1 - alpha) * TICK_DT : 0)) }); afloat = at;
       if (events.some((e) => e[1] === 'charon')) { talk = 2.6; if (!going) wave = 2.4; }
       const home = roomAt(at.x, at.z); ferry.visible = !seen || seen.has(home) || !!mine;
       if (seen && !river.rooms.some((id) => seen.has(id))) return;
@@ -178,12 +178,19 @@ export function createGear(level, scene, preset) {
     });
     works.dispose = () => face.dispose();
   }
-  const lavas = (level.pits || []).filter((p) => p.kind === 'lava');
+  const lavas = [...(level.pits || []).filter((p) => p.kind === 'lava'), ...(level.arm ? [level.arm] : [])]; // the arm of the Styx through the street looks the same
   if (lavas.length) {
     const flow = { value: 0 }, hot = molten(flow);
     for (const p of lavas) { const m = put(new THREE.PlaneGeometry(p.x1 - p.x0, p.z1 - p.z0).rotateX(-PI / 2), scene, hot); m.position.set((p.x0 + p.x1) / 2, p.y + 0.012, (p.z0 + p.z1) / 2); own(p.room, m); } works.push((dt) => { flow.value += dt; });
     const n = lavas.length * 7, pops = many(new THREE.IcosahedronGeometry(1, 1), n, plain(0xd85a18)); for (const p of lavas) heard.push({ name: 'lava', at: [(p.x0 + p.x1) / 2, -0.5, (p.z0 + p.z1) / 2], gain: 0.5, reach: 11 });
     works.push(() => { for (let i = 0; i < n; i++) { const p = lavas[Math.floor(i / 7)], t = time * (0.35 + seeded(i) * 0.3) + seeded(i + 9) * 7, turn = Math.floor(t), k = t - turn, a = seeded(i * 7 + turn), b = seeded(i * 11 + turn * 3); set(pops, i, p.x0 + 0.2 + a * (p.x1 - p.x0 - 0.4), p.y - 0.02, p.z0 + 0.2 + b * (p.z1 - p.z0 - 0.4), 0, Math.max(0.001, Math.sin(k * PI) * (0.05 + seeded(i + 3) * 0.1))); } pops.instanceMatrix.needsUpdate = true; });
+  }
+
+  // Worn stones along the arm of the Styx, and across the ends of every crossing. Drawn only: nothing to trip over.
+  if (level.arm) {
+    const { room, x0, x1, ends, spans } = level.arm, out = [], wide = spans.flat().concat(ends).sort((a, b) => a - b), stone = (along, x, z, long, k) => { const c = [0x4a3a38, 0x3c302e, 0x564440][Math.floor(seeded(k) * 3)], up = 0.035 + seeded(k + 5) * 0.05, fat = 0.2 + seeded(k + 2) * 0.1; out.push(slab(c, along ? fat : long - 0.025, up * 2, along ? long - 0.025 : fat, x, 0, z, [0, (seeded(k + 8) - 0.5) * 0.09, 0], 0.02)); };
+    let k = 1; for (let i = 0; i + 1 < wide.length; i += 2) { const a = wide[i], b = wide[i + 1], n = Math.max(1, Math.round((b - a) / 0.62)); for (let j = 0; j < n; j++) for (const x of [x0 - 0.09, x1 + 0.09]) stone(true, x, a + ((b - a) * (j + 0.5)) / n, (b - a) / n, k++); for (const z of [a - 0.09, b + 0.09]) for (let j = 0; j < 4; j++) stone(false, x0 + ((x1 - x0) * (j + 0.5)) / 4, z, (x1 - x0) / 4, k++); }
+    own(room, put(join(out)));
   }
 
   // ---- Drips: the bag empties, and the tube runs to whoever is on it ----

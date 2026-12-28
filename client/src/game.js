@@ -70,7 +70,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
   const post = createPost(renderer, preset, settings.all.mods);
   const adaptive = createAdaptive(post.setPart, () => preset.features.auto && !config.fixedRes);
   const perf = new PerfPanel(document.getElementById('perf'), config.debug);
-  const hud = createHud(), sfx = getSound(config.muted), foley = createFoley(sfx), self = createSelf(), faces = [document.getElementById('hud-face'), document.getElementById('pause-face')];
+  const hud = createHud(), sfx = getSound(config.muted), foley = createFoley(sfx), self = createSelf(), faces = [document.getElementById('pause-face')];
   let earned = ''; // a new hat, said as soon as there is a picture to say it over
   const unlocks = createUnlocks(localStorage, (names) => { earned = `New hat${names.length > 1 ? 's' : ''}: ${names.join(', ')}. ${names.length > 1 ? 'They are' : 'It is'} in your locker.`; });
   const stations = createStations({

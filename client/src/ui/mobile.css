@@ -49,7 +49,7 @@ body.mobile { --u: clamp(44px, 15.4vh, 88px); --u: clamp(44px, 15.4dvh, 88px); -
 
 /* ---- Written over the game: fewer things, bigger, out from under the thumbs. ---- */
 .mobile #hud { font-size: clamp(21px, 6vh, 34px); } .mobile kbd, .mobile #load-key, .mobile #card-key, .mobile #cams-keys, .mobile #hud-power small, .mobile #hud-life small:not(.wound) { display: none; }
-.mobile #hud-body { top: var(--t); left: var(--l); gap: 12px; } .mobile #hud-self { padding: 3px; } .mobile #hud-face { width: calc(var(--u) * 1.35); }
+.mobile #hud-body { top: var(--t); left: var(--l); gap: 12px; }
 .mobile #hud-life { font-size: calc(var(--u) * 0.8); } .mobile #hud-power { font-size: calc(var(--u) * 0.54); margin-top: 0; }
 .mobile #hud-cash { top: var(--t); right: calc(var(--r) + var(--u) * 2.05); } .mobile #hud-money { font-size: calc(var(--u) * 0.72); } .mobile #hud #hud-quota { font-size: calc(var(--u) * 0.44); }
 .mobile #hud-goal { font-size: clamp(19px, calc(var(--u) * 0.38), 32px); margin-top: 1px; } .mobile #hud-strikes { font-size: clamp(18px, calc(var(--u) * 0.34), 28px); } .mobile #hud-crew { margin-top: 5px; font-size: clamp(17px, calc(var(--u) * 0.32), 26px); line-height: 1.05; }

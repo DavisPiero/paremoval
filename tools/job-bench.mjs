@@ -2,7 +2,7 @@
 //   node tools/job-bench.mjs
 // Bots cheat at walking (they are placed next to things) so this tests rules, not routes.
 import { CHARON_LINES, TALK } from '../shared/constants/charon.js';
-import { riverAt } from '../shared/sim/rides.js';
+import { boatAt, riverAt } from '../shared/sim/rides.js';
 import { loadPhysics } from '../shared/sim/physics.js';
 import { Job } from '../shared/sim/job.js';
 import { SITE_IDS, SITES, hostOf } from '../shared/levels/sites.js';
@@ -45,11 +45,13 @@ const use = (job, at, done = () => true) => {
   const p = job.sim.players.get('me');
   for (const crouch of [false, true]) for (const r of [0.8, 1.1, 1.4, 1.7]) for (let a = 0; a < 12; a++) for (const y of [0.02, at[1] + 0.02]) {
     const x = at[0] + Math.cos(a / 12 * 6.283) * r, z = at[2] + Math.sin(a / 12 * 6.283) * r;
+    if (job.sim.level.pits?.some((o) => o.open && x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1)) continue; // nobody stands on the river
     if (!fits(job.sim, x, y, z, crouch ? PLAYER.crouchHalfHeight : PLAYER.halfHeight)) continue;
     p.pos = { x, y, z }; p.vel = { x: 0, y: 0, z: 0 }; p.crouched = crouch; p.mode = 'walk';
     aim(p, at);
     const was = job.changed; tick(job, { use: true, crouch });
     if (job.changed !== was && done()) return true;
+    if (p.ride?.kind === 'boat' && job.sim.level.gear.every((g) => g.kind !== 'dock' || g.pos[0] !== at[0])) p.ride = null; // reaching over the river, Charon caught it
     if (p.hide >= 0) job.unhide(p); // got in the locker underneath by mistake
   }
   return false;
@@ -171,8 +173,10 @@ for (const site of SITE_IDS) {
     const l = job.sim.level.lockers[0];
     if (use(job, [l.pos[0] + l.face[0] * 0.3, 1.3, l.pos[2] + l.face[1] * 0.3]) && p.hide >= 0) { tick(job, { forward: 1 }); tick(job, { use: true }); if (p.hide < 0 && fits(job.sim, p.pos.x, p.pos.y + 0.02, p.pos.z, PLAYER.halfHeight)) hid++; }
     if (process.env.WHY && hid < runs) console.log('locker', site, seed, p.hide, p.pos, l);
+    for (let t = 0; t < 400 && p.out > 0; t++) tick(job); // it may have stepped back into the river
     // Every item can be picked up and banked, and home we go.
-    for (const it of [...v.items]) { items++; if (it.kind === 'medkit' || RELICS[it.kind]) { if (use(job, [it.x, it.y + 0.15, it.z], () => !v.items.includes(it))) reached++; continue; } if (use(job, [it.x, it.y + 0.15, it.z], () => it.by === 'me')) { reached++; job.stow(it); } }
+    for (const it of [...v.items]) { items++; if (it.kind === 'medkit' || RELICS[it.kind]) { if (use(job, [it.x, it.y + 0.15, it.z], () => !v.items.includes(it))) reached++; continue; } if (use(job, [it.x, it.y + 0.15, it.z], () => it.by === 'me')) { reached++; job.stow(it); } else if (process.env.WHY) console.log('missed', it.kind, it.x, it.y, it.z, it.slot, job.bodies.get(it.id)?.drift, p.ride?.kind, p.out); }
+    if (process.env.WHY && reached < items) console.log('loot', site, seed, reached, items, p.out, p.health, v.stage.kind, v.site?.strikes, v.note, JSON.stringify(p.ride));
     const sum = haul(v, job.sim.level).aboard;
     use(job, lift.lever);
     for (let i = 0; i < 90 && v.stage.kind !== 'hq'; i++) tick(job);
@@ -387,6 +391,12 @@ for (const site of SITE_IDS) {
     // Pushed over the parapet it is the end of you, as in any other lava; walking and running into it is not.
     const pit = level.pits.find((q) => q.kind === 'styx'), d = dock(0); let fell = 0; for (let k = 0; k < 12; k++) { near(p, d.pos[0] + d.face[0] * 1 + d.face[1] * (k - 6) * 0.5, d.pos[2] + d.face[1] * 1 + d.face[0] * (k - 6) * 0.5); for (let i = 0; i < 50; i++) { tick(job, { yaw: Math.atan2(d.face[0], d.face[1]) + (k - 6) * 0.1, forward: 1, sprint: true, crouch: k % 3 === 2 && i > 20, slide: k % 3 === 2 && i > 20 }); if (p.pos.y < -0.2 || p.out > 0) { fell++; break; } } } check('underworld: nobody runs or slides into the Styx', !fell, fell);
     near(p, (pit.x0 + pit.x1) / 2, (pit.z0 + pit.z1) / 2, 0.1); for (let i = 0; i < 60 && !(p.out > 0); i++) tick(job); check('underworld: the Styx is as hot as it looks', p.out > 0); job.dispose(); }
+  { let caught = 0, stayed = 0, under = 0, fell = 0; // jumping at the boat, at a landing and under way, and at the arm through the street
+    for (const [seed, going] of [[1, 0], [2, 0], [3, 0], [4, 1], [5, 1]]) { const { job, p, v, level, of } = open('underworld', seed), d = of('dock').find((g) => g.end === v.boat.at), [fx, fz] = d.face;
+      if (going) { Object.assign(v.boat, { going: true, t: 1.2, quick: false }); const b = boatAt(level.river, { ...v.boat, t: 1.9 }); near(p, b.x - fx * 0.2, b.z - fz * 0.2, 1.1); for (let i = 0; i < 90 && !p.ride; i++) tick(job); } else { near(p, d.front[0], d.front[2]); const yaw = Math.atan2(fx, fz); for (let i = 0; i < 90 && !p.ride; i++) tick(job, { yaw, forward: 1, sprint: true, jump: i === 2 || i === 45 }); }
+      if (p.ride?.kind === 'boat' && p.health === 100) caught++; for (let i = 0; i < 240; i++) tick(job); if (p.ride?.kind === 'boat' && !(p.out > 0)) stayed++; if (going && v.boat.at !== 0) under++; job.dispose(); }
+    for (const seed of [1, 2]) { const { job, p, level } = open('underworld', seed), pit = level.pits.find((q) => q.open); near(p, (pit.x0 + pit.x1) / 2, (pit.z0 + pit.z1) / 2, 0.3); for (let i = 0; i < 60 && !(p.out > 0); i++) tick(job); if (p.out > 0) fell++; job.dispose(); }
+    check('underworld: jump at the boat and Charon catches you', caught === 5 && stayed === 5, `${caught} caught, ${stayed} still aboard`); check('underworld: the arm in the street has no parapet', fell === 2); }
   // The ones of our own.
   { const { job, v, of } = open('house'), g = of('board')[0]; use(job, g.pos, () => v.gear[g.id]?.rest); check('house: the board knows where it is', /METRES/.test(v.note.text), v.note.text); job.dispose(); }
   { const { job, v, of } = open('tunnel'), g = of('breaker')[0]; use(job, g.pos, () => v.gear[g.id]?.rest); for (let i = 0; i < 20; i++) tick(job); check('tunnels: light, and it runs', job.monsters.every((m) => m.state === 'flee')); job.dispose(); }
@@ -577,7 +587,8 @@ for (const site of SITE_IDS) {
   for (const site of SITE_IDS) for (let seed = 1; seed <= 5; seed++) {
     const job = new Job(R, { seed, quick: true, start: { kind: 'site', site, seed } }), p = job.addPlayer('me', {}), { level } = job.sim, rng = seededRandom(seed * 77), v = job.view;
     for (let i = 0; i < 40; i++) tick(job); job.monsters.length = 0;
-    v.items.filter((i) => i.value).slice(0, 5).forEach((i, k) => { i.slot = k; }); const worth = v.items.reduce((n, i) => n + i.value, 0), rooms = level.rooms.filter((r) => !['shaft', 'lift', 'entrance'].includes(r.type));
+    v.items.filter((i) => i.value).slice(0, 5).forEach((i, k) => { i.slot = k; }); let burnt = 0; const sunk = job.places.sunk; job.places.sunk = function (i, b) { const gone = sunk.call(this, i, b); if (gone && !v.items.includes(i)) burnt += i.value; return gone; }; // what rolls into the lava is gone, and should be
+    const worth = v.items.reduce((n, i) => n + i.value, 0), rooms = level.rooms.filter((r) => !['shaft', 'lift', 'entrance'].includes(r.type));
     for (let n = 0; n < 6; n++) {
       let at = null;
       for (let t = 0; t < 60 && !at; t++) { const r = rooms[Math.floor(rng() * rooms.length)], x = r.x + 0.6 + rng() * (r.w - 1.2), z = r.z + 0.6 + rng() * (r.d - 1.2), yaw = rng() * 6.28; if (cartFits(job.sim, x, z, yaw) && fits(job.sim, x + Math.sin(yaw) * CART.hold, 0.02, z + Math.cos(yaw) * CART.hold, PLAYER.halfHeight) && !level.pits?.some((o) => x > o.x0 - 0.6 && x < o.x1 + 0.6 && z > o.z0 - 0.6 && z < o.z1 + 0.6)) at = { x, z, yaw }; }
@@ -594,7 +605,7 @@ for (const site of SITE_IDS) {
       if (!canTake(job.sim, v.cart)) wedged++;
       if (n % 3 === 0) { p.pos = { x: v.cart.x + 1.2, y: 0.02, z: v.cart.z }; }
     }
-    for (let i = 0; i < 200; i++) tick(job); spilled += v.items.filter((i) => i.slot < 0 && i.value).length; if (v.items.reduce((n, i) => n + i.value, 0) < worth) lost++;
+    for (let i = 0; i < 200; i++) tick(job); spilled += v.items.filter((i) => i.slot < 0 && i.value).length; if (v.items.reduce((n, i) => n + i.value, 0) + burnt < worth) lost++;
     job.dispose();
   }
   check('a shoved cart never leaves the building', throws > 200 && !out && !jumps && !blind, `${throws} shoves, ${out} out, ${jumps} jumps, ${blind} in a wall`);

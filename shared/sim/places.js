@@ -11,7 +11,7 @@ import { MONSTERS } from '../constants/goods.js';
 import { BELL, BOARD, BREAKER, BUGS, DESK, DRIP, FERRY, LAVA, SNOWBALL, VENT } from '../constants/places.js';
 import { CHARON, TALK, firstOf } from '../constants/charon.js';
 import { sizeOf } from './carry.js';
-import { ashore, boatAt, holdAt, lowest, nextStop, riverAt, riverNear } from './rides.js';
+import { ashore, boatAt, holdAt, lowest, nextStop, overBoat, riverAt, riverNear } from './rides.js';
 import { eyeOf, gazeOf } from './math.js';
 
 const flat = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -138,10 +138,15 @@ export class Places {
   hail(id, p, g) {
     const { job } = this, { view } = job, b = view.boat; if (b.going) return;
     if (b.at !== g.end) { if (this.aboard().length) return; Object.assign(b, { from: b.at, to: g.end, going: true, quick: true, t: 0 }); job.arsenal.tell('gear', 'ferrybell', ...g.pos); this.speak('coming', g.pos); return; }
-    const taken = this.aboard().map((o) => o.ride.seat); let seat = 0; while (taken.includes(seat)) seat++;
-    if (seat >= FERRY.seats.length) return;
-    p.ride = { kind: 'boat', seat, from: b.at, going: false, t: 0 }; if (!taken.length) Object.assign(b, { from: b.at, to: nextStop(job.sim.level.river, b.at), quick: false, t: 0 });
-    b.wait = Math.max(b.wait, FERRY.waits); b.riders = taken.length + 1; this.speak('greet');
+    this.board(p);
+  }
+  // In you go: from the landing, or by jumping (stepPits), and then he may be on his way already.
+  board(p) {
+    const { job } = this, b = job.view.boat, taken = this.aboard().map((o) => o.ride.seat); let seat = 0; while (taken.includes(seat)) seat++;
+    if (seat >= FERRY.seats.length) return false;
+    if (!taken.length && !b.going) Object.assign(b, { from: b.at, to: nextStop(job.sim.level.river, b.at), quick: false, t: 0 });
+    p.ride = b.going ? { kind: 'boat', seat, from: b.from, to: b.to, quick: b.quick, going: true, t: b.t } : { kind: 'boat', seat, from: b.at, going: false, t: 0 };
+    b.wait = Math.max(b.wait, FERRY.waits); b.riders = taken.length + 1; job.touch(); this.speak('greet'); return true;
   }
   aboard() { return [...this.job.sim.players.values()].filter((p) => p.ride?.kind === 'boat'); }
   ferry(dt) {
@@ -254,10 +259,13 @@ export class Places {
     for (const m of [...job.monsters]) {
       if (m.state === 'trapped' || m.y < -5) continue;
       const vx = (m.shoveX || 0) - (m.state === 'charge' ? Math.sin(m.dir) * m.speed : 0), vz = (m.shoveZ || 0) - (m.state === 'charge' ? Math.cos(m.dir) * m.speed : 0); if (Math.hypot(vx, vz) < 2.5) continue;
-      const v = Math.hypot(vx, vz), pit = pitAt(level, m.x + (vx / v) * 0.5, m.z + (vz / v) * 0.5, 0.12); if (pit?.kind === 'lava') this.burn(m, pit);
+      const v = Math.hypot(vx, vz), pit = pitAt(level, m.x + (vx / v) * 0.5, m.z + (vz / v) * 0.5, 0.12); if (pit?.kind === 'lava' || pit?.open) this.burn(m, pit);
     }
+    const boat = job.view.boat && boatAt(level.river, job.view.boat);
     for (const [id, p] of sim.players) {
-      if (p.out > 0 || p.ride || p.dig || p.pos.y > -0.2) continue;
+      if (p.out > 0 || p.ride || p.dig) continue;
+      if (boat && p.pos.y < 0.3 && p.vel.y <= 0 && !p.grounded && overBoat(boat, p.pos.x, p.pos.z) && pitAt(level, p.pos.x, p.pos.z, 0.05) && this.board(p)) continue; // you jumped, and he caught you
+      if (p.pos.y > -0.2) continue;
       const pit = pitAt(level, p.pos.x, p.pos.z, 0.05); if (!pit) continue;
       // The Styx looks like lava, so it is lava: the same end, whichever you fall into.
       job.arsenal.tell('gear', 'burn', p.pos.x, 0, p.pos.z); job.harm(id, 9999, pit.kind === 'styx' ? 'The Styx' : 'The lava'); if (pit.kind === 'styx') { const at = [p.pos.x, 0, p.pos.z]; this.after(Math.max(2.6, this.talk.rest + 0.1), () => this.speak('fallen', at)); } // when the bill has been read
