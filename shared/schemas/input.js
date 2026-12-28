@@ -6,7 +6,7 @@ import { SLOTS } from '../constants/weapons.js';
 
 export function emptyInput() {
   return { seq: 0, forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false,
-    hold: false, use: false, throw: false, fire: false, heal: false, set: false, aim: false, slot: 0, emote: 0 };
+    hold: false, use: false, throw: false, fire: false, heal: false, set: false, lay: false, blow: false, aim: false, slot: 0, emote: 0 };
 }
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -34,6 +34,8 @@ export function sanitizeInput(raw) {
     fire: r.fire === true,   // left mouse button held
     heal: r.heal === true,   // pressed this tick: H, use a first aid kit
     set: r.set === true,     // pressed this tick: T, set a trap
+    lay: r.lay === true,     // pressed this tick: G, lay a mine
+    blow: r.blow === true,   // pressed this tick: X, the switch: all your mines
     aim: r.aim === true,     // right mouse button held: aim down the weapon, and walk slower
     slot: clamp(Math.floor(num(r.slot)), 0, SLOTS - 1), // which of your five slots is in your hands
     emote: clamp(Math.floor(num(r.emote)), 0, EMOTES.length), // picked this tick: 1 = the first of EMOTES, 0 = none

@@ -53,6 +53,16 @@ export const PLAYER = {
   vaultHeight: 1.2,      // m: lower than this is a vault. You go over it at full speed
   vaultReach: 1.5,       // m from your middle at which a running jump becomes a vault
   climbKeep: 0.92,       // share of your run a tall mantle gives back at the top
+
+  // Wall hop: press jump in the air beside a wall. It turns your speed, and buys distance rather than
+  // height: hops and all, your hands never reach a ledge a plain jump could not (player-move.js).
+  hopReach: 0.45,        // m from your side to the wall
+  hopUp: 4.8,            // m/s upwards for the first; each next one before you land gives this share of the last:
+  hopFades: 0.75,
+  hopAway: 4,            // m/s away from the wall. The rest of your speed goes along it
+  hopLate: 0.1,          // s after passing the end of a wall when it still counts
+  hopFloor: 0.3,         // m: falling and lower than this, a press waits for the landing instead
+  hopDrift: 0.45,        // s after one in which steering is soft, so the push away is felt
   airCrouchEye: 0.98,    // m: eye height while tucked in the air (jumping out of a slide)
 };
 
@@ -74,7 +84,7 @@ export const JOB = {
   kitHeals: 50,          // health one first aid kit gives back
   kitChance: 0.5,        // chance that a building has one lying about
   kitsMost: 5,
-  loadSlow: 0.05,        // share of your speed lost per unit of weight on the beam (big things weigh 3)
+  loadSlow: [0, 0.04, 0.13, 0.25], // share of your speed lost to what is on the beam, by weight (big things weigh 3)
   reach: 2.4,            // m: how far E works
   outTime: 4,            // s on the floor before the company drags you to the elevator
   outFee: 50,            // dollars each time, and for each person the elevator leaves behind
@@ -86,6 +96,7 @@ export const JOB = {
   trapReach: 3.6,        // m: how close to a stunned monster E works
   trapTime: 2.1,         // s from throwing a trap at a stunned monster to the lid slamming shut
   trapReachSet: 1.25,    // m in front of you: where T puts one down
+  mines: 3,              // one person can have this many lying about at once
   trapBite: 0.62,        // m from its middle: a monster this close sets it off (big ones a bit more)
 };
 

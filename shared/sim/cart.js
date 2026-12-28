@@ -60,7 +60,7 @@ export function stepPush(sim, p, input) {
     // Near a wall, step aside a little to make room for the swing.
     if (!both(0, 0, yaw) && !NUDGE.some(([x, z]) => both(x * 0.035, z * 0.035, yaw))) c.spin = 0;
   }
-  const speed = (input.sprint && input.forward > 0 ? CART.fast : CART.walk) * heavy * p.pace, sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+  const speed = (input.sprint && input.forward > 0 ? CART.fast : CART.walk) * heavy * p.pace * (sim.foam?.length && foamAt(sim.foam, p.pos.x, p.pos.y, p.pos.z, 0.9) ? 0.3 : 1), sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
   const wx = (-sin * input.forward + cos * input.right) * speed, wz = (-cos * input.forward - sin * input.right) * speed, k = Math.min(1, dt * 7 * heavy);
   p.vel.x += (wx - p.vel.x) * k; p.vel.z += (wz - p.vel.z) * k; p.vel.y = 0;
   const fx = c.x, fz = c.z, px = p.pos.x, pz = p.pos.z, dx = p.vel.x * dt, dz = p.vel.z * dt;
