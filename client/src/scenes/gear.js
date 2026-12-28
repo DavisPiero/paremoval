@@ -312,8 +312,8 @@ export function createGear(level, scene, preset) {
     // Each shutter rolls down out of a box over its doorway.
     for (const s of eyes.shutters) {
       const { size } = shutterBox(s), w = Math.max(size[0], size[2]), h = s.height, all = new THREE.Group(), N = Math.ceil(h / 0.17), slats = new THREE.Group(); all.position.set(s.pos[0], 0, s.pos[2]); all.rotation.y = s.axis === 'x' ? PI / 2 : 0; scene.add(all); const [one, two] = level.doors.filter((d) => d.pos[0] === s.pos[0] && d.pos[2] === s.pos[2]).flatMap((d) => [d.a, d.b]); own([one, two], all);
-      put(join([slab(STEEL, w + 0.16, 0.2, 0.3, 0, h - 0.02, 0, undefined, 0.02), slab(0xb08a30, w + 0.1, 0.05, 0.31, 0, h - 0.1, 0, undefined, 0.006)]), all); all.add(slats);
-      put(join([...Array.from({ length: N }, (_, i) => slab(i % 2 ? 0x767c78 : STEEL, w, h / N - 0.012, 0.05, 0, (i + 0.5) * h / N, 0, [i % 2 ? 0.14 : -0.14, 0, 0], 0.012)), slab(DARK, w, 0.09, 0.09, 0, 0.045, 0, undefined, 0.01), ...Array.from({ length: Math.round(w / 0.24) }, (_, i) => slab(i % 2 ? DARK : 0xb08a30, 0.24, 0.1, 0.015, -w / 2 + 0.12 + i * 0.24, 0.15, 0.045, [0, 0, 0.4], 0.003))]), slats);
+      put(join([slab(0x565d59, w + 0.16, 0.2, 0.3, 0, h - 0.02, 0, undefined, 0.02), slab(0xb08a30, w + 0.1, 0.05, 0.31, 0, h - 0.1, 0, undefined, 0.006)]), all); all.add(slats);
+      put(join([...Array.from({ length: N }, (_, i) => slab(i % 2 ? 0x474d4a : 0x565d59, w, h / N - 0.012, 0.05, 0, (i + 0.5) * h / N, 0, [i % 2 ? 0.14 : -0.14, 0, 0], 0.012)), slab(DARK, w, 0.09, 0.09, 0, 0.045, 0, undefined, 0.01), ...Array.from({ length: Math.round(w / 0.24) }, (_, i) => slab(i % 2 ? DARK : 0xb08a30, 0.24, 0.1, 0.015, -w / 2 + 0.12 + i * 0.24, 0.15, 0.045, [0, 0, 0.4], 0.003))]), slats);
       let k = 0; slats.position.y = h; slats.visible = false; works.push((dt, { view }) => { const to = s.rooms.some((r) => view.desk?.shut.includes(r)) ? 1 : 0; if (k === to) return; k = to ? Math.min(1, k + dt * 3.4) : Math.max(0, k - dt * 1.8); slats.visible = k > 0; slats.scale.y = Math.max(0.02, k); slats.position.y = h * (1 - k); });
       works.warm.push(() => { slats.visible = true; });
     }
@@ -326,7 +326,7 @@ export function createGear(level, scene, preset) {
       put(join([ring(BRASS, 0.19, 0.02, 0, 0, 0.09, undefined, 30), ...[0, 1, 2].map((i) => slab(BRASS, 0.38, 0.026, 0.024, 0, 0, 0.08, [0, 0, i * PI / 3], 0.006)), can(BRASS, 0.055, 0.06, 0.1, 0, 0, 0.04, [PI / 2, 0, 0], 16)]), wheel); wheel.position.set(0, -0.36, 0.03); door.add(wheel);
       const keys = panel(1.02, 0.66, 300, (c, W, H, [typed, lock]) => { c.fillStyle = '#17140f'; c.fillRect(0, 0, W, H); for (let k = 0; k < 6; k++) { const x = W / 2 + ((k % 3) - 1) * 96, y = H / 2 + (k < 3 ? -48 : 48), hot = typed.includes(k); c.fillStyle = lock ? '#46201a' : hot ? '#a8843a' : '#6a5a40'; c.beginPath(); c.roundRect(x - 41, y - 41, 82, 82, 12); c.fill(); c.strokeStyle = '#0c0a08'; c.lineWidth = 5; c.stroke(); drawMark(c, k, x, y, 56, lock ? '#8c4030' : '#14100c', lock ? '#46201a' : hot ? '#a8843a' : '#6a5a40'); } });
       keys.at(0, 0.33, 0.071); door.add(keys.mesh); keys.set([[], false]); const bulbs = [0, 1, 2].map((i) => { const b = put(new THREE.SphereGeometry(0.02, 10, 8), door, plain(0x201408)); b.position.set((i - 1) * 0.12, 0.775, 0.06); return b; });
-      put(slab(0x5c2430, 1.5, 0.02, 0.6, 0, 1.012, -0.24, undefined, 0.006), o); const glowing = put(new THREE.PlaneGeometry(1.4, 0.03), o, plain(0xc88a40)); glowing.position.set(0, 1.9, 0.0); // red cloth on the shelf, a lamp over it
+      put(slab(0x5c2430, 1.5, 0.02, 0.6, 0, 1.012, -0.55, undefined, 0.006), o); const glowing = put(new THREE.PlaneGeometry(1.4, 0.03), o, plain(0xc88a40)); glowing.position.set(0, 1.9, -0.12); // red cloth on the shelf, a lamp over it
       let turn = 0; works.push((dt, { view, seen }) => {
         const d = view.desk; if (!d) return; turn = d.open ? Math.min(1, turn + dt / 1.3) : 0; const k = Math.max(0, (turn - 0.3) / 0.7); wheel.rotation.z = -Math.min(1, turn / 0.35) * 4; hinge.rotation.y = -2 * k * k * (3 - 2 * k); glowing.visible = d.open;
         if (seen && !seen.has(g.room)) return; keys.set([d.typed, d.lock]); bulbs.forEach((b, i) => b.material.color.setHex(d.open ? 0x70c060 : d.lock ? (Math.sin(time * 12) > 0 ? 0xd04020 : 0x401008) : i < d.typed.length ? 0xffb050 : 0x201408));
@@ -344,8 +344,8 @@ export function createGear(level, scene, preset) {
     // Paint only a camera can see: these are there while a camera's picture is drawn, and never for your own eyes.
     inks = new THREE.Group(); inks.visible = false; scene.add(inks);
     for (const m of eyes.marks) {
-      const p = panel(m.size, m.size, 260, (c, w, h) => { drawMark(c, m.what, w / 2, h * 0.43, w * 0.7, '#ffffff'); c.fillStyle = '#ffffff'; for (let i = 0; i <= m.no; i++) { c.beginPath(); c.arc(w / 2 + (i - m.no / 2) * w * 0.13, h * 0.91, w * 0.042, 0, 7); c.fill(); } });
-      Object.assign(p.mesh.material, { transparent: true, depthWrite: false }); p.mesh.material.color.setRGB(1.9, 1.6, 0.7); p.mesh.position.set(...m.pos); p.mesh.rotation.y = Math.atan2(...m.face); inks.add(p.mesh);
+      const p = panel(m.size, m.size, 260, (c, w, h) => { c.fillStyle = 'rgba(0, 0, 0, 0.9)'; c.beginPath(); for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU, q = 0.47 + 0.02 * Math.sin(i * 2.9 + m.no) + 0.01 * Math.sin(i * 7.1); c.lineTo(w / 2 + Math.cos(a) * w * q, h / 2 + Math.sin(a) * h * q); } c.fill(); /* a blot of ink, so that no poster shows through */ drawMark(c, m.what, w / 2, h * 0.42, w * 0.6, '#ffffff', '#000000'); c.fillStyle = '#ffffff'; for (let i = 0; i <= m.no; i++) { c.beginPath(); c.arc(w / 2 + (i - m.no / 2) * w * 0.13, h * 0.82, w * 0.04, 0, 7); c.fill(); } });
+      Object.assign(p.mesh.material, { transparent: true, depthWrite: false }); p.mesh.material.color.setRGB(1.9, 1.6, 0.7); p.mesh.position.set(m.pos[0] + m.face[0] * 0.05, m.pos[1], m.pos[2] + m.face[1] * 0.05); p.mesh.rotation.y = Math.atan2(...m.face); inks.add(p.mesh);
     }
   }
 

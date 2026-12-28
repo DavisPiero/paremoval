@@ -70,6 +70,7 @@ export function createDesk({ order, sfx, input }) {
     if (d.bad.cams) return ['The cameras have overheated. Reboot them.', 'bad'];
     if (d.rest >= 0.75 && !seen) return ['Barnaby is restless. Find him and watch him.', 'bad'];
     if (mark) return ['A painted mark. Hold still, it is being copied.', 'good'];
+    if (d.lure === cam) return ['The tune calls him to this room.', 'good'];
     if (seen && d.rest > EYES.calm) return ['He stands still while you watch. Watch until he is calm.', 'good'];
     if (d.bad.sound) return ['The loudspeakers have failed. Reboot them to lure again.', 'warn'];
     if (known < CODE) return [`${known ? `${known} of ${CODE} marks found.` : `${CODE} marks open the vault.`} Only the cameras can see them.`, ''];
