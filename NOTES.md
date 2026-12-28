@@ -1,7 +1,13 @@
-# Hand-off (2026-12-28, 0.19.0)
+# Hand-off (2026-12-28, 0.20.0)
 
-Done and merged: phones, quests, locked rooms, crosshair, lockers, cart throw, aiming, the lava Styx, Charon's voice, hats, manners (0.19.0). Before that emotes and songs (0.18.0), the trailer (0.17.0).
+Done and merged: the danger round (monsters, voices, weapons, headquarters, Styx, lockers). Before that phones, quests and locked rooms (0.19), emotes (0.18), the trailer (0.17).
 
+- Three grids: monsters walk on a floor of their own size (`job.gridOf(m)`, `walk.js`). Whatever blocks the way for a while must be put on every grid (`foam.onto`), and raises `grid.turn` so routes are worked out again.
+- Monster flags over the network are bits in `packMonster` (`job.js`): 1 zapped, 2 pinned, 4 deaf, 8 frozen, 16 glimpse, 32 fury, 64 tasered, 128 foam.
+- Glimpses are in `job.ghosts`, drawn and faintly heard, never dangerous. `mood.calm = 0` brings the real one in at once (for tests).
+- A new monster also needs `<kind>Roar`, `<kind>Step` and a row in FEET. A new line: `voices.js`, then `node tools/build-voices.mjs <name>`. A new record: `PLAYLIST`.
+- The poster lines (`posters.js`) describe the monsters' rules: change a rule, change its line.
+- The headquarters layout is shared by client and server: put both online together.
 - Phones: `index.html` loads `boot.js`, which asks and then loads `main.js`. Anything new to press needs a button in `input/touch.js`; text that names a key goes through `words()`. Test: `npm run smoke:mobile`, `?play=mobile`.
 - A new hiding place needs a `gap` name (`shared/constants/lockers.js`), or it gets slats. A new quest: `shared/constants/errands.js` and a model in `scenes/errand-goods.js`. A new hat: `HATS` in `goods.js`, a model in `scenes/hats.js`.
 - Two lists of what a player has earned, both in the browser: `core/unlocks.js` (hats) and `core/career.js` (emotes). They could become one.
@@ -24,7 +30,7 @@ Speed (0.16.1): `core/cheaper.js` rewrites three.js's light and shadow shader an
 - `level.gear` lists everything usable, `pits`, `hills`, `river`, `noGo` (monsters stay out) and `ups` (steps to the second floor). Floor dressing must stay off pits and hills: `bare()` in `dressing.js`.
 - The client hears `['gear', what, x, y, z]`. Somebody on the wheel or in the boat has `p.ride`; in a vent `p.dig.vent`.
 - See it all: `npm run tour -- place key- up-`. `WHY=1 node tools/job-bench.mjs` says why a check failed. Level bench takes `--site=snow` (with the =).
-- A new monster needs: MONSTERS (`shared/constants/goods.js`), SITES (`shared/levels/sites.js`), a file in `art/creatures/` (docs/MONSTERS.md), KINDS (`scenes/monsters.js`), a poster (`hq.js` SHADOWS), FEET (`foley.js`), `<kind>Call` and `<kind>Talk` (`tools/build-sounds.mjs`). The camera finds its face by itself (`face()` in `monsters.js`).
+- A new monster needs: MONSTERS (`shared/constants/goods.js`), SITES (`shared/levels/sites.js`), a file in `art/creatures/` (docs/MONSTERS.md), KINDS (`scenes/monsters.js`), a poster (`posters.js`, then `tools/ink-art.mjs`), FEET (`foley.js`), `<kind>Call` and `<kind>Talk` (`tools/build-sounds.mjs`). The camera finds its face by itself (`face()` in `monsters.js`).
 - A shape cut off flat, or with holes, has a `regions` box that is too small.
 - Rules by flag in `shared/sim/monsters.js`: still, airs, charges, stared, smells, loud, shy, reaches, wounds. Turns: `hunterOf`, `prowl`, `yieldTo`, `director.js`.
 - Playing with the player: `shared/sim/toy.js`, numbers in `shared/constants/horror.js`. The client hears `['trick', who, what, ...]`. No monsters in the building means no tricks.
