@@ -26,8 +26,8 @@ export const MOOD = {
 // Between two tricks, by mood. Drawn anew every time, now and then twice as long.
 export const TOY = {
   first: [35, 100],      // before the first trick
-  every: { calm: [45, 130], uneasy: [28, 85], tension: [16, 50] },
-  long: 0.2,             // chance of a gap twice as long
+  every: { calm: [20, 130], uneasy: [12, 90], tension: [8, 55] },
+  long: 0.25,            // chance of a gap twice as long
   after: [12, 32],       // no tricks after a real chase
   afterBig: [80, 170],   // and after something big
   again: 5,              // the last so many tricks are not repeated
