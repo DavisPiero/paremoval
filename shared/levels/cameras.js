@@ -6,7 +6,7 @@ import { seededRandom } from '../sim/math.js';
 export const MARKS = ['star', 'moon', 'bell', 'fish', 'key', 'eye']; // what can be painted there, and stands on the vault's six buttons
 export const CODE = 3, MOST = 8;    // marks in the code; cameras in a building
 export const LENS = { tall: 0.727, wide: 1.09 }; // half the picture at 1 m: 72 degrees high, and at least 3:2 wide
-const SIZE = 0.84, EDGE = 0.1;      // m: a mark; half a wall
+export const SIZE = 0.84; const EDGE = 0.1;      // m: a mark; half a wall
 const r4 = (v) => Math.round(v * 1e4) / 1e4 + 0;
 const NAMES = { aGames: 'The games', aParty: 'Party room', aFloor: 'The main floor', aShow: 'The show stage', aStaff: 'Staff only', aPrizes: 'Prizes', aRepair: 'Repairs', aCorridor: 'Long corridor', aSecurity: 'Security', aFoyer: 'Foyer', kArcade: "Barnaby's Burrow", passage: 'Passage', shaft: 'The shaft' };
 export const nameOfRoom = (level, id) => { const r = level.rooms.find((o) => o.id === id); return NAMES[r?.theme] || 'Store room'; };
@@ -33,11 +33,22 @@ function clear(boxes, a, b) {
 }
 const about = (b) => { const grow = b.rot ? Math.max(b.size[0], b.size[2]) * 0.21 : 0; return { kind: b.kind, lo: b.pos.map((v, k) => v - b.size[k] / 2 - (k === 1 ? 0 : grow)), hi: b.pos.map((v, k) => v + b.size[k] / 2 + (k === 1 ? 0 : grow)) }; };
 
+// Can somebody big walk from a doorway to where this chair stands? On squares of 0.3 m, in this room only. Room 0 is the entrance: he cannot come through there.
+function walkUp(all, r, doors, x, z) {
+  const G = 0.3, w = Math.floor(r.w / G), d = Math.floor(r.d / G), boxes = all.filter((b) => b.hi[1] > 0.35 && b.lo[1] < 1.8 && b.lo[0] < r.x + r.w && b.hi[0] > r.x && b.lo[2] < r.z + r.d && b.hi[2] > r.z), at = (c) => [r.x + ((c % w) + 0.5) * G, r.z + (Math.floor(c / w) + 0.5) * G];
+  const free = Array.from({ length: w * d }, (_, c) => { const [a, b] = at(c); return !boxes.some((o) => a > o.lo[0] - 0.42 && a < o.hi[0] + 0.42 && b > o.lo[2] - 0.42 && b < o.hi[2] + 0.42); });
+  const gates = doors.filter((o) => !o.crawl && !o.secret && o.a !== 0 && o.b !== 0 && (o.a === r.id || o.b === r.id)), stack = [], seen = new Set();
+  free.forEach((ok, c) => { const [a, b] = at(c); if (ok && gates.some((o) => (o.pos[0] - a) ** 2 + (o.pos[2] - b) ** 2 < 0.8)) { stack.push(c); seen.add(c); } });
+  while (stack.length) { const c = stack.pop(), [a, b] = at(c); if ((a - x) ** 2 + (b - z) ** 2 < 1) return true; const i = c % w; for (const [n, ok] of [[c - 1, i > 0], [c + 1, i < w - 1], [c - w, c >= w], [c + w, c + w < w * d]]) if (ok && free[n] && !seen.has(n)) { seen.add(n); stack.push(n); } }
+  return false;
+}
+
 // Null: this building will not do (fewer than three rooms where a mark can be read, or nowhere to run for the power).
 export function addCameras(seed, rooms, doors, out) {
   const rng = seededRandom((Math.imul(seed + 11, 0x27d4eb2f) ^ 0xca3e) >>> 0), all = out.boxes.map(about), desks = out.gear.filter((g) => g.kind === 'cams'), vault = out.gear.find((g) => g.kind === 'vault'), power = out.gear.find((g) => g.kind === 'fuse');
   const safe = new Set(desks.map((g) => g.room)); if (!vault || !power || safe.has(vault.room) || safe.has(power.room)) return null;
   if (desks.some((g) => (g.pos[0] - power.pos[0]) ** 2 + (g.pos[2] - power.pos[2]) ** 2 < 81)) return null; // a run, not a step
+  if (!desks.every((g) => walkUp(all, rooms.find((r) => r.id === g.room), doors, g.pos[0] + g.face[0] * 0.95, g.pos[2] + g.face[1] * 0.95))) return null; // nobody sits out of his reach
   const watched = rooms.filter((r) => !r.den && !safe.has(r.id) && !['lift', 'entrance', 'secret', 'shaft'].includes(r.type) && r.w * r.d > 26).sort((a, b) => b.w * b.d - a.w * a.d || a.id - b.id).slice(0, MOST).sort((a, b) => a.id - b.id);
   const near = (r) => all.filter((b) => b.lo[0] < r.x + r.w && b.hi[0] > r.x && b.lo[2] < r.z + r.d && b.hi[2] > r.z);
   const cams = watched.map((r) => { // of its four corners the one that shows most
@@ -59,6 +70,7 @@ export function addCameras(seed, rooms, doors, out) {
         const at = (u, v, off) => (k === 0 ? [line - side * off, y + v, a + u] : [a + u, y + v, line - side * off]), mid = at(0, 0, 0.03), dx = mid.map((v, i) => c.pos[i] - v), far = Math.sqrt(dx[0] ** 2 + dx[1] ** 2 + dx[2] ** 2), faces = (-side * dx[k]) / far;
         if (faces < 0.42 || far < 1.8 || faces / far < 0.075) continue;
         if (doors.some((d) => (d.pos[0] - mid[0]) ** 2 + (d.pos[2] - mid[2]) ** 2 < 1.96)) continue; // an open door would hide it
+        if (doors.some((d) => { const [vx, vz] = [mid[0] - c.pos[0], mid[2] - c.pos[2]], t = Math.max(0, Math.min(1, ((d.pos[0] - c.pos[0]) * vx + (d.pos[2] - c.pos[2]) * vz) / (vx * vx + vz * vz))); return c.pos[1] + (y - 0.5 - c.pos[1]) * t < 2.45 && (c.pos[0] + vx * t - d.pos[0]) ** 2 + (c.pos[2] + vz * t - d.pos[2]) ** 2 < 1.69; })) continue; // nor may one stand in between
         const h = SIZE / 2, dots = [[0, 0], [-h, -h], [h, -h], [-h, h], [h, h], [0, h], [0, -h], [-h, 0], [h, 0]];
         if (!dots.every(([u, v]) => { const p = at(u, v, 0.03), q = at(u, v, -0.05); return inPicture(c, ...p, 0.86) && walls.some((b) => q.every((n, i) => n > b.lo[i] && n < b.hi[i])) && clear(boxes, c.pos, p); })) continue;
         list.push({ cam, room: c.room, pos: mid.map(r4), face: k === 0 ? [-side, 0] : [0, -side], size: SIZE, clear: faces / far });
