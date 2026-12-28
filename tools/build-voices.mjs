@@ -3,6 +3,8 @@
 //   node tools/build-voices.mjs [lodger matronSpot0 clown* ...]     make them (only those)
 //   node tools/build-voices.mjs check [second] [names]              have a computer listen to the finished files and write down what it hears
 //   node tools/build-voices.mjs fix [names]                         the same, and tries other ways of saying what it got wrong (put what it prints in TAKES)
+//   node tools/build-voices.mjs flat                                which lines go up and down the least (candidates for ACTED)
+//   node tools/build-voices.mjs reel2                               review/voices-reel-2.mp3: the roar and hums of El Sibone, and the lines in ACTED
 //   node tools/build-voices.mjs reel                                review/voices-reel.mp3: a few lines of each, and all the roars
 // The words are spoken by Kokoro (kokoro.mjs: how to get it, and why it may go with the game); the throat they come out of is ours
 // (shape.mjs). The listeners are Whisper and Moonshine (MIT), only used here. Needs ffmpeg.
@@ -11,10 +13,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { VOICES, voiceFile } from '../shared/constants/voices.js';
 import { HOME, R, lib, spoken } from './kokoro.mjs';
-import { crush, dice, filter, hiss, mix, mouthOf, outline, repitch, rms, room, same, wobble } from './shape.mjs';
+import { acted, crush, dice, filter, hiss, melody, mix, mouthOf, moves, outline, repitch, rms, room, same, wobble } from './shape.mjs';
 
 const OUT = 'client/public/sounds/say', TAU = Math.PI * 2;
-const args = process.argv.slice(2), job = ['check', 'fix', 'reel'].includes(args[0]) ? args.shift() : 'make', second = args[0] === 'second' && !!args.shift();
+const args = process.argv.slice(2), job = ['check', 'fix', 'reel', 'reel2', 'flat'].includes(args[0]) ? args.shift() : 'make', second = args[0] === 'second' && !!args.shift();
 const fits = (kind, name) => !args.length || args.some((o) => o === kind || o === name || (o.endsWith('*') && name.startsWith(o.slice(0, -1))));
 const ffmpeg = (list, input) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...list], { maxBuffer: 1 << 28, ...(input && { input }) });
 const floats = (b) => new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + (b.length & ~3)));
@@ -56,9 +58,9 @@ const THROATS = {
   } },
   // Uncle Barnaby: a tape for children, played ten thousand times, and at the same moment whoever is shut in behind it.
   // Which of the two you hear best depends on whose line it is (INSIDE).
-  mascot: { blend: { am_michael: 0.45, am_puck: 0.4, am_adam: 0.15 }, pace: 0.98, async make(x, n, w, k, text, inside) {
+  mascot: { blend: { am_michael: 0.45, am_puck: 0.4, am_adam: 0.15 }, pace: 0.98, async make(x, n, w, k, text, inside, how) {
     let tape = level(repitch(x, R, 1.04)); tape = wobble(tape, R, (inside ? 0.45 : 0.28) * w); tape = filter(filter(tape, R, 'high', 330, { twice: true }), R, 'low', 4600, { twice: true }); tape = crush(level(tape), 4); const r = dice(n); tape = tape.map((v) => v + (r() - 0.5) * 0.02);
-    let kid = await spoken(text, { blend: { af_sky: 0.4, af_heart: 0.35, af_nicole: 0.25 }, pace: 0.86, lead: LEAD(text) }); kid = level(repitch(kid, R, (t) => 1.2 * (1 + 0.015 * Math.sin(t * TAU * 6.3))));
+    const voice = { blend: { af_sky: 0.4, af_heart: 0.35, af_nicole: 0.25 }, pace: 0.86 }; let kid = how ? await feel(text, { ...how, voice }) : await spoken(text, { ...voice, lead: LEAD(text) }); kid = level(repitch(kid, R, (t) => 1.2 * (1 + 0.015 * Math.sin(t * TAU * 6.3))));
     kid = level(mix([kid, 0.8], [level(breath(kid, n + 1)), (inside ? 0.35 : 0.55) * w])); kid = room(filter(kid, R, 'low', inside ? 7500 : 2100), R, 0.5, inside ? 0.2 : 0.5, 0.35);
     return inside ? mix([level(kid), 1], [tape, 0.13 * w, Math.round(0.1 * R)]) : mix([level(tape), 0.95], [level(kid), 0.24 * w, Math.round(0.16 * R)]);
   } },
@@ -84,6 +86,9 @@ function finish(x) {
 const every = Object.entries(VOICES).flatMap(([kind, moments]) => Object.entries(moments).flatMap(([moment, lines]) => lines.map((text, k) => ({ kind, moment, k, text, name: voiceFile(kind, moment, k) }))));
 // Lines that needed another go: [pace, how wrong, said as if it were written like this].
 const TAKES = {
+  landlordSayHunt0: [1, 0.4],
+  mascotSayHunt0: [0.94, 0.6],
+  mascotSayRisen1: [0.94, 0.6],
   lodgerSayHit1: [1, 0.6],
   matronSaySpot2: [0.9, 0.6, 'Oh! You are bleeding. Good.'],
   matronSayLocker2: [1, 0.6],
@@ -117,9 +122,44 @@ const TAKES = {
   landlordSayDark1: [0.95, 0.4],
   lodgerSayRisen1: [0.84, 0.4, 'You should have checked!'],
 };
+// Lines that came out flat: said with more up and down, a rest between the sentences, and the last word slowly (feel).
+const ACTED = {
+  matronSaySpot0: {},
+  matronSaySpot2: {},
+  matronSayHit0: {},
+  matronSaySearch0: {},
+  matronSaySearch1: {},
+  matronSayLoose0: {},
+  matronSayLocker1: {},
+  matronSayLocker2: {},
+  matronSayLost1: {},
+  matronSayRisen0: {},
+  matronSayHunt0: {},
+  matronSayHunt1: { move: 0.35 },
+  mascotSayRisen0: {},
+  mascotSayRisen1: { move: 0.4, rest: 0.5 },
+  mascotSaySpot2: {},
+  mascotSaySearch2: {},
+  mascotSayNoise0: {},
+  mascotSayHunt0: { move: 0.4, rest: 0.55 },
+  landlordSayLost1: {},
+  landlordSayLocker0: {},
+  landlordSaySpot2: {},
+  landlordSayHunt0: { move: 0.3, rest: 0.6 },
+  clownSayLocker0: {},
+  exhibitSaySearch2: {},
+  lodgerSayHit0: {},
+  lodgerSayLocker0: {},
+};
+// Sentence by sentence, with a rest between them (s): run together, they sound read out.
+async function feel(text, how, { rest = 0.42 } = how) {
+  const parts = []; for (const [i, bit] of text.split(/(?<=[.?!]) /).entries()) { if (i) parts.push(new Float32Array(Math.round(rest * R))); const x = await spoken(bit, { ...how.voice, lead: LEAD(bit) }); parts.push(acted(x, R, i === text.split(/(?<=[.?!]) /).length - 1 ? how : { ...how, last: 1 })); }
+  const y = new Float32Array(parts.reduce((n, p) => n + p.length, 0)); let p = 0; for (const q of parts) { y.set(q, p); p += q.length; } return y;
+}
 async function line({ kind, moment, k, text, name }, [faster = 1, wrong = 1, as = text] = TAKES[name] || []) {
   const { blend, pace, make } = THROATS[kind], n = [...name].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 99991, 7);
-  return finish(await make(await spoken(as, { blend, pace: +(pace * faster).toFixed(3), lead: LEAD(text) }), n, wrong, k, as, INSIDE.includes(`${moment}${k}`)));
+  const voice = { blend, pace: +(pace * faster).toFixed(3) }, x = ACTED[name] ? await feel(as, { ...ACTED[name], voice }) : await spoken(as, { ...voice, lead: LEAD(text) });
+  return finish(await make(x, n, wrong, k, as, INSIDE.includes(`${moment}${k}`), ACTED[name]));
 }
 
 if (job === 'make') {
@@ -158,14 +198,25 @@ if (job === 'check' || job === 'fix') {
   for (const [k, s] of [...Object.entries(sum), ['all', all]]) console.log(k.padEnd(9), `${s.right} of ${s.lines} lines word for word, ${Math.round(100 * (1 - s.missed / s.words))}% of the words`);
 }
 
-// ---- For David: a few lines of each and every roar, in the order of the list, with a pause between them. Nothing is played. ----
-if (job === 'reel') {
+// ---- For David: what there is to hear, one after another with a rest between them. Nothing is played. ----
+if (job.startsWith('reel')) {
   const { MONSTER_IDS } = await import('../shared/constants/goods.js'), { SOUNDS } = await import('../client/src/core/sounds.js'), S = 44100, all = [], order = [];
-  const add = (x) => all.push(x), rest = (s) => all.push(new Float32Array(Math.round(s * S))), tick = (n) => { for (let i = 0; i < n; i++) { add(Float32Array.from({ length: 2200 }, (_, k) => 0.12 * Math.sin((TAU * 880 * k) / S) * Math.min(1, k / 200, (2200 - k) / 200))); rest(0.12); } rest(0.5); };
-  const now = () => { const s = all.reduce((n, x) => n + x.length, 0) / S; return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; };
-  Object.keys(VOICES).forEach((kind, i) => { order.push(`${now()} ${kind}`); tick(i + 1); for (const [moment, k] of [['spot', 0], ['locker', 0], ['hunt', 1], ['lost', 0], ['risen', 0]]) { add(read(`${OUT}/${voiceFile(kind, moment, k)}.mp3`, S)); rest(0.7); } rest(1); });
-  rest(1); order.push(`${now()} the sting, then the roars`); const cut = (name, k = 0) => { const [a, l] = SOUNDS[name].at[k]; add(read(`client/public/sounds/${name}.mp3`, S).slice(a * S, (a + l) * S)); }; cut('sting'); rest(1.5);
-  for (const kind of MONSTER_IDS) { order.push(`${now()} ${kind}`); cut(`${kind}Roar`); rest(0.9); }
+  const add = (x) => all.push(x), rest = (s) => all.push(new Float32Array(Math.round(s * S))), cut = (name, k = 0) => { const [a, l] = SOUNDS[name].at[k]; add(read(`client/public/sounds/${name}.mp3`, S).slice(a * S, (a + l) * S)); };
+  const note = (what) => { const s = all.reduce((n, x) => n + x.length, 0) / S; order.push(`${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')} ${what}`); }, file = job === 'reel' ? 'voices-reel' : 'voices-reel-2';
+  if (job === 'reel') {
+    for (const kind of Object.keys(VOICES)) { note(kind); for (const [moment, k] of [['spot', 0], ['locker', 0], ['hunt', 1], ['lost', 0], ['risen', 0]]) { add(read(`${OUT}/${voiceFile(kind, moment, k)}.mp3`, S)); rest(0.7); } rest(1.5); }
+    note('the sting, then the roars'); cut('sting'); rest(1.5); for (const kind of MONSTER_IDS) { note(kind); cut(`${kind}Roar`); rest(0.9); }
+  } else {
+    const { HUMS } = await import('./hums.mjs');
+    for (const n of ['Roar', 'Call', 'Hunt']) { note(`lodger${n}`); cut(`lodger${n}`); rest(1.2); } rest(1);
+    HUMS.forEach((h, k) => { note(`hum ${k + 1}, ${h.song}: near`); cut('lodgerHum', k); rest(1); }); for (const k of [0, 5]) { note(`hum ${k + 1}, ${HUMS[k].song}: far`); cut('lodgerHumFar', k); rest(1); } rest(1);
+    for (const { name, text } of every) if (ACTED[name]) { note(`${name}: ${text}`); add(read(`${OUT}/${name}.mp3`, S)); rest(0.9); }
+  }
   const n = all.reduce((s, x) => s + x.length, 0), y = new Float32Array(n); let p = 0; for (const x of all) { y.set(x, p); p += x.length; }
-  mkdirSync('review', { recursive: true }); ffmpeg(['-f', 'f32le', '-ar', String(S), '-ac', '1', '-i', '-', '-af', 'volume=1.3,alimiter=limit=0.85', '-c:a', 'libmp3lame', '-b:a', '96k', 'review/voices-reel.mp3'], Buffer.from(y.buffer)); console.log(order.join('\n'));
+  mkdirSync('review', { recursive: true }); ffmpeg(['-f', 'f32le', '-ar', String(S), '-ac', '1', '-i', '-', '-af', 'volume=1.3,alimiter=limit=0.85', '-c:a', 'libmp3lame', '-b:a', '96k', `review/${file}.mp3`], Buffer.from(y.buffer)); console.log(order.join('\n'));
+}
+
+if (job === 'flat') {
+  const list = []; for (const l of every) if (fits(l.kind, l.name) && l.text.split(' ').length > 3) { const [faster = 1, , as = l.text] = TAKES[l.name] || [], { blend, pace } = THROATS[l.kind], x = await spoken(as, { blend, pace: +(pace * faster).toFixed(3), lead: LEAD(l.text) }); list.push([moves(melody(x, R)), moves(melody(acted(x, R), R)), (acted(x, R).length - x.length) / R, l]); }
+  for (const [a, b, more, l] of list.sort((p, q) => p[0] - q[0])) console.log(a.toFixed(2), '->', b.toFixed(2), `+${more.toFixed(2)} s`, l.name, l.text);
 }

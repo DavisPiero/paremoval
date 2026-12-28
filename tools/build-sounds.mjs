@@ -1,4 +1,4 @@
-// Makes the game's sounds out of real recordings (only El Sibone's whistle is made here), all of them CC0 (free for any use) from
+// Makes the game's sounds out of real recordings all of them CC0 (free for any use) from
 // bigsoundbank.com, by Joseph Sardin. Downloads, cuts, layers, levels, and packs one file per
 // sound into client/public/sounds/, with a list of what is where in client/src/core/sounds.js.
 //   node tools/build-sounds.mjs [name clown* ...]     only those; the rest stay as they are
@@ -12,6 +12,7 @@ import { CHARON_LINES } from '../shared/constants/charon.js';
 import { spoken } from './kokoro.mjs';
 import { repitch } from './shape.mjs';
 import { speak } from './speak.mjs';
+import { HUMS } from './hums.mjs';
 import * as MADE from './voices.mjs';
 
 const TMP = `.cache/sounds/tmp-${process.pid}.raw`, RATE = 44100, CACHE = '.cache/sounds', OUT = 'client/public/sounds', LIST = 'client/src/core/sounds.js';
@@ -22,7 +23,7 @@ const only = process.argv.slice(2), fits = (name) => !only.length || only.some((
 //   len: s kept. loop: joined end to start without a seam. rate: 0.5 is an octave down, and slower.
 //   low, high: filters (Hz). hall: s of echo. gain. at: s after the start of the first layer.
 //   back: played backwards. drive: crushed. wow: an old tape's wobble (0.02 is a tired machine).
-//   whistle: [[[Hz, s], ...], ...] made, not recorded: lips whistling these notes, one tune a take.
+//   hums: made, not recorded: what El Sibone hums (hums.mjs), one a take.
 //   bend: [[s, speed], ...] how the speed runs, for a siren winding up. cut: stops dead, no fade.
 // A sound: one layer or a list of them, laid over each other. Take k uses each layer's k-th cut.
 const hits = (from, len, more) => ({ from, len, hits: 3, ...more }), one = (from, len, more) => ({ from, len, ...more }), loop = (from, len, more) => ({ from, len, loop: true, ...more });
@@ -38,12 +39,6 @@ const WILD = {
   raven: '9/91/Yellowstone_sound_library_-_Common_Raven_-_001.mp3', cat: '5/56/Cat_hissing_-_Zabuhailo.wav', demon: 'e/e6/Nick121087_-_Demonic_Woman_Scream_%28cc0%29_%28freesound%29.mp3', ahhh: '3/32/UncleSigmund_-_ahhh_%28cc0%29_%28freesound%29.mp3',
 };
 const HALL = 1.6;
-// Not quite in tune, and the last note sinks.
-const TUNES = [
-  [[831, 0.42], [928, 0.34], [1040, 0.34], [1108, 0.5], [1244, 0.34], [1391, 0.36], [1540, 1.1]],
-  [[831, 0.5], [928, 0.4], [1040, 0.4], [1108, 1.2]],
-  [[831, 0.36], [928, 0.3], [1040, 0.3], [1108, 0.4], [1244, 0.3], [1391, 0.7], [1318, 1.2]],
-];
 const deep = (gain, rate) => hits([2452, 2453, 2454, 2455, 2456], 0.45, { hits: 1, rate: rate * 0.7, low: 190, drive: 3, gain }); // the part of a bang you feel in your chest
 const SOUNDS = {
   // Boots, by floor.
@@ -96,21 +91,21 @@ const SOUNDS = {
   heart: one([243], 0.9, { rate: 0.9, low: 400 }),
   hurt: [hits([2459, 2460, 2461], 0.5, { hits: 1 }), hits([2465, 2466, 2467], 0.4, { hits: 1, rate: 0.7 })], heal: one([43], 0.8),
   // The things you should be afraid of: a call when it sees you, and what it mutters.
-  lodgerCall: [voice({ len: 2.4, f: [[0, 62], [0.3, 170], [1.3, 215], [2.4, 74]], mouth: 'uoaao', size: 0.82, rough: 0.8, air: 0.2 }, { hall: HALL }), wild('growls', 2.2, { rate: 0.72, drive: 2, gain: 0.75, hall: HALL }), made('bones', { len: 1.8, many: 22 }, { gain: 0.35 })],
+  lodgerCall: [voice({ len: 2.4, f: [[0, 62], [0.3, 170], [1.3, 215], [2.4, 74]], mouth: 'uoaao', size: 0.82, rough: 0.8, air: 0.2 }, { hall: HALL }), wild('growls', 2.2, { rate: 0.72, drive: 2, gain: 0.75, hall: HALL })],
   // The two at headquarters talk through a small loudspeaker: she in quick sharp syllables, he in slow low ones.
   hatchTalk: [voice({ len: 0.95, f: [[0, 330], [0.12, 390], [0.3, 310], [0.5, 420], [0.7, 300], [0.95, 270]], mouth: 'aieoiae', beat: 9, size: 1.3, rough: 0.1, air: 0.12, shake: 0.01 }, { high: 420, low: 3000, drive: 2.5 })],
   normTalk: [voice({ len: 1.15, f: [[0, 112], [0.3, 124], [0.6, 104], [1.15, 82]], mouth: 'uoaomu', beat: 5, size: 0.9, rough: 0.2, air: 0.2, shake: 0.02 }, { high: 160, low: 2200, drive: 2 })],
-  lodgerTalk: [voice({ len: 2.6, f: [[0, 34], [1.4, 27], [2.6, 21]], mouth: 'uou', size: 0.85, rough: 0.5, air: 0.25 }, { hall: 0.8 }), made('bones', { len: 2.4, many: 9, hz: 760 }, { gain: 0.35, hall: 0.6 })],
-  lodgerHunt: [voice({ len: 1.1, f: [[0, 90], [0.3, 135], [1.1, 70]], mouth: 'oa', size: 0.82, rough: 0.9, air: 0.4 }, { hall: 0.5 }), made('bones', { len: 1, many: 14 }, { gain: 0.5 })],
-  // El Sibone: seven notes, up the scale. The first is at your ear, the second a street away.
-  whistle: { from: [], whistle: TUNES, hall: 0.25 }, whistleFar: { from: [], whistle: TUNES, low: 1500, hall: 3 },
+  lodgerTalk: [voice({ len: 2.6, f: [[0, 34], [1.4, 27], [2.6, 21]], mouth: 'uou', size: 0.85, rough: 0.5, air: 0.25 }, { hall: 0.8 })],
+  lodgerHunt: [voice({ len: 1.1, f: [[0, 90], [0.3, 135], [1.1, 70]], mouth: 'oa', size: 0.82, rough: 0.9, air: 0.4 }, { hall: 0.5 })],
+  // El Sibone hums the choruses of our own songs, and not quite (hums.mjs). The first is at your ear, the second a street away: the same take, the same tune.
+  lodgerHum: { from: [], hums: HUMS, hall: 0.25 }, lodgerHumFar: { from: [], hums: HUMS, low: 1300, hall: 1.5 },
   matronCall: [wild('demon', 2.3, { best: 1, rate: 0.72, drive: 2, hall: HALL }), voice({ len: 2.5, f: [[0, 260], [0.35, 590], [1.4, 640], [2.5, 300]], mouth: 'eaya', size: 1.12, rough: 0.65, air: 0.2 }, { takes: 2, hall: HALL }), made('wet', { len: 2.2, many: 34 }, { gain: 0.35 })],
   matronTalk: [voice({ len: 3.4, f: [[0, 220], [0.6, 222], [0.65, 262], [1.2, 260], [1.25, 247], [1.8, 246], [1.9, 196], [3.4, 185]], mouth: 'mmumm', size: 1.1, rough: 0.12, air: 0.25, shake: 0.03, loud: [[0, 0], [0.15, 0.8], [0.55, 0.5], [0.7, 0.9], [1.15, 0.5], [1.3, 0.9], [2, 0.8], [3.4, 0]] }, { wow: 0.012, hall: 1.4 }), made('rasp', { len: 3.4, hz: 1300, flutter: 31, how: [[0, 0], [2.1, 0], [2.6, 0.9], [3.4, 0]] }, { gain: 0.5 })],
   matronHunt: [made('rasp', { len: 1.2, hz: 1500, flutter: 27, how: [[0, 0], [0.35, 1], [0.5, 0], [0.7, 0.9], [1.2, 0]] }, {}), voice({ len: 1.1, f: [[0, 330], [0.25, 520], [1.1, 260]], mouth: 'ya', size: 1.12, rough: 0.8, air: 0.45 }, { gain: 0.8, hall: 0.5 })],
   rip: [one([671], 1.1), hits([13], 1, { hits: 1, rate: 0.7 })],
-  grubCall: [wild('gator2', 1.8, { rate: 1.45, drive: 2, hall: 0.9 }), voice({ len: 1.7, f: [[0, 420], [0.2, 980], [0.8, 760], [1.7, 240]], mouth: 'iyea', size: 1.5, rough: 1, air: 0.25 }, { gain: 0.9, hall: 0.9 }), made('wet', { len: 1.8, many: 70 }, { gain: 0.6 })],
-  grubTalk: [made('wet', { len: 2, many: 46, hz: 300 }, { hall: 0.5 }), made('clicks', { len: 1.8, rate: [[0, 24], [1, 9], [1.8, 30]], hz: 1500 }, { gain: 0.4 }), voice({ len: 1.9, f: [[0, 70], [1.9, 46]], mouth: 'umo', size: 1.45, rough: 0.9, air: 0.3 }, { gain: 0.5 })],
-  grubHunt: [voice({ len: 0.9, f: [[0, 640], [0.12, 1080], [0.9, 420]], mouth: 'iya', size: 1.6, rough: 1, air: 0.3 }), made('wet', { len: 0.9, many: 40 }, { gain: 0.8 })],
+  grubCall: [wild('gator2', 1.8, { rate: 1.45, drive: 2, hall: 0.9 }), voice({ len: 1.7, f: [[0, 420], [0.2, 980], [0.8, 760], [1.7, 240]], mouth: 'iyea', size: 1.5, rough: 1, air: 0.25 }, { gain: 0.9, hall: 0.9 }), made('wet', { ragged: true, len: 1.8, many: 70 }, { gain: 0.6 })],
+  grubTalk: [made('wet', { ragged: true, len: 2, many: 46, hz: 300 }, { hall: 0.5 }), made('clicks', { len: 1.8, rate: [[0, 24], [1, 9], [1.8, 30]], hz: 1500 }, { gain: 0.4 }), voice({ len: 1.9, f: [[0, 70], [1.9, 46]], mouth: 'umo', size: 1.45, rough: 0.9, air: 0.3 }, { gain: 0.5 })],
+  grubHunt: [voice({ len: 0.9, f: [[0, 640], [0.12, 1080], [0.9, 420]], mouth: 'iya', size: 1.6, rough: 1, air: 0.3 }), made('wet', { ragged: true, len: 0.9, many: 40, hz: 260 }, { gain: 0.4 })],
   dwellerCall: [wild('gatorHiss', 2.4, { best: 2, rate: 0.8, drive: 2, hall: 1.8 }), voice({ len: 2.5, f: [[0, 26], [0.9, 38], [1.2, 420], [2.5, 180]], mouth: 'oaya', size: 0.95, rough: 1, air: 0.2, loud: [[0, 0.4], [0.9, 0.6], [1.2, 1], [2.5, 0]] }, { takes: 2, hall: 2.2 }), wild('growls2', 2.2, { rate: 0.68, drive: 2, gain: 0.7, hall: 2 })],
   dwellerTalk: [voice({ len: 2.6, f: [[0, 24], [1.3, 17], [2.6, 12]], mouth: 'aoa', size: 1.05, rough: 0.35, air: 0.06 }, { hall: 2 }), wild('gatorHiss', 2.2, { rate: 0.55, gain: 0.3, low: 3000, skip: 1, hall: 2 })],
   dwellerHunt: [voice({ len: 1.1, f: [[0, 40], [0.4, 70], [1.1, 32]], mouth: 'ay', size: 1, rough: 1, air: 0.3 }, { hall: 1.2 }), wild('gatorHiss', 1, { rate: 1, gain: 0.6, skip: 2 })],
@@ -118,8 +113,8 @@ const SOUNDS = {
   wendigoTalk: [wild('raven', 2.2, { rate: 0.4, drive: 2, hall: 1.4 }), voice({ len: 2.4, f: [[0, 44], [2.4, 30]], mouth: 'uo', size: 0.75, rough: 0.8, air: 0.35 }, { gain: 0.8, hall: 1.4 }), made('rasp', { len: 2.4, hz: 700, flutter: 12, how: [[0, 0], [0.9, 1], [1.2, 0], [2, 0.6], [2.4, 0]] }, { gain: 0.4, hall: 1 })],
   wendigoHunt: [wild('elk', 1.2, { best: 2, rate: 0.8, drive: 2, hall: 1 }), voice({ len: 1.2, f: [[0, 120], [0.4, 260], [1.2, 90]], mouth: 'oa', size: 0.8, rough: 1, air: 0.35 }, { gain: 0.9, hall: 0.8 })],
   // Roars: what it does the moment it has seen you. One windpipe each (voices.mjs), as long as the animal is big, and over it whatever real throat comes nearest.
-  // El Sibone: a dry man's howl that turns over in the middle, and the sack rattling with it.
-  lodgerRoar: [growl({ len: 3.2, long: 21, f: [[0, 88], [0.2, 205], [0.6, 236], [0.85, 120], [1, 262], [1.7, 240], [2, 110], [3.2, 52]], loud: [[0, 0], [0.05, 1], [0.6, 1], [0.84, 0.08], [0.98, 1], [1.6, 0.9], [2, 0.3], [2.5, 0.22], [3.2, 0]], jaw: [[0, 0.2, 0.7], [0.3, 0.9, 0.3], [0.85, 0.2, 0.7], [1.1, 1, 0.75], [3.2, 0.15, 0.75]], tear: 0.6, growl: [0.25, 0.45], air: 0.3, sub: 0.3 }, { hall: 0.9 }), wild('growls', 2.6, { best: 2, rate: 0.62, drive: 2, low: 1500, gain: 0.4 }), made('bones', { len: 3.6, many: 90, hz: 700 }, { gain: 0.6, hall: 0.4 })],
+  // El Sibone: a dry man's howl that turns over in the middle. Nothing rattles: bones in a row are a xylophone.
+  lodgerRoar: [growl({ len: 3.2, long: 21, f: [[0, 88], [0.2, 205], [0.6, 236], [0.85, 120], [1, 262], [1.7, 240], [2, 110], [3.2, 52]], loud: [[0, 0], [0.05, 1], [0.6, 1], [0.84, 0.08], [0.98, 1], [1.6, 0.9], [2, 0.3], [2.5, 0.22], [3.2, 0]], jaw: [[0, 0.2, 0.7], [0.3, 0.9, 0.3], [0.85, 0.2, 0.7], [1.1, 1, 0.75], [3.2, 0.15, 0.75]], tear: 0.6, growl: [0.25, 0.45], air: 0.3, sub: 0.3 }, { hall: 0.9 }), wild('growls', 2.6, { best: 2, rate: 0.62, drive: 2, low: 1500, gain: 0.4 })],
   // The Matron: a scream with a man's roar inside it.
   matronRoar: [growl({ len: 2.8, long: 14, f: [[0, 340], [0.14, 960], [0.9, 880], [1.7, 1040], [2.8, 520]], loud: [[0, 0], [0.03, 1], [2.2, 1], [2.8, 0]], jaw: [[0, 0.4, 0.3], [0.2, 1, 0.7], [1.6, 0.9, 0.5], [2.8, 0.5, 0.3]], tear: 0.45, growl: [0.125, 0.4], air: 0.12, sub: 0 }, { high: 500, hall: HALL }), growl({ len: 2, long: 34, f: [[0, 80], [0.3, 150], [1.2, 130], [2, 60]], loud: [[0, 0], [0.5, 0.9], [1.3, 1], [2, 0]], tear: 0.85, sub: 0.6 }, { at: 1.1, gain: 0.75, drive: 2, low: 900, hall: 1 }), wild('demon', 2.3, { best: 1, rate: 0.75, drive: 2, gain: 0.6, high: 400, hall: HALL }), made('wet', { len: 2.4, many: 60 }, { gain: 0.25 })],
   // The Sister: she breathes in first, for too long. Then two notes that cannot both be right.
@@ -127,11 +122,11 @@ const SOUNDS = {
   // Foghorn: twice, like a ship. There is a throat somewhere behind the horn.
   foghornRoar: [made('horn', { len: 0.8, f: [[0, 58], [0.05, 104], [0.7, 98], [0.8, 60]], apart: 1.03 }, { drive: 4, hall: 0.6 }), made('horn', { len: 2.4, f: [[0, 60], [0.06, 116], [1.8, 108], [2.4, 40]], apart: 1.05 }, { at: 1.15, drive: 5, hall: 1.2 }), growl({ len: 3.5, long: 52, f: [[0, 60], [0.1, 98], [0.7, 90], [1.2, 118], [3.5, 48]], loud: [[0, 0], [0.05, 1], [0.65, 1], [0.75, 0], [1.14, 0], [1.2, 1], [2.8, 1], [3.5, 0]], tear: 0.9, growl: [0.5, 0.7], sub: 0.6 }, { gain: 0.5, drive: 3, high: 300 }), one([1048, 1049], 2.4, { bend: [[0, 0.72], [2.4, 0.35]], drive: 5, gain: 0.45, at: 1.15, hall: 1 })],
   // The Grub: a wet squeal out of something with no neck, pumped out in heaves.
-  grubRoar: [growl({ len: 2, long: 10, f: [[0, 260], [0.12, 540], [0.7, 430], [0.9, 610], [2, 180]], loud: [[0, 0], [0.03, 1], [1.5, 1], [2, 0]], jaw: [[0, 0.7, 0.6], [2, 0.5, 0.4]], tear: 0.95, growl: [0.09, 0.8], air: 0.25, ha: 3.4, sub: 0 }, { hall: 0.3 }), wild('gator2', 1.9, { best: 2, rate: 1.7, drive: 3, gain: 0.35 }), made('wet', { len: 2, many: 190, hz: 260 }, { gain: 1 }), growl({ len: 1.9, long: 26, f: [[0, 70], [1.9, 44]], loud: [[0, 0], [0.05, 1], [1.4, 0.8], [1.9, 0]], ha: 3.4, tear: 1, air: 0.2 }, { low: 1200, gain: 0.6 })],
+  grubRoar: [growl({ len: 2, long: 10, f: [[0, 260], [0.12, 540], [0.7, 430], [0.9, 610], [2, 180]], loud: [[0, 0], [0.03, 1], [1.5, 1], [2, 0]], jaw: [[0, 0.7, 0.6], [2, 0.5, 0.4]], tear: 0.95, growl: [0.09, 0.8], air: 0.25, ha: 3.4, sub: 0 }, { hall: 0.3 }), wild('gator2', 1.9, { best: 2, rate: 1.7, drive: 3, gain: 0.35 }), made('wet', { ragged: true, len: 2, many: 190, hz: 260 }, { gain: 1 }), growl({ len: 1.9, long: 26, f: [[0, 70], [1.9, 44]], loud: [[0, 0], [0.05, 1], [1.4, 0.8], [1.9, 0]], ha: 3.4, tear: 1, air: 0.2 }, { low: 1200, gain: 0.6 })],
   // Uncle Barnaby: a bear roars, the tape of the jolly song drags behind it, and somebody in there screams along.
   mascotRoar: [wild('bearRoar', 3, { best: 2, rate: 0.72, drive: 4, high: 260, low: 3400, broken: true }), growl({ len: 3, long: 38, f: [[0, 80], [0.2, 176], [2, 140], [3, 60]], loud: [[0, 0], [0.06, 1], [1.1, 1], [1.2, 0.15], [1.45, 0.15], [1.5, 1], [2.4, 0.9], [3, 0]], tear: 0.6, sub: 0 }, { gain: 0.9, drive: 4, high: 320, low: 3000, wow: 0.07, hall: 0.5 }), one([416, 195], 3.4, { bend: [[0, 1.3], [0.8, 0.9], [3, 0.2]], wow: 0.09, drive: 5, high: 700, low: 3600, gain: 0.45 }), one([1664], 1.9, { rate: 0.86, at: 1.1, high: 600, low: 2400, gain: 0.55, hall: 1.2 }), made('foot', { len: 0.7, hz: 44, weight: 1.6, hard: 0 }, { takes: 2, gain: 0.7 })],
   // The Rerun: a drowned scream off a bad tape. It has pieces missing, and no end: it stops.
-  rerunRoar: [growl({ len: 2.5, long: 15, f: [[0, 410], [0.2, 700], [1.2, 520], [1.8, 880], [2.5, 640]], loud: [[0, 0.5], [0.1, 1], [2.5, 1]], jaw: [[0, 0.5, 0.35], [1.2, 1, 0.6], [2.5, 0.8, 0.4]], tear: 0.8, growl: [0.33, 0.7], air: 0.3, sub: 0 }, { high: 280, low: 5200, drive: 5, wow: 0.09, broken: true, cut: true }), one([1662, 1663], 2.5, { rate: 0.62, drive: 5, wow: 0.06, high: 250, gain: 0.7, cut: true }), made('wet', { len: 2.4, many: 120, hz: 500 }, { gain: 0.45, broken: true }), one([1037], 2.5, { rate: 1.3, high: 900, gain: 0.35, cut: true })],
+  rerunRoar: [growl({ len: 2.5, long: 15, f: [[0, 410], [0.2, 700], [1.2, 520], [1.8, 880], [2.5, 640]], loud: [[0, 0.5], [0.1, 1], [2.5, 1]], jaw: [[0, 0.5, 0.35], [1.2, 1, 0.6], [2.5, 0.8, 0.4]], tear: 0.8, growl: [0.33, 0.7], air: 0.3, sub: 0 }, { high: 280, low: 5200, drive: 5, wow: 0.09, broken: true, least: 0.12, cut: true }), one([1662, 1663], 2.5, { rate: 0.62, drive: 5, wow: 0.06, high: 250, gain: 0.7, cut: true }), made('wet', { len: 2.4, many: 120, hz: 500 }, { gain: 0.45, broken: true, least: 0.12 }), one([1037], 2.5, { rate: 1.3, high: 900, gain: 0.35, cut: true })],
   // The Exhibit: a crocodile's bellow that starts below hearing, and a man shouting through it.
   exhibitRoar: [growl({ len: 1.3, long: 60, f: [[0, 24], [1, 38], [1.3, 52]], loud: [[0, 0], [0.2, 0.7], [1.1, 1], [1.3, 0]], ha: 13, tear: 0.3, growl: [0.5, 0.3], air: 0.1, sub: 1 }, { low: 500, gain: 0.55 }), wild('gator', 1.6, { best: 2, rate: 0.62, drive: 3, low: 900, gain: 0.45 }), wild('tiger', 1.7, { best: 2, skip: 1, rate: 0.72, drive: 3, at: 1.05, hall: 1 }), growl({ len: 1.7, long: 17, f: [[0, 190], [0.15, 360], [1, 300], [1.7, 150]], loud: [[0, 0], [0.05, 1], [1.1, 0.9], [1.7, 0]], tear: 0.7, growl: [0.1, 0.6], air: 0.2, sub: 0 }, { at: 1.1, gain: 0.85, drive: 3, hall: 1 }), made('foot', { len: 0.6, hz: 50, weight: 1.5, hard: 0 }, { takes: 2, at: 1.08, gain: 0.8 })],
   // The Tunnel Dweller: a creak that keeps opening until it is a scream, with half a mile of tunnel behind it.
@@ -151,27 +146,27 @@ const SOUNDS = {
 
   // Their feet: five steps left, five right, never alike. Each stands on something of its own.
   // El Sibone: a bare heel, then the leg that drags the sack.
-  lodgerStep: feet([hits([181], 0.4, { hits: 5, rate: 0.55, drive: 2 }), made('foot', { hz: 58, hard: 0.15, grit: 0.35 }), made('joint', { len: 0.3, many: 7 }, { gain: 0.4 })], [made('foot', { hz: 50, hard: 0.1, drag: 0.42, grit: 0.4 }, { drive: 2 }), hits([2355, 2356], 0.5, { hits: 3, rate: 0.6, low: 2600, gain: 0.6 }), made('bones', { len: 0.5, many: 9, hz: 620 }, { gain: 0.5, at: 0.05 })]),
+  lodgerStep: feet([hits([181], 0.4, { hits: 5, rate: 0.55, drive: 2 }), made('foot', { hz: 58, hard: 0.15, grit: 0.35 }), made('joint', { len: 0.3, many: 7 }, { gain: 0.4 })], [made('foot', { hz: 50, hard: 0.1, drag: 0.42, grit: 0.4 }, { drive: 2 }), hits([2355, 2356], 0.5, { hits: 3, rate: 0.6, low: 2600, gain: 0.6 })]),
   // The Matron: one good shoe. The other foot comes after it.
   matronStep: feet([hits([166, 2627], 0.35, { hits: 3, rate: 0.72, drive: 3, hall: 0.35 }), made('foot', { hz: 62, knock: 950, hard: 0.5 }, { gain: 0.8 })], [made('foot', { len: 0.35, hz: 52, hard: 0.1, drag: 0.4 }, { drive: 2 }), hits([495], 0.4, { hits: 5, rate: 0.6, gain: 0.55 }), hits([166], 0.3, { hits: 4, rate: 0.55, gain: 0.35, at: 0.36 })]),
-  // The Sister: no feet. Heavy cloth over stone, beads, and something under it that lands too seldom.
-  nunStep: feet([hits([13], 0.7, { hits: 5, rate: 0.42, drive: 2, low: 2400, gain: 0.8 }), made('foot', { len: 0.5, hz: 44, weight: 1.3, hard: 0.05, grit: 0.1 }, { drive: 2, at: 0.12 })], [hits([13], 0.7, { hits: 5, rate: 0.36, drive: 2, low: 2400, gain: 0.8 }), made('bones', { len: 0.45, many: 8, hz: 1900 }, { gain: 0.45, at: 0.1 }), made('foot', { len: 0.6, hz: 38, weight: 1.2, hard: 0, grit: 0.05, drag: 0.2 }, { drive: 2, gain: 0.9, at: 0.2 })]),
+  // The Sister: no feet. Heavy cloth over stone, and something under it that lands too seldom.
+  nunStep: feet([hits([13], 0.7, { hits: 5, rate: 0.42, drive: 2, low: 2400, gain: 0.8 }), made('foot', { len: 0.5, hz: 44, weight: 1.3, hard: 0.05, grit: 0.1 }, { drive: 2, at: 0.12 })], [hits([13], 0.7, { hits: 5, rate: 0.36, drive: 2, low: 2400, gain: 0.8 }), made('foot', { len: 0.6, hz: 38, weight: 1.2, hard: 0, grit: 0.05, drag: 0.2 }, { drive: 2, gain: 0.9, at: 0.2 })]),
   // Foghorn: piles being driven, and the iron he carries jumping with every one.
   foghornStep: feet([hits([1108], 0.8, { hits: 5, rate: 0.36, drive: 4, hall: 0.6 }), made('foot', { len: 0.7, hz: 41, weight: 1.6, knock: 300, hard: 0.6, grit: 0.5 }, { drive: 3 }), hits([1771, 1772, 234], 0.5, { hits: 1, rate: 0.45, gain: 0.3, at: 0.05 })], [hits([1022, 1108], 0.8, { hits: 3, rate: 0.5, drive: 3, hall: 0.6, gain: 0.7 }), made('foot', { len: 0.6, hz: 37, weight: 1.7, knock: 240, hard: 0.6, grit: 0.7, drag: 0.35 }, { drive: 3 }), hits([1287, 2469], 0.7, { hits: 2, rate: 0.7, gain: 0.7, at: 0.12 })]),
   // The Grub: hands slapping down, and then the rest of it arrives.
-  grubStep: feet([hits([1529, 1530, 1531], 0.25, { hits: 2, rate: 0.6, drive: 2 }), made('wet', { len: 0.4, many: 16, hz: 240 }, { gain: 0.7 })], [hits([495], 0.5, { hits: 5, rate: 0.48, drive: 2 }), made('foot', { len: 0.4, hz: 48, hard: 0, grit: 0.1, drag: 0.3 }, { gain: 0.8 }), made('wet', { len: 0.6, many: 26, hz: 190 }, { gain: 0.6, at: 0.08 })]),
+  grubStep: feet([hits([1529, 1530, 1531], 0.25, { hits: 2, rate: 0.6, drive: 2 }), made('wet', { ragged: true, len: 0.4, many: 16, hz: 240 }, { gain: 0.7 })], [hits([495], 0.5, { hits: 5, rate: 0.48, drive: 2 }), made('foot', { len: 0.4, hz: 48, hard: 0, grit: 0.1, drag: 0.3 }, { gain: 0.8 }), made('wet', { ragged: true, len: 0.6, many: 26, hz: 190 }, { gain: 0.6, at: 0.08 })]),
   // Uncle Barnaby: a padded foot the size of a bin, the motor that lifts it, and the skeleton in there knocking.
   mascotStep: feet([made('foot', { len: 0.6, hz: 46, weight: 1.5, hard: 0.05, grit: 0.25 }, { drive: 3 }), hits([2911], 0.45, { hits: 2, rate: 0.5, low: 2600, gain: 0.3, at: 0.16 }), hits([1771], 0.25, { hits: 4, rate: 0.55, gain: 0.22 })], [made('foot', { len: 0.6, hz: 42, weight: 1.5, hard: 0.05, grit: 0.35, drag: 0.15 }, { drive: 3 }), hits([2921], 0.5, { hits: 2, rate: 0.42, low: 2600, gain: 0.3, at: 0.2 }), hits([792, 793], 0.3, { hits: 3, rate: 0.5, gain: 0.35, at: 0.04 })]),
   // The Rerun: wet feet, soles first, and knees that go off like knuckles.
-  rerunStep: feet([hits([181], 0.35, { hits: 5, rate: 0.75, drive: 1 }), hits([854, 855], 0.3, { hits: 3, rate: 1.1, gain: 0.5 }), made('joint', { len: 0.35, many: 12, hz: 1500 }, { gain: 0.7, at: 0.03 })], [made('foot', { len: 0.3, hz: 60, weight: 0.8, hard: 0, drag: 0.35 }, { drive: 2 }), made('wet', { len: 0.5, many: 14, hz: 520 }, { gain: 0.6 }), made('joint', { len: 0.45, many: 16, hz: 1300 }, { gain: 0.5, at: 0.1 })]),
+  rerunStep: feet([hits([181], 0.35, { hits: 5, rate: 0.75, drive: 1 }), hits([854, 855], 0.3, { hits: 3, rate: 1.1, gain: 0.5 }), made('joint', { len: 0.35, many: 12, hz: 1500 }, { gain: 0.7, at: 0.03 })], [made('foot', { len: 0.3, hz: 60, weight: 0.8, hard: 0, drag: 0.35 }, { drive: 2 }), made('wet', { ragged: true, len: 0.5, many: 14, hz: 520 }, { gain: 0.6 }), made('joint', { len: 0.45, many: 16, hz: 1300 }, { gain: 0.5, at: 0.1 })]),
   // The Exhibit: two claws, a pad, and a heel that was once a man's.
   exhibitStep: feet([hits([496], 0.3, { hits: 5, rate: 0.55, drive: 3 }), made('foot', { len: 0.55, hz: 47, weight: 1.4, knock: 1300, hard: 0.6, grit: 0.4 }, { drive: 2 }), made('clicks', { len: 0.14, rate: 26, hz: 1500, dry: 0.006 }, { gain: 0.6 })], [made('foot', { len: 0.5, hz: 43, weight: 1.4, knock: 1100, hard: 0.5, grit: 0.7, drag: 0.22 }, { drive: 2 }), hits([1022], 0.5, { hits: 4, rate: 0.8, gain: 0.45 }), made('clicks', { len: 0.2, rate: 20, hz: 1250, dry: 0.006 }, { gain: 0.6 })]),
   // The Tunnel Dweller: knuckles, then nails along the concrete.
   dwellerStep: feet([hits([401, 374], 0.3, { hits: 3, rate: 0.5, drive: 3 }), made('foot', { len: 0.4, hz: 56, hard: 0.2, grit: 0.4 }, { gain: 0.8, hall: 0.7 })], [hits([181], 0.3, { hits: 5, rate: 0.5, drive: 2 }), one([2355, 2356, 2358], 0.4, { rate: 1.5, high: 700, gain: 0.5, at: 0.06 }), made('joint', { len: 0.3, many: 9, hz: 900 }, { gain: 0.5, hall: 0.7 })]),
   // The Wendigo: hooves behind, a hand in front, and a frame that creaks between them.
   wendigoStep: feet([hits([498, 496], 0.4, { hits: 3, rate: 0.42, drive: 3 }), made('foot', { len: 0.55, hz: 45, weight: 1.3, knock: 480, hard: 0.7 }, { drive: 2 }), made('joint', { len: 0.4, many: 10, hz: 500 }, { gain: 0.5, at: 0.05 })], [made('foot', { len: 0.5, hz: 50, weight: 1.1, knock: 380, hard: 0.4, grit: 0.5, drag: 0.3 }, { drive: 2 }), hits([498], 0.35, { hits: 5, rate: 0.36, gain: 0.7 }), hits([302, 305], 0.5, { hits: 3, rate: 0.6, gain: 0.3, at: 0.08 })]),
-  // Mister Jolly: a shoe half a metre long: the heel, the slap of the sole, and the spring in his neck catching up.
-  clownStep: feet([made('foot', { len: 0.35, hz: 56, weight: 1.1, knock: 500, hard: 0.3 }), hits([1529, 1530, 1531], 0.25, { hits: 2, rate: 0.85, drive: 3, gain: 0.9, at: 0.09 }), hits([3205, 3208], 0.4, { hits: 3, rate: 2.2, gain: 0.3, at: 0.14 })], [made('foot', { len: 0.35, hz: 50, weight: 1.1, knock: 420, hard: 0.3 }), hits([1529, 1530, 1531], 0.3, { hits: 2, rate: 0.7, drive: 3, gain: 0.9, at: 0.12 }), hits([343, 2516], 0.4, { hits: 3, rate: 1.5, gain: 0.35, at: 0.16 })]),
+  // Mister Jolly: a shoe half a metre long: the heel, and the slap of the sole.
+  clownStep: feet([made('foot', { len: 0.35, hz: 56, weight: 1.1, knock: 500, hard: 0.3 }), hits([1529, 1530, 1531], 0.25, { hits: 2, rate: 0.85, drive: 3, gain: 0.9, at: 0.09 })], [made('foot', { len: 0.35, hz: 50, weight: 1.1, knock: 420, hard: 0.3 }), hits([1529, 1530, 1531], 0.3, { hits: 2, rate: 0.7, drive: 3, gain: 0.9, at: 0.12 })]),
   // The Yeti: snow packed down in one go by a ton of it, wherever it walks: it brings its own.
   yetiStep: feet([hits([854, 855], 0.6, { hits: 3, rate: 0.36, drive: 3 }), made('foot', { len: 0.8, hz: 36, weight: 1.8, hard: 0, grit: 0.3 }, { drive: 3 })], [hits([854, 855], 0.6, { hits: 3, rate: 0.42, drive: 3 }), made('foot', { len: 0.8, hz: 33, weight: 1.8, hard: 0, grit: 0.5, drag: 0.25 }, { drive: 3 }), hits([496], 0.25, { hits: 5, rate: 0.5, gain: 0.35, at: 0.04 })]),
   // The Stowaway: more legs than it should have, all of them hard, and the tail after.
@@ -207,9 +202,9 @@ const SOUNDS = {
   mascotCall: [wild('bearRoar', 2.6, { best: 2, rate: 0.7, drive: 3, hall: 1.2 }), one([475], 3, { bend: [[0, 0.75], [1.2, 0.6], [3, 0.32]], wow: 0.03, drive: 3, gain: 0.7, hall: 1.2 })],
   mascotTalk: [one([416, 195], 4.5, { bend: [[0, 0.7], [2.5, 0.6], [4.5, 0.3]], wow: 0.04, high: 250, low: 4000, hall: 1.4 }), wild('bear', 2.4, { best: 2, rate: 0.7, gain: 0.7, at: 1.6 })],
   mascotHunt: [wild('bear', 1.2, { best: 3, rate: 0.75, drive: 3, hall: 0.6 }), hits([2911, 2921], 0.5, { hits: 1, rate: 0.7, gain: 0.35, at: 0.2 })],
-  rerunCall: [wild('demon', 1.9, { best: 1, rate: 1.05, high: 250, low: 5200, drive: 3, broken: true, cut: true }), voice({ len: 2.2, f: [[0, 510], [0.8, 760], [2.2, 420]], mouth: 'ieya', size: 1.15, rough: 0.6, air: 0.2 }, { takes: 2, high: 300, low: 4800, drive: 3, wow: 0.05, broken: true, cut: true }), one([2620, 2617], 2.2, { rate: 1.1, drive: 2, gain: 0.5, cut: true })],
+  rerunCall: [wild('demon', 1.9, { best: 1, rate: 1.05, high: 250, low: 5200, drive: 3, broken: true, least: 0.12, cut: true }), voice({ len: 2.2, f: [[0, 510], [0.8, 760], [2.2, 420]], mouth: 'ieya', size: 1.15, rough: 0.6, air: 0.2 }, { takes: 2, high: 300, low: 4800, drive: 3, wow: 0.05, broken: true, least: 0.12, cut: true }), one([2620, 2617], 2.2, { rate: 1.1, drive: 2, gain: 0.5, cut: true })],
   rerunTalk: [voice({ len: 3, f: [[0, 215], [3, 190]], mouth: 'aeiou', beat: 4.4, size: 1.14, rough: 0.15, air: 0.4 }, { high: 420, low: 2900, drive: 3, wow: 0.05, broken: true, hall: 0.6 }), one([1639], 3, { rate: 0.5, drive: 3, high: 150, low: 3200, wow: 0.05, gain: 0.35 })],
-  rerunHunt: voice({ len: 1.2, f: [[0, 400], [0.5, 640], [1.2, 380]], mouth: 'eya', size: 1.15, rough: 0.7, air: 0.3 }, { high: 350, low: 4200, drive: 4, broken: true, cut: true }),
+  rerunHunt: voice({ len: 1.2, f: [[0, 400], [0.5, 640], [1.2, 380]], mouth: 'eya', size: 1.15, rough: 0.7, air: 0.3 }, { high: 350, low: 4200, drive: 4, broken: true, least: 0.12, cut: true }),
   emerge: [one([1783], 0.2), one([2623], 2.6, { rate: 0.6, gain: 0.7 }), hits([495], 0.6, { hits: 3, rate: 0.5, at: 0.5 })],
   exhibitCall: [wild('tiger', 2.6, { rate: 0.6, drive: 3, hall: HALL }), wild('bearRoar', 2.4, { best: 2, rate: 0.5, drive: 2, gain: 0.8, hall: HALL }), hits([1108], 0.5, { hits: 3, rate: 0.5, gain: 0.5 })],
   exhibitTalk: [wild('gator', 2.4, { rate: 0.8, drive: 2, hall: 0.8 }), made('rasp', { len: 1.6, hz: 520, flutter: 26, how: [[0, 0], [0.12, 1], [0.8, 0.3], [1.6, 0]] }, { gain: 0.6 })],
@@ -227,7 +222,7 @@ const SOUNDS = {
   yetiHunt: [wild('growls2', 1.1, { best: 3, rate: 0.68, drive: 3, hall: 0.8 }), wild('bear', 1, { best: 3, rate: 0.7, gain: 0.9 })],
   stepSnow: hits([854, 855], 0.4, { hits: 5, rate: 0.72, high: 200 }), gust: one([659], 4.5, { rate: 1.35, high: 250, hall: 1.6 }), crack: [hits([1266, 53], 0.9, { hits: 1, rate: 0.6, hall: 2.4 })],
   stowawayCall: [voice({ len: 1.9, f: [[0, 700], [0.25, 1500], [0.9, 1250], [1.9, 480]], mouth: 'iyie', size: 1.9, rough: 0.85, air: 0.2 }, { hall: 1.8 }), wild('raven', 1.6, { rate: 1.5, drive: 3, gain: 0.7, hall: 1.4 }), made('clicks', { len: 1.6, rate: [[0, 70], [1.6, 18]], hz: 3000 }, { gain: 0.5 })],
-  stowawayTalk: [made('clicks', { len: 2.2, rate: [[0, 4], [1.2, 9], [2.2, 46]] }, { hall: 1.2 }), voice({ len: 2, f: [[0, 31], [2, 52]], mouth: 'ei', size: 1.9, rough: 0.6, air: 0.15 }, { gain: 0.4, hall: 1.4 })],
+  stowawayTalk: [made('clicks', { len: 2.2, rate: [[0, 4], [1.2, 9], [2.2, 46]] }, { hall: 1.2 }), voice({ len: 2, f: [[0, 31], [2, 52]], mouth: 'ei', size: 1.9, rough: 0.6, air: 0.75 }, { gain: 0.3, hall: 1.4 })],
   stowawayHunt: [made('clicks', { len: 1, rate: [[0, 30], [1, 90]], hz: 3100 }, { hall: 0.5 }), voice({ len: 1, f: [[0, 900], [0.3, 1300], [1, 700]], mouth: 'iy', size: 1.9, rough: 1, air: 0.35 }, { gain: 0.7, hall: 0.6 })],
   skitter: hits([496], 0.24, { hits: 6, rate: 1.25 }), hull: one([616, 1051], 3.6, { rate: 0.34, low: 1200, hall: 2.8 }),
   landlordCall: [voice({ len: 3.2, f: [[0, 48], [0.9, 92], [2, 88], [3.2, 41]], mouth: 'uoaao', size: 0.68, rough: 0.7, air: 0.1 }, { takes: 2, drive: 2, hall: 2.8 }), wild('gator', 3, { best: 2, rate: 0.5, drive: 2, hall: 2.4 }), wild('tiger', 2.8, { best: 2, skip: 9, rate: 0.42, drive: 3, gain: 0.7, hall: 2.4 })],
@@ -282,9 +277,11 @@ async function recording(id) {
   page[n] = true;
   return file;
 }
+// Now and then ffmpeg falls asleep on a busy computer and never answers: then it is asked again.
+const patient = (args, how) => { for (let go = 0; ; go++) try { return execFileSync('ffmpeg', args, { ...how, timeout: 30000, killSignal: 'SIGKILL' }); } catch (e) { if (e.code !== 'ETIMEDOUT' || go > 3) throw e; } };
 function decode(file, { rate = 1, low, high, drive, edge } = {}) {
   const af = [`aresample=${RATE}`, rate !== 1 && `asetrate=${Math.round(RATE * rate)},aresample=${RATE}`, high && `highpass=f=${high}`, low && `lowpass=f=${low}`, edge && `treble=g=${edge}:f=1900:w=0.6`, drive && `volume=${drive * 3}dB,asoftclip=type=tanh`].filter(Boolean).join(',');
-  const raw = typeof file !== 'string', b = execFileSync('ffmpeg', ['-v', 'error', ...(raw ? ['-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-i', '-'] : ['-i', file]), '-ac', '1', '-af', af, '-f', 'f32le', '-ar', String(RATE), '-'], { maxBuffer: 1 << 30, ...(raw && { input: Buffer.from(file.buffer) }) });
+  const raw = typeof file !== 'string', b = patient(['-v', 'error', ...(raw ? ['-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-i', '-'] : ['-i', file]), '-ac', '1', '-af', af, '-f', 'f32le', '-ar', String(RATE), '-'], { maxBuffer: 1 << 30, ...(raw && { input: Buffer.from(file.buffer) }) });
   return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + (b.length & ~3)));
 }
 const level = (x, a, b) => { let s = 0; for (let i = Math.max(0, a); i < Math.min(x.length, b); i++) s += x[i] * x[i]; return Math.sqrt(s / Math.max(1, b - a)); };
@@ -338,23 +335,8 @@ function stretches(x, len, most, skip) {
   sums.sort((a, b) => b.v - a.v); const picked = []; for (const s of sums) if (picked.length < most + skip && picked.every((p) => Math.abs(p.i - s.i) > w * 0.75)) picked.push(s);
   const good = picked.slice(skip); return (good.length ? good : picked).map((p) => Math.max(0, p.i * hop - 200));
 }
-function whistled(notes, low = 9000) {
-  const T = notes.reduce((n, [, s]) => n + s, 0) + 0.1, x = new Float32Array(Math.round(T * RATE));
-  let k = 0, from = 0, f = notes[0][0] * 0.94, phase = 0, breath = 0, dark = 0, seed = 7;
-  for (let i = 0; i < x.length; i++) {
-    const t = i / RATE; while (k < notes.length - 1 && t > from + notes[k][1]) from += notes[k++][1];
-    const u = t - from, left = notes[k][1] - u, last = k === notes.length - 1;
-    f += (notes[k][0] * (last ? 1 - 0.05 * Math.max(0, u - 0.4) : 1) - f) * 0.0011; // the lips slide to the next note
-    phase += (Math.PI * 2 * f * (1 + 0.006 * Math.min(1, u * 3) * Math.sin(t * 33))) / RATE;
-    seed = (seed * 16807) % 2147483647; breath += (seed / 1073741824 - 1 - breath) * 0.25;
-    const loud = Math.min(1, u / 0.05 + (k ? 0.45 : 0)) * Math.min(1, Math.max(0, left) / (last ? 0.5 : 0.04) + (last ? 0 : 0.45));
-    const v = loud * (Math.sin(phase) + 0.06 * Math.sin(phase * 2) + breath * 0.16);
-    dark += (v - dark) * Math.min(1, (Math.PI * 2 * low) / RATE); x[i] = dark;
-  }
-  return x;
-}
 async function cuts(layer, name = '') {
-  const all = (layer.whistle || []).map((n) => fade(normal(whistled(n, layer.low)), 0.01, 0.1));
+  const all = (layer.hums || []).map((h, k) => fade(normal(decode(MADE.hum(h, 31 + k * 17), layer)), 0.01, 0.1)); // take k is hum k, near and far
   for (const line of layer.said || []) all.push(fade(normal(await speak(line)), 0.003, 0.03)); // take k is line k
   for (const line of layer.speak || []) { // a child who is nobody (kokoro.mjs)
     const v = repitch(await spoken(line, { blend: { af_sky: 0.5, af_heart: 0.3, af_nicole: 0.2 }, pace: 1.02 }), 24000, (t) => 1.34 * (1 + 0.05 * Math.sin(t * 21))), x = Float32Array.from({ length: Math.floor((v.length * RATE) / 24000) }, (_, i) => { const p = (i * 24000) / RATE, n = Math.floor(p); return v[n] + ((v[n + 1] || 0) - v[n]) * (p - n); });
@@ -364,7 +346,7 @@ async function cuts(layer, name = '') {
     let x = MADE[layer.made](layer.with, [...name].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) % 9973 + k * 101 + 1);
     if (layer.low || layer.high || layer.drive || (layer.rate || 1) !== 1) x = decode(x, layer);
     if (layer.bend || layer.wow) x = warp(x, layer);
-    if (layer.broken) x = MADE.stutter(x, k + 3);
+    if (layer.broken) x = MADE.stutter(x, k + 3, layer.least);
     if (layer.loop) { const r = level(x, 0, x.length); for (let i = 0; i < x.length; i++) x[i] = Math.tanh((x[i] / r) * 0.2); all.push(x); } else all.push(fade(normal(x), 0.003, layer.cut ? 0.012 : 0.06));
   }
   for (const id of layer.from) {
@@ -377,7 +359,7 @@ async function cuts(layer, name = '') {
       for (let i = 0; i < join; i++) { const k = i / join; out[i] = out[i] * Math.sqrt(k) + x[best + want + i] * Math.sqrt(1 - k); }
       const r = level(out, 0, out.length); for (let i = 0; i < out.length; i++) out[i] = Math.tanh((out[i] / r) * 0.2); // by loudness, not by its one tallest spike
       all.push(layer.wow ? sway(out, layer.wow) : out);
-    } else if (layer.best) for (const a of stretches(x, layer.len, layer.best, layer.skip || 0)) { let y = x.slice(a, a + n * 2); if (layer.bend || layer.wow) y = warp(y, layer); if (layer.broken) y = MADE.stutter(y.slice(0, n), a % 97); all.push(fade(normal(y.slice(0, n)), 0.02, layer.cut ? 0.012 : Math.min(0.5, layer.len * 0.3))); }
+    } else if (layer.best) for (const a of stretches(x, layer.len, layer.best, layer.skip || 0)) { let y = x.slice(a, a + n * 2); if (layer.bend || layer.wow) y = warp(y, layer); if (layer.broken) y = MADE.stutter(y.slice(0, n), a % 97, layer.least); all.push(fade(normal(y.slice(0, n)), 0.02, layer.cut ? 0.012 : Math.min(0.5, layer.len * 0.3))); }
     else if (layer.hits) for (const a of events(x, layer.len, layer.hits)) all.push(fade(normal(x.slice(a, a + n)), 0.002, layer.len * 0.35));
     else { // from its first real sound on
       const top = peakOf(x); let a = 0; while (a < x.length && Math.abs(x[a]) < top * 0.06) a++;
@@ -393,7 +375,7 @@ const list = existsSync(LIST) ? (await import(`../${LIST}`)).SOUNDS : {};
 // Every take of a sound: its layers over each other.
 async function laid(name, layers, most) {
   const cut = []; for (const l of layers) cut.push(await cuts(l, `${name}${cut.length}`));
-  const looped = !!layers[0].loop, mixed = layers.some((l) => l.made || l.best), said = layers.some((l) => l.said || l.speak), takes = looped ? 1 : said ? cut[0].length : most === 5 ? 5 : Math.min(most, mixed ? Math.max(...cut.map((c) => c.length)) : cut[0].length), out = [];
+  const looped = !!layers[0].loop, mixed = layers.some((l) => l.made || l.best), said = layers.some((l) => l.said || l.speak || l.hums), takes = looped ? 1 : said ? cut[0].length : most === 5 ? 5 : Math.min(most, mixed ? Math.max(...cut.map((c) => c.length)) : cut[0].length), out = [];
   for (let k = 0; k < takes; k++) {
     if (looped && layers.length === 1) { out.push(cut[0].length > 1 ? cut[0][k] : cut[0][0]); continue; }
     const parts = layers.map((l, i) => ({ x: cut[i][k % cut[i].length], g: l.gain ?? 1, at: Math.round((l.at || 0) * RATE) })), size = looped ? parts[0].x.length : Math.max(...parts.map((p) => p.x.length + p.at)), y = new Float32Array(size);
@@ -406,15 +388,15 @@ async function laid(name, layers, most) {
 }
 for (const [name, spec] of Object.entries(SOUNDS)) {
   if (!fits(name)) continue;
-  const layers = spec.left ? [...spec.left, ...spec.right] : [].concat(spec), looped = !!layers[0].loop, said = layers.some((l) => l.said || l.speak);
+  const layers = spec.left ? [...spec.left, ...spec.right] : [].concat(spec), looped = !!layers[0].loop, said = layers.some((l) => l.said || l.speak || l.hums);
   const [a, b] = spec.left ? [await laid(`${name}L`, spec.left, 5), await laid(`${name}R`, spec.right, 5)] : [await laid(name, layers, said ? 99 : name.endsWith('Roar') ? 2 : 8)], out = b ? a.flatMap((x, i) => [x, b[i % b.length]]) : a;
   const gap = Math.round(0.08 * RATE), whole = new Float32Array(out.reduce((n, x) => n + x.length + gap, gap)), at = [];
   let p = gap;
   // A loop is wrapped a little at both ends, because the packing blurs the very edges.
   for (const x of out) { whole.set(x, p); if (looped) for (let i = 0; i < gap; i++) { whole[p - 1 - i] = x[x.length - 1 - i]; whole[p + x.length + i] = x[i]; } at.push([+(p / RATE).toFixed(5), +(x.length / RATE).toFixed(5)]); p += x.length + gap; }
   writeFileSync(TMP, Buffer.from(whole.buffer));
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-i', TMP, '-c:a', 'libmp3lame', '-b:a', said || /(Call|Talk|Hunt)$/.test(name) ? '64k' : /(Roar|Step)$/.test(name) ? '80k' : looped ? '80k' : '96k', `${OUT}/${name}.mp3`]);
-  list[name] = { at, ...(looped && { loop: true }), from: [...new Set(layers.flatMap((l) => (l.said ? ['espeak'] : l.speak ? ['kokoro'] : l.made ? ['made'] : l.from)))] };
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-i', TMP, '-c:a', 'libmp3lame', '-b:a', /HumFar$/.test(name) ? '32k' : /Hum$/.test(name) ? '48k' : said || /(Call|Talk|Hunt)$/.test(name) ? '64k' : /(Roar|Step)$/.test(name) ? '80k' : looped ? '80k' : '96k', `${OUT}/${name}.mp3`]);
+  list[name] = { at, ...(looped && { loop: true }), from: [...new Set(layers.flatMap((l) => (l.hums ? ['made'] : l.said ? ['espeak'] : l.speak ? ['kokoro'] : l.made ? ['made'] : l.from)))] };
   console.log(name.padEnd(14), `${out.length} x ${(out[0].length / RATE).toFixed(2)} s`, 'loudness', out.slice(0, 4).map((x) => level(x, 0, x.length).toFixed(3)).join(' '));
 }
 rmSync(TMP, { force: true });

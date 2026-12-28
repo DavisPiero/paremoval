@@ -5,6 +5,7 @@ import { CART } from '../../../shared/constants/game.js';
 import { MONSTERS } from '../../../shared/constants/goods.js';
 import { VOICES, voiceFile } from '../../../shared/constants/voices.js';
 import { clearLine } from '../../../shared/sim/interact.js';
+import { SOUNDS } from './sounds.js';
 import { createUnease } from './unease.js';
 
 // Their steps: sound, metres between two of them walking, loudness, metres running. The metres are half a round of the walk and run in
@@ -174,7 +175,7 @@ export function createFoley(sfx) {
         if (down && loudly) sfx.shut(m.id);
         if (b.line && (b.line.left -= dt) < 0) b.line = null;
         if (b.line && !down && (loudly ? b.roared > 0 && b.roared < 1.2 : !(b.roared > 3.5))) { const [gain, reach] = SAY[b.line.moment] || [1.5, 34]; sfx.speak(m.id, b.line.name, { at, gain, reach, wall: b.wall * 0.7, die: loudly > 0 }); b.line = null; b.spoke = 3; b.growl = Math.max(b.growl, 5); }
-        const speaking = (b.spoke = (b.spoke || 0) - dt) > 0 || loudly > 0; if (speaking) talk = Math.max(talk, loudly);
+        const speaking = (b.spoke = (b.spoke || 0) - dt) > 0 || loudly > 0; let humming = 0; if (speaking) talk = Math.max(talk, loudly);
         if (m.state !== b.state) {
           if (m.state === 'notice') {
             // Foghorn's siren is heard in the whole building. Anybody close gets the shock as well.
@@ -193,16 +194,19 @@ export function createFoley(sfx) {
           if (m.state === 'reel') sfx.play(`${m.kind}Call`, { at, gain: 0.8, rate: 1.2 });
           b.state = m.state; b.for = 0;
         }
-        // El Sibone's whistle lies about how far he is, never about where: loud and dry at your ear when he
+        // El Sibone's humming lies about how far he is, never about where: loud and dry at your ear when he
         // is at the other end of the building, faint and far off when he is upon you.
+        if (m.kind === 'lodger' && m.state === 'snared') sfx.shut(`hum${m.id}`);
         if (m.kind === 'lodger' && m.state !== 'snared') {
+          const hum = `hum${m.id}`, seems = Math.min(27, Math.max(1.5, 29 - d)) / Math.max(d, 0.5), lie = [cur.x + (m.x - cur.x) * seems, at[1], cur.z + (m.z - cur.z) * seems]; humming = sfx.mouth(hum, lie, b.humWall);
+          if (humming && (speaking || still || down || ['reel', 'taunt', 'reach'].includes(m.state))) { sfx.shut(hum); humming = 0; } // he cannot do two things with one mouth
           if ((b.growl -= dt * (m.state === 'hunt' || m.state === 'lurk' ? 1.7 : 1)) < 0 && !still && !mute && !['reel', 'taunt', 'reach', 'snared'].includes(m.state) && !down && !speaking) {
-            b.growl = 6 + Math.random() * 5; const seems = Math.min(27, Math.max(1.5, 29 - d)) / Math.max(d, 0.5), close = d < 14;
-            sfx.play(close ? 'whistleFar' : 'whistle', { at: [cur.x + (m.x - cur.x) * seems, at[1], cur.z + (m.z - cur.z) * seems], gain: 1.1, rate: vary(0.03), wall: close ? 0.6 : 0, reach: 40, over: !close });
+            const list = SOUNDS.lodgerHum.at, close = d < 14, take = b.tune = ((b.tune ?? Math.floor(Math.random() * list.length)) + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length; // any but the last one
+            b.humWall = close ? 0.6 : 0; b.growl = list[take][1] + 4 + Math.random() * 5; sfx.speak(hum, close ? 'lodgerHumFar' : 'lodgerHum', { at: lie, gain: 1.1, rate: vary(0.02), wall: b.humWall, reach: 40, over: !close, take });
           }
         } else if ((b.growl -= dt * (m.state === 'snared' ? 5 : m.state === 'lurk' ? 3 : m.state === 'hunt' ? 0.5 : 1)) < 0 && !down && !speaking && !creep && !still && !mute && m.state !== 'taunt') { b.growl = (VOICES[m.kind] ? 11 : 7) + Math.random() * 12; sfx.play(`${m.kind}Talk`, { at, gain: 0.8, rate: vary(0.15), wall: b.wall, reach: 17 }); }
         // While it is after you it does not mutter, it pants and snarls, more the closer it gets.
-        if ((m.state === 'hunt' || m.state === 'charge') && (b.snarl -= dt) < 0) { b.snarl = 1.3 + Math.random() * 1.8 + Math.min(1.5, d * 0.08); if (b.for > 0.8 && !speaking) sfx.play(`${m.kind}Hunt`, { at, gain: 1.15, rate: vary(0.08), wall: b.wall, reach: 30, over: d < 8 }); }
+        if ((m.state === 'hunt' || m.state === 'charge') && (b.snarl -= dt) < 0) { b.snarl = 1.3 + Math.random() * 1.8 + Math.min(1.5, d * 0.08); if (b.for > 0.8 && !speaking && !humming) sfx.play(`${m.kind}Hunt`, { at, gain: 1.15, rate: vary(0.08), wall: b.wall, reach: 30, over: d < 8 }); }
         beasts.set(m.id, b);
       }
 

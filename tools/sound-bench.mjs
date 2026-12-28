@@ -9,7 +9,9 @@ import { PAD, PLAYLIST, SONGS, beatOf, shuffled } from '../client/src/core/songs
 import { EMOTES } from '../shared/constants/emotes.js';
 import { MONSTER_IDS } from '../shared/constants/goods.js';
 import { VOICES, voiceFile } from '../shared/constants/voices.js';
-import { filter, rms } from './shape.mjs';
+import { HUMS } from './hums.mjs';
+import { filter, knocks, melody, middle, rms } from './shape.mjs';
+import * as MADE from './voices.mjs';
 
 const DIR = 'client/public/sounds', RATE = 22050;
 let failed = 0, bytes = 0;
@@ -89,6 +91,31 @@ const apart = (a, b) => Math.sqrt(a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0) 
     else { const f = read(`${k}Step`), a = likeness(take(f, `${k}Step`, 0), 3), b = likeness(take(f, `${k}Step`, 1), 3); if (apart(a, b) < 2) fail(`${k}'s left foot sounds like its right`); }
   }
 }
+// No xylophones: nothing of a monster's is a row of short struck notes (El Sibone's roar once had 90 of them, a sack of bones: 7 a second here).
+{
+  const most = { Roar: 3.5, Call: 4, Hunt: 8, Talk: 1.6, Step: 9 }, but = { rerunCall: 10 }, worst = {}; // (a radio that loses its station, over a torn tape)
+  for (const kind of MONSTER_IDS) for (const what of Object.keys(most)) {
+    const name = kind + what, w = read(name); let n = 0, long = 0; for (const [a, l] of SOUNDS[name].at) { n += knocks(w.slice(Math.round(a * RATE), Math.round((a + l) * RATE) + 3000), RATE).length; long += l; }
+    const each = n / long; if (each > (but[name] || most[what])) fail(`${name}: ${each.toFixed(1)} struck notes a second, like a xylophone`); if (!but[name] && each > (worst[what]?.[0] || 0)) worst[what] = [each, kind];
+  }
+  const half = (x) => Float32Array.from({ length: x.length >> 1 }, (_, i) => (x[2 * i] + x[2 * i + 1]) / 2);
+  for (const [name, how] of [['clicks', { len: 2 }], ['joint', { len: 1, many: 30 }], ['foot', { len: 0.5, hard: 0.8 }]]) if (knocks(half(MADE[name](how, 3)), RATE).length > 2) fail(`voices.mjs: ${name} rings`);
+  if (knocks(half(MADE.chime({ len: 2, hits: Array.from({ length: 14 }, (_, i) => [0.05 + i * 0.13, 0.5]), tones: [[700, 0.012, 1], [1932, 0.007, 0.6]], spread: 0.8 }, 5)), RATE).length < 10) fail('this check no longer hears a xylophone'); // so that it cannot go deaf
+  console.log(`struck notes a second, the most: ${Object.entries(worst).map(([w, [n, k]]) => `${k}${w} ${n.toFixed(1)}`).join(', ')}`);
+}
+// El Sibone hums our own songs: the tune is there, a little flat, and every song has one, near and far.
+{
+  const say = []; for (const song of ['theme', 'nightshift', 'error', 'shuffle', 'payday']) if (!HUMS.some((h) => h.song === song)) fail(`nobody hums ${song}`);
+  for (const [name, much] of [['lodgerHum', 0.8], ['lodgerHumFar', 0.6]]) {
+    const w = read(name); if (SOUNDS[name].at.length !== HUMS.length) fail(`${name}: ${SOUNDS[name].at.length} hums, not ${HUMS.length}`);
+    HUMS.forEach(({ song, notes, down, slow }, k) => {
+      const m = melody(take(w, name, k), RATE), beside = notes.map(([q, n, l]) => { const a = Math.round((0.45 + (q + l * 0.35) * slow) * 100), b = Math.max(a + 5, Math.round((0.45 + (q + l * 0.85) * slow) * 100)), here = m.slice(a, b).filter(Boolean); return here.length ? middle(here) - (n - down) : 99; });
+      const right = beside.filter((v) => Math.abs(v) < 1.6).length / notes.length, flat = middle(beside); if (right < much) fail(`${name} ${k} (${song}): only ${Math.round(right * 100)}% of the notes are of the tune`);
+      if (name === 'lodgerHum') { say.push(`${song} ${flat.toFixed(2)}`); if (!beside.some((v) => Math.abs(v) > 0.25)) fail(`hum ${k} is in tune`); }
+    });
+  }
+  console.log(`hums, how far beside the note (half notes): ${say.join(', ')}`);
+}
 // The sting is short, and nothing in it goes on ringing: at its end it is far down, and no single note stands out of the rest.
 {
   const w = read('sting'); SOUNDS.sting.at.forEach(([, long], k) => {
@@ -109,7 +136,7 @@ const apart = (a, b) => Math.sqrt(a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0) 
     if (SAID[name] < 0.25 + 0.17 * text.split(' ').length) fail(`${name} is too short to hold "${text}"`);
   });
   for (const n of Object.keys(SAID)) if (!Object.entries(VOICES).some(([k, m]) => Object.entries(m).some(([o, l]) => l.some((_, i) => voiceFile(k, o, i) === n)))) fail(`${n} is recorded but nobody says it`);
-  bytes += heavy; const first = Object.keys(SOUNDS).filter((n) => !MONSTER_IDS.some((k) => new RegExp(`^${k}(Call|Talk|Hunt|Roar|Step)$`).test(n))).reduce((s, n) => s + size(`${DIR}/${n}.mp3`), 0), own = Math.max(...MONSTER_IDS.map((k) => ['Call', 'Talk', 'Hunt', 'Roar', 'Step'].reduce((s, w) => s + size(`${DIR}/${k}${w}.mp3`), 0)));
+  bytes += heavy; const first = Object.keys(SOUNDS).filter((n) => !MONSTER_IDS.some((k) => new RegExp(`^${k}(Call|Talk|Hunt|Roar|Step|Hum|HumFar)$`).test(n))).reduce((s, n) => s + size(`${DIR}/${n}.mp3`), 0), own = Math.max(...MONSTER_IDS.map((k) => ['Call', 'Talk', 'Hunt', 'Roar', 'Step', 'Hum', 'HumFar'].reduce((s, w) => s + size(`${DIR}/${k}${w}.mp3`), 0)));
   console.log(`${lines} spoken lines, ${(heavy / 1e6).toFixed(1)} MB; the loading screen waits for ${(first / 1e6).toFixed(1)} MB and at most ${(own / 1e6).toFixed(1)} MB for each monster in the building; ${(Math.max(...Object.values(most)) / 1e3).toFixed(0)} kB of talk comes after it`);
 }
 // The loudspeaker at headquarters: every record is there and about as loud as the theme, the quiet ones last a minute, and the order is never the same.
@@ -132,7 +159,12 @@ const apart = (a, b) => Math.sqrt(a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0) 
     m.state = 'fake'; m.speed = 0; log.length = 0; go(m, [], 600); const said = names().filter((n) => !['airHq', '(shut)'].includes(n)); if (said.join() !== 'collapse') fail(`${kind} plays dead and you hear ${said.join(', ') || 'nothing at all'}`);
     foley.reset(); mouth = 0; log.length = 0; const g = { ...m, ghost: true, state: 'roam', speed: 2 }; go(g, [['roar', 7, kind, 0, 0, -8]], 600); await later(); if (names().some((n) => ![`${kind}Step`, 'airHq'].includes(n))) fail(`a sighting of ${kind} makes other sounds than steps: ${[...new Set(names())]}`);
   }
-  foley.reset(); mouth = 0; log.length = 0; const m = { id: 7, kind: 'lodger', x: 0, y: 0, z: -8, yaw: 0, speed: 0, state: 'search' }; go(m, [], 5); go(m, [['say', 7, 'lodger', 'search', 1, 0, 1, -8]], 60); if (names().filter((n) => n === 'lodgerSaySearch1').length !== 1) fail('El Sibone was told to speak and did not'); if (names().some((n) => /Talk|whistle/.test(n))) fail('it mutters through its own words');
+  foley.reset(); mouth = 0; log.length = 0; const m = { id: 7, kind: 'lodger', x: 0, y: 0, z: -8, yaw: 0, speed: 0, state: 'search' }; go(m, [], 5); go(m, [['say', 7, 'lodger', 'search', 1, 0, 1, -8]], 60); if (names().filter((n) => n === 'lodgerSaySearch1').length !== 1) fail('El Sibone was told to speak and did not'); if (names().some((n) => /Talk|Hum/.test(n))) fail('it mutters through its own words');
+  { // El Sibone hums: near when he is far, far when he is near, never the same tune twice running, never over his own words.
+    foley.reset(); mouth = 0; log.length = 0; const h = { ...m, id: 9, state: 'roam', speed: 0, z: -20 }; for (let i = 0; i < 9; i++) { mouth = 0; go(h, [], 1300); } const hums = log.filter(([n]) => /Hum/.test(n)); if (hums.length < 6) fail(`El Sibone hums ${hums.length} times in three minutes`);
+    if (hums.some(([n]) => n !== 'lodgerHum')) fail('El Sibone is far and sounds far'); hums.forEach(([, o], i) => { if (i && o.take === hums[i - 1][1].take) fail('the same hum twice running'); });
+    h.z = -5; log.length = 0; for (let i = 0; i < 3; i++) { mouth = 0; go(h, [], 1300); } if (!log.some(([n]) => n === 'lodgerHumFar') || log.some(([n]) => n === 'lodgerHum')) fail('El Sibone is near and sounds near');
+  }
   log.length = 0; go(null, [], 120, [{ id: 3, x: 1, y: 0, z: 0, slot: -1, burst: 30 }]); const slow = names().filter((n) => n === 'canRattle').length; foley.reset(); log.length = 0; go(null, [], 120, [{ id: 3, x: 1, y: 0, z: 0, slot: -1, burst: 2 }]); if (names().filter((n) => n === 'canRattle').length <= slow + 3) fail(`a can about to burst does not rattle faster (${slow}, ${names().filter((n) => n === 'canRattle').length})`);
   for (const what of ['taserHit', 'foamSet', 'mineSet', 'mineClick', 'mineBang', 'lure', 'scoop', 'wallkick', 'tock']) { log.length = 0; go(null, [[what, 'x', 1, 0, 1, 'me']]); if (!names().includes(what)) fail(`${what} is not heard`); } for (const [gun, name] of [['taser', 'gunTaser'], ['foam', 'gunFoam']]) { log.length = 0; go(null, [['shot', 'me', gun, 1, { x: 0, y: 0, z: 0 }]]); if (!names().includes(name)) fail(`${name} is not heard`); }
 }

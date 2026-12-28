@@ -295,4 +295,4 @@ Photographed materials from [Poly Haven](https://polyhaven.com), all CC0. Fetche
 - [worn_plaster_wall](https://polyhaven.com/a/worn_plaster_wall)
 - [worn_tile_floor](https://polyhaven.com/a/worn_tile_floor)
 
-The monsters are our own, modelled and animated in Blender by the scripts in `art/` (see docs/MONSTERS.md). El Sibone's whistle is synthesised by `tools/build-sounds.mjs`.
+The monsters are our own, modelled and animated in Blender by the scripts in `art/` (see docs/MONSTERS.md). El Sibone's humming (our own songs, `tools/hums.mjs`) is synthesised by `tools/voices.mjs`.

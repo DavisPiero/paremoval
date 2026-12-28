@@ -1,4 +1,4 @@
-// Sounds that are made, not recorded: throats, clicks, bones, bubbles, bells, sirens. build-sounds.mjs
+// Sounds that are made, not recorded: throats, clicks, joints, bubbles, bells, sirens. build-sounds.mjs
 // lays them over recordings of real animals. All of it is our own. Every maker takes (options, seed) and
 // gives back samples at 44100 a second; the same seed is always the same sound.
 const RATE = 44100, TAU = Math.PI * 2;
@@ -40,24 +40,21 @@ export function throat({ len = 2, f = [[0, 120]], mouth = 'a', size = 1, rough =
 // Something struck: tones that ring and die. hz: [[Hz, s to die, how loud], ...].
 function strike(out, at, hz, gain) { for (const [f, die, g] of hz) { const n = Math.min(out.length - at, Math.round(die * 5 * RATE)), k = Math.exp(-1 / (die * RATE)); let e = g * gain; const w = (TAU * f) / RATE; for (let i = 0; i < n; i++) { out[at + i] += Math.sin(w * i) * e * Math.min(1, i / 20); e *= k; } } }
 const burst = (out, at, n, gain, r, dark = 0.5) => { let l = 0; for (let i = 0; i < n && at + i < out.length; i++) { l += (r() * 2 - 1 - l) * dark; out[at + i] += l * gain * (1 - i / n) ** 2; } };
+// The same without a note in it: a grain of noise with the colour of what was hit (hz), wide enough that nobody could sing it.
+// Anything of a monster's that knocks, clicks or pops is made with this: tones in a row are a xylophone, however short.
+function tick(out, at, hz, die, gain, r) { const f = 2 * Math.sin((Math.PI * Math.min(hz, 7000)) / RATE), n = Math.min(out.length - at, Math.round(die * 6 * RATE)), k = Math.exp(-1 / (die * RATE)); let lo = 0, band = 0, e = gain * 1.1; for (let i = 0; i < n; i++) { const hi = (r() * 2 - 1) * e - lo - 1.5 * band; band += f * hi; lo += f * band; out[at + i] += band * 1.6; e *= k; } }
 // Clicks, as a bat finds its way. rate: [[s, clicks a second], ...].
 export function clicks({ len = 2, rate = [[0, 6], [2, 40]], hz = 2600, dry = 0.004 }, seed = 1) {
   const r = dice(seed), out = new Float32Array(Math.round(len * RATE));
-  for (let t = 0.02; t < len - 0.05;) { const at = Math.round(t * RATE), f = hz * (0.85 + r() * 0.3), g = 0.5 + r() * 0.5; strike(out, at, [[f, dry, g], [f * 1.7, dry * 0.7, g * 0.6], [f * 0.42, dry * 2, g * 0.7]], 0.8); burst(out, at, 60, 0.6 * g, r, 0.9); t += (1 / run(rate, t)) * (0.8 + r() * 0.4); }
+  for (let t = 0.02; t < len - 0.05;) { const at = Math.round(t * RATE), f = hz * (0.7 + r() * 0.6), g = 0.5 + r() * 0.5; tick(out, at, f, dry * 0.8, g, r); tick(out, at, f * 0.42, dry * 1.2, g * 0.5, r); burst(out, at, 60, 0.6 * g, r, 0.9); t += (1 / run(rate, t)) * (0.8 + r() * 0.4); }
   return out;
 }
-// Dry bones in a sack.
-export function bones({ len = 1.6, many = 12, hz = 900 }, seed = 1) {
-  const r = dice(seed), out = new Float32Array(Math.round(len * RATE));
-  for (let i = 0; i < many; i++) { const t = (len - 0.2) * (i + r()) / many, f = hz * (0.6 + r() * 1.3), g = 0.3 + r() * 0.7; strike(out, Math.round(t * RATE), [[f, 0.012, g], [f * 2.76, 0.007, g * 0.6], [f * 5.4, 0.004, g * 0.35]], 0.7); burst(out, Math.round(t * RATE), 90, 0.4 * g, r, 0.7); }
-  return out;
-}
-// Bubbles and slime: each a small tone that slides up as it bursts.
-export function wet({ len = 1.8, many = 40, hz = 420 }, seed = 1) {
+// Bubbles and slime: each a small gulp that slides up as it bursts. ragged: many of them, and none may be a note.
+export function wet({ len = 1.8, many = 40, hz = 420, ragged = false }, seed = 1) {
   const r = dice(seed), out = new Float32Array(Math.round(len * RATE));
   for (let i = 0; i < many; i++) {
-    const at = Math.round(r() ** 0.8 * (len - 0.15) * RATE), f = hz * (0.4 + r() * r() * 3.2), n = Math.round((0.018 + r() * 0.07) * RATE), g = 0.2 + r() * 0.8; let p = 0;
-    for (let k = 0; k < n && at + k < out.length; k++) { const u = k / n; p += (TAU * f * (1 + u * u * 1.4)) / RATE; out[at + k] += Math.sin(p) * g * Math.sin(Math.PI * u) ** 0.6 * (1 - u * 0.5); }
+    let slip = 0; const at = Math.round(r() ** 0.8 * (len - 0.15) * RATE), f = hz * (0.4 + r() * r() * 3.2), n = Math.round((0.018 + r() * 0.07) * RATE), g = 0.2 + r() * 0.8; let p = 0;
+    for (let k = 0; k < n && at + k < out.length; k++) { const u = k / n; if (ragged) slip += (r() - 0.5) * 0.5 - slip * 0.004; p += (TAU * f * (1 + u * u * 1.4)) / RATE + slip * 0.05; out[at + k] += Math.sin(p) * g * Math.sin(Math.PI * u) ** 0.6 * (1 - u * 0.5); }
     burst(out, at, Math.round(n * 0.3), g * 0.35, r, 0.35);
   }
   return out;
@@ -97,9 +94,9 @@ export function rumble({ len = 6, hz = 60, how, knocks = 0 }, seed = 1) {
   return out;
 }
 // Cuts a sound into a broken tape: pieces of it again and again, and holes.
-export function stutter(x, seed = 1) {
+export function stutter(x, seed = 1, least = 0.03) {
   const r = dice(seed), out = new Float32Array(x.length); let i = 0;
-  while (i < x.length) { const n = Math.round((0.03 + r() * 0.13) * RATE), again = r() < 0.45 ? 1 + Math.floor(r() * 3) : 0, hole = r() < 0.16; const from = i; for (let k = 0; k <= again && i < x.length; k++) for (let j = 0; j < n && i < x.length; j++, i++) out[i] = hole ? 0 : x[Math.min(x.length - 1, from + j)] * Math.min(1, j / 60, (n - j) / 60); }
+  while (i < x.length) { const n = Math.round((least + r() * 0.13) * RATE), again = r() < 0.45 ? 1 + Math.floor(r() * 3) : 0, hole = r() < 0.16; const from = i; for (let k = 0; k <= again && i < x.length; k++) for (let j = 0; j < n && i < x.length; j++, i++) out[i] = hole ? 0 : x[Math.min(x.length - 1, from + j)] * Math.min(1, j / 60, (n - j) / 60); }
   return out;
 }
 // A roar: air driven through a windpipe as long as the animal is big. long: cm from the cords to the lips (a man 17, a lion 45).
@@ -138,9 +135,38 @@ export function foot({ len = 0.5, hz = 55, weight = 1, knock = 600, hard = 0.4, 
     const t = i / RATE, x = r() * 2 - 1; p += (hz * v * (1 + 1.6 * Math.exp(-t / 0.018))) / RATE; a += (x - a) * 0.05; b += (a - b) * 0.05; c += (x - c) * 0.35;
     out[i] = Math.tanh(Math.sin(TAU * p) * weight * Math.exp(-t / 0.085) * 1.5) + b * 5 * weight * Math.exp(-t / 0.05) + (x - c) * grit * (Math.exp(-t / 0.03) * 0.6 + (r() < 0.004 ? r() * 2 : 0) * Math.exp(-t / 0.16)) + (drag ? c * 0.5 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.09) / drag))) * (0.55 + 0.45 * Math.sin(t * 173 + Math.sin(t * 41) * 3)) : 0);
   }
-  strike(out, 8, [[knock * v, 0.012, hard], [knock * 2.31 * v, 0.006, hard * 0.7], [knock * 4.7, 0.003, hard * 0.4]], 1); return out;
+  tick(out, 8, knock * v, 0.012, hard * 1.4, r); tick(out, 8, knock * 2.31 * v, 0.006, hard, r); return out;
 }
 // A joint that has been bent the wrong way for years: a run of dry pops, quicker and then slower.
-export function joint({ len = 0.4, many = 14, hz = 1100 }, seed = 1) { const r = dice(seed), out = new Float32Array(Math.round(len * RATE)); let t = 0.01; for (let i = 0; i < many && t < len - 0.03; i++) { const at = Math.round(t * RATE), g = 0.35 + r() * 0.65; burst(out, at, 50 + r() * 60, g, r, 0.8); strike(out, at, [[hz * (0.7 + r() * 0.6), 0.004, g], [hz * 0.45, 0.007, g * 0.6]], 0.7); t += (0.012 + 0.05 * r()) * (len / 0.4); } return out; }
+export function joint({ len = 0.4, many = 14, hz = 1100 }, seed = 1) { const r = dice(seed), out = new Float32Array(Math.round(len * RATE)); let t = 0.01; for (let i = 0; i < many && t < len - 0.03; i++) { const at = Math.round(t * RATE), g = 0.35 + r() * 0.65; burst(out, at, 50 + r() * 60, g, r, 0.8); tick(out, at, hz * (0.7 + r() * 0.6), 0.004, g * 0.8, r); tick(out, at, hz * 0.45, 0.006, g * 0.5, r); t += (0.012 + 0.05 * r()) * (len / 0.4); } return out; }
 // Sparks.
 export function sparks({ len = 1, rate = 90, hum = 100 }, seed = 1) { const r = dice(seed), out = new Float32Array(Math.round(len * RATE)); let e = 0; for (let i = 0; i < out.length; i++) { const t = i / RATE, on = Math.sin(TAU * hum * t) ** 2; if (r() < (rate * (0.2 + 1.6 * on)) / RATE) e = 0.4 + r() * 0.6; out[i] = (r() * 2 - 1) * e + 0.12 * Math.tanh(4 * Math.sin(TAU * hum * t)) * Math.min(1, e * 3); e *= 0.9935; } return out; }
+
+// An old man humming with his mouth shut. notes: [[sixteenth, note, length], ...], see hums.mjs. He slides into every note, sinks as he
+// goes, shakes, hits some of them beside where they are, and breathes through his nose. The times are exact, so that it can be checked.
+export function hum({ notes, down = 24, slow = 0.19, off = {}, held = {}, stop = false, laugh = false }, seed = 1) {
+  const r = dice(seed), LEADS = 0.45, end = notes.at(-1), sung = LEADS + (end[0] + end[2] * (held[notes.length - 1] || 1)) * slow, ha = sung + (stop ? 0.5 : 0.35), len = ha + (laugh ? 1.15 : 0.15), n = Math.round(len * RATE), out = new Float32Array(n);
+  const list = notes.map(([k, m, l], i) => ({ at: LEADS + k * slow, end: LEADS + (k + l * (held[i] || 1)) * slow, m: m - down + (off[i] || 0) + (r() - 0.62) * 0.5, g: 0.75 + r() * 0.25 }));
+  // Breath: in before he starts, and wherever the tune leaves him a hole.
+  const sips = [[0.02, 0.36, 0.5]]; list.forEach((o, i) => { const next = list[i + 1]; if (next && next.at - o.end > 0.12) sips.push([o.end + 0.02, Math.min(0.42, next.at - o.end + 0.03), 0.42]); }); if (stop) sips.push([sung + 0.03, 0.34, 0.65]);
+  const laughs = laugh ? [0, 0.21, 0.4, 0.66].map((t, i) => [ha + t, 0.13 + i * 0.012, 46 - i * 1.4 + r()]) : [];
+  // What a closed mouth and a nose let through.
+  const TONES = [[235, 70, 1], [520, 160, 0.34], [1050, 240, 0.17], [2250, 380, 0.085]].map(([hz, w, g]) => { const q = Math.exp((-Math.PI * w) / RATE); return [2 * q * Math.cos((TAU * hz) / RATE), -q * q, (1 - q) * 2 * g * (hz / 235) ** 0.5]; }), z = TONES.map(() => [0, 0]);
+  let i0 = 0, m = list[0].m - 2.2, wander = 0, slowly = 0, p = 0, jit = 0, amp = 1, even = 0, tilt = 0, voice = 0, na = 0, nb = 0, nlo = 0, nband = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / RATE; while (i0 < list.length - 1 && t >= list[i0 + 1].at - 0.05) i0++; const o = list[i0], u = t - o.at, giggle = laughs.find(([a, l]) => t >= a && t < a + l);
+    if (i % 64 === 0) { wander += (r() - 0.5) * 0.11 - wander * 0.02; slowly += (r() - 0.5) * 0.05 - slowly * 0.004; }
+    m += (o.m - m) * (1 - Math.exp(-1 / (0.062 * RATE))); // slid into, never struck
+    const shake = Math.min(1, Math.max(0, u - 0.15) * 2.2), note = giggle ? giggle[2] - 5 * (t - giggle[0]) / giggle[1] : m - 0.075 * t - (i0 === list.length - 1 ? 0.35 * Math.max(0, u - 0.4) : 0) + slowly * 0.5 + wander * 0.35 + shake * 0.24 * Math.sin(TAU * (4.7 * t + 0.4 * Math.sin(t * 1.3)));
+    p += (440 * 2 ** ((note - 69) / 12) * (1 + jit)) / RATE; if (p >= 1) { p -= 1; even ^= 1; jit = (r() - 0.5) * 0.022; amp = (0.86 + r() * 0.14) * (even ? 1 : 0.9); }
+    const on = giggle ? Math.sin((Math.PI * (t - giggle[0])) / giggle[1]) ** 0.7 * 0.75 : t >= o.at - 0.05 && t < o.end ? o.g * Math.min(1, 0.55 + 0.45 * Math.max(0, u + 0.05) / 0.12) * (1 - 0.16 * shake * (0.5 + 0.5 * Math.sin(TAU * 4.7 * t + 1))) : 0;
+    voice += (on - voice) * (1 - Math.exp(-1 / ((stop && t >= sung ? 0.012 : on > voice ? 0.045 : 0.07) * RATE)));
+    const open = 0.68, g = p < open ? Math.sin((Math.PI * p) / open / 1.3) ** 2 : 0, d = (g - tilt) * 16; tilt = g; const x = r() * 2 - 1;
+    let s = 0; TONES.forEach(([a, b, k], j) => { const y = (d * amp + x * 0.05 * (0.3 + g)) * k + a * z[j][0] + b * z[j][1]; z[j][1] = z[j][0]; z[j][0] = y; s += j % 2 ? -y : y; });
+    // The nose: air all through it, more where he draws breath.
+    let sip = 0; for (const [a, l, k] of sips) if (t > a && t < a + l) sip = k * Math.sin((Math.PI * (t - a)) / l) ** 1.4; na += (sip - na) * 0.002;
+    const f = 2 * Math.sin((Math.PI * (sip ? 1500 + 900 * na : 1250)) / RATE), hi = x - nlo - 0.9 * nband; nband += f * hi; nlo += f * nband;
+    out[i] = Math.tanh(s * voice * 3.2) * 0.8 + nband * (na * 0.42 + voice * 0.035 * (0.4 + g));
+  }
+  return out;
+}

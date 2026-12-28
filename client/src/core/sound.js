@@ -15,7 +15,7 @@ import { unlocked } from './unlock.js';
 const FAR = 26; // m: nothing is heard beyond this
 const THEME = 66.7826; // s: see tools/build-theme.mjs
 const url = (name) => `${import.meta.env.BASE_URL}sounds/${name in SAID ? 'say/' : ''}${name}.mp3`;
-const OWN = new RegExp(`^(${MONSTER_IDS.join('|')})(Call|Talk|Hunt|Roar|Step|Say)`), whose = (n) => OWN.exec(n)?.[1]; // whose sound it is
+const OWN = new RegExp(`^(${MONSTER_IDS.join('|')})(Call|Talk|Hunt|Roar|Step|Hum|Say)`), whose = (n) => OWN.exec(n)?.[1]; // whose sound it is
 // Wanted first: whatever would be missed most if it came a moment late.
 const FIRST = ['step', 'stepHard', 'jump', 'thud', 'airHq', 'tick', 'door'];
 
@@ -260,9 +260,9 @@ function createSound(muted) {
     },
     // Out of somebody's mouth: one thing at a time each (id), and it goes where they go: tell where they are every frame with mouth().
     // die: whatever it was saying is left to die away by itself, not broken off.
-    speak(id, name, { at, gain = 1, rate = 1, wall = 0, reach = FAR, over = true, die = false } = {}) {
+    speak(id, name, { at, gain = 1, rate = 1, wall = 0, reach = FAR, over = true, die = false, take } = {}) {
       if (die) mouths.delete(id); else this.shut(id);
-      const c = this.play(name, { at, gain, rate, wall, reach, over }); if (c) mouths.set(id, Object.assign(c, { loud: gain, reach, name })); return !!c;
+      const c = this.play(name, { at, gain, rate, wall, reach, over, take }); if (c) mouths.set(id, Object.assign(c, { loud: gain, reach, name })); return !!c;
     },
     shut(id) { const c = mouths.get(id); if (!c) return; mouths.delete(id); if (c.done) return; c.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03); c.src.stop(ctx.currentTime + 0.15); },
     // Is anything coming out of it? Says how loud that is to you, 0..1.
