@@ -50,7 +50,7 @@ export function drawPoster(g, W, H, kind, art) {
   // The name over the top of it, the warning in a band below.
   g.fillStyle = INK; g.fillRect(0, 0, W, H * 0.165); write(g, name, W / 2, H * 0.1, H * 0.15, '#ecd9a4', { font: BOLD, most: W * 0.88 });
   g.save(); g.translate(W / 2, H * 0.792); g.rotate(-0.014); g.fillStyle = INK; g.fillRect(-W, -H * 0.068, W * 2, H * 0.136); g.fillStyle = second; g.fillRect(-W, H * 0.068, W * 2, H * 0.009); write(g, big, 0, H * 0.006, H * 0.125, '#f0c848', { font: BOLD, most: W * 0.89 }); g.restore();
-  g.fillStyle = '#d9cba2'; g.fillRect(0, H * 0.874, W, H * 0.13); write(g, small, W / 2, H * 0.925, H * 0.082, '#4c1410', { font: BOLD, most: W * 0.88 });
+  g.fillStyle = '#c2b388'; g.fillRect(0, H * 0.874, W, H * 0.13); write(g, small, W / 2, H * 0.925, H * 0.082, '#4c1410', { font: BOLD, most: W * 0.88 });
   g.restore();
   // Folded once in four, and pinned up by somebody in a hurry.
   g.globalAlpha = 0.16; for (const [x, y, w, h] of [[0, H * 0.5, W, 2], [W * 0.5, 0, 2, H]]) { g.fillStyle = '#fff4d0'; g.fillRect(x, y, w, h); g.fillStyle = INK; g.fillRect(x + (w === 2 ? 2 : 0), y + (h === 2 ? 2 : 0), w, h); } g.globalAlpha = 1;
@@ -58,6 +58,6 @@ export function drawPoster(g, W, H, kind, art) {
 
 // All of them on one sheet. spots(i): where the i-th hangs. files resolves when the figures are in.
 export function createPosters(w, h, spots) {
-  const art = {}, kinds = Object.keys(POSTERS), all = sheet(kinds.map((kind, i) => ({ w, h, ...spots(i), draw: (g, W, H) => drawPoster(g, W, H, kind, art[kind]) })), device.mobile ? 340 : 580, { most: device.mobile ? 2048 : 4096, glow: 0.1 }); all.mesh.material.color.setHex(0xd4ccc0); // the lamp over them is strong
+  const art = {}, kinds = Object.keys(POSTERS), all = sheet(kinds.map((kind, i) => ({ w, h, ...spots(i), draw: (g, W, H) => drawPoster(g, W, H, kind, art[kind]) })), device.mobile ? 340 : 580, { most: device.mobile ? 2048 : 4096, glow: 0.1 }); all.mesh.material.color.setHex(0xbab2a4); // the lamp over them is strong
   return { mesh: all.mesh, files: Promise.all(kinds.map(async (k) => { art[k] = await inkOf(k); })).then(() => all.draw()) };
 }
