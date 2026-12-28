@@ -143,7 +143,7 @@ One line each: date, decision, reason.
 - 2026-12-27: Emotes are earned by playing, not bought (David asked for unlockable ones; how was my choice): money already has the shop, and a dance that says "I trapped two" is worth showing.
 - 2026-12-27: Emotes earned and the wheel are kept by each player's own browser, not by the server: without accounts there is nowhere else, and cheating at a dance hurts nobody.
 - 2026-12-27: Every dance is written against its song, eight beats at a time (`dances.js`): the hook, the quiet part and the big finish each have their own move. One song plays at a time, the nearest dancer's.
-- 2026-12-28: The game asks computer or phone before it downloads anything. It guesses, but always asks: a tablet with a keyboard cannot be told apart.
+- 2026-12-28: The game asks computer or phone before it downloads anything. It guesses, but asks: a tablet with a keyboard cannot be told apart. (Since 0.20.0 it asks once and remembers.)
 - 2026-12-28: Touch becomes the same input command as keys and mouse, so the rules know nothing about phones.
 - 2026-12-28: Crosshair, throw power and hiding places each say what they are by shape: a claw, a ring that closes, ten different gaps.
 - 2026-12-28: A shoved cart staggers a monster and makes noise, but does no damage: running, not killing.
@@ -168,3 +168,8 @@ One line each: date, decision, reason.
 - 2026-12-28: Each monster's sounds load only in its own building: the sound is bigger, the wait is shorter.
 - 2026-12-28: David listened to the second reel and approved the monster sounds, the voices and El Sibone's humming.
 - 2026-12-28: No more bonuses, and the quota is no longer yours (David: you could get a ridiculous amount). A job pays a set sum plus what is above the quota.
+- 2026-12-28: Norm's errands pay $100 to $150: more would be worth as much as a job (David).
+- 2026-12-28: Artifacts are not equally rare: bone, nail and launcher 20%, mask and drill 12%, staff and hammer 8% (David swapped the last hammer and drill).
+- 2026-12-28: Four contracts on the board instead of five (David).
+- 2026-12-28: The computer-or-phone question is asked once and remembered; the settings change it (David).
+- 2026-12-28: An index of weapons, monsters and valuables, from the menu and from pause (David). It reads the game's own lists, so it cannot go out of date.

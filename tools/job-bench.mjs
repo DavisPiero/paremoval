@@ -4,10 +4,10 @@
 import { CHARON_LINES, TALK } from '../shared/constants/charon.js';
 import { boatAt, riverAt } from '../shared/sim/rides.js';
 import { loadPhysics } from '../shared/sim/physics.js';
-import { Job } from '../shared/sim/job.js';
+import { FILES, Job, PAPERS } from '../shared/sim/job.js';
 import { SITE_IDS, SITES, hostOf } from '../shared/levels/sites.js';
 import { GOODS, SHOP, MONSTERS, MONSTER_IDS } from '../shared/constants/goods.js';
-import { AIM, ARMS, GUNS, RELICS } from '../shared/constants/weapons.js';
+import { AIM, ARMS, GUNS, RELICS, RELIC_ODDS, pickRelic } from '../shared/constants/weapons.js';
 import { ERRANDS, ERRAND_IDS, PASSES, SECRET, STAFF } from '../shared/constants/errands.js';
 import { Monster, fall, holds, stun } from '../shared/sim/monsters.js';
 import { CAN } from '../shared/constants/horror.js';
@@ -90,7 +90,7 @@ const use = (job, at, done = () => true) => {
   for (const id of ['open:board', 'open:shop', 'open:locker']) { aim(p, spot(id)); p.pos = { x: spot(id)[0] + (id === 'open:shop' ? 1 : id === 'open:locker' ? -1 : 0), y: 0.02, z: spot(id)[2] + (id === 'open:board' ? 1 : 0) }; aim(p, spot(id)); check(`E finds ${id}`, findTarget(job.sim, v, [], 'me')?.id === id); }
   job.order('me', { do: 'contract', n: 1 }); check('contract taken', v.chosen === 1);
   use(job, spot('van')); check('the van sets off', v.stage.kind === 'van');
-  check('special files are only in the cabinet', v.contracts.length === 8 && v.contracts.every((c, i) => !!SITES[c.site].special === i >= 5) && new Set(v.contracts.slice(0, 5).map((c) => c.site)).size === 5);
+  check('special files are only in the cabinet', v.contracts.length === PAPERS + FILES && v.contracts.every((c, i) => !!SITES[c.site].special === i >= PAPERS) && new Set(v.contracts.slice(0, PAPERS).map((c) => c.site)).size === PAPERS);
   for (let i = 0; i < 60; i++) tick(job); check('and arrives at the site', v.stage.kind === 'site' && v.stage.site === v.contracts[1].site);
   check('three traps each', v.crew.me.traps === 3);
   job.dispose();
@@ -108,7 +108,7 @@ const use = (job, at, done = () => true) => {
   check('nonsense errands do nothing', JSON.stringify(v.errands) === was && v.questsDone === 0 && v.passes === 0);
   ask(job, 'hatch', 'meet'); ask(job, 'hatch', 'meet'); check('Miss Hatch gives you one hall pass, once', v.passes === PASSES.first);
   ask(job, 'hatch', 'take'); ask(job, 'norm', 'take'); check('saying yes', v.errands.hatch.state === 'taken' && v.errands.norm.state === 'taken');
-  let away = 0; for (let i = 0; i < 40; i++) { v.day++; job.offerContracts(); if (!Object.values(v.errands).every((e) => v.contracts.some((c) => c.site === ERRANDS[e.id].site))) away++; if (new Set(v.contracts.slice(0, 5).map((c) => c.site)).size < 5) away++; }
+  let away = 0; for (let i = 0; i < 40; i++) { v.day++; job.offerContracts(); if (!Object.values(v.errands).every((e) => v.contracts.some((c) => c.site === ERRANDS[e.id].site))) away++; if (new Set(v.contracts.slice(0, PAPERS).map((c) => c.site)).size < PAPERS) away++; }
   check('and its place stays on the board, day after day', away === 0, away);
   // Every seat: down, look round, and up again onto free floor.
   let sat = 0; for (const [k, c] of chairs.entries()) {
@@ -468,6 +468,8 @@ for (const site of SITE_IDS) {
     for (const r of job.sim.level.rooms) { if (r.type === 'lift') continue; p.rest = 0; p.out = 0; p.pos = { x: job.sim.level.spawn[0], y: 0.02, z: job.sim.level.spawn[2] }; for (let i = 0; i < 20; i++) tick(job, { slot: 1 }); digs++; job.order('me', { do: 'drill', x: r.x + r.w / 2, z: r.z + r.d / 2 }); const was = !!p.dig; for (let i = 0; i < 60 * 9 && p.dig; i++) tick(job, { slot: 1 }); if (was && Math.hypot(p.pos.x - r.x - r.w / 2, p.pos.z - r.z - r.d / 2) < 5) came++; else if (process.env.WHY) console.log('drill', site, r.type, was, p.pos, r); for (let i = 0; i < 40; i++) tick(job, { slot: 1 }); if (!fits(job.sim, p.pos.x, p.pos.y + 0.02, p.pos.z, PLAYER.halfHeight) || p.pos.y < -0.1) bad++; }
     job.order('me', { do: 'drill', x: NaN, z: 'x' }); job.order('me', { do: 'drill', x: 1e9, z: 0 }); if (p.dig) bad++; job.dispose(); }
   check('the drill comes up in any room', came === digs && !bad, `${came} of ${digs}, ${bad} bad`);
+  { const n = {}; for (let i = 0; i < 1000; i++) { const id = pickRelic((i + 0.5) / 1000); n[id] = (n[id] || 0) + 1; } check('some artifacts are rarer than others, and every one can turn up', Object.keys(RELICS).every((id) => Math.abs(n[id] / 10 - RELIC_ODDS[id]) < 0.5), JSON.stringify(n)); }
+  check('four contracts on the board', PAPERS === 4);
   // Rarity, and that one can be reached, picked up, and is gone afterwards.
   let had = 0, seen = new Set(), got = 0; const N = 60;
   for (let seed = 1; seed <= N; seed++) { const job = new Job(R, { seed, quick: true, start: { kind: 'site', site: SITE_IDS[seed % 5], seed } }), p = job.addPlayer('me', {}), away = job.sim.level.rooms.find((r) => r.type === 'secret'), i = job.view.items.find((o) => RELICS[o.kind] && !(away && o.x > away.x && o.x < away.x + away.w && o.z > away.z && o.z < away.z + away.d)); for (let k = 0; k < 40; k++) tick(job); if (i) { had++; seen.add(i.kind); const told = /Ancient energy/.test(job.view.note.text); job.clear(); if (use(job, [i.x, i.y + 0.15, i.z], () => job.view.crew.me.bag.includes(i.kind)) && told && job.view.ancient === 'found') got++; job.finish(true); if (job.view.crew.me.bag.some((b) => RELICS[b])) got--; } job.dispose(); }

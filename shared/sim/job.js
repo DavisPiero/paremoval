@@ -8,7 +8,7 @@ import { FERRY } from '../constants/places.js';
 import { BEAM, CART, HUNT, JOB, MATE, PLAYER, RIDE, THROW, TICK_DT } from '../constants/game.js';
 import { GOODS, HATS, LOOT, MONSTERS, MONSTER_IDS, SHOP, SUITS, ownedOf, priceOf } from '../constants/goods.js';
 import { CAN, FAKE, HORROR, NOISE } from '../constants/horror.js';
-import { ARMS, GUNS, RELICS, RELIC_CHANCE, SLOTS } from '../constants/weapons.js';
+import { ARMS, GUNS, RELICS, RELIC_CHANCE, SLOTS, pickRelic } from '../constants/weapons.js';
 import { generateLevel } from '../levels/generate.js';
 import { HQ } from '../levels/hq.js';
 import { SITES, SITE_IDS, livesIn } from '../levels/sites.js';
@@ -42,7 +42,7 @@ const whole = (v, most) => (Number.isInteger(v) && v >= 0 && v < most ? v : 0);
 export const cleanOutfit = (o) => ({ color: whole(o?.color, SUITS.length), hat: whole(o?.hat, HATS.length) });
 const DANGER = [1, 1.25, 1.5];
 const QUOTA = [900, 1350, 1900]; // dollars, give or take, by danger
-export const PAPERS = 5, FILES = 3; // contracts on the board, and special files in the cabinet: view.contracts holds both, in that order
+export const PAPERS = 4, FILES = 3; // contracts on the board, and special files in the cabinet: view.contracts holds both, in that order
 const cash = (n) => `$${n.toLocaleString('en-US')}`;
 
 export class Job {
@@ -82,12 +82,12 @@ export class Job {
   // ---- Places ----
 
   offerContracts() {
-    // Five papers on the board, then three special files (places inspired by somebody else's) in
+    // Four papers on the board, then three special files (places inspired by somebody else's) in
     // the cabinet beside it: every such place at least once, as long as there are three or fewer.
     const pool = SITE_IDS.filter((s) => !SITES[s].special), rare = SITE_IDS.filter((s) => SITES[s].special), files = [], dice = (list) => list.splice(Math.floor(this.rng() * list.length), 1)[0];
     while (files.length < FILES) { const all = [...rare]; while (all.length && files.length < FILES) files.push(dice(all)); }
     const levels = [1, 2, 3], dangers = files.map(() => dice(levels));
-    this.view.contracts = [1, 1, 2, 2, 3, ...dangers].map((danger, i) => {
+    this.view.contracts = [1, 1, 2, 3, ...dangers].map((danger, i) => {
       const site = i < PAPERS ? dice(pool) : files[i - PAPERS];
       const quota = Math.round((QUOTA[danger - 1] * (0.85 + this.rng() * 0.3)) / 10) * 10;
       return { site, quota, seed: 1 + Math.floor(this.rng() * 99999), danger };
@@ -172,7 +172,7 @@ export class Job {
   // Now and then something very old is in the building, a long way in. Its own dice, so that the
   // rest of the building doesn't change with it.
   hideRelic(spots, seed, danger) {
-    const rng = seededRandom((Math.imul(seed + 1, 0x9e3779b1) ^ 0xa27c) >>> 0), lucky = rng() < RELIC_CHANCE[danger - 1], ids = Object.keys(RELICS), kind = RELICS[this.wanted] ? this.wanted : ids[Math.floor(rng() * ids.length)], { lift } = this.sim.level;
+    const rng = seededRandom((Math.imul(seed + 1, 0x9e3779b1) ^ 0xa27c) >>> 0), lucky = rng() < RELIC_CHANCE[danger - 1], kind = RELICS[this.wanted] ? this.wanted : pickRelic(rng()), { lift } = this.sim.level;
     if ((!lucky && !RELICS[this.wanted]) || this.wanted === 'none') return;
     const free = spots.length ? spots : this.view.items.map((i) => [i.x, i.y, i.z]), far = [...free].sort((a, b) => Math.hypot(b[0] - lift.spawn[0], b[2] - lift.spawn[2]) - Math.hypot(a[0] - lift.spawn[0], a[2] - lift.spawn[2]));
     this.leave(kind, ...far[Math.floor(rng() * Math.ceil(far.length / 3))]);

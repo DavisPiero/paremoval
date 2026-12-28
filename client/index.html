@@ -73,6 +73,7 @@
           <input id="code" autocomplete="off" spellcheck="false" placeholder="CODE" autocapitalize="characters" autocorrect="off" enterkeyhint="go" aria-label="Crew code" />
           <button id="join">Join</button>
         </form>
+        <button id="menu-index" type="button">Index</button>
         <button id="menu-settings" type="button">Settings</button>
       </nav>
       <p id="menu-say" role="status"></p>
@@ -89,6 +90,7 @@
       <p id="pause-status" class="sub"></p>
       <nav>
         <button id="continue" type="button">Continue</button>
+        <button id="pause-index" type="button">Index</button>
         <button id="pause-settings" type="button">Settings</button>
         <button id="copy" type="button" hidden>Copy invite link</button>
         <button id="quit" type="button">Quit to menu</button>
@@ -114,6 +116,13 @@
       <header><h2>Settings</h2><button id="settings-back" type="button">Back</button></header>
       <div id="settings-tabs" role="tablist"></div>
       <div id="settings-page"></div>
+    </div>
+  </section>
+  <section id="index" class="screen" hidden aria-label="Index">
+    <div class="sheet">
+      <header><h2>Index</h2><button id="index-back" type="button">Back</button></header>
+      <div id="index-tabs" role="tablist"></div>
+      <div id="index-page" class="page"></div>
     </div>
   </section>
   <p id="toast" role="status" hidden></p>

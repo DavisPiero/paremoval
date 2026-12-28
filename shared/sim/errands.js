@@ -7,7 +7,7 @@
 //   view.site.secret: 'shut' | 'open', in a building with a locked room (levels/secret.js).
 import { ERRANDS, ERRAND_IDS, PASSES, SECRET, STAFF, STAFF_IDS } from '../constants/errands.js';
 import { LOOT } from '../constants/goods.js';
-import { RELICS } from '../constants/weapons.js';
+import { pickRelic } from '../constants/weapons.js';
 import { SITES } from '../levels/sites.js';
 import { inLift } from './interact.js';
 import { seededRandom } from './math.js';
@@ -42,7 +42,7 @@ export class Errands {
     const { view } = this.job, wanted = STAFF_IDS.map((who) => view.errands[who]).filter((e) => e.state === 'taken').map((e) => ERRANDS[e.id].site);
     for (const site of wanted) {
       if (SITES[site].special || view.contracts.some((c) => c.site === site)) continue; // those are always in the cabinet
-      const k = [1, 3, 0, 2, 4].find((i) => i !== view.chosen && !wanted.includes(view.contracts[i].site)); if (k !== undefined) view.contracts[k].site = site;
+      const k = [1, 2, 0, 3].find((i) => i !== view.chosen && !wanted.includes(view.contracts[i].site)); if (k !== undefined) view.contracts[k].site = site;
     }
   }
 
@@ -75,7 +75,7 @@ export class Errands {
     if (!secret) return;
     const rng = seededRandom((Math.imul(seed + 5, 0x9e3779b1) ^ 0x10cd) >>> 0), places = [...secret.loot], take = () => places.splice(Math.floor(rng() * places.length), 1)[0], table = [...LOOT[site]].filter((t) => t[2] < 3);
     view.site.secret = 'shut'; sim.lock();
-    if (rng() < SECRET.relic) { const ids = Object.keys(RELICS); job.leave(ids[Math.floor(rng() * ids.length)], ...take()); }
+    if (rng() < SECRET.relic) job.leave(pickRelic(rng()), ...take());
     for (let i = 0; i < SECRET.loot && places.length; i++) { const t = table[Math.floor(rng() * table.length)]; job.leave(t[0], ...take()).value = Math.max(10, Math.round((t[3] + rng() * (t[4] - t[3])) * price * SECRET.worth / 10) * 10); }
   }
 

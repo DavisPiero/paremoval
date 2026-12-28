@@ -36,15 +36,16 @@ async function phone([width, height], query, dpr = 2) {
 }
 
 try {
-  // The question comes first, before the game is downloaded; and it is asked again, with the last answer marked.
+  // The question comes first, before the game is downloaded; and it is asked once: the answer is remembered.
   let p = await phone(PHONE, ''); const { page } = p, asked = []; page.on('request', (r) => asked.push(r.url()));
   await page.waitForSelector('#ask:not([hidden]) [data-play=mobile]');
   ok(await page.evaluate(() => !performance.getEntriesByType('resource').some((r) => /game\.js|textures|monsters|three/.test(r.name))), 'asks what you play on before it downloads the game');
   ok(await page.locator('[data-play=mobile].on').count() === 1, 'and guesses a phone when it is one'); await p.shot('ask');
   await p.hands.tap('[data-play=mobile]');
   ok(await p.is(() => !document.getElementById('ask') && !document.getElementById('menu').hidden && document.body.classList.contains('mobile'), null, 60000), 'a tap goes on to the menu');
-  await page.reload(); await page.waitForSelector('#ask:not([hidden]) .on'); ok(await page.locator('.on[data-play=mobile] em').textContent() === 'Last time', 'asks again on the next visit, with the last answer marked');
-  await p.hands.tap('[data-play=mobile]'); await p.is(() => !document.getElementById('ask'), null, 60000); await page.waitForTimeout(3500); await p.shot('menu');
+  await page.reload(); ok(await p.is(() => !document.getElementById('ask') && !document.getElementById('menu').hidden && !document.getElementById('menu').inert && document.body.classList.contains('mobile'), null, 60000), 'the next visit remembers the answer and goes straight to the menu'); await page.waitForTimeout(3500); await p.shot('menu');
+  ok(await page.evaluate(() => [...document.querySelectorAll('#menu nav > button')].every((b) => { const r = b.getBoundingClientRect(); return !r.width || (r.top >= 0 && r.bottom <= innerHeight); })), 'every line of the menu is on the screen');
+  await p.hands.tap('#menu-index'); const cards = []; for (const t of ['weapons', 'monsters', 'valuables']) { await p.hands.tap(`#index-tabs [data-tab=${t}]`); cards.push(await page.locator('#index .card').count()); } ok(cards.every((n) => n > 9), `the index lists weapons, monsters and valuables (${cards.join(', ')})`); await p.hands.tap('#index-back');
   if (await page.locator('#join-open').isDisabled()) console.log('--   no server in this build: the crew code is not tried'); else { await p.hands.tap('#join-open'); await p.is(() => document.activeElement.id === 'code'); await page.keyboard.type('ab3d'); const typed = await page.locator('#code').boundingBox(); await p.shot('code');
   ok(await page.locator('#code').inputValue() !== '' && typed.y < 60, 'the crew code is typed at the top, clear of the keyboard'); await page.evaluate(() => document.activeElement.blur()); }
   await p.hands.tap('#menu-settings'); await p.hands.tap('[data-tab=controls]'); ok(await page.locator('.keys').textContent().then((t) => /thumb/.test(t) && !/Mouse|Esc/.test(t)), 'the settings explain thumbs, not keys'); await p.shot('settings');

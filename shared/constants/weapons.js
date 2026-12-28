@@ -52,6 +52,9 @@ export const RELICS = {
   borer: { name: 'The Drill', what: 'Pick a spot on the map. Come up there.', every: 0.4, loud: 9, speed: 15, least: 1.3, rests: 9 },
 };
 export const RELIC_CHANCE = [0.22, 0.3, 0.38]; // that a building has one at all, by danger
+// And which one it then is, out of 100 (David): three common, two less so, two rare.
+export const RELIC_ODDS = { bone: 20, nail: 20, launcher: 20, mask: 12, borer: 12, staff: 8, horn: 8 };
+export const pickRelic = (roll) => { const ids = Object.keys(RELIC_ODDS); let left = roll * ids.reduce((n, id) => n + RELIC_ODDS[id], 0); return ids.find((id) => (left -= RELIC_ODDS[id]) < 0) || ids[0]; };
 export const PIN = { grace: 0.35, see: 26, cos: 0.8 }; // s nobody may look away from a nailed monster, m, how near the middle of the view
 
 // Right mouse: the weapon comes up to your eye. slow: share of your walk left, and no sprinting. zoom: how
