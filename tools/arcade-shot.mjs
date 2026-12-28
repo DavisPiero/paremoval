@@ -32,7 +32,8 @@ try {
     const p = await open({ viewport: { width: 1280, height: 720 } }, 'play=computer'), { run, wait, shot, stand } = p;
     if (want('desk')) { await stand('desk', 2.6, 0.7, 1.25); await wait(2); await shot('desk'); }
     if (want('cost')) { await stand('desk', 2.2, 0.4, 1.2); await wait(1.5); console.log(`one picture, own eyes: ${(await run(() => window.__game.measure(60))).toFixed(2)} ms`); }
-    await sit(p); await wait(1);
+    await run(() => { const g = window.__game; g.gaps = []; let was = performance.now(); const f = (t) => { g.gaps.push(t - was); was = t; if (!g.enough) requestAnimationFrame(f); }; requestAnimationFrame(f); }); await sit(p); await wait(1);
+    if (want('cost')) { for (let n = 0; n < 4; n++) { await cam(p, n); await wait(0.6); } await p.page.keyboard.press('KeyE'); await wait(1.2); console.log(`sitting down, four cameras, getting up: longest wait between two frames ${(await run(() => { window.__game.enough = true; return Math.max(...window.__game.gaps.slice(1)); })).toFixed(0)} ms`); await sit(p); await wait(0.5); }
     if (want('cost')) console.log(`one picture, a camera: ${(await run(() => window.__game.measure(60))).toFixed(2)} ms, drawn 12 times a second`);
     if (want('clue')) { const k = await run(() => window.__game.level.eyes.marks[0].cam); await cam(p, k); await wait(1.6); await shot('clue'); await wait(1.5); await cam(p, await run(() => window.__game.level.eyes.marks[1].cam)); await wait(2); }
     if (want('barnaby')) { await run(() => { window.__game.j.places.cams.rest = 0.62; }); let k = -1; for (let i = 0; i < 40 && k < 0; i++) { k = await him(p); await wait(0.25); } await cam(p, k); await wait(1); await shot('barnaby'); }

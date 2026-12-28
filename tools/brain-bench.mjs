@@ -105,19 +105,19 @@ for (const crouch of [false, true]) {
   check('El Sibone finds whoever is in a locker', found === n, `${found} of ${n}, at most ${longest.toFixed(0)} s`); check('he says so, and there is time (over 1.5 s)', line === n, `${line} of ${n}`); check('burst out in time and he misses', away === n, `${away} of ${n}`); }
 
 // The first forty seconds, and the glimpses in them.
-{ let early = 0, n = 0, seen = 0, popped = 0, shown = 0, latest = 0, hurt = 0; const { inView } = await import('../shared/sim/scares.js');
+{ let early = 0, n = 0, seen = 0, popped = 0, shown = 0, latest = 0, hurt = 0, restless = 0; const { inView } = await import('../shared/sim/scares.js');
   for (const site of SITE_IDS) for (let k = 0; k < RUNS * 2; k++) {
     const { job, p } = open(site, 60 + k, (k % 3) + 1), rng = seededRandom(k + 1); let goal = null, field = null, rest = 90, ids = new Set(), saw = new Set(), was = new Map(), came = 0; put(p, ...job.grid.at(job.cells[25])); n++;
-    for (let t = 0; t < 60 * 53 && !came; t++) {
+    for (let t = 0; t < 60 * (site === 'arcade' ? 240 : 53) && !came; t++) {
       let input = {}; if (!goal && rest-- <= 0) { goal = job.somewhere(); field = job.grid.field(job.grid.near(...goal)); }
       if (goal) { let c = job.grid.near(p.pos.x, p.pos.z); if (c < 0 || field[c] < 0 || Math.hypot(goal[0] - p.pos.x, goal[1] - p.pos.z) < 0.8) { goal = null; rest = 60 + rng() * 120; } else { for (let i = 0; i < 5; i++) { const q = [c - 1, c + 1, c - job.grid.w, c + job.grid.w].find((e) => field[e] >= 0 && field[e] < field[c]); if (q === undefined) break; c = q; } const [x, z] = job.grid.at(c), want = Math.atan2(-(x - p.pos.x), -(z - p.pos.z)), turn = Math.atan2(Math.sin(want - p.yaw), Math.cos(want - p.yaw)); input = { forward: Math.abs(turn) < 1 ? 1 : 0, yaw: p.yaw + turn * 0.16 }; } }
       const before = [...job.ghosts]; tick(job, input); if (p.health < 100) hurt++;
       for (const g of job.ghosts) { ids.add(g.id); const v = inView(p, g.x, g.z, job.sim, 0.6); if (v) saw.add(g.id); if (!before.includes(g) && v) popped++; was.set(g, v); } for (const g of before) if (!job.ghosts.includes(g) && inView(p, g.x, g.z, job.sim, 0.6)) popped++;
-      if (job.monsters.length) { came = (t + 40) / 60; if (came < 40) early++; latest = Math.max(latest, came); }
+      if (job.monsters.length) { came = (t + 40) / 60; if (came < 40) early++; if (site === 'arcade') restless = Math.max(restless, came); else latest = Math.max(latest, came); }
     }
     if (!came) latest = 99; if (saw.size) seen++; shown += ids.size; job.dispose();
   }
-  check('nobody is in the building for the first 40 s', !early, `${n} buildings, the last one came at ${latest.toFixed(0)} s`); check('and then it comes', latest < 54); check('a glimpse is seen in most of them', seen / n > 0.5, `${seen} of ${n}, ${shown} glimpses`); check('never appears or vanishes in front of you, never hurts', !popped && !hurt, `${popped}, ${hurt}`); }
+  check('nobody is in the building for the first 40 s', !early, `${n} buildings, the last one came at ${latest.toFixed(0)} s`); check('and then it comes', latest < 54); check('in the arcade once he is restless enough, whoever never looks', restless > 40, `at the latest after ${restless.toFixed(0)} s`); check('a glimpse is seen in most of them', seen / n > 0.5, `${seen} of ${n}, ${shown} glimpses`); check('never appears or vanishes in front of you, never hurts', !popped && !hurt, `${popped}, ${hurt}`); }
 
 // Picking something up is heard.
 { let n = 0, came = 0; for (const site of SITE_IDS) for (let k = 0; k < RUNS * 4; k++) {
