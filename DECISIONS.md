@@ -152,3 +152,17 @@ One line each: date, decision, reason.
 - 2026-12-28: The Styx is lava and runs all round the underworld; a gap inside is kept free for its locked room.
 - 2026-12-28: Charon is spoken by eSpeak NG and our own robot treatment: Apple's voices may not be passed on.
 - 2026-12-28: Rude names are removed with a scolding, and the server checks too. "Dick" alone is allowed, it is a real name.
+- 2026-12-28: The mercy rules are gone (shunning you when calm, half deafness, letting go, chases for show): they made monsters look stupid. Mercy is now a time without a monster (David: 45 s, and quiet spells).
+- 2026-12-28: A monster shot down on its feet may be pretending, and looks and sounds the same as a real knock-out: you should never feel safe (David).
+- 2026-12-28: A caught monster bursts out of its can after 90 s, except in the elevator: catching one is a race, not an end.
+- 2026-12-28: El Sibone knows every locker, anywhere (David). The others only check the ones near where they lost you.
+- 2026-12-28: Clever monsters leave a trap in about 5 s, but 68% slower while somebody keeps hitting them: otherwise the pistol alone could never finish one.
+- 2026-12-28: No bells when you are seen, and no struck notes in any monster sound (David: a skeleton xylophone). The sound bench fails if one comes back.
+- 2026-12-28: El Sibone hums the choruses of our own songs, flat and unfinished, instead of whistling scales (David).
+- 2026-12-28: Monster voices are blends of Kokoro voices (Apache 2.0), made on David's computer: free, ours to pass on, and nobody's real voice.
+- 2026-12-28: Guns cost at least twice as much and hit 15% softer, loot and caught monsters pay about 12% less (David). The quota is a share of the loot, so cheaper loot alone would have changed nothing: the share went up too.
+- 2026-12-28: Landmines with a switch instead of a noise decoy (David). They never finish a monster, and they hurt you.
+- 2026-12-28: Foam is modelled as soft, dirty lumps: rows looked like mattresses, sharp seams like a stone wall.
+- 2026-12-28: The training room has no loaner gun: everybody always owns the pistol, and it refills by itself.
+- 2026-12-28: Contracts show five things only, so they can be read on a phone.
+- 2026-12-28: Each monster's sounds load only in its own building: the sound is bigger, the wait is shorter.
