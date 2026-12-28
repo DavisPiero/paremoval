@@ -193,12 +193,14 @@ export class Arsenal {
       if (arm.shove && b.gone > 0.5) for (const [k, f] of sim.players) if (k !== b.by && f.hide < 0 && !f.dig) {
         const t = meets({ x: f.pos.x, y: f.pos.y, z: f.pos.z, is: { tall: f.crouched ? 0.8 : 1.6 } }, b, dir, to, -0.05); if (t < to) { to = t; who = null; mate = f; }
       }
-      const door = b.kind === 'foam' && b.gone + to > 0.8 && !who && this.foam.doorway(b, dir, to);
+      const card = job.range?.meets(b, dir, to); if (card) { to = card.t; who = mate = null; } // a cardboard monster (range.js)
+      const door = b.kind === 'foam' && !card && b.gone + to > 0.8 && !who && this.foam.doorway(b, dir, to);
       const x = b.x += dir.x * to, y = b.y += dir.y * to, z = b.z += dir.z * to;
       b.gone += to;
-      const stopped = door || who || mate || wall || to < far - 1e-6 || b.gone >= arm.far - 1e-6;
+      const stopped = card || door || who || mate || wall || to < far - 1e-6 || b.gone >= arm.far - 1e-6;
       if (!stopped) continue;
-      b.done = true; if (!who && !mate) job.places.struck(x, y, z);
+      b.done = true; if (card) { job.range.fell(card.n, dir.x, b.by); if (b.kind === 'taser') this.tell('taserHit', 'taser', x, y, z, 0, b.by); else if (b.kind === 'foam') this.tell('foamSet', 'foam', x, y, z); continue; }
+      if (!who && !mate) job.places.struck(x, y, z);
       if (b.kind === 'taser') { if (who) this.shock(who, b.by, x, y, z); else this.tell('taserHit', 'taser', x, y, z, 0, b.by); } else if (b.kind === 'foam') {
         if (door) this.foam.fill(door); else if (who) { who.foamed = FOAM.sticks; this.hurt(who, 0, b.by); this.tell('foamSet', 'foam', x, y, z); } else this.foam.lump(...this.ground(b, x, y, z));
       } else if (GUNS[b.kind]) {

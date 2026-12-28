@@ -11,11 +11,14 @@ import { armMaterials, armShapes, makeArm } from './arms.js';
 import { createColleagues } from './colleagues.js';
 import { lit } from './gi.js';
 import { goodsMesh } from './goods.js';
-import { BOLD, FONT, cash, panel, write } from './panel.js';
+import { BOLD, cash, panel, sheet, write } from './panel.js';
 import { rounded, smooth } from './parts.js';
+import { createPosters } from './posters.js';
+import { device } from '../core/device.js';
 import { mineParts } from './mine.js';
 import { SPEAKER } from '../core/lobby.js';
 import { speakerParts } from './speaker.js';
+import { createTraining } from './training.js';
 import { createWorker } from './worker.js';
 
 const block = (c, w, h, d, x, y, z, r = 0.02, rot) => smooth(rounded(w, h, d, r), c, [x, y, z], rot);
@@ -30,63 +33,67 @@ const WARES = {
 };
 const LIFTED = 0.06; // m the counter's turntable stands proud
 
-// A contract, on paper.
+// A contract, on paper. Five things on it, each big enough to read from the middle of the floor on a
+// phone: where, for how much, the bonus, who lives there, and how bad.
+const ODDS = ['#3f8a34', '#c98a12', '#b8261c'];
+// A name in one line, or in two when it is long.
+function name(g, text, x, y, size, color, most, two = 0.8) {
+  g.font = `${size}px ${BOLD}`; const parts = text.split(' ');
+  if (parts.length < 2 || g.measureText(text).width < most * 1.2) return write(g, text, x, y, size, color, { font: BOLD, most });
+  let k = 1, best = 1e9; for (let i = 1; i < parts.length; i++) { const w = Math.max(...[parts.slice(0, i), parts.slice(i)].map((l) => g.measureText(l.join(' ')).width)); if (w < best) { best = w; k = i; } }
+  const s = Math.min(size * two, (size * most * 1.15) / best); write(g, parts.slice(0, k).join(' '), x, y - s * 0.46, s, color, { font: BOLD, most }); write(g, parts.slice(k).join(' '), x, y + s * 0.46, s, color, { font: BOLD, most });
+}
+function terms(g, W, H, c, top) { // the lower part, the same on a contract and on a special file
+  const INK = '#1f1710', k = (H * (1 - top)) / 0.8, y = (n) => H * top + k * n;
+  write(g, `${cash(c.quota)}`, W / 2, y(0.085), k * 0.2, INK, { font: BOLD, most: W * 0.9 });
+  write(g, `BONUS +${cash(c.bonus)}`, W / 2, y(0.225), k * 0.1, '#1f5a28', { font: BOLD, most: W * 0.88 });
+  g.fillStyle = INK; g.fillRect(W * 0.05, y(0.295), W * 0.9, k * 0.2);
+  name(g, livesIn(c.site, c.seed).map((m) => MONSTERS[m].name.replace('The ', '')).join(' + ').toUpperCase(), W / 2, y(0.402), k * 0.15, '#ffb24a', W * 0.84, 0.66);
+  for (let i = 0; i < 3; i++) { const x = W * (0.24 + i * 0.26), v = y(0.625), r = k * 0.082; g.beginPath(); g.moveTo(x, v - r); g.lineTo(x + r * 1.12, v + r * 0.86); g.lineTo(x - r * 1.12, v + r * 0.86); g.closePath(); g.lineJoin = 'round'; g.lineWidth = k * 0.016; g.strokeStyle = INK; if (i < c.danger) { g.fillStyle = ODDS[c.danger - 1]; g.fill(); } else g.globalAlpha = 0.35; g.stroke(); if (i < c.danger) write(g, '!', x, v + r * 0.2, r * 1.35, '#fff3cf', { font: BOLD }); g.globalAlpha = 1; }
+}
 function contract(g, W, H, c) {
   const paper = g.createLinearGradient(0, 0, W, H);
   paper.addColorStop(0, '#efe6c8'); paper.addColorStop(1, '#d8c99c');
   g.fillStyle = paper; g.fillRect(0, 0, W, H);
   g.fillStyle = 'rgba(120, 90, 40, 0.10)';
   for (let i = 0; i < 60; i++) g.fillRect((i * 137.5) % W, (i * 211.3) % H, 2 + (i % 5) * 9, 2);
-  g.beginPath(); g.arc(W * 0.8, H * 0.82, W * 0.14, 0, 7); g.lineWidth = 9; g.strokeStyle = 'rgba(110, 70, 30, 0.16)'; g.stroke(); // somebody's coffee
-  const INK = '#2a2118', RED = '#a8261c', site = SITES[c.site], m = MONSTERS[hostOf(c.site, c.seed)];
-  write(g, 'WORK ORDER', W / 2, H * 0.075, H * 0.045, 'rgba(42,33,24,0.65)');
-  write(g, site.name.toUpperCase(), W / 2, H * 0.17, H * 0.125, INK, { font: BOLD, most: W * 0.88 });
-  write(g, `PROPERTY NO. ${c.seed}`, W / 2, H * 0.265, H * 0.055, 'rgba(42,33,24,0.75)');
-  g.fillStyle = INK; g.fillRect(W * 0.08, H * 0.315, W * 0.84, 3);
-  write(g, `Quota ${cash(c.quota)}`, W / 2, H * 0.405, H * 0.095, INK, { font: BOLD });
-  write(g, `Bonus +${cash(c.bonus)}`, W / 2, H * 0.505, H * 0.07, '#2c6a34', { font: BOLD });
-  g.fillRect(W * 0.08, H * 0.565, W * 0.84, 2);
-  write(g, 'Seen on site:', W / 2, H * 0.625, H * 0.052, 'rgba(42,33,24,0.75)');
-  write(g, livesIn(c.site, c.seed).map((k) => MONSTERS[k].name.replace('The ', '')).join(' + '), W / 2, H * 0.695, H * 0.08, RED, { font: BOLD, most: W * 0.88 });
-  write(g, 'Danger', W * 0.3, H * 0.83, H * 0.06, INK);
-  for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(W * (0.52 + i * 0.13), H * 0.828, W * 0.043, 0, 7); g.lineWidth = 4; g.strokeStyle = INK; g.stroke(); if (i < c.danger) { g.fillStyle = ['#4c9a3a', '#d8a01c', '#b8261c'][c.danger - 1]; g.fill(); } }
+  g.beginPath(); g.arc(W * 0.86, H * 0.36, W * 0.13, 0, 7); g.lineWidth = 8; g.strokeStyle = 'rgba(110, 70, 30, 0.14)'; g.stroke(); // somebody's coffee
+  name(g, SITES[c.site].name.toUpperCase(), W / 2, H * 0.13, H * 0.155, '#1f1710', W * 0.9);
+  g.fillStyle = '#1f1710'; g.fillRect(W * 0.05, H * 0.255, W * 0.9, 5);
+  terms(g, W, H, c, 0.27);
   if (c.taken) {
-    g.translate(W * 0.5, H * 0.5); g.rotate(-0.32);
-    g.strokeStyle = g.fillStyle = 'rgba(178, 28, 20, 0.86)'; g.lineWidth = 12; g.strokeRect(-W * 0.37, -H * 0.085, W * 0.74, H * 0.17);
-    write(g, 'TAKEN', 0, H * 0.008, H * 0.15, 'rgba(178, 28, 20, 0.86)', { font: BOLD });
+    g.translate(W * 0.5, H * 0.42); g.rotate(-0.3);
+    g.fillStyle = 'rgba(232, 220, 184, 0.8)'; g.fillRect(-W * 0.45, -H * 0.1, W * 0.9, H * 0.2); g.strokeStyle = 'rgba(178, 28, 20, 0.95)'; g.lineWidth = 12; g.strokeRect(-W * 0.45, -H * 0.1, W * 0.9, H * 0.2);
+    write(g, 'TAKEN', 0, H * 0.012, H * 0.2, 'rgba(178, 28, 20, 0.95)', { font: BOLD, most: W * 0.8 });
   }
 }
 
-// A special file: a buff folder with a tab, a photograph clipped to it, and where the idea came from.
+// A special file: a buff folder with a tab, and where the idea came from.
 function caseFile(g, W, H, c) {
-  const site = SITES[c.site], m = MONSTERS[hostOf(c.site, c.seed)], INK = '#1f1a16';
-  g.fillStyle = '#7e2a22'; g.fillRect(W * 0.06, 0, W * 0.42, H * 0.1); write(g, `FILE ${c.seed}`, W * 0.27, H * 0.055, H * 0.055, '#f0dcb8');
-  g.fillStyle = '#c9a466'; g.fillRect(0, H * 0.07, W, H); g.fillStyle = 'rgba(70,40,10,0.13)'; for (let i = 0; i < 50; i++) g.fillRect((i * 137.5) % W, H * 0.07 + ((i * 211.3) % H), 2 + (i % 5) * 9, 2);
-  g.fillStyle = '#efe6cc'; g.fillRect(W * 0.07, H * 0.26, W * 0.86, H * 0.56);
-  write(g, site.name.toUpperCase(), W / 2, H * 0.165, H * 0.1, INK, { font: BOLD, most: W * 0.86 });
-  write(g, `Inspired by: ${site.special}`, W / 2, H * 0.325, H * 0.068, '#8c1f18', { font: BOLD, most: W * 0.78 });
-  g.fillStyle = INK; g.fillRect(W * 0.12, H * 0.375, W * 0.76, 3);
-  write(g, `Quota ${cash(c.quota)}`, W / 2, H * 0.44, H * 0.075, INK, { font: BOLD }); write(g, `Bonus +${cash(c.bonus)}`, W / 2, H * 0.525, H * 0.06, '#2c6a34', { font: BOLD });
-  write(g, 'Seen on site:', W / 2, H * 0.61, H * 0.045, 'rgba(42,33,24,0.75)'); write(g, livesIn(c.site, c.seed).map((k) => MONSTERS[k].name).join(' and '), W / 2, H * 0.67, H * 0.07, '#a8261c', { font: BOLD, most: W * 0.78 });
-  write(g, 'Danger', W * 0.3, H * 0.765, H * 0.05, INK); for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(W * (0.52 + i * 0.13), H * 0.763, W * 0.036, 0, 7); g.lineWidth = 4; g.strokeStyle = INK; g.stroke(); if (i < c.danger) { g.fillStyle = ['#4c9a3a', '#d8a01c', '#b8261c'][c.danger - 1]; g.fill(); } }
-  g.save(); g.translate(W * 0.5, H * 0.9); g.rotate(-0.04); g.strokeStyle = 'rgba(150, 24, 18, 0.85)'; g.lineWidth = 6; g.strokeRect(-W * 0.32, -H * 0.045, W * 0.64, H * 0.09); write(g, c.taken ? 'TAKEN' : 'SPECIAL FILE', 0, H * 0.004, H * 0.075, 'rgba(150, 24, 18, 0.9)', { font: BOLD }); g.restore();
+  const site = SITES[c.site], INK = '#1f1710';
+  g.fillStyle = '#7e2a22'; g.fillRect(W * 0.06, 0, W * 0.6, H * 0.1); write(g, c.taken ? 'TAKEN' : 'SPECIAL FILE', W * 0.36, H * 0.056, H * 0.085, '#ffe2b0', { font: BOLD, most: W * 0.52 });
+  g.fillStyle = '#c9a466'; g.fillRect(0, H * 0.08, W, H); g.fillStyle = 'rgba(70,40,10,0.13)'; for (let i = 0; i < 50; i++) g.fillRect((i * 137.5) % W, H * 0.08 + ((i * 211.3) % H), 2 + (i % 5) * 9, 2);
+  name(g, site.name.toUpperCase(), W / 2, H * 0.185, H * 0.13, INK, W * 0.9);
+  g.fillStyle = '#efe6cc'; g.fillRect(W * 0.04, H * 0.28, W * 0.92, H * 0.69);
+  write(g, `After ${site.special}`, W / 2, H * 0.33, H * 0.07, '#8c1f18', { font: BOLD, most: W * 0.86 });
+  terms(g, W, H, c, 0.375);
 }
 
 export function createHq(level, scene, preset) {
+  const training = createTraining(level, scene);
   const paint = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1 }));
   const make = (parts, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(mergeGeometries(parts), paint); m.castShadow = m.receiveShadow = true; m.position.set(x, y, z); return m; };
 
   // ---- The board ----
   const papers = [0, 1, 2, 3, 4].map((i) => {
-    const g = new THREE.Group(), p = panel(0.98, 1.36, 520, contract, { lit: false }), pin = make([ball(0xc8261c, 0.032, 0, 0.6, 0.045), round(0x9aa0a4, 0.005, 0.005, 0.05, 0, 0.6, 0.02, [Math.PI / 2, 0, 0])]);
-    p.mesh.castShadow = p.mesh.receiveShadow = true; p.mesh.material.side = THREE.DoubleSide; p.mesh.material.color.setHex(0xb4aca0);
+    const g = new THREE.Group(), p = panel(1.12, 1.74, device.mobile ? 340 : 460, contract, { lit: false }), pin = make([ball(0xc8261c, 0.036, 0, 0.82, 0.045), round(0x9aa0a4, 0.005, 0.005, 0.05, 0, 0.82, 0.02, [Math.PI / 2, 0, 0])]);
+    p.mesh.castShadow = p.mesh.receiveShadow = true; p.mesh.material.side = THREE.DoubleSide; p.mesh.material.color.setHex(0xc4bcae);
     p.mesh.userData.contract = i;
     g.add(p.mesh, pin);
-    g.position.set((i - 2) * 1.16, 1.86, -5.79); g.rotation.z = [0.035, -0.02, 0.028, -0.03, 0.018][i];
+    g.position.set((i - 2) * 1.175, 1.9, -5.79); g.rotation.z = [0.02, -0.014, 0.018, -0.02, 0.012][i];
     scene.add(g);
     return { g, p, tilt: g.rotation.z, up: 0 };
   });
-  scene.add(panel(2.9, 0.42, 260, (g, W, H) => { g.fillStyle = '#3b2716'; g.fillRect(0, 0, W, H); g.strokeStyle = '#20140a'; g.lineWidth = 10; g.strokeRect(0, 0, W, H); write(g, 'CONTRACTS', W / 2, H * 0.54, H * 0.86, '#f0dca0', { font: BOLD }); }, { lit: false }).at(0, 3.42, -5.88).mesh);
   // ---- The cabinet beside it: special files ----
   const [fx, fy, fz] = [3.565, 1.09, -5.27], drawer = make([block(0x7e2a22, 0.5, 0.4, 0.03, 0, 0, 0, 0.015), block(0xb8b0a0, 0.17, 0.025, 0.03, 0, -0.03, 0.03, 0.008), ...[-1, 1].map((s) => block(0x5a1c18, 0.02, 0.3, 0.54, s * 0.23, -0.03, -0.28, 0.005)), block(0x5a1c18, 0.46, 0.02, 0.54, 0, -0.18, -0.28, 0.005), ...Array.from({ length: 9 }, (_, i) => block([0xc9a466, 0xb89050, 0xd8b87c][i % 3], 0.42, 0.25, 0.012, (i % 2) * 0.01, -0.03 + (i % 4) * 0.008, -0.08 - i * 0.05, 0.004))], fx, fy, fz);
   scene.add(drawer); drawer.userData.contract = 99;
@@ -110,7 +117,6 @@ export function createHq(level, scene, preset) {
     const g = new THREE.Group(), a = makeArm(id, mats), size = armShapes(id).solid; size.computeBoundingBox(); const { min, max } = size.boundingBox, k = Math.min(1.5, 0.62 / (max.z - min.z));
     a.root.position.set(0, 0.24 - (min.y + max.y) / 2 * k, -(min.z + max.z) / 2 * k); a.root.scale.setScalar(k); a.update(0, 0, 1); g.add(a.root); g.position.set(-5.9, 1.06 + LIFTED, -0.2); g.visible = false; scene.add(g); shown[id] = g;
   }
-  scene.add(panel(2.6, 0.46, 240, (g, W, H) => { g.fillStyle = '#10261a'; g.fillRect(0, 0, W, H); write(g, 'COMPANY SHOP', W / 2, H * 0.54, H * 0.86, '#ffe14a', { font: BOLD }); }).at(-7.88, 3.1, -0.2, Math.PI / 2).mesh);
   const shopLamp = new THREE.SpotLight(0xffd8a0, 15, 8, 0.7, 0.6, 1.4);
   shopLamp.position.set(-4.2, 3.9, 0.6); shopLamp.target.position.set(-6.3, 1.2, -0.2);
   scene.add(shopLamp, shopLamp.target);
@@ -131,7 +137,6 @@ export function createHq(level, scene, preset) {
   };
   const sign = neon('PAREMOVAL', 4.6, 1.0, 0, 4.12, -5.84, 0, 0x2cff7c), glow = new THREE.PointLight(0x38ff88, 9, 9, 1.8);
   glow.position.set(0, 3.95, -5.2); scene.add(glow);
-  neon('OPEN', 0.95, 0.42, -7.86, 2.92, 1.75, Math.PI / 2, 0xff3c5c, 300);
 
   // ---- Walls with something on them ----
   const wood = 0x6a4a2c, steel = 0x9aa2a4, red = 0xa82a20, black = 0x1c1d20;
@@ -147,36 +152,19 @@ export function createHq(level, scene, preset) {
   scene.add(make([block(0xc8a878, 0.36, 0.045, 0.36, -4.75, 0.443, 3.78, 0.008, [0, 0.2, 0]), block(0xc09868, 0.36, 0.045, 0.36, -4.73, 0.488, 3.77, 0.008, [0, -0.15, 0]), round(0xd8d0bc, 0.038, 0.032, 0.09, -4.35, 0.465, 3.9), round(0x5a8a78, 0.038, 0.032, 0.09, -4.28, 0.465, 3.68)]));
   // Two traps with something still in them, kept where everybody can see.
   [[4.2, 0.5], [4.72, -0.4]].forEach(([x, turn], i) => { const m = goodsMesh('caught', preset); m.position.set(x, 1.33, -5.6); m.rotation.y = turn; m.scale.setScalar(0.85 + i * 0.1); scene.add(m); });
-  scene.add(panel(1.9, 0.8, 200, (g, W, H) => {
-    g.fillStyle = '#d8d2b8'; g.fillRect(0, 0, W, H); g.fillStyle = '#1f4a34'; g.fillRect(H * 0.05, H * 0.05, W - H * 0.1, H * 0.3); write(g, 'SAFETY FIRST', W / 2, H * 0.21, H * 0.25, '#f0ead0', { font: BOLD });
-    write(g, 'Days since last accident', W * 0.39, H * 0.66, H * 0.17, '#2a2118', { most: W * 0.66 }); g.fillStyle = '#14100c'; g.fillRect(W * 0.76, H * 0.42, W * 0.17, H * 0.48); write(g, '0', W * 0.845, H * 0.68, H * 0.5, '#ff5a48', { font: BOLD });
-  }, { lit: false }).at(7.885, 3.0, 0, -Math.PI / 2).mesh);
+  // What is written on the walls and never changes: one sheet, one draw call.
+  const boardOf = (g, W, H, text, back, edge, ink) => { g.fillStyle = back; g.fillRect(0, 0, W, H); g.strokeStyle = edge; g.lineWidth = H * 0.07; g.strokeRect(0, 0, W, H); write(g, text, W / 2, H * 0.54, H * 0.92, ink, { font: BOLD, most: W * 0.93 }); };
+  const signs = sheet([
+    { w: 3.3, h: 0.52, at: [0, 3.42, -5.88], draw: (g, W, H) => boardOf(g, W, H, 'CONTRACTS', '#3b2716', '#20140a', '#ffe09a') },
+    { w: 3.4, h: 0.68, at: [-7.88, 3.08, -0.2], yaw: Math.PI / 2, draw: (g, W, H) => boardOf(g, W, H, 'COMPANY SHOP', '#10261a', '#c9a227', '#ffe14a') },
+    { w: 1.9, h: 0.6, at: [-7.86, 2.74, -4.6], yaw: Math.PI / 2, draw: (g, W, H) => { boardOf(g, W, H, '', '#d8a01c', '#1c1712', ''); write(g, 'TRAINING', W / 2, H * 0.55, H * 0.98, '#1c1712', { font: BOLD, most: W * 0.86 }); } },
+    { w: 2.3, h: 1.1, at: [7.885, 3.0, 0], yaw: -Math.PI / 2, draw: (g, W, H) => {
+      g.fillStyle = '#d8d2b8'; g.fillRect(0, 0, W, H); g.fillStyle = '#1f4a34'; g.fillRect(H * 0.04, H * 0.04, W - H * 0.08, H * 0.34); write(g, 'SAFETY FIRST', W / 2, H * 0.225, H * 0.36, '#f4e8c0', { font: BOLD, most: W * 0.9 });
+      write(g, 'DAYS WITHOUT', W * 0.36, H * 0.56, H * 0.22, '#1f1710', { font: BOLD, most: W * 0.62 }); write(g, 'AN ACCIDENT', W * 0.36, H * 0.79, H * 0.22, '#1f1710', { font: BOLD, most: W * 0.62 }); g.fillStyle = '#14100c'; g.fillRect(W * 0.72, H * 0.42, W * 0.24, H * 0.52); write(g, '0', W * 0.84, H * 0.7, H * 0.6, '#ff5a48', { font: BOLD });
+    } },
+  ], device.mobile ? 260 : 420, { glow: 0.3 }); scene.add(signs.mesh);
   // Know your monster: what each is weak to, on the wall you pass on the way to the van.
-  const SHADOWS = {
-    lodger: (g) => { g.ellipse(0, -56, 9, 13, 0, 0, 7); g.ellipse(0, -62, 32, 6, 0, 0, 7); g.ellipse(0, -69, 11, 10, 0, 0, 7); g.rect(-10, -42, 20, 50); g.rect(-20, -38, 6, 74); g.rect(14, -38, 6, 40); g.ellipse(27, -12, 17, 27, 0.25, 0, 7); g.rect(-9, 8, 7, 52); g.rect(3, 8, 7, 52); },
-    matron: (g) => { g.ellipse(0, -46, 11, 15, 0, 0, 7); g.rect(-11, -68, 22, 10); g.moveTo(-10, -32); g.lineTo(10, -32); g.lineTo(30, 60); g.lineTo(-30, 60); g.rect(-34, -28, 26, 6); g.rect(8, -28, 26, 6); },
-    nun: (g) => { g.ellipse(0, -48, 10, 14, 0, 0, 7); g.moveTo(0, -72); g.lineTo(20, -48); g.lineTo(26, -8); g.lineTo(-26, -8); g.lineTo(-20, -48); g.rect(-15, -10, 30, 70); g.rect(-30, -6, 7, 50); g.rect(23, -6, 7, 50); },
-    foghorn: (g) => { g.rect(-3, -44, 6, 20); g.moveTo(-4, -56); g.lineTo(-38, -74); g.lineTo(-38, -36); g.lineTo(-4, -48); g.lineTo(4, -48); g.lineTo(38, -36); g.lineTo(38, -74); g.lineTo(4, -56); g.rect(-9, -26, 18, 40); g.rect(-24, -24, 5, 78); g.rect(19, -24, 5, 78); g.rect(-9, 14, 6, 48); g.rect(3, 14, 6, 48); },
-    mascot: (g) => { g.ellipse(0, -40, 21, 19, 0, 0, 7); g.ellipse(-24, -62, 9, 9, 0, 0, 7); g.ellipse(24, -62, 9, 9, 0, 0, 7); g.ellipse(0, 10, 25, 34, 0, 0, 7); g.rect(-40, -16, 11, 64); g.rect(29, -16, 11, 64); g.rect(-20, 34, 15, 28); g.rect(5, 34, 15, 28); },
-    rerun: (g) => { g.rect(-42, -56, 84, 8); g.rect(-42, 14, 84, 8); g.rect(-42, -56, 8, 78); g.rect(34, -56, 8, 78); g.ellipse(0, -8, 15, 20, 0, 0, 7); g.rect(-15, -8, 30, 44); g.rect(-30, 0, 8, 58); g.rect(22, 0, 8, 58); },
-    exhibit: (g) => { g.ellipse(-26, -40, 24, 10, 0.15, 0, 7); g.ellipse(-4, -34, 13, 13, 0, 0, 7); g.ellipse(6, -4, 19, 28, -0.4, 0, 7); g.moveTo(14, 4); g.lineTo(54, 26); g.lineTo(12, 24); g.rect(-16, -10, 5, 30); g.rect(-2, 18, 9, 42); g.rect(12, 18, 9, 42); g.rect(-12, 54, 19, 7); },
-    grub: (g) => { for (let i = 0; i < 6; i++) g.ellipse(-34 + i * 14, 34 - i * 3, 13 + i * 1.3, 15 + i * 1.6, 0, 0, 7); for (let i = 0; i < 6; i++) g.rect(-38 + i * 14, 44, 4, 16); },
-    dweller: (g) => { g.ellipse(-22, -26, 14, 16, 0, 0, 7); g.ellipse(8, -14, 30, 13, 0.25, 0, 7); g.moveTo(-6, -20); g.lineTo(-22, 12); g.lineTo(-30, 60); g.lineTo(-22, 60); g.lineTo(-12, 14); g.lineTo(6, -8); g.moveTo(30, -6); g.lineTo(46, 22); g.lineTo(30, 60); g.lineTo(38, 60); g.lineTo(54, 20); g.lineTo(40, -10); },
-    wendigo: (g) => { g.ellipse(6, -22, 22, 26, 0.3, 0, 7); g.ellipse(-20, -38, 20, 8, 0.25, 0, 7); for (const [x, y] of [[-8, 0], [-22, 4]]) { g.rect(x, -72 + y, 4, 32); g.rect(x - 10, -64 + y, 12, 4); g.rect(x - 10, -76 + y, 4, 14); g.rect(x + 2, -56 + y, 12, 4); g.rect(x + 12, -68 + y, 4, 14); } g.rect(-22, -18, 7, 72); g.rect(26, -18, 7, 72); g.rect(-6, 0, 11, 60); g.rect(10, 0, 11, 60); },
-    clown: (g) => { g.ellipse(0, -44, 13, 16, 0, 0, 7); g.ellipse(-20, -50, 10, 9, 0, 0, 7); g.ellipse(20, -50, 10, 9, 0, 0, 7); g.rect(-7, -72, 14, 12); g.rect(-12, -62, 24, 4); g.rect(-3, -30, 6, 12); g.ellipse(0, -16, 23, 6, 0, 0, 7); g.rect(-15, -14, 30, 46); g.rect(-28, -10, 9, 52); g.rect(19, -10, 9, 52); g.rect(-15, 30, 12, 26); g.rect(3, 30, 12, 26); g.ellipse(-16, 58, 15, 6, 0, 0, 7); g.ellipse(16, 58, 15, 6, 0, 0, 7); },
-    yeti: (g) => { g.ellipse(0, -46, 15, 17, 0, 0, 7); g.ellipse(0, -10, 34, 32, 0, 0, 7); g.rect(-24, 0, 48, 36); g.moveTo(-30, -26); g.lineTo(-50, 30); g.lineTo(-44, 52); g.lineTo(-34, 50); g.lineTo(-20, 0); g.moveTo(30, -26); g.lineTo(50, 30); g.lineTo(44, 52); g.lineTo(34, 50); g.lineTo(20, 0); g.rect(-24, 30, 19, 32); g.rect(5, 30, 19, 32); },
-    stowaway: (g) => { g.ellipse(-26, -22, 19, 12, 0.3, 0, 7); g.moveTo(-16, -28); g.lineTo(-2, -56); g.lineTo(2, -24); g.ellipse(10, -4, 28, 12, 0.3, 0, 7); g.moveTo(-8, -10); g.lineTo(-30, 18); g.lineTo(-38, 60); g.lineTo(-30, 60); g.lineTo(-22, 20); g.lineTo(4, 0); g.moveTo(26, 0); g.lineTo(38, 28); g.lineTo(22, 60); g.lineTo(32, 60); g.lineTo(48, 26); g.lineTo(38, 2); g.moveTo(34, 0); g.lineTo(62, -24); g.lineTo(38, 12); },
-    landlord: (g) => { g.ellipse(0, -36, 11, 15, 0, 0, 7); g.moveTo(-6, -46); g.lineTo(-30, -72); g.lineTo(-42, -52); g.lineTo(-29, -62); g.lineTo(-9, -36); g.moveTo(6, -46); g.lineTo(30, -72); g.lineTo(42, -52); g.lineTo(29, -62); g.lineTo(9, -36); g.rect(-13, -22, 26, 38); g.rect(-23, -20, 7, 52); g.rect(16, -20, 7, 52); g.moveTo(-12, -18); g.lineTo(-44, -38); g.lineTo(-58, 18); g.lineTo(-42, 8); g.lineTo(-34, 22); g.lineTo(-12, 8); g.moveTo(12, -18); g.lineTo(44, -38); g.lineTo(58, 18); g.lineTo(42, 8); g.lineTo(34, 22); g.lineTo(12, 8); g.rect(-14, 14, 10, 48); g.rect(4, 14, 10, 48); },
-  };
-  Object.keys(SHADOWS).forEach((kind, i) => {
-    const p = panel(0.66, 0.92, 420, (g, W, H) => {
-      const m = MONSTERS[kind]; g.fillStyle = ['#c8a84c', '#a8b89c', '#c87a3c', '#b89c84', '#8c98a4'][i % 5]; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(40,24,10,0.12)'; for (let k = 0; k < 40; k++) g.fillRect((k * 97.3) % W, (k * 173.1) % H, 3 + (k % 6) * 12, 2);
-      g.strokeStyle = '#1c1512'; g.lineWidth = 8; g.strokeRect(12, 12, W - 24, H - 24); write(g, m.name.replace('The ', '').toUpperCase(), W / 2, H * 0.12, H * 0.13, '#1c1512', { font: BOLD, most: W * 0.86 });
-      g.save(); g.translate(W / 2, H * 0.44); g.scale(H / 260, H / 260); g.fillStyle = '#1c1512'; g.beginPath(); SHADOWS[kind](g); g.fill('nonzero'); g.restore();
-      const lines = ['']; g.font = `${H * 0.062}px ${FONT}`; for (const word of m.tip.split(' ')) { if (g.measureText(`${lines.at(-1)} ${word}`).width > W * 0.84) lines.push(''); lines[lines.length - 1] += `${lines.at(-1) ? ' ' : ''}${word}`; }
-      lines.forEach((t, k) => write(g, t, W / 2, H * (0.83 - (lines.length - 1) * 0.031 + k * 0.062), H * 0.064, '#5a1410'));
-    }, { lit: false }).at(-3.75 + (i % 7) * 0.8, (i > 6 ? 1.2 : 2.17) + (i % 2) * 0.03, 5.885, Math.PI); p.mesh.rotation.z = [0.02, -0.03, 0.015, 0.035, -0.02][i % 5]; scene.add(p.mesh);
-  });
+  const posters = createPosters(0.8, 1.12, (i) => ({ at: [-3.6 + (i % 7) * 0.815, (i > 6 ? 1.24 : 2.44) + (i % 2) * 0.025, 5.885], yaw: Math.PI, roll: [0.014, -0.02, 0.01, 0.022, -0.012][i % 5] })); scene.add(posters.mesh);
 
   // ---- Your locker, and the ones that aren't ----
   const tin = (w) => [block(0x4d6a5a, 0.035, 1.98, w, 0, 0, w / 2, 0.012), ...[0, 1, 2, 3].map((i) => block(0x1a201c, 0.01, 0.018, w * 0.5, -0.018, 0.62 + i * 0.075, w / 2, 0.004)), block(0xa8b0a4, 0.03, 0.12, 0.03, -0.03, 0, w * 0.86, 0.01)];
@@ -204,11 +192,12 @@ export function createHq(level, scene, preset) {
   scene.add(van);
   scene.add(panel(1.5, 0.3, 300, (g, W, H) => { write(g, 'PAREMOVAL', W / 2, H * 0.54, H * 1.05, '#20261f', { font: BOLD }); }, { lit: false }).at(3.9, 1.6, 6.295, Math.PI).mesh);
   scene.children.at(-1).material.transparent = true;
-  const where = panel(2.4, 0.4, 240, (g, W, H, [text, on]) => { g.fillStyle = '#0a1410'; g.fillRect(0, 0, W, H); write(g, text, W / 2, H * 0.55, H * 0.84, on ? '#ffe14a' : '#7f9a80', { most: W * 0.94 }); }).at(3.9, 3.42, 5.38, Math.PI);
+  const where = panel(3.5, 0.54, 240, (g, W, H, [text, on]) => { g.fillStyle = '#0a1410'; g.fillRect(0, 0, W, H); write(g, text, W / 2, H * 0.55, H * 0.9, on ? '#ffe14a' : '#a8c8a4', { font: BOLD, most: W * 0.94 }); }).at(3.9, 3.42, 5.38, Math.PI);
   scene.add(where.mesh);
 
   let time = 0, item = null, spin = 0, open = 0, station = null, look = '', hover = -1, acted = 0;
   return {
+    files: Promise.all([posters.files, training.files]), standing: training.standing,
     papers: [...papers.map((p) => p.p.mesh), ...files.map((f) => f.p.mesh), drawer, label],
     // What a screen wants shown: a station (or null), the shop item, the paper under the mouse.
     show(s, id = item, over = -1, open_ = false) { filing = s === 'board' && open_; if (id !== item || s !== station) spin = -0.35; station = s; item = id; hover = over; }, // a new one is shown side on first
@@ -217,7 +206,8 @@ export function createHq(level, scene, preset) {
     // You, in front of the locker, showing an emote (its place in EMOTES plus one). 0: stop.
     perform(n) { stand.emote = n; acted = 0; },
     get emote() { return station === 'locker' ? stand.emote || 0 : 0; },
-    update(dt, view, me, camera, beat) {
+    update(dt, view, me, camera, beat, seen) {
+      training.update(dt, view, seen);
       time += dt; acted += dt; const { long } = EMOTES[(stand.emote || 0) - 1] || {}; if (long && acted > long) stand.emote = 0;
       // One letter's worth of bad wiring.
       const buzz = Math.sin(time * 0.7) + Math.sin(time * 0.31) > 1.6 && Math.sin(time * 61) > 0 ? 0.35 : 1; sign.color.setScalar(4.6 * buzz); glow.intensity = 9 * buzz;

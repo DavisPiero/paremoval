@@ -141,6 +141,7 @@ export const FINISHES = {
   hq: [
     { only: ['garage'], wall: ['paintbrick', 0xccccc0, { dado: 1.45 }], floor: ['garage', 0xa8a69c], ceiling: ['corrugated', 0x8c9490] },
     { only: ['changing'], wall: ['ward', 0xb4ccc4], floor: ['checker', 0xc4c0b4], ceiling: ['plaster', 0xa8a89c] },
+    { only: ['training'], wall: ['paintbrick', 0xb8bcac, { dado: 1.45 }], floor: ['garage', 0xb0a890], ceiling: ['corrugated', 0x848c88] },
     { only: ['bay'], wall: ['concrete', 0xa8a49a], floor: ['garage', 0x908e88], ceiling: ['corrugated', 0x848c88] },
   ],
 };
@@ -150,7 +151,7 @@ export const FINISHES = {
 // edging: joinery along every wall, [kind, middle in m (below the ceiling if negative), height, depth].
 const SKIRT = ['skirting', 0.07, 0.14, 0.022];
 export const PLACES = {
-  hq: { stain: 0x7c6c54, ambient: 0.1, lamp: 21, fog: 0.008, tints: [2], wet: 0.5, fitting: 'dish', edging: [['conduit', 2.62, 0.05, 0.05], ['skirting', 0.05, 0.1, 0.02]], kinds: { skirting: { mat: 'concrete', color: 0x6c6c64, tint: 0, edge: 0.3 }, beam: { mat: 'rust', color: 0x7c9088, tint: 0, edge: 0.4, own }, line: { mat: 'garage', color: 0xf0b418, tint: 0, edge: 0 }, rug: { mat: 'carpet', color: 0x9c4438, tint: 0, edge: 0 }, wood: { mat: 'wood', color: 0x9c8468, tint: 0, edge: 0.5, own } } },
+  hq: { stain: 0x7c6c54, ambient: 0.1, lamp: 21, fog: 0.008, tints: [2], wet: 0.5, fitting: 'dish', edging: [['skirting', 0.05, 0.1, 0.02]], kinds: { skirting: { mat: 'concrete', color: 0x6c6c64, tint: 0, edge: 0.3 }, beam: { mat: 'rust', color: 0x7c9088, tint: 0, edge: 0.4, own }, line: { mat: 'garage', color: 0xf0b418, tint: 0, edge: 0 }, rug: { mat: 'carpet', color: 0x9c4438, tint: 0, edge: 0 }, boards: { mat: 'boards', color: 0xb09878, tint: 0, edge: 0.4, own }, wood: { mat: 'wood', color: 0x9c8468, tint: 0, edge: 0.5, own } } },
   van: { ambient: 1.0, lamp: 9, fog: 0.01, tints: [2], lampColors: [0xffc070], fitting: 'tube', kinds: { floor: { mat: 'tread', color: 0x8c8c88, tint: 0.1, edge: 0 }, wall: { mat: 'metal', color: 0xa8b0a4, tint: 0.2, edge: 0 }, ceiling: { mat: 'metal', color: 0x949a90, tint: 0.2, edge: 0 }, crate: { mat: 'wood', color: 0xb08a58, tint: 0.1, edge: 0.6, own } } },
   house: { stain: 0x8c6c44, lampColors: [0xffa850, 0xffc070], fogColor: 0x050302, ambient: 0.05, lamp: 13, fog: 0.052, tints: [2, 4, 1], fitting: 'shade', edging: [SKIRT, ['skirting', -0.04, 0.08, 0.05]], kinds: {} },
   hospital: { stain: 0x8c8c5c, fogColor: 0x020504,

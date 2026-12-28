@@ -24,6 +24,7 @@ import { Monster, WalkGrid, stepMonster } from './monsters.js';
 import { Places } from './places.js';
 import { fits } from './player-move.js';
 import { riverAt } from './rides.js';
+import { Range } from './range.js';
 import { Sim } from './sim.js';
 import { Arsenal, surfaceAt, trigger } from './weapons.js';
 
@@ -100,7 +101,7 @@ export class Job {
     this.next = stage.next; this.wanted = stage.relic; this.arsenal.flying = []; this.arsenal.blows = [];
     view.laid = []; this.roll = null; this.monsters = []; this.spots = []; this.grid = null; this.mood = null; this.warned = false; this.bodies.clear();
     this.sim = new Sim(this.R, levelFor(view.stage)); this.places = new Places(this);
-    this.arsenal.foam.clear();
+    this.arsenal.foam.clear(); delete view.range; this.range = this.sim.level.range ? new Range(this, this.sim.level.range) : null;
     if (old) for (const [id, was] of old.players) this.seat(id, was);
     if (stage.kind === 'site') this.stock(view.stage);
     old?.dispose();
@@ -639,7 +640,7 @@ export class Job {
     if (this.bodies.size) this.fall();
     if (view.site) this.stepLift();
     if (view.no !== no) return;
-    if (!this.mood) return this.arsenal.step();
+    if (!this.mood) { this.range?.step(); return this.arsenal.step(); }
     if (view.site.lift.phase !== 'down') this.mood.step();
     this.arsenal.step();
     if (view.traps.length) this.stepTraps();

@@ -11,7 +11,7 @@ const pause = (ms = 0) => new Promise((k) => setTimeout(k, ms)), atMost = (p, ms
 export async function makeReady({ renderer, post, camera, place, sound }, tell) {
   try {
     // Files. The slowest one decides; the bar shows them all together.
-    let monsters = false; const files = Promise.all([texturesReady(25000), place.monsters.files.then(() => { monsters = true; }), sound.ready(25000)]);
+    let monsters = false; const files = Promise.all([texturesReady(25000), place.monsters.files.then(() => { monsters = true; }), sound.ready(25000), place.hq?.files]);
     let here = false; files.then(() => { here = true; });
     while (!here) { tell(0.62 * (texturesLoaded() * 0.45 + sound.loaded() * 0.35 + (monsters ? 0.2 : 0)), 'Unpacking the van'); await pause(60); }
     await pause(); // the monsters are put together on the way
