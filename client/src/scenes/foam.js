@@ -10,21 +10,23 @@ function noise(x, y) { const i = Math.floor(x), j = Math.floor(y), f = x - i, g 
 const clamp01 = (v) => Math.max(0, Math.min(1, v)), step = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const PALE = new THREE.Color(0x857c68), CRUST = new THREE.Color(0x6b5630), DEEP = new THREE.Color(0x3a2f1e), DIRT = new THREE.Color(0x443f36), mixed = new THREE.Color();
 // The ropes it was laid in: how far out the surface is here (0 in a seam, 1 on the back of a rope), and which rope.
-function ropes(x, y, seed, thick = 0.25) { const q = (y + 0.17 * noise(x * 1.9 + seed, y * 0.9) + 0.05 * noise(x * 6 + seed, y * 2)) / thick + seed, n = Math.floor(q), f = q - n; return [Math.sqrt(Math.max(0, 1 - (2 * f - 1) ** 2)), n]; }
+function ropes(x, y, seed, thick = 0.25) { const q = (y + 0.27 * noise(x * 1.6 + seed, y * 0.9) + 0.05 * noise(x * 6 + seed, y * 2)) / thick + seed, n = Math.floor(q), f = q - n, out = Math.sqrt(Math.max(0, 1 - (2 * f - 1) ** 2)); return [out + (0.86 - out) * 0.78 * step(0.2, 0.85, noise(x * 1.9 + y * 0.9 + seed * 3, y * 1.7 - x * 0.8)), n]; } // here and there two have run together
 const paint = (out, x, y, seed, torn = 0) => { mixed.copy(CRUST).lerp(PALE, step(0.3, 0.72, noise(x * 3.1 + seed, y * 4.3)) * 0.85); mixed.lerp(DIRT, step(0.62, 0.86, noise(x * 5 + 9, y * 5 + seed)) * 0.55).lerp(DEEP, (1 - step(0.12, 0.7, out)) * 0.8); return mixed.lerp(PALE, torn * 0.75).multiplyScalar(0.86 + 0.28 * hash(Math.round(x * 31), Math.round(y * 29))); };
 
 const W = 1.8, H = 2.2, NX = 30, NY = 46; // the doorway it is modelled in; others are stretched to
 function plug(stage) {
-  const at = [], col = [], uv = [], index = [], bite = [9, 1.02, 0.66, 0.34, 0][stage], thick = (x, y) => { // half as thick as this, here
-    const u = x / (W / 2 + 0.17), v = y / (H + 0.13), edge = Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 7)) * Math.sqrt(Math.max(0, 1 - v ** 9)); let t = (0.15 + 0.2 * (1 - v) ** 2.4 + 0.1 * noise(x * 2 + 5, y * 1.6)) * edge;
-    if (bite) { const d = Math.hypot(x * 0.95, (y - 0.95) * 0.72) + 0.3 * (noise(x * 3.4, y * 3.4) - 0.5) + 0.1 * (noise(x * 11, y * 11) - 0.5) - bite; t *= step(-0.02, 0.24, d); }
+  const at = [], col = [], uv = [], index = [], bite = [9, 1.02, 0.66, 0.34, 0][stage], left = (x, y) => Math.hypot(x * 0.95, (y - 0.95) * 0.72) + 0.3 * (noise(x * 3.4, y * 3.4) - 0.5) + 0.1 * (noise(x * 11, y * 11) - 0.5) - bite, thick = (x, y) => { // half as thick as this, here
+    const u = x / (W / 2 + 0.17), v = y / (H + 0.13), edge = Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 7)) * Math.sqrt(Math.max(0, 1 - v ** 9)); let t = (0.15 + 0.2 * Math.max(0, 1 - v) ** 2.4 + 0.1 * noise(x * 2 + 5, y * 1.6)) * edge;
+    if (bite) t *= step(-0.02, 0.2, left(x, y));
     return t;
   };
   const keep = [];
   for (const side of [1, -1]) for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
-    const x = (i / NX - 0.5) * (W + 0.34), y = (j / NY) * (H + 0.13), seed = side > 0 ? 0.3 : 4.6, t = thick(x, y), sag = y + 0.24 * (1 - (x / 1.05) ** 2), [out, n] = ropes(x, sag, seed);
+    let x = (i / NX - 0.5) * (W + 0.34), y = (j / NY) * (H + 0.13); const whole = !bite || left(x, y) > 0;
+    if (!whole) { const l = Math.hypot(x, y - 0.95) || 1, dx = x / l, dy = (y - 0.95) / l; for (let k = 0; k < 60 && left(x, y) < 0; k++) { x += dx * 0.02; y = Math.max(0, Math.min(H + 0.13, y + dy * 0.02)); } } // the rim of the hole, not its steps
+    const seed = side > 0 ? 0.3 : 4.6, t = thick(x, y), sag = y + 0.24 * (1 - (x / 1.05) ** 2), [out, n] = ropes(x, sag, seed);
     const fat = 0.1 + 0.1 * hash(n, side), lump = 0.17 * (noise(x * 2.8 + n * 7, n * 3 + seed) - 0.4) * out, z = side * Math.max(0, t + Math.min(1, t * 6) * (out * fat + lump + 0.03 * noise(x * 13, y * 13)));
-    const torn = bite ? 1 - step(0.02, 0.17, t) : 0, c = paint(out, x, sag, seed, torn); at.push(x + 0.02 * (noise(y * 5, side + n) - 0.5), y, z); col.push(c.r, c.g, c.b); uv.push(x * 1.4, y * 1.4); keep.push(t > 0.012 || (!bite && true));
+    const torn = bite ? 1 - step(0.02, 0.17, t) : 0, c = paint(out, x, sag, seed, torn); at.push(x + 0.02 * (noise(y * 5, side + n) - 0.5), y, z); col.push(c.r, c.g, c.b); uv.push(x * 1.4, y * 1.4); keep.push(whole);
   }
   const row = NX + 1, half = row * (NY + 1);
   for (let s = 0; s < 2; s++) for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const a = s * half + j * row + i, b = a + 1, c = a + row, d = c + 1; if (![a, b, c, d].some((k) => keep[k])) continue; index.push(...(s ? [a, c, b, b, c, d] : [a, b, c, b, d, c])); }
@@ -64,7 +66,7 @@ export function createFoam(scene, preset) {
       }
       first = false; let n = 0;
       for (const b of loose) { if (b.left <= 0) continue; b.left -= dt; b.vy -= 10 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.turn += b.spin * dt; if (b.y < b.r * 0.6) { b.y = b.r * 0.6; b.vy *= -0.15; b.vx *= 0.6; b.vz *= 0.6; b.spin *= 0.4; } bits.setMatrixAt(n++, M.compose(P.set(b.x, b.y, b.z), Q.setFromEuler(E.set(b.turn, b.turn * 0.7, 0)), S.setScalar(b.r * Math.min(1, b.left * 3)))); }
-      for (const m of monsters) if (m.foamed) { const legs = m.kind === 'grub' ? 0.5 : 1; for (let i = 0; i < 9 && n < N; i++) { const a = hash(i, 3) * 6.283 + m.yaw, h = 0.05 + 0.62 * legs * hash(i, 5) ** 1.4, r = 0.25 - h * 0.16; bits.setMatrixAt(n++, M.compose(P.set(m.x + Math.cos(a) * r, m.y + h, m.z - Math.sin(a) * r), Q.setFromEuler(E.set(i, a, i * 2)), S.set(0.1 + 0.07 * hash(i, 9), 0.13 + 0.09 * hash(i, 8), 0.1 + 0.06 * hash(i, 7)))); } if (Math.random() < 0.05 && m.speed > 0.5) drop(1, m.x, m.y + 0.3, m.z, 0.4, 0.3, 0.5, 0.6); }
+      for (const m of monsters) if (m.foamed) { const legs = m.kind === 'grub' ? 0.5 : 1; for (let i = 0; i < 12 && n < N; i++) { const a = hash(i, 3) * 6.283 + m.yaw, h = 0.05 + 0.62 * legs * hash(i, 5) ** 1.4, r = 0.36 - h * 0.2; bits.setMatrixAt(n++, M.compose(P.set(m.x + Math.cos(a) * r, m.y + h, m.z - Math.sin(a) * r), Q.setFromEuler(E.set(i, a, i * 2)), S.set(0.12 + 0.08 * hash(i, 9), 0.15 + 0.12 * hash(i, 8), 0.12 + 0.07 * hash(i, 7)))); } if (Math.random() < 0.05 && m.speed > 0.5) drop(1, m.x, m.y + 0.3, m.z, 0.4, 0.3, 0.5, 0.6); }
       bits.count = n; if (n) bits.instanceMatrix.needsUpdate = true;
     },
   };

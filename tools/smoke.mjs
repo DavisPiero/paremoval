@@ -174,11 +174,11 @@ try {
   await press([-4.2, 0, -0.2], [-5.6, 1.2, -0.2], 'open:shop');
   await is(() => window.__game.station === 'shop' && document.querySelector('#station .buy'));
   await job.locator('#station .buy').click();
-  ok(await is(() => window.__game.view().guns.includes('smg') && window.__game.view().money === 1550), 'the shop sells an SMG');
+  ok(await is(() => window.__game.view().guns.includes('smg') && window.__game.view().money === 1100), 'the shop sells an SMG');
   await job.locator('#station .tab').nth(1).click();
   await is(() => /[Bb]attery/.test(document.querySelector('#station .plate:not(.tab)')?.textContent || document.querySelector('#station').textContent));
   await job.locator('#station .buy').click();
-  ok(await is(() => window.__game.view().up.battery === 1 && window.__game.view().money < 1550), 'and a battery');
+  ok(await is(() => window.__game.view().up.battery === 1 && window.__game.view().money < 1100), 'and a battery');
   await job.keyboard.press('KeyE'); await closed();
   await press([11.8, 0, 0], [13.28, 1.3, 0], 'open:locker');
   await is(() => window.__game.station === 'locker' && document.querySelectorAll('#station .tile').length === 8);
