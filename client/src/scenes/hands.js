@@ -72,7 +72,7 @@ export function createHands(scene, camera, preset) {
   const group = new THREE.Group();
   group.name = 'hands';
 
-  let glare = 1, dead = 0; // dead: seconds until the lamp is itself again
+  let watching = false, glare = 1, dead = 0; // dead: seconds until the lamp is itself again
   const spot = new THREE.SpotLight(0xffe8c6, BEAM, RANGE, 0.62, 0.35, 1.1);
   spot.map = torchCookie();
   spot.shadow.focus = 1.12; // the beam picture reaches past the cone, or its edges leak slivers of light up close
@@ -185,7 +185,7 @@ export function createHands(scene, camera, preset) {
     // s: your player state. arm: what is in your hand. full: battery, 0 to 1. work: the drill is busy, 0 to 1.
     // wall: metres to the first solid thing. held: { x, y, z } of what hangs in the beam. cart: its place while you push it.
     // lob: 0 to 1 through tossing a trap with the left hand.
-    update(dt, cam, feel, { ahead = RANGE, s = {}, wall = ahead, held = null, cart = null, lob = 1, paint = null, arm: kind = null, full = 1, work = 0, laid = 0 } = {}) {
+    update(dt, cam, feel, { ahead = RANGE, s = {}, wall = ahead, held = null, cart = null, lob = 1, paint = null, arm: kind = null, full = 1, work = 0, laid = 0, lens = false } = {}) {
       time += dt;
       glare += (Math.min(1, Math.max(0.1, (ahead / 2.2) ** 1.25)) - glare) * (1 - Math.exp(-14 * dt));
       dead = Math.max(0, dead - dt); const alive = dead > 0.45 ? 0.012 : dead > 0 ? (Math.sin(time * 61) > 0.2 ? 0.7 : 0.05) : 1;
@@ -338,6 +338,8 @@ export function createHands(scene, camera, preset) {
       spot.intensity = BEAM * level * glare * alive;
       bounce.intensity = lights ? (held_ === 'smg' || held_ === 'minigun' || held_ === 'rifle' ? 7 : 14) * flash : BOUNCE * level * glare * alive * Math.min(1.5, 0.35 + Math.min(wall, 9) * 0.28) + (held ? 0.5 : 0);
       bounce.color.copy(lights || (held && !level) ? flare.copy(armColor(held_)).multiplyScalar(1 / 4.4) : seen);
+      if (lens !== watching) { watching = lens; spot.angle = lens ? 1.02 : 0.62; } // lens: you look through a security camera, and the light is the small lamp beside it
+      if (lens) { spot.position.copy(cam.position); spot.target.position.copy(cam.position).addScaledVector(dir.set(0, 0, -1).applyQuaternion(cam.quaternion), 4); spot.target.updateMatrixWorld(); bounce.position.copy(cam.position).addScaledVector(dir, 2.6); spot.intensity = BEAM * 1.5; bounce.intensity = BOUNCE * 2.2; bounce.color.setHex(0xe8c898); level = 1; }
       fill.value = 1.1 * level + 0.12;
       if (preset.shadows) spot.shadow.autoUpdate = level > 0;
     },

@@ -58,7 +58,7 @@ import { findTarget } from '../../shared/sim/interact.js';
 import { eyeOf, gazeOf } from '../../shared/sim/math.js';
 
 const FADE = config.test ? 0.05 : 0.32; // s to black, and from black, when the place changes
-const SCREEN = 6;                       // how bright a security camera sees
+const SCREEN = 2.2;                      // how bright a security camera sees
 const GLIDE = { in: 0.6, out: 0.36 };   // s to get into a locker, and out
 const clamp01 = (v) => Math.max(0, Math.min(1, v)), smooth = (t) => t * t * (3 - 2 * t);
 const turn = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k; // the short way round
@@ -379,7 +379,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     }
     const scoped = zoom > 1 + 0.6 * ((GUNS[cur.arm]?.zoom || 99) - 1);
     hands.hide((film && !film.hands) || seated || selfie.k > 0 || hidden || out || near > 0.05 || !!glide || scoped || soil > 0.7);
-    if (hands.on !== (film?.lamp !== false && !hidden && (!out || !!face) && near < 0.5 && !seated)) hands.toggle(); // a station has its own lamp
+    if (hands.on !== (film?.lamp !== false && !hidden && (!out || !!face) && near < 0.5)) hands.toggle(); // a station has its own lamp
     // How far to what you look at: walls, or somebody pale standing in the beam.
     let ahead = sim.lookDistance(me, 10);
     const wall = ahead, fx = -Math.sin(input.yaw), fz = -Math.cos(input.yaw), someone = (x, z) => {
@@ -389,7 +389,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     for (const m of list) someone(m.x, m.z);
     for (const o of others) someone(o.state.x, o.state.z);
     if (selfie.k) ahead = Math.max(0.4, selfie.far * 0.7);
-    hands.update(dt, camera, feel, { ahead, s: Object.assign(cur, { shoved: !!view.cart?.roll }), wall, held, cart: ownCart, lob: Math.min(place.traps.lob(me), place.mines.lob(me)), laid: view.laid.filter((o) => o.by === me).length, paint: place.paint, arm: view.crew[me]?.bag?.[input.slot] || null, full: cur.battery / (JOB.battery * (1 + 0.5 * view.up.battery)), work: cur.dig ? (cur.dig.vent ? 0 : 1) : input.cursor ? 0.25 : 0 });
+    hands.update(dt, camera, feel, { ahead, lens: seated, s: Object.assign(cur, { shoved: !!view.cart?.roll }), wall, held, cart: ownCart, lob: Math.min(place.traps.lob(me), place.mines.lob(me)), laid: view.laid.filter((o) => o.by === me).length, paint: place.paint, arm: view.crew[me]?.bag?.[input.slot] || null, full: cur.battery / (JOB.battery * (1 + 0.5 * view.up.battery)), work: cur.dig ? (cur.dig.vent ? 0 : 1) : input.cursor && !seated ? 0.25 : 0 });
     for (const o of others) { o.state.masked = o.state.masked && !o.state.hidden; if (o.state.dig || o.state.masked) o.state.hidden = true; }
     // One song at a time: that of the nearest dancer, and everybody with the same dance is in step with it.
     // What is playing gets three metres' start, or two people side by side would fight over it. Your locker comes first.
@@ -424,7 +424,7 @@ export function startGame(session, input, canvas, { onOutfit, onPlace, say, onUn
     place.secret?.update(dt, view, seen);
     blackout(view.desk);
     place.gear?.update(dt, { sim, view, me, cur, others, alpha, yaw: input.yaw, seen, news });
-    if (input.cursor || (cur.dig && !cur.dig.vent)) map.update(dt, sim, input.cursor, { you: { x: cur.x, z: cur.z, yaw: input.yaw }, others: others.map((o) => o.state), dig: cur.dig, busy: cur.rest });
+    if ((input.cursor && cur.ride?.kind !== 'desk') || (cur.dig && !cur.dig.vent)) map.update(dt, sim, input.cursor, { you: { x: cur.x, z: cur.z, yaw: input.yaw }, others: others.map((o) => o.state), dig: cur.dig, busy: cur.rest });
     place.goods.update(dt, items, cart);
     place.cart.update(dt, cart);
     place.grab?.update(grabbed);

@@ -16,10 +16,10 @@ const BUTTONS = [['lure', 'Q', 'Lure'], ['shut', 'T', 'Shutters'], ['boot', 'R',
 export function createDesk({ order, sfx, input }) {
   const root = document.getElementById('desk');
   root.innerHTML = `<div class="pic"><canvas class="snow" width="132" height="88"></canvas><h2></h2><p class="flag"></p><p class="say"></p><b data-do="prev">&lsaquo;</b><b data-do="next">&rsaquo;</b></div>
-    <p class="hint"></p><div class="side"><canvas class="plan"></canvas>
+    <p class="hint"></p><div class="console"><canvas class="plan"></canvas>
     <p class="meter power"><span>Power</span><b></b><i><u></u></i></p><p class="meter rest"><span>Barnaby</span><b></b><i><u></u></i></p>
     <p class="code"><span>Vault</span><canvas></canvas></p>
-    <div class="keys">${BUTTONS.map(([id, key, text]) => `<button type="button" tabindex="-1" data-do="${id}"><kbd>${key}</kbd><span>${text}</span></button>`).join('')}</div></div><i class="cursor"></i>`;
+    <div class="pads">${BUTTONS.map(([id, key, text]) => `<button type="button" tabindex="-1" data-do="${id}"><kbd>${key}</kbd><span>${text}</span></button>`).join('')}</div></div><i class="cursor"></i>`;
   const $ = (q) => root.querySelector(q), snow = $('.snow'), noise = snow.getContext('2d'), grit = noise.createImageData(snow.width, snow.height), plan = $('.plan'), strip = $('.code canvas'), cursor = $('.cursor'), button = Object.fromEntries(BUTTONS.map(([id]) => [id, $(`button[data-do="${id}"]`)])), wide = {};
   let on = false, time = 0, sat = 0, was = {}, way = 0, cams = [], cam = 0, cut = 0, flake = 0, last = null, spots = [], hot = null, slot = 0, due = 0;
   const text = (q, v) => { if (was[q] !== v) { was[q] = v; $(q).textContent = words(v); } }, flag = (el, k, v, id) => { if (was[id + k] !== v) { was[id + k] = v; el.classList.toggle(k, v); } };

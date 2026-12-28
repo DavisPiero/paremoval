@@ -345,7 +345,7 @@ export function createGear(level, scene, preset) {
     inks = new THREE.Group(); inks.visible = false; scene.add(inks);
     for (const m of eyes.marks) {
       const p = panel(m.size, m.size, 260, (c, w, h) => { drawMark(c, m.what, w / 2, h * 0.43, w * 0.7, '#ffffff'); c.fillStyle = '#ffffff'; for (let i = 0; i <= m.no; i++) { c.beginPath(); c.arc(w / 2 + (i - m.no / 2) * w * 0.13, h * 0.91, w * 0.042, 0, 7); c.fill(); } });
-      Object.assign(p.mesh.material, { transparent: true, depthWrite: false }); p.mesh.material.color.setRGB(0.16, 0.13, 0.05); p.mesh.position.set(...m.pos); p.mesh.rotation.y = Math.atan2(...m.face); inks.add(p.mesh);
+      Object.assign(p.mesh.material, { transparent: true, depthWrite: false }); p.mesh.material.color.setRGB(1.9, 1.6, 0.7); p.mesh.position.set(...m.pos); p.mesh.rotation.y = Math.atan2(...m.face); inks.add(p.mesh);
     }
   }
 
