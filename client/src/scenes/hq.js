@@ -19,6 +19,7 @@ import { mineParts } from './mine.js';
 import { SPEAKER } from '../core/lobby.js';
 import { speakerParts } from './speaker.js';
 import { createTraining } from './training.js';
+import { createVan } from './van.js';
 import { createWorker } from './worker.js';
 
 const block = (c, w, h, d, x, y, z, r = 0.02, rot) => smooth(rounded(w, h, d, r), c, [x, y, z], rot);
@@ -183,15 +184,7 @@ export function createHq(level, scene, preset) {
   scene.add(lockerLamp, lockerLamp.target, rim);
 
   const speaker = make(speakerParts(level.rooms.find((r) => r.theme === 'garage').h - SPEAKER[1]), ...SPEAKER); speaker.rotation.y = 2.5; scene.add(speaker); // the theme comes out of it
-  // ---- The van's tail ----
-  const van = make([
-    ...[-1, 1].flatMap((s) => [block(0x74500c, 1.12, 1.78, 0.05, 3.9 + s * 0.58, 1.56, 6.33, 0.03), block(0x101614, 0.62, 0.46, 0.02, 3.9 + s * 0.58, 2.02, 6.3, 0.04), block(0x98a2a6, 0.05, 0.3, 0.04, 3.9 + s * 0.1, 1.45, 6.29, 0.01), ...[0.85, 2.2].map((y) => block(0x565f66, 0.12, 0.07, 0.05, 3.9 + s * 1.13, y, 6.3, 0.01)),
-      block(0xb8261c, 0.12, 0.34, 0.05, 3.9 + s * 1.24, 1.1, 6.32, 0.02), block(0xe0882c, 0.12, 0.12, 0.05, 3.9 + s * 1.24, 1.36, 6.32, 0.02), smooth(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 28), 0x17181b, [3.9 + s * 1.02, 0.34, 7.2], [0, 0, Math.PI / 2])]),
-    block(0x3a3f45, 2.7, 0.16, 0.2, 3.9, 0.46, 6.18, 0.03), block(0xe8e2c8, 0.5, 0.13, 0.02, 3.9, 0.62, 6.29, 0.01),
-  ]);
-  scene.add(van);
-  scene.add(panel(1.5, 0.3, 300, (g, W, H) => { write(g, 'PAREMOVAL', W / 2, H * 0.54, H * 1.05, '#20261f', { font: BOLD }); }, { lit: false }).at(3.9, 1.6, 6.295, Math.PI).mesh);
-  scene.children.at(-1).material.transparent = true;
+  const van = createVan(scene);
   const where = panel(3.5, 0.54, 240, (g, W, H, [text, on]) => { g.fillStyle = '#0a1410'; g.fillRect(0, 0, W, H); write(g, text, W / 2, H * 0.55, H * 0.9, on ? '#ffe14a' : '#a8c8a4', { font: BOLD, most: W * 0.94 }); }).at(3.9, 3.42, 5.38, Math.PI);
   scene.add(where.mesh);
 
@@ -207,7 +200,7 @@ export function createHq(level, scene, preset) {
     perform(n) { stand.emote = n; acted = 0; },
     get emote() { return station === 'locker' ? stand.emote || 0 : 0; },
     update(dt, view, me, camera, beat, seen) {
-      training.update(dt, view, seen);
+      training.update(dt, view, seen); van.update(time, !seen || seen.has(2));
       time += dt; acted += dt; const { long } = EMOTES[(stand.emote || 0) - 1] || {}; if (long && acted > long) stand.emote = 0;
       // One letter's worth of bad wiring.
       const buzz = Math.sin(time * 0.7) + Math.sin(time * 0.31) > 1.6 && Math.sin(time * 61) > 0 ? 0.35 : 1; sign.color.setScalar(4.6 * buzz); glow.intensity = 9 * buzz;
