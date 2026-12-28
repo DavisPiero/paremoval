@@ -107,7 +107,7 @@ export function hear(m, job, x, z, far, by = 0) {
   if (m.state === 'hunt') { if (m.sees || (p ? by !== m.target || d > far * ear * 0.6 : m.lost < 1)) return; m.last = at; m.cut = null; m.lost = Math.min(m.lost, 1.4); if (p) { const v = Math.hypot(p.vel.x, p.vel.z); if (v > 1) m.way = [p.vel.x / v, p.vel.z / v]; } return; }
   if (m.state === 'lurk' && by && sim.players.get(by)?.hide === m.locker) return;
   if (!['roam', 'search', 'wait', 'lurk'].includes(m.state) || (p && bored(m, by, job))) return;
-  if (m.curious && m.state === 'roam' && Math.hypot(m.goal[0] - x, m.goal[1] - z) < 2.5) return; // on its way there already
+  if (m.curious && m.state === 'roam' && m.goal && Math.hypot(m.goal[0] - x, m.goal[1] - z) < 2.5) return; // on its way there already
   if (!m.curious) say(m, job, 'noise');
   m.be('roam'); m.goal = at; m.rest = 0; m.curious = m.rush = true; m.target = null;
 }
