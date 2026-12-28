@@ -75,6 +75,14 @@ export class WalkGrid {
     (this.blocks ||= new Map()).set(id, cells); this.turn = (this.turn || 0) + 1;
   }
   unblock(id) { const cells = this.blocks?.get(id); if (!cells) return; for (const c of cells) this.soft[c]--; this.blocks.delete(id); if (!this.blocks.size) this.soft = null; this.turn++; }
+  // Shut for good, or until it is lifted: shutters (cameras.js). boxes: in doorways. rooms: behind them, so whoever wants somebody in there goes and stands outside.
+  bar(boxes, rooms) {
+    for (const [c, v] of this.barred || []) this.g[c] = v; this.barred = [];
+    this.dens = this.dens.filter((d) => !d.barred);
+    for (const { pos: [x, , z], axis, width } of boxes) for (let c = 0; c < this.g.length; c++) { const [a, b] = this.at(c), [u, v] = axis === 'x' ? [a - x, b - z] : [b - z, a - x]; if (Math.abs(u) < 0.3 && Math.abs(v) < width / 2 + 0.3 && !this.g[c]) { this.barred.push([c, 0]); this.g[c] = 1; } }
+    for (const r of rooms) this.dens.push({ r, barred: true, out: boxes.map((s) => { const k = s.axis === 'x' ? Math.sign(s.pos[0] - r.x - r.w / 2) : Math.sign(s.pos[2] - r.z - r.d / 2), at = s.axis === 'x' ? [s.pos[0] + k * 0.8, s.pos[2]] : [s.pos[0], s.pos[2] + k * 0.8]; return at; }) });
+    this.turn = (this.turn || 0) + 1;
+  }
   inSafe(x, z) { return this.safe.some((e) => x > e.x && x < e.x + e.w && z > e.z && z < e.z + e.d); }
   cell(x, z) { return Math.min(this.d - 1, Math.max(0, Math.floor((z - this.z0) / G))) * this.w + Math.min(this.w - 1, Math.max(0, Math.floor((x - this.x0) / G))); }
   at(c) { return [this.x0 + ((c % this.w) + 0.5) * G, this.z0 + (Math.floor(c / this.w) + 0.5) * G]; }

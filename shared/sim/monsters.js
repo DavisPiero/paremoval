@@ -123,7 +123,7 @@ function nook(job, x, z, least = 2.5, most = 8) {
   return best || mood.around(x, z, least, most);
 }
 // Goes and stands there, still. look: what it keeps its eyes on. hold: whom it is waiting for, where it cannot follow.
-function post(m, at, look, long, hold = null) { m.be('wait'); m.post = at; m.look2 = look; m.long = long; m.hold = hold; m.goal = null; m.jam = 0; m.stood = 0; }
+export function post(m, at, look, long, hold = null) { m.be('wait'); m.post = at; m.look2 = look; m.long = long; m.hold = hold; m.goal = null; m.jam = 0; m.stood = 0; }
 
 // Places to look, nearest trouble first: where it lost you, the way you were running, the lockers, then round about.
 // El Sibone reaches into lockers. The others can only stand outside, and listen.
@@ -277,7 +277,7 @@ export function stepMonster(m, job) {
 
   // The one that only moves unseen. Stare too long, and he comes anyway.
   if (is.still && !['gloat', 'reel', 'reach'].includes(m.state)) {
-    if ((m.look = (m.look || 0) - dt) <= 0) { m.look = 0.05; m.lit = [...sim.players.values()].some((p) => looksAt(p, m, sim, 0.6)) ? 1 : 0; }
+    if ((m.look = (m.look || 0) - dt) <= 0) { m.look = 0.05; m.lit = [...sim.players.values()].some((p) => looksAt(p, m, sim, 0.6)) || job.places?.cams?.pins(m) ? 1 : 0; } // through a camera counts too
     m.lunge = Math.max(0, m.lunge - dt);
     m.frozen = !!m.lit && !m.lunge;
     if (m.frozen) {
@@ -402,7 +402,7 @@ export function stepMonster(m, job) {
     }
     if (m.state === 'hunt' && prey && prey.hide < 0) {
       const d = flat(m, prey.pos), low = Math.min(0.8, is.tall * 0.6);
-      if (d < 1.15 && Math.abs(prey.pos.y - m.y) < aloft(is) && clearLine(sim, { x: m.x, y: m.y + low, z: m.z }, { x: tx, y: prey.pos.y + Math.min(0.6, low), z: tz })) { job.hit(m.target, is.hit, m); m.be('gloat'); return; }
+      if (d < 1.15 && Math.abs(prey.pos.y - m.y) < aloft(is) && clearLine(sim, { x: m.x, y: m.y + low, z: m.z }, { x: tx, y: prey.pos.y + (prey.ride?.kind === 'desk' ? 1.1 : Math.min(0.6, low)), z: tz })) { job.hit(m.target, is.hit, m); m.be('gloat'); return; }
       if (m.time > 3) say(m, job, 'hunt');
     }
   } else if (m.state === 'reach') { // he says so, the door creaks, then a long arm comes in
@@ -427,7 +427,7 @@ export function stepMonster(m, job) {
   } else if (m.state === 'wait') { // round a corner, at a hole you went into, by the elevator: it knows you have to come
     const held = m.hold !== null && sim.players.get(m.hold);
     if (held && !(held.out > 0)) { const free = held.hide < 0 && !refuge(m, held, job); if (held.hide < 0) m.look2 = [held.pos.x, held.pos.z]; if (free && (m.aware.get(m.hold) || 0) >= 1) { const id = m.hold; m.hold = null; notice(m, job, id); return; } }
-    if (Math.hypot(m.post[0] - m.x, m.post[1] - m.z) > 0.5 && !m.stood && !m.arrived && m.time < 14 && m.jam < 0.8) { goal = m.post; speed = is.walk * 1.7; } else {
+    if (Math.hypot(m.post[0] - m.x, m.post[1] - m.z) > 0.5 && !m.stood && !m.arrived && m.time < 14 && m.jam < 0.8) { goal = m.post; speed = m.called ? is.run * 0.7 : is.walk * 1.7; } else {
       if (!m.stood) { m.stood = 1; m.time = 0; } m.speed = 0; if (m.look2) facing(m, ...m.look2, 0.08);
       if (m.time > m.long) {
         if (held) { m.bored = { id: m.hold, until: sim.tick + HUNT.bored * 60 }; if (is.mind && !m.again) { m.again = true; post(m, nook(job, m.x, m.z, 2, 7), [m.x, m.z], mood.wits.wait); return; } }

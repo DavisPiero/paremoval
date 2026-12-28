@@ -4,7 +4,7 @@
 //
 // A trip: headquarters -> van -> building (the elevator goes down, opens, and later goes up
 // again) -> van -> headquarters.
-import { FERRY } from '../constants/places.js';
+import { FERRY, VAULT } from '../constants/places.js';
 import { BEAM, CART, HUNT, JOB, MATE, PLAYER, RIDE, THROW, TICK_DT } from '../constants/game.js';
 import { GOODS, HATS, LOOT, MONSTERS, MONSTER_IDS, SHOP, SUITS, ownedOf, priceOf } from '../constants/goods.js';
 import { CAN, FAKE, HORROR, NOISE } from '../constants/horror.js';
@@ -119,7 +119,7 @@ export class Job {
     if (was) { p.lastSeq = was.lastSeq; }
     p.health = this.healthMost(); p.battery = this.batteryMost();
     this.fill(id); // artifacts stay behind
-    if (this.view.crew[id]) { this.view.crew[id].traps = JOB.traps + this.view.up.catalyst; this.view.crew[id].wound = 0; }
+    if (this.view.crew[id]) { this.view.crew[id].traps = JOB.traps + this.view.up.catalyst; this.view.crew[id].wound = 0; delete this.view.crew[id].code; }
     this.pace(id);
     return p;
   }
@@ -148,6 +148,8 @@ export class Job {
     if (level.river) for (let i = 0; i < FERRY.floats; i++) { const at = riverAt(level.river, ((i + rng()) / FERRY.floats) * level.river.long), light = table.filter((t) => t[2] < 3), t = light[Math.floor(rng() * light.length)]; add([at.x, -0.3, at.z], t[0], price(t)); this.places.float(this.view.items.at(-1)); }
     // The prize for climbing the shaft.
     for (const r of level.routes) add(r.steps.at(-1), table[3][0], price(table[3], 1.6));
+    // The arcade's vault: two prizes, each worth about twice what is usual. They are part of what the building holds, so everything else is worth a little less.
+    if (level.eyes) { const { pos: [x, , z], face: [fx, fz] } = level.eyes.vault, rest = this.view.items.reduce((n, i) => n + i.value, 0); [['trophy', 'Grand prize cup', -0.3, 1.02], ['tokens', 'Box of gold tokens', 0.3, 0.12]].forEach(([kind, name, u, y]) => { add([x + fz * u - fx * 0.38, y, z - fx * u - fz * 0.38], kind, (rest * VAULT.share) / (1 - 2 * VAULT.share)); this.view.items.at(-1).name = name; }); }
     // Priced so the quota is more than half of what is there: it takes most of the building, and more than one trip.
     const total = this.view.items.reduce((n, i) => n + i.value, 0), fit = quota / (0.59 + danger * 0.045) / total; // the share it asks: 64 to 73 of every 100 dollars
     for (const i of this.view.items) i.value = Math.max(10, Math.round((i.value * fit) / 10) * 10);
@@ -202,7 +204,7 @@ export class Job {
   }
   somewhere() { return this.grid.at(this.cells[Math.floor(this.rng() * this.cells.length)]); }
   // The floor as somebody this size can walk on it. this.grid is the usual one.
-  gridOf(m) { const b = bodyOf(m.is); if (!this.grids[b]) { this.grids[b] = new WalkGrid(this.sim.level, b); this.arsenal.foam.onto(this.grids[b]); } return this.grids[b]; }
+  gridOf(m) { const b = bodyOf(m.is); if (!this.grids[b]) { this.grids[b] = new WalkGrid(this.sim.level, b); this.arsenal.foam.onto(this.grids[b]); this.places.cams?.onto(this.grids[b]); } return this.grids[b]; }
   roomAt(x, z) { return this.sim.level.rooms?.find((r) => x > r.x && x < r.x + r.w && z > r.z && z < r.z + r.d); }
   // One of them has come in (or all are out again): the building sounds different.
   stir(here) { this.view.site.awake = here; this.touch(); }
@@ -291,6 +293,7 @@ export class Job {
   order(id, o) {
     const { view, sim } = this;
     if (o?.do === 'drill') return this.dig(id, o);
+    if (o?.do === 'desk') return this.places.cams?.order(id, o); // at the arcade's cameras
     if (view.stage.kind !== 'hq' || !view.crew[id] || !o || typeof o !== 'object') return;
     if (o.do === 'errand') return this.errands.order(o);
     if (o.do === 'contract' && Number.isInteger(o.n) && view.contracts[o.n]) { view.chosen = view.chosen === o.n ? -1 : o.n; this.touch(); } else if (o.do === 'dress') { view.crew[id].outfit = cleanOutfit(o.outfit); this.touch(); } else if (o.do === 'buy' && Object.hasOwn(GUNS, o.what)) {
@@ -320,7 +323,7 @@ export class Job {
     const { view, sim } = this, t = findTarget(sim, view, this.monsters, id, this.mates(id));
     if (!t || !t.able) return;
     const [what, arg] = t.id.split(':');
-    if (['open', 'wriggle', 'cams', 'hop'].includes(what) || this.places.use(id, p, what, arg, t)) return; // screens do that; Space does that
+    if (['open', 'wriggle', 'hop', 'getup'].includes(what) || this.places.use(id, p, what, arg, t)) return; // screens do that; Space does that
     if (what === 'trap') return this.trap(id, p, Number(arg));
     if (what === 'secret') return this.errands.open(arg === 'in');
     if (what === 'unlay') { view.laid = view.laid.filter((o) => o.id !== Number(arg)); view.mines++; return this.touch(); }
@@ -709,7 +712,7 @@ export class Job {
       this.mood.wake(); this.noise(x, 1, z, 400);
     }
     if (lift.left > 0) return;
-    if (lift.phase === 'down') { this.lift('open'); const door = this.view.site.secret && this.view.passes > 0; if (this.view.ancient === 'hidden') this.say(`Ancient energy detected.${door ? ' And a door for your hall pass.' : ''}`); else if (door) this.say('There is a door in here that takes a hall pass.'); }
+    if (lift.phase === 'down') { this.lift('open'); const door = this.view.site.secret && this.view.passes > 0, cams = this.places.cams ? ' Find a security room and sit down at the cameras. They show Barnaby, and the code of the prize vault.' : ''; if (this.view.ancient === 'hidden' ) this.say(`Ancient energy detected.${door ? ' And a door for your hall pass.' : ''}${cams}`); else if (door || cams) this.say(`${door ? 'There is a door in here that takes a hall pass.' : ''}${cams}`.trim()); }
     else if (lift.phase === 'up') this.finish(true);
     else if (haul(this.view, this.sim.level).aboard < quota) { this.lift('open'); this.say('The doors stay open: the quota is not aboard.'); } else this.lift('up', RIDE.up);
   }

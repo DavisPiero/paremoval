@@ -14,6 +14,7 @@ import { CAN } from '../shared/constants/horror.js';
 import { BUGS } from '../shared/constants/places.js';
 import { RANGE } from '../shared/constants/range.js';
 import { pushHome } from './bots.mjs';
+import { arcadeRules } from './arcade-rules.mjs';
 import { EMOTES, WHEEL, afterJob, cleanCareer, isOpen } from '../shared/constants/emotes.js';
 import { JOB } from '../shared/constants/game.js';
 import { sanitizeInput } from '../shared/schemas/input.js';
@@ -195,6 +196,7 @@ for (const site of SITE_IDS) {
     if (process.env.WHY && hid < runs) console.log('locker', site, seed, p.hide, p.pos, l);
     for (let t = 0; t < 400 && p.out > 0; t++) tick(job); // it may have stepped back into the river
     // Every item can be picked up and banked, and home we go.
+    { const { cams } = job.places; if (cams) for (const k of cams.eyes.code) cams.press(k, cams.eyes.vault); } // the arcade's vault first
     for (const it of [...v.items]) { items++; if (it.kind === 'medkit' || RELICS[it.kind]) { if (use(job, [it.x, it.y + 0.15, it.z], () => !v.items.includes(it))) reached++; continue; } const grab = () => use(job, [it.x, it.y + 0.15, it.z], () => it.by === 'me'), again = () => { for (let t = 0; t < 900 && p.out > 0; t++) tick(job); return grab(); }; /* fell into the Styx reaching for what floats there */ if (grab() || (p.out > 0 && again())) { reached++; job.stow(it); } else if (process.env.WHY) console.log('missed', it.kind, it.x, it.y, it.z, it.slot, job.bodies.get(it.id)?.drift, p.ride?.kind, p.out); }
     if (process.env.WHY && reached < items) console.log('loot', site, seed, reached, items, p.out, p.health, v.stage.kind, v.site?.strikes, v.note, JSON.stringify(p.ride));
     const sum = haul(v, job.sim.level).aboard;
@@ -384,7 +386,7 @@ for (const site of SITE_IDS) {
   // Only a drip mends what a monster did.
   { const { job, p, v, of } = open('hospital'), g = of('drip')[0]; job.clear(); job.harm('me', 40, 'Test', { mark: { x: 0, z: 0 } }); const low = p.health; for (let i = 0; i < 60 * 30; i++) tick(job); const still = p.health; use(job, g.pos, () => v.gear[g.id].by === 'me'); near(p, g.front[0], g.front[2]); for (let i = 0; i < 60 * 5; i++) tick(job);
     check('hospital: a wound stays', still <= low + 0.5, `${low.toFixed(0)}, later ${still.toFixed(0)}`); check('hospital: the drip closes it', p.health > 95 && v.gear[g.id].left < 110, `${p.health.toFixed(0)}, ${v.gear[g.id].left.toFixed(0)} left`); check('hospital: no first aid lying about', !v.items.some((i) => i.kind === 'medkit')); job.dispose(); }
-  check('arcade: more than one security room', new Job(R, { seed: 2, quick: true, start: { kind: 'site', site: 'arcade', seed: 2 } }).sim.level.gear.filter((g) => g.kind === 'cams').length >= 2);
+  arcadeRules({ R, check, tick, aim, use }); // the cameras, the vault, the shutters
   // Vents: through, now and then with company.
   { const { job, p, of } = open('ship'), g = of('vent')[0]; job.monsters.forEach((m) => m.be('roam')); job.mood.calm = 60; use(job, g.pos, () => !!p.dig); const to = p.dig && [p.dig.tx, p.dig.tz]; let n = 0; for (; n < 900 && p.dig; n++) tick(job); check('spaceship: a vent takes you to the other end', to && Math.hypot(p.pos.x - to[0], p.pos.z - to[1]) < 0.5 && fits(job.sim, p.pos.x, p.pos.y + 0.02, p.pos.z, PLAYER.crouchHalfHeight), `${(n / 60).toFixed(1)} s`);
     job.mood.calm = 0; let met = 0, back = 0, bitten = 0; for (let k = 0; k < 60; k++) { for (const m of job.monsters) { m.be('roam'); m.x = -999; m.goal = null; } p.health = 100; p.out = 0; near(p, g.front[0], g.front[2]); for (let i = 0; i < 3; i++) tick(job); job.places.crawl('me', p, g); if (p.dig.foe) met++; const flee = k % 2; for (let i = 0; i < 900 && p.dig; i++) tick(job, { use: flee && p.dig.warn && i % 2 === 0 }); if (p.health < 95) bitten++; else if (Math.hypot(p.pos.x - g.front[0], p.pos.z - g.front[2]) < 0.6) back++; }

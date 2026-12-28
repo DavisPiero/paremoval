@@ -12,3 +12,17 @@ export const BREAKER = { on: 11, rests: 75 };                    // s every lamp
 export const DESK = { off: 45, rests: 90 };                      // s the broadcast stays down
 export const BOARD = { rests: 40, off: 12 };                     // m: how wrong what it tells the other side is
 export const BELL = { rests: 25 };
+// The arcade's cameras (shared/sim/cameras.js). One battery feeds everything at the desks.
+export const EYES = {
+  sit: 0.85, down: 2, sound: 6, bang: 4,         // power (of 100): per s watching, per s for a room with its shutters down, for one lure, for every blow on a shutter
+  back: [70, 55, 45],                            // what the fuse box gives back, the first time, the second, and after that
+  restless: [85, 74, 64], hurry: 0.07, calms: 4, // s nobody has seen him until he comes, by danger; how much quicker with every minute; s of seeing him to calm him down
+  after: 0.4, wrath: 14, first: 40,              // how restless he still is when he has come; s he walks straight at you; never before so many s
+  haste: [0.3, 1.6], tires: 3,                   // how fast the quiet time runs out, calm and restless; how much sooner a hunt ends while a camera holds him
+  up: 0.7, boot: 7, settle: 0.15,                // s to get up; s a reboot takes; s a camera needs to come on
+  warms: 3.2, click: 4, cools: 3.4,              // heat of the cameras: per s of watching, per switch, and what they lose per s
+  blares: 40, hushes: 2.1, breaks: [72, 112],    // heat of the loudspeakers: per lure, lost per s; where either one breaks down
+  again: 5, stays: [9, 13], moves: [9, 20],      // s between lures; s he stays with one; s he stands still in a room while nobody looks
+  reads: 0.8, bangs: 2.4, loud: 15,              // s to read a mark; s between his blows; m a shutter is heard
+};
+export const VAULT = { share: 0.08, lock: 11, loud: 40, angers: 0.15 }; // of the building's worth, each of its two prizes; s it stays shut after a wrong code; m the alarm carries

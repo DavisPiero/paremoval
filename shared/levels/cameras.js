@@ -77,3 +77,7 @@ export function addCameras(seed, rooms, doors, out) {
   const seat = (g) => [r4(g.pos[0] + g.face[0] * 0.95), r4(g.pos[2] + g.face[1] * 0.95)];
   return { cams, marks, code, shutters, desks: desks.map((g) => ({ gear: g, room: g.room, seat: seat(g) })), vault, power };
 }
+// The six buttons on the vault's door, in the order of MARKS, and the door itself. gear: the vault's.
+export const vaultButtons = ({ pos: [x, , z], face: [fx, fz] }) => MARKS.map((_, k) => { const u = ((k % 3) - 1) * 0.32, y = k < 3 ? 1.5 : 1.18; return [x + fz * u + fx * 0.05, y, z - fx * u + fz * 0.05]; });
+export const vaultDoor = ({ pos: [x, , z], face: [fx, fz] }) => ({ pos: [x - fx * 0.02, 1.01, z - fz * 0.02], size: fx ? [0.06, 1.84, 1.54] : [1.54, 1.84, 0.06] });
+export const shutterBox = (s) => ({ pos: [s.pos[0], s.height / 2, s.pos[2]], size: s.axis === 'x' ? [0.12, s.height, s.width] : [s.width, s.height, 0.12] });

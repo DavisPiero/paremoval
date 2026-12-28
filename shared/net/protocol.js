@@ -32,7 +32,7 @@ export function unpackInput(a) {
 const MODES = ['walk', 'slide', 'climb'];
 const r3 = (v) => Math.round(v * 1000) / 1000;
 export function packPlayer(id, s) {
-  const bits = MODES.indexOf(s.mode) | (s.crouched ? 4 : 0) | (s.grounded ? 8 : 0) | (s.hurt ? 16 : 0) | (s.zapping ? 32 : 0) | (s.hide >= 0 ? 64 : 0) | (s.out > 0 ? 128 : 0) | (s.vault ? 256 : 0) | (s.pushing ? 512 : 0) | (s.weak ? 1024 : 0) | (s.carried ? 2048 : 0) | (s.carrying ? 4096 : 0) | (s.masked > 0 ? 8192 : 0) | (s.dig ? 16384 : 0) | ((ARM_IDS.indexOf(s.arm) + 1) << 15) | (s.sled ? 1 << 20 : 0) | (s.ride ? 1 << 21 : 0) | ((s.emote || 0) << 22) | (s.aimed ? 1 << 26 : 0) | (s.ride?.kind === 'seat' ? 1 << 27 : 0) | (s.hop ? 1 << 28 : 0);
+  const bits = MODES.indexOf(s.mode) | (s.crouched ? 4 : 0) | (s.grounded ? 8 : 0) | (s.hurt ? 16 : 0) | (s.zapping ? 32 : 0) | (s.hide >= 0 ? 64 : 0) | (s.out > 0 ? 128 : 0) | (s.vault ? 256 : 0) | (s.pushing ? 512 : 0) | (s.weak ? 1024 : 0) | (s.carried ? 2048 : 0) | (s.carrying ? 4096 : 0) | (s.masked > 0 ? 8192 : 0) | (s.dig ? 16384 : 0) | ((ARM_IDS.indexOf(s.arm) + 1) << 15) | (s.sled ? 1 << 20 : 0) | (s.ride ? 1 << 21 : 0) | ((s.emote || 0) << 22) | (s.aimed ? 1 << 26 : 0) | (s.ride && ['seat', 'desk'].includes(s.ride.kind) ? 1 << 27 : 0) | (s.hop ? 1 << 28 : 0);
   return [id, r3(s.x), r3(s.y), r3(s.z), r3(s.vx), r3(s.vy), r3(s.vz), r3(s.yaw), r3(s.pitch), bits, r3(s.climb), s.landings, r3(s.landedSpeed)];
 }
 export function unpackPlayer([id, x, y, z, vx, vy, vz, yaw, pitch, bits, climb, landings, landedSpeed]) {

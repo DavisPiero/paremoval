@@ -38,15 +38,15 @@ export class Director {
     const { job } = this, { sim, rng } = job, all = [...sim.players.values()]; this.here = true; this.opening = this.parting = false; this.chased = 0; this.left = between(rng, RHYTHM.hunting[this.danger - 1]); this.hint = 3 + rng() * 4;
     for (const m of this.out) {
       const grid = job.gridOf(m); let best = null, top = -1e9;
-      for (let i = 0; i < 60; i++) { const [x, z] = job.somewhere(); if (grid.g[grid.cell(x, z)]) continue; const d = Math.min(60, ...all.map((p) => Math.hypot(p.pos.x - x, p.pos.z - z))), score = Math.min(d, RHYTHM.comes) + (this.ghosts.hidden(x, z) ? 30 : 0) + rng() * 3; if (score > top) { top = score; best = [x, z]; } }
-      const [x, z] = best || job.somewhere();
+      for (let i = 0; i < 60; i++) { const [x, z] = job.somewhere(); if (grid.g[grid.cell(x, z)] || grid.den(x, z)?.barred) continue; const d = Math.min(60, ...all.map((p) => Math.hypot(p.pos.x - x, p.pos.z - z))), score = Math.min(d, RHYTHM.comes) + (this.ghosts.hidden(x, z) ? 30 : 0) + rng() * 3; if (score > top) { top = score; best = [x, z]; } }
+      const [x, z] = job.places?.cams?.enter() || best || job.somewhere();
       Object.assign(m, { x, y: 0, z, target: null, sees: false, goal: null, plan: null, rest: 0, curious: false, rush: false, set: undefined, strength: m.most, sore: 0, took: 0, zapped: 0, fury: 0, shoveX: 0, shoveZ: 0, frozen: false, angry: false, leader: null, speed: 0, bored: null, hx: undefined }); m.aware.clear(); m.be('roam');
       job.monsters.push(m); if (m.is.airs) m.y = -30; else this.nudge(m);
     }
     this.out = []; job.stir(true);
   }
   // Could it be gone, and nobody the wiser?
-  unseen(m) { return !['dazed', 'fake', 'snared', 'trapped'].includes(m.state) && !HUNTS.includes(m.state) && !['lurk', 'boo', 'scare', 'gone', 'tune', 'follow', 'prowl', 'reel', 'flee'].includes(m.state) && m.target === null && !m.curious && ![...this.job.sim.players.values()].some((p) => !(p.out > 0) && flat(m, p) < 9) && (m.y < -10 || this.ghosts.hidden(m.x, m.z)); }
+  unseen(m) { return !this.job.places?.cams?.pins(m) && !['dazed', 'fake', 'snared', 'trapped'].includes(m.state) && !HUNTS.includes(m.state) && !['lurk', 'boo', 'scare', 'gone', 'tune', 'follow', 'prowl', 'reel', 'flee'].includes(m.state) && m.target === null && !m.curious && ![...this.job.sim.players.values()].some((p) => !(p.out > 0) && flat(m, p) < 9) && (m.y < -10 || this.ghosts.hidden(m.x, m.z)); }
   depart() {
     const { job } = this; for (const m of [...job.monsters]) if (this.unseen(m)) { job.monsters = job.monsters.filter((o) => o !== m); this.out.push(m); }
     if (job.monsters.length) return;
@@ -91,7 +91,7 @@ export class Director {
     this.ghosts.step(!this.here && living > 0 && this.left > 2);
     if (!living) { if (this.here) { this.here = false; this.left = 1e9; job.stir(false); } return; } // caught, all of them
     this.toy.step();
-    if (!this.here) { if ((this.left -= dt) <= 0) this.come(); return; }
+    if (!this.here) { if ((this.left -= dt * (this.opening ? 1 : job.places?.cams?.haste ?? 1)) <= 0) this.come(); return; } // in the arcade: how restless he is
     this.left -= dt; const { monsters } = job, prey = this.prey(), hunting = monsters.some((m) => HUNTS.includes(m.state));
     if (hunting) this.chased += dt; else if (!this.parting && (this.left <= 0 || this.chased > RHYTHM.chased)) this.parting = true;
     if (this.parting && job.sim.tick % 6 === 0) { this.depart(); if (!this.here) return; }
