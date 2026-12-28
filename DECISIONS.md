@@ -166,3 +166,4 @@ One line each: date, decision, reason.
 - 2026-12-28: The training room has no loaner gun: everybody always owns the pistol, and it refills by itself.
 - 2026-12-28: Contracts show five things only, so they can be read on a phone.
 - 2026-12-28: Each monster's sounds load only in its own building: the sound is bigger, the wait is shorter.
+- 2026-12-28: David listened to the second reel and approved the monster sounds, the voices and El Sibone's humming.

@@ -12,7 +12,7 @@ ARCADE_LINE
 Earlier versions are in the git log; the reasons are in DECISIONS.md.
 
 ## Next
-1. David plays it with headphones: is it scary, is it fair, which voices are silly?
+1. David plays it with headphones: is it scary, is it fair? (He has approved the monster sounds, voices and El Sibone's humming from the reel.)
 2. Put the server online (needs a free Render account from David), then a **first playtest** with someone new.
 3. Try it on a real iPhone and a real Android.
 4. Later: bowling (a thrown friend knocks a monster over), a cart ride, building events (power cut, flooding), revive by dragging, more artifacts, the Grub eating loot.
