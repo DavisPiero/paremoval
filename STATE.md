@@ -1,9 +1,9 @@
 # PAREMOVAL: state
 
-_Updated 2026-12-28 (0.20.0, the danger round)._
+_Updated 2026-12-31 (0.20.1, multiplayer online)._
 
 ## Where we are
-Live at https://davispiero.github.io/paremoval/ (published from main). **The live site has no multiplayer until the server is online.**
+Live at https://davispiero.github.io/paremoval/ (published from main). **Multiplayer is online**: the server is https://paremoval-server.onrender.com (Render, free, Singapore), and the live site gets that address from the GitHub Actions variable `SERVER_URL`. A push to main updates both.
 
 New in 0.20.0: monsters that notice, hear, think, talk and pretend to be dead; nobody in the building for the first 45 seconds, only glimpses;
 new roars, steps and voices; taser, foam gun and landmines; dearer and weaker guns; cans that burst; the wall hop; snow piles; the Styx through the middle and
@@ -14,7 +14,7 @@ Earlier versions are in the git log; the reasons are in DECISIONS.md.
 
 ## Next
 1. David plays it with headphones: is it scary, is it fair? (He has approved the monster sounds, voices and El Sibone's humming from the reel.)
-2. Put the server online (needs a free Render account from David), then a **first playtest** with someone new.
+2. A **first playtest** of multiplayer with someone new.
 3. Try it on a real iPhone and a real Android.
 4. Later: bowling (a thrown friend knocks a monster over), a cart ride, building events (power cut, flooding), revive by dragging, more artifacts, the Grub eating loot.
 
@@ -29,8 +29,8 @@ Earlier versions are in the git log; the reasons are in DECISIONS.md.
 - Nobody has played this round. Cutting you off, waiting round corners and guarding have no test of their own.
 - In 3 of 10 buildings no glimpse is seen in the first 45 seconds.
 - Pretending to be dead uses the kneeling pose, not a body lying flat.
-- Speed is measured on an M1 Max only. Multiplayer is tested on one computer, not over the internet.
-- Render's free plan may be too slow: it gives a tenth of a processor, and four players use about a tenth of an M1 Max core, which is a much faster one (measured 2026-12-31). Its 5 GB of traffic a month is about 15 hours of four-player play.
+- Speed is measured on an M1 Max only. Multiplayer is tested over the internet with bots from one place, not yet with real people in different homes.
+- Render's free plan held 60 steps a second for five minutes with four bots (2026-12-31); two crews at once is untested. About a quarter of a second between a key press and the server's answer. Its 5 GB of traffic a month is about 15 hours of four-player play. It sleeps after 15 quiet minutes and takes about a minute to wake.
 - The trailer still has the old sounds.
 - The arcade's shutters are a panic button: a test player hardly gains by them. If nobody looks at Barnaby he takes 80 to 190 seconds to come.
 

@@ -212,6 +212,13 @@ check('cannot climb a 3 m wall', s.maxY, 0.9, 2.6, ' m');
   const ledge = (tall) => zigzag([{ kind: 'step', pos: [0, tall / 2, -7], size: [20, tall, 6] }], twoPresses(-4, 0.9, 0.25), { spawn: [0, 0, 0], seconds: 2 }); const easy = ledge(1.9); check('a ledge in reach is climbed, not hopped off', easy.climbs === 1 && !easy.hops ? 1 : 0, 1, 1);
   let sneaked = 0; for (const tall of [2.7, 2.9, 3.2]) for (const every of [5, 8, 12]) for (const gap of [1.3, 1.8, 2.4]) { const r = zigzag([{ kind: 'step', pos: [-gap / 2 - 2, tall / 2, 0], size: [4, tall, 58] }, walls(gap)[1]], (t, p, n) => ({ jump: n % every === 0, yaw: p.wall ? Math.atan2(-p.wall[0], -p.wall[1]) : -Math.PI / 2 }), { seconds: 5 }); if (r.climbs || r.top > tall - 0.05) sneaked++; }
   check('ledges above 2.6 m stay closed, also by hopping', sneaked, 0, 0);
+  // Flying away from a thick wall, where you were a moment ago can be inside it. A press then must not break you.
+  { let broken = 0; for (let gap = 0.31; gap < 0.8; gap += 0.04) for (const speed of [3, 5, 7, 9]) {
+    const sim = new Sim(R, { spawn: [0, 0, 0], spawnYaw: 0, boxes: [FLOOR, { kind: 'wall', pos: [-2, 3, 0], size: [4, 6, 20] }] }), p = sim.addPlayer('p');
+    Object.assign(p.pos, { x: gap, y: 1.5 }); Object.assign(p.vel, { x: speed, y: 2 }); p.grounded = false; p.sinceGrounded = 1; p.wall = [1, 0]; p.hopped = 1;
+    for (let n = 0; n < 20; n++) { sim.setInput('p', { forward: 0, right: 0, yaw: 0, pitch: 0, seq: n + 1, jump: n === 1 }); sim.step(); }
+    if (![p.pos.x, p.pos.z, p.vel.x, p.vel.z].every(Number.isFinite)) broken++; sim.dispose();
+  } check('jump again just off a wall: never freezes', broken, 0, 0); }
   const inYard = run([8.7, 0, 5.5], 0, (t, p) => ({ forward: 1, sprint: true, yaw: t < 0.5 ? 0.25 : 0, jump: Math.floor(t * 60) % 12 === 0 }), 2); check('the test yard has a corridor for it', inYard.hops, 1, 20);
 }
 
