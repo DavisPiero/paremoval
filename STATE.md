@@ -30,6 +30,7 @@ Earlier versions are in the git log; the reasons are in DECISIONS.md.
 - In 3 of 10 buildings no glimpse is seen in the first 45 seconds.
 - Pretending to be dead uses the kneeling pose, not a body lying flat.
 - Speed is measured on an M1 Max only. Multiplayer is tested on one computer, not over the internet.
+- Render's free plan may be too slow: it gives a tenth of a processor, and four players use about a tenth of an M1 Max core, which is a much faster one (measured 2026-12-31). Its 5 GB of traffic a month is about 15 hours of four-player play.
 - The trailer still has the old sounds.
 - The arcade's shutters are a panic button: a test player hardly gains by them. If nobody looks at Barnaby he takes 80 to 190 seconds to come.
 

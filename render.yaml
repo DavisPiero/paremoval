@@ -6,9 +6,15 @@ services:
     name: paremoval-server
     runtime: node
     plan: free
+    region: singapore # nearest to Brisbane; cannot be changed once the server exists
     buildCommand: npm ci --omit=dev
     startCommand: npm run server
     healthCheckPath: /
+    # Only restart the server when something it runs has changed: a restart ends every game in progress.
+    buildFilter:
+      paths: [server/**, shared/**, package.json, package-lock.json, render.yaml]
     envVars:
+      - key: NODE_VERSION # the version the server was tested on
+        value: 24.21.0
       - key: ALLOWED_ORIGINS
         value: https://davispiero.github.io
