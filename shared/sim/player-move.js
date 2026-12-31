@@ -128,7 +128,8 @@ function findWall(sim, p) {
     for (let i = 0; i < 8; i++) {
       const dir = { x: Math.cos((i * Math.PI) / 4), y: 0, z: Math.sin((i * Math.PI) / 4) }, hit = ray(sim, from, dir, reach * 1.4);
       if (!hit || Math.abs(hit.normal.y) > 0.25) continue;
-      const l = Math.hypot(hit.normal.x, hit.normal.z), x = hit.normal.x / l, z = hit.normal.z / l, gap = -(dir.x * x + dir.z * z) * hit.timeOfImpact;
+      const l = Math.hypot(hit.normal.x, hit.normal.z); if (l < 0.5) continue; // started inside it: no side to push off
+      const x = hit.normal.x / l, z = hit.normal.z / l, gap = -(dir.x * x + dir.z * z) * hit.timeOfImpact;
       if (gap <= 0 || gap > reach || (best && gap > best.gap) || (p.wall && x * p.wall[0] + z * p.wall[1] > 0.7)) continue;
       const ahead = Math.sin(p.yaw) * x + Math.cos(p.yaw) * z > 0.5; // you are looking at it
       if (ahead && !ray(sim, { x: from.x, y: p.footing + HANDS + 0.1, z: from.z }, { x: -x, y: 0, z: -z }, reach + 0.3)) continue;

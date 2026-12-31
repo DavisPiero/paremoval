@@ -1,5 +1,10 @@
 # Hand-off (2026-12-28, 0.20.0)
 
+## 2026-12-31 (0.20.1): multiplayer online
+- Render reads `render.yaml`. It has no card on purpose: with one, extra traffic costs money. It restarts, and ends every game, when `server/`, `shared/` or the package files change on main. The site takes about 10 minutes longer to publish, so for that time a changed `PROTOCOL` tells players to refresh.
+- Fixed: pressing jump again just after leaving a wall could leave a player hanging in the air for good, alone or in a crew (a ray that starts inside a wall has no direction; `findWall` in `player-move.js`). The move bench checks it.
+- `bench:net` still fails now and then on "E picks up a friend" (about 1 run in 6, on the old code too: "holds undefined"). Cause not found.
+
 Done and merged: the danger round (monsters, voices, weapons, headquarters, Styx, lockers). Before that phones, quests and locked rooms (0.19), emotes (0.18), the trailer (0.17).
 
 - Three grids: monsters walk on a floor of their own size (`job.gridOf(m)`, `walk.js`). Whatever blocks the way for a while must be put on every grid (`foam.onto`), and raises `grid.turn` so routes are worked out again.
